@@ -12,6 +12,8 @@ const DEFAULT_LEAD_MS = 2 * 60_000;
 const MIN_DELAY_MS = 5_000;
 const RETRY_DELAY_MS = 15_000;
 const ERROR_COOLDOWN_MS = 30_000;
+/** Timers longer than about 24 days overflow and fire at once; wait in shorter steps instead. */
+const MAX_TIMER_MS = 2_000_000_000;
 
 /** When a signed link stops working (ms since the epoch), or null if it does not expire. */
 export function sasExpiresAt(url: string): number | null {
@@ -86,8 +88,15 @@ export class MediaLinkKeeper {
     const expiry = sasExpiresAt(url);
     if (expiry === null) return;
     const generation = this.generation;
-    const delay = Math.max(MIN_DELAY_MS, expiry - this.lead - this.now());
-    this.timer = this.setTimer(() => { void this.refresh(generation); }, delay);
+    const wait = () => {
+      const delay = Math.max(MIN_DELAY_MS, expiry - this.lead - this.now());
+      if (delay > MAX_TIMER_MS) {
+        this.timer = this.setTimer(() => { if (generation === this.generation) wait(); }, MAX_TIMER_MS);
+        return;
+      }
+      this.timer = this.setTimer(() => { void this.refresh(generation); }, delay);
+    };
+    wait();
   }
 
   stop(): void {

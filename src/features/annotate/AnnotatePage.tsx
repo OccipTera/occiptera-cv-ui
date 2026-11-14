@@ -9,12 +9,15 @@ import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
+import { clearDraft, readDraft, writeDraft, type Draft } from './draftBackup.ts';
+import { ContinueUpload } from '@/features/uploads/ContinueUpload.tsx';
 import { AnnotationStage, type BoxChange, type StageBox } from './AnnotationStage.tsx';
 import { useEditor, useEditorApi } from './EditorProvider.tsx';
 import { addObject, anchorsAtFrame, removeAnchor, setAnchorBox, type Box } from './editorModel.ts';
 import { ObjectList } from './ObjectList.tsx';
 import { useAutosave, useSaveAnnotations } from './useSaveAnnotations.ts';
 import { useVideoFrame } from './useVideoFrame.ts';
+import { useVideoLink } from './useVideoLink.ts';
 import styles from './AnnotatePage.module.css';
 
 const FRAME_STEP_BIG = 10;
@@ -55,6 +58,7 @@ export function AnnotatePage() {
 
   const region = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const videoSrc = useVideoLink(video, jobId, videoUrl);
   const [activeClass, setActiveClass] = useState<number | null>(null);
   const [newLabel, setNewLabel] = useState('');
   const onFrame = useCallback((f: number) => store.getState().setFrame(f), [store]);
@@ -67,10 +71,29 @@ export function AnnotatePage() {
   useEffect(
     () =>
       onBeforeSignIn(async () => {
-        if (store.getState().isDirty()) await saver.save({}).catch(() => undefined);
+        if (!store.getState().isDirty()) return;
+        await saver.save({}).catch(() => undefined);
+        // The save may not have gone through (the session ended); keep a copy in this browser.
+        const state = store.getState();
+        if (state.isDirty()) writeDraft(jobId, state.objects, state.classes);
+        else clearDraft(jobId);
       }),
-    [store, saver],
+    [store, saver, jobId],
   );
+
+  // A copy kept from an earlier visit that could not save: offer it back, once.
+  const [draft, setDraft] = useState<Draft | null>(() => readDraft(jobId));
+  function restoreDraft() {
+    if (!draft) return;
+    store.setState({ classes: draft.classes });
+    store.getState().apply(() => draft.objects);
+    clearDraft(jobId);
+    setDraft(null);
+  }
+  function discardDraft() {
+    clearDraft(jobId);
+    setDraft(null);
+  }
 
   // Closing the tab with unsaved work.
   useEffect(() => {
@@ -216,13 +239,15 @@ export function AnnotatePage() {
 
       <div className={styles.workArea}>
         <div className={styles.viewer}>
-          {!facts ? (
+          {!workspace?.video ? (
+            <ContinueUpload jobId={jobId} />
+          ) : !facts ? (
             <p className={styles.notice} role="status">
               The video details are not ready yet. Check back in a moment.
             </p>
           ) : (
             <div className={styles.frame} style={{ aspectRatio: `${facts.width} / ${facts.height}` }}>
-              <video ref={video} src={videoUrl} preload="auto" playsInline muted aria-label="Video" />
+              <video ref={video} src={videoSrc} preload="auto" playsInline muted aria-label="Video" />
               <AnnotationStage
                 width={facts.width}
                 height={facts.height}
@@ -272,6 +297,23 @@ export function AnnotatePage() {
           <ObjectList onGoToFrame={player.seekToFrame} />
         </aside>
       </div>
+
+      {draft ? (
+        <Modal
+          title="Restore your unsaved boxes?"
+          dismissible={false}
+          footer={
+            <>
+              <Button onClick={discardDraft}>Discard them</Button>
+              <Button variant="primary" onClick={restoreDraft}>
+                Restore
+              </Button>
+            </>
+          }
+        >
+          <p>Your last changes to this job could not be saved before you were asked to sign in again. They were kept in this browser.</p>
+        </Modal>
+      ) : null}
 
       {saver.conflict ? (
         <Modal

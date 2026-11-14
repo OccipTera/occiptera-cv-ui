@@ -1,6 +1,7 @@
 import { Link, Outlet } from '@tanstack/react-router';
 import { SessionExpiredDialog } from '@/features/auth/SessionExpiredDialog.tsx';
 import { UserMenu } from '@/features/auth/UserMenu.tsx';
+import { JobsTray } from '@/features/jobs/JobsTray.tsx';
 import { ThemeApplier } from '@/features/settings/ThemeApplier.tsx';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary.tsx';
 import { ToastViewport } from '@/shared/ui/ToastViewport.tsx';
@@ -25,6 +26,7 @@ export function AppShell() {
             Settings
           </Link>
         </nav>
+        <JobsTray />
         <UserMenu />
       </header>
       <main className={styles.main}>

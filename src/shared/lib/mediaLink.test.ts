@@ -86,6 +86,16 @@ describe('MediaLinkKeeper', () => {
     expect(h.timers[0]!.ms).toBe(5_000);
   });
 
+  it('waits in shorter steps for a link that expires years from now, instead of renewing at once', async () => {
+    const mint = vi.fn(async () => 'x');
+    const h = keeperHarness(mint);
+    h.keeper.start(link('2099-01-01T00:00:00Z'));
+    expect(h.timers[0]!.ms).toBeLessThanOrEqual(2_000_000_000);
+    await h.fire(); // the long wait ends; it only waits again
+    expect(mint).not.toHaveBeenCalled();
+    expect(h.timers.filter((t) => !t.cleared)).toHaveLength(1);
+  });
+
   it('does nothing for links that never expire', () => {
     const h = keeperHarness(async () => 'x');
     h.keeper.start('http://localhost:8000/uploads/1/clip.mp4');

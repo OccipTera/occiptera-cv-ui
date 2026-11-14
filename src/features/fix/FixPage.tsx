@@ -3,7 +3,9 @@ import { useParams } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
+import { reviewKeys } from '@/features/review/queries.ts';
 import { Button } from '@/shared/ui/Button.tsx';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
 import { pollUntil } from '@/shared/lib/poll.ts';
 import { toast } from '@/shared/ui/toast.ts';
@@ -83,6 +85,7 @@ export function FixPage() {
   });
   const checking = runCheck.isPending;
 
+  const [confirmReset, setConfirmReset] = useState(false);
   const act = useMutation({
     mutationFn: async (input: { action: IssueAction; frameIds: string[] }) =>
       (await api.PATCH('/api/v1/jobs/{job_id}/quality-issues', { params: { path: { job_id: jobId } }, body: input })).data!,
@@ -94,6 +97,8 @@ export function FixPage() {
       );
       void queryClient.invalidateQueries({ queryKey: qualityKeys.all(jobId) });
       void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
+      void queryClient.invalidateQueries({ queryKey: reviewKeys.excluded(jobId) });
+      setConfirmReset(false);
     },
   });
 
@@ -113,6 +118,11 @@ export function FixPage() {
         <Button variant="primary" busy={checking} onClick={() => runCheck.mutate()}>
           {summary ? 'Run the check again' : 'Run the quality check'}
         </Button>
+        {summary ? (
+          <Button onClick={() => setConfirmReset(true)} disabled={checking}>
+            Reset the check
+          </Button>
+        ) : null}
         {summary ? (
           <span className={styles.summary}>
             {summary.flaggedFrames} of {summary.totalFrames} frames flagged
@@ -172,6 +182,18 @@ export function FixPage() {
 
       {focus && video.width && video.height ? (
         <FrameEditor key={focus.frameId} jobId={jobId} issue={focus} frame={frameNumber(focus.frameId)} width={video.width} height={video.height} />
+      ) : null}
+      {confirmReset ? (
+        <ConfirmDialog
+          title="Reset the quality check?"
+          confirmLabel="Reset the check"
+          danger
+          busy={act.isPending}
+          onConfirm={() => act.mutate({ action: 'reset', frameIds: [] })}
+          onCancel={() => setConfirmReset(false)}
+        >
+          <p>Every frame goes back to &ldquo;To check&rdquo;, and frames you left out are put back in. Your box corrections are kept.</p>
+        </ConfirmDialog>
       ) : null}
     </section>
   );

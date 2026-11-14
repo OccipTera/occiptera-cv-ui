@@ -34,7 +34,7 @@ export function onBeforeSignIn(hook: BeforeSignIn): () => void {
   return () => beforeSignInHooks.delete(hook);
 }
 
-async function runBeforeSignIn(): Promise<void> {
+export async function runBeforeSignIn(): Promise<void> {
   for (const hook of [...beforeSignInHooks]) {
     try {
       await hook();

@@ -28,6 +28,7 @@ npm run gen:api    # regenerate src/shared/api/schema.d.ts from ../docs/openapi.
 | Track (model, start with idempotency key, run progress, stop, restores after refresh); Fix (quality check, flagged-frame strip, bulk actions, re-anchor in one request) | done |
 | Review: one request per frame (picture and boxes always match, late answers ignored), next frames warmed, edit boxes with one batched save of only the changes, use tracked boxes, leave frames out / put back (moves to the next one still in), finish with a confirm and the train step opens, leave guard | done |
 | Train (dataset check, base model and settings checked against the server's limits, start with idempotency key, progress, stop, epoch charts, download weights, past runs); dataset files browser | done |
+| Background-jobs tray in the top bar; the video link is renewed during playback; an interrupted upload can be continued; unsaved boxes survive a forced sign-in; terminal filters by output kind; reset the quality check | done |
 | Settings (theme, label colours, training defaults, output panel; kept on the server, applied at once) | done |
 
 ## How it is put together

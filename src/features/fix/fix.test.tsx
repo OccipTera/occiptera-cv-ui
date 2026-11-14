@@ -146,6 +146,19 @@ describe('the fix step', () => {
     expect(s.patches).toEqual([{ action: 'ignore', frameIds: ['000000', '000020'] }]);
   });
 
+  it('resets the whole check after a confirmation, and not before', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Reset the check' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reset the quality check?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(s.patches).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Reset the check' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reset the check' }));
+    await waitFor(() => expect(s.patches).toEqual([{ action: 'reset', frameIds: [] }]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('sends the status filter to the server', async () => {
     const s = server();
     await open(s);

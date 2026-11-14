@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { card, renderApp } from '@/test/renderApp.tsx';
@@ -11,6 +11,14 @@ function withJobs(items: unknown[]) {
   mock.on('GET', '/api/v1/jobs', () => ({ items, total: items.length, nextCursor: null }));
   return mock;
 }
+
+/** The top bar's tray asks for the jobs in progress too; these helpers tell its request from the page's. */
+const isTrayRequest = (request: Request) => {
+  const params = new URL(request.url).searchParams;
+  return params.get('status') === 'progress' && params.get('limit') === '10';
+};
+const pageCalls = (mock: ReturnType<typeof mockApi>) =>
+  mock.callsTo('/api/v1/jobs').filter((call) => !(call.url.searchParams.get('status') === 'progress' && call.url.searchParams.get('limit') === '10'));
 
 describe('job cards', () => {
   it('shows the name, status and object count, and links to the job', async () => {
@@ -53,7 +61,8 @@ describe('job cards', () => {
   it('offers a retry when loading fails', async () => {
     const mock = mockApi();
     let attempts = 0;
-    mock.on('GET', '/api/v1/jobs', () => {
+    mock.on('GET', '/api/v1/jobs', (request) => {
+      if (isTrayRequest(request)) return { items: [], total: 0, nextCursor: null };
       attempts += 1;
       return attempts === 1
         ? json({ code: 'storage.unavailable', detail: 'Storage is temporarily unavailable.' }, 503)
@@ -68,18 +77,20 @@ describe('job cards', () => {
   it('pages with the cursor and puts the filters in the request', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs', (request) =>
-      new URL(request.url).searchParams.get('cursor')
+      isTrayRequest(request)
+        ? { items: [], total: 0, nextCursor: null }
+        : new URL(request.url).searchParams.get('cursor')
         ? { items: [card({ jobId: '2', videoFile: 'second.mp4' })], total: 2, nextCursor: null }
         : { items: [card({ jobId: '1', videoFile: 'first.mp4' })], total: 2, nextCursor: 'c2' },
     );
     await renderApp('/jobs?status=completed&q=fir', mock);
     await screen.findByRole('article', { name: 'first' });
-    const first = mock.callsTo('/api/v1/jobs');
+    const first = pageCalls(mock);
     expect(first[0]?.url.searchParams.get('status')).toBe('completed');
     expect(first[0]?.url.searchParams.get('search')).toBe('fir');
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
     await screen.findByRole('article', { name: 'second' });
-    expect(mock.callsTo('/api/v1/jobs')[1]?.url.searchParams.get('cursor')).toBe('c2');
+    expect(pageCalls(mock)[1]?.url.searchParams.get('cursor')).toBe('c2');
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 });
@@ -122,5 +133,43 @@ describe('live updates', () => {
     expect(liveLabel({ percent: 0, stage: 'queued' })).toBe('Queued');
     expect(liveLabel({ percent: 0 })).toBe('Starting…');
     expect(liveLabel({ percent: 61.6, stage: 'training' })).toBe('Training 62%');
+  });
+});
+
+describe('the jobs tray', () => {
+  const trayJobs = [
+    card({ jobId: '1', status: 'TRACKING', videoFile: 'a.mp4', live: { percent: 30, stage: 'tracking', currentFrame: 3, totalFrames: 10 } }),
+    card({ jobId: '2', status: 'QUEUED', videoFile: 'b.mp4' }),
+  ];
+
+  function trayApi(items: unknown[]) {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', (request) =>
+      isTrayRequest(request) ? { items, total: items.length, nextCursor: null } : { items: [], total: 0, nextCursor: null },
+    );
+    return mock;
+  }
+
+  it('counts the jobs working in the background and lists them with their progress', async () => {
+    await renderApp('/jobs', trayApi(trayJobs));
+    await userEvent.click(await screen.findByRole('button', { name: /2 running/ }));
+    const list = screen.getByRole('list', { name: 'Jobs running now' });
+    expect(within(list).getByRole('link', { name: 'a' })).toHaveAttribute('href', '/jobs/1/annotate');
+    expect(within(list).getAllByRole('progressbar')).toHaveLength(2);
+  });
+
+  it('is not there when nothing is running', async () => {
+    await renderApp('/jobs', trayApi([]));
+    await screen.findByRole('navigation', { name: 'Main' });
+    expect(screen.queryByRole('button', { name: /running/ })).toBeNull();
+  });
+
+  it('drops a job as soon as the stream says it finished', async () => {
+    const { queryClient } = await renderApp('/jobs', trayApi(trayJobs));
+    await screen.findByRole('button', { name: /2 running/ });
+    await act(async () => {
+      patchJobLists(queryClient, { jobId: '1', status: 'COMPLETED', percent: 100 });
+    });
+    expect(await screen.findByRole('button', { name: /1 running/ })).toBeInTheDocument();
   });
 });

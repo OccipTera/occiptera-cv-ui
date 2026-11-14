@@ -5,7 +5,9 @@ import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import problemStale from '@/test/fixtures/problem-stale.json';
 import saved from '@/test/fixtures/annotations-saved.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
+import { runBeforeSignIn } from '@/features/auth/msalAuth.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+import { readDraft, writeDraft } from './draftBackup.ts';
 
 const VIDEO = { fileName: 'clip.mp4', width: 1280, height: 720, fps: 30, frameCount: 300 };
 
@@ -290,5 +292,141 @@ describe('saving by itself', () => {
     vi.useRealTimers();
     await waitFor(() => expect(s.puts).toHaveLength(1));
     expect(s.puts[0]!.body.objects).toHaveLength(3);
+  });
+});
+
+describe('the video link', () => {
+  const fresh = 'https://blob.test/video.mp4?se=2099-01-01T00:00:00Z&sig=fresh';
+
+  it('fetches a new link when the player fails, and keeps playing from the same place', async () => {
+    const ws = workspace({ media: { videoUrl: 'https://blob.test/video.mp4?se=2020-01-01T00:00:00Z&sig=old', thumbnailUrl: null } });
+    const s = server(ws);
+    let asked = 0;
+    s.mock.on('GET', '/api/v1/jobs/:id', (request) => {
+      if (new URL(request.url).searchParams.get('include') === 'media') {
+        asked += 1;
+        return { media: { videoUrl: fresh } };
+      }
+      return ws;
+    });
+    await open(s);
+    const video = screen.getByLabelText('Video') as HTMLVideoElement;
+    expect(video.getAttribute('src')).toContain('sig=old');
+    video.currentTime = 4;
+    fireEvent(video, new Event('error'));
+    await waitFor(() => expect(video.getAttribute('src')).toBe(fresh));
+    expect(asked).toBe(1);
+  });
+
+  it('does not restart the video when the workspace is read again with another link', async () => {
+    const s = server();
+    let n = 0;
+    s.mock.on('GET', '/api/v1/jobs/:id', () => workspace({ media: { videoUrl: `https://blob.test/video.mp4?sig=${++n}`, thumbnailUrl: null } }));
+    const { queryClient } = await open(s);
+    const video = screen.getByLabelText('Video') as HTMLVideoElement;
+    const first = video.getAttribute('src');
+    await act(async () => {
+      await queryClient.invalidateQueries();
+    });
+    expect(n).toBeGreaterThan(1);
+    expect(video.getAttribute('src')).toBe(first);
+  });
+});
+
+const draftObject = { objectId: 99, classId: 0, anchors: [{ frame: 3, box: { x1: 5, y1: 5, x2: 50, y2: 50 } }] };
+
+describe('the draft kept for the sign-in screen', () => {
+  afterEach(() => window.localStorage.clear());
+
+  it('keeps unsaved boxes in this browser when the save fails before sign-in, and offers them back', async () => {
+    const s = server(workspace(), () => json({ code: 'auth.expired', detail: 'Sign in again.' }, 401));
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    drag(sizeStage(), [100, 50], [300, 200]);
+    await act(async () => {
+      await runBeforeSignIn();
+    });
+    const draft = readDraft('1001');
+    expect(draft).not.toBeNull();
+    expect(Object.keys(draft!.objects).length).toBeGreaterThan(Object.keys(annotated.objects).length);
+  });
+
+  it('does not keep a copy when the save went through', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    drag(sizeStage(), [100, 50], [300, 200]);
+    await act(async () => {
+      await runBeforeSignIn();
+    });
+    expect(readDraft('1001')).toBeNull();
+  });
+
+  it('puts the kept boxes back on request, as unsaved changes', async () => {
+    writeDraft('1001', { 99: draftObject }, []);
+    await open(server());
+    const dialog = await screen.findByRole('dialog', { name: 'Restore your unsaved boxes?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(readDraft('1001')).toBeNull();
+    expect(screen.getByRole('button', { name: /#99/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('can be thrown away', async () => {
+    writeDraft('1001', { 99: draftObject }, []);
+    await open(server());
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Discard them' }));
+    expect(readDraft('1001')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('a job whose video never arrived', () => {
+  const ticket = { uploadId: 'u1', blobUrl: 'https://blob.test/c/u1?sas=1', expiresAt: '', blockSizeBytes: 4, maxConcurrency: 2, sizeBytes: 8, resumed: true };
+
+  it('offers to continue the upload, sending only what is missing, then opens the video', async () => {
+    let hasVideo = false;
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id', () => workspace(hasVideo ? {} : { video: null, media: null }));
+    s.mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => json(ticket, 201));
+    s.mock.on('POST', '/api/v1/jobs/:id/video-uploads/:upload/complete', () => ({ uploadId: 'u1', status: 'probing' }));
+    s.mock.on('GET', '/api/v1/jobs/:id/video-uploads/:upload', () => {
+      hasVideo = true;
+      return { uploadId: 'u1', status: 'ready' };
+    });
+    const sent: number[] = [];
+    const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
+      // Block 0 had already arrived before the page was closed.
+      if (String(url).includes('blocklisttype=uncommitted')) {
+        return new Response('<BlockList><UncommittedBlocks><Block><Name>MDAwMDAw</Name></Block></UncommittedBlocks></BlockList>', { status: 200 });
+      }
+      return new Response(null, { status: init?.method === 'PUT' ? 201 : 404 });
+    }) as typeof fetch;
+    await renderApp('/jobs/1001/annotate', s.mock, {
+      uploads: {
+        fetch: fetchFn,
+        putBlock: async (_url: string, index: number, _body: Blob, onBytes: (n: number) => void) => {
+          onBytes(4);
+          sent.push(index);
+        },
+      },
+    });
+    expect(await screen.findByText('This job has no video yet')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Video')).toBeNull();
+    await userEvent.upload(screen.getByTestId('continue-picker'), new File(['12345678'], 'clip.mp4', { type: 'video/mp4' }));
+    expect(await screen.findByLabelText('Video')).toBeInTheDocument();
+    expect(sent.length).toBeGreaterThan(0);
+  });
+
+  it('says why when the upload cannot be finished', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id', () => workspace({ video: null, media: null }));
+    s.mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => json({ code: 'upload.too_large', detail: 'The video is too large.' }, 413));
+    await renderApp('/jobs/1001/annotate', s.mock);
+    await screen.findByText('This job has no video yet');
+    await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
+    expect(await screen.findByText(/too large/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });

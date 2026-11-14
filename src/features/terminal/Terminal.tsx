@@ -13,12 +13,13 @@ const FALLBACK_RECT = { width: 800, height: 260 };
 const LEVEL_RANK: Record<string, number> = { debug: 0, info: 1, warning: 2, error: 3 };
 
 /** The lines the terminal shows: progress ticks belong to progress bars, not to the log. */
-export function visibleLines(entries: readonly LogEvent[], minLevel: Level, search: string): LogEvent[] {
+export function visibleLines(entries: readonly LogEvent[], minLevel: Level, search: string, scope: string | null = null): LogEvent[] {
   const floor = LEVEL_RANK[minLevel] ?? 1;
   const needle = search.trim().toLowerCase();
   return entries.filter(
     (e) =>
       e.type !== 'progress' &&
+      (!scope || e.scope === scope) &&
       (LEVEL_RANK[e.level] ?? 1) >= floor &&
       (!needle || e.message.toLowerCase().includes(needle) || e.scope.toLowerCase().includes(needle)),
   );
@@ -39,11 +40,18 @@ export function Terminal({ jobId }: { jobId: string }) {
   const log = useLogStore((s) => s.jobs[jobId]);
   const [minLevel, setMinLevel] = useState<Level>('info');
   const [search, setSearch] = useState('');
+  const [scope, setScope] = useState('');
   const [older, setOlder] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const [follow, setFollow] = useState(true);
 
-  const lines = useMemo(() => visibleLines(log?.entries ?? [], minLevel, search), [log?.entries, minLevel, search]);
+  // Only the kinds of output this job has produced are offered (tracking, quality, training, ...).
+  const scopes = useMemo(() => [...new Set((log?.entries ?? []).filter((e) => e.type !== 'progress').map((e) => e.scope))].sort(), [log?.entries]);
+  const activeScope = scopes.includes(scope) ? scope : '';
+  const lines = useMemo(
+    () => visibleLines(log?.entries ?? [], minLevel, search, activeScope || null),
+    [log?.entries, minLevel, search, activeScope],
+  );
 
   const virtual = useVirtualizer({
     count: lines.length,
@@ -99,6 +107,19 @@ export function Terminal({ jobId }: { jobId: string }) {
             ))}
           </select>
         </label>
+        {scopes.length > 1 ? (
+          <label>
+            Show{' '}
+            <select value={activeScope} onChange={(event) => setScope(event.target.value)}>
+              <option value="">all output</option>
+              {scopes.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <input type="search" aria-label="Search the output" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} />
         {log?.hasOlder ? (
           <Button busy={older} onClick={() => void more()}>

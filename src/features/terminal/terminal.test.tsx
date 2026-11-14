@@ -75,6 +75,12 @@ describe('what the terminal shows', () => {
     expect(visibleLines(lines, 'error', '').map((l) => l.message)).toEqual(['boom']);
   });
 
+  it('shows only one kind of output when asked', () => {
+    expect(visibleLines(lines, 'info', '', 'training').map((l) => l.message)).toEqual(['boom']);
+    expect(visibleLines(lines, 'info', '', 'quality')).toEqual([]);
+    expect(visibleLines(lines, 'info', '', null)).toHaveLength(3);
+  });
+
   it('searches the message and the scope', () => {
     expect(visibleLines(lines, 'debug', 'WORLD').map((l) => l.message)).toEqual(['hello world']);
     expect(visibleLines(lines, 'info', 'training').map((l) => l.message)).toEqual(['boom']);
@@ -118,6 +124,24 @@ describe('the terminal', () => {
     await userEvent.type(screen.getByLabelText('Search the output'), 'pla');
     expect(screen.getByText('plain')).toBeInTheDocument();
     expect(screen.queryByText('loud')).toBeNull();
+  });
+
+  it('offers a choice of output kind only when the job has more than one, and filters by it', async () => {
+    useLogStore.getState().touch('A');
+    useLogStore.getState().add('A', [ev('1-0', { message: 'from tracking' }), ev('2-0', { message: 'from the check', scope: 'quality' })]);
+    mountTerminal('A');
+    await userEvent.selectOptions(screen.getByLabelText('Show'), 'quality');
+    expect(screen.getByText('from the check')).toBeInTheDocument();
+    expect(screen.queryByText('from tracking')).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText('Show'), '');
+    expect(screen.getByText('from tracking')).toBeInTheDocument();
+  });
+
+  it('does not offer the choice when there is only one kind', () => {
+    useLogStore.getState().touch('A');
+    useLogStore.getState().add('A', [ev('1-0', { message: 'only tracking' })]);
+    mountTerminal('A');
+    expect(screen.queryByLabelText('Show')).toBeNull();
   });
 
   it('renders thousands of lines as a screenful of elements', () => {

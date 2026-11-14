@@ -100,6 +100,34 @@ describe('following the job-updates stream', () => {
     expect(invalidated).toBeGreaterThan(0);
   });
 
+  it('fetches the lists once when a job no list shows starts working, not once per tick', async () => {
+    const client = new QueryClient();
+    client.setQueryData(jobKeys.list({ status: 'all', search: '' }, 20), listWith({ jobId: '1', percent: 5 }));
+    const controller = new AbortController();
+    let invalidated = 0;
+    let calls = 0;
+    client.invalidateQueries = (async () => {
+      invalidated += 1;
+    }) as typeof client.invalidateQueries;
+    await followJobUpdates({
+      baseUrl: 'http://api.test',
+      auth: { getToken: async () => null },
+      queryClient: client,
+      signal: controller.signal,
+      fetch: (async () => {
+        calls += 1;
+        if (calls > 1) controller.abort(); // the stream ended once; stop on the reconnect
+        return sse(
+          'id: 1-0\nevent: update\ndata: {"jobId":"9","status":"TRACKING","percent":1}\n\n',
+          'id: 2-0\nevent: update\ndata: {"jobId":"9","percent":2}\n\n',
+          'id: 3-0\nevent: update\ndata: {"jobId":"1","percent":50}\n\n', // a job a list does show
+        );
+      }) as typeof fetch,
+      reconnectMs: 5,
+    });
+    expect(invalidated).toBe(1);
+  });
+
   it('stops quietly when live updates are switched off on the server (503)', async () => {
     let calls = 0;
     await followJobUpdates({
