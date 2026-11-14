@@ -26,7 +26,8 @@ npm run gen:api    # regenerate src/shared/api/schema.d.ts from ../docs/openapi.
 | Annotate: video with frame-accurate stepping, draw / move / resize boxes (SVG overlay), labels, multi-select, undo and redo, autosave, save conflict handling, leave guard | done |
 | Terminal under every job: history then live, resumes from the newest line, one buffer per job (most recent 10 kept), virtualised, level and text filters, load older, collapsible; its events refresh the run and check panels | done |
 | Track (model, start with idempotency key, run progress, stop, restores after refresh); Fix (quality check, flagged-frame strip, bulk actions, re-anchor in one request) | done |
-|  review, train, terminal, settings | not yet; the old client still serves them |
+| Review: one request per frame (picture and boxes always match, late answers ignored), next frames warmed, edit boxes with one batched save of only the changes, use tracked boxes, leave frames out / put back (moves to the next one still in), finish with a confirm and the train step opens, leave guard | done |
+| dataset, train, settings | not yet; the old client still serves them |
 
 ## How it is put together
 

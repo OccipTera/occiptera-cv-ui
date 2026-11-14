@@ -1253,9 +1253,11 @@ export interface components {
         };
         /**
          * SaveOverrides
-         * @description The changed frames only: ``{"000007": {"1": [x1, y1, x2, y2], "2": null}}``.
+         * @description The changed frames only: ``{"000007": {"1": [x, y, w, h], "2": null}}``.
          *
-         *     A box is ``[x1, y1, x2, y2]``; ``null`` deletes that object on that frame.
+         *     A box is ``[x, y, w, h]`` in video pixels (the same shape ``GET .../frames/{n}`` returns).
+         *     ``null`` removes the reviewer's edit for that object on that frame, so the box found by
+         *     tracking is used again.
          */
         SaveOverrides: {
             /** Frames */
