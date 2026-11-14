@@ -31,6 +31,11 @@ npm run gen:api    # regenerate src/shared/api/schema.d.ts from ../docs/openapi.
 | Background-jobs tray in the top bar; the video link is renewed during playback; an interrupted upload can be continued; unsaved boxes survive a forced sign-in; terminal filters by output kind; reset the quality check | done |
 | Settings (theme, label colours, training defaults, output panel; kept on the server, applied at once) | done |
 
+## Look and feel
+
+The visual design is the first client's: `src/shared/styles/foundry.css` is its stylesheet, unchanged, and components use its
+class names (`.btn`, `.panel`, `.job-card`, `.step-strip`, ...). New styling goes there, not in per-component files.
+
 ## How it is put together
 
 - **Server state** is TanStack Query. Query keys live next to each feature
