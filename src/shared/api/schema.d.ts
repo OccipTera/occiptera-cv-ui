@@ -758,7 +758,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download the trained weights */
+        /**
+         * Download the trained weights
+         * @description A browser link cannot send the bearer token, so a page asks with ``redirect=false`` and
+         *     opens the returned short-lived link itself.
+         */
         get: operations["trainingRuns_model"];
         put?: never;
         post?: never;
@@ -2987,7 +2991,10 @@ export interface operations {
     };
     trainingRuns_model: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description false: answer with the link as JSON instead of redirecting */
+                redirect?: boolean;
+            };
             header?: never;
             path: {
                 run_id: string;

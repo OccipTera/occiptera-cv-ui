@@ -27,7 +27,8 @@ npm run gen:api    # regenerate src/shared/api/schema.d.ts from ../docs/openapi.
 | Terminal under every job: history then live, resumes from the newest line, one buffer per job (most recent 10 kept), virtualised, level and text filters, load older, collapsible; its events refresh the run and check panels | done |
 | Track (model, start with idempotency key, run progress, stop, restores after refresh); Fix (quality check, flagged-frame strip, bulk actions, re-anchor in one request) | done |
 | Review: one request per frame (picture and boxes always match, late answers ignored), next frames warmed, edit boxes with one batched save of only the changes, use tracked boxes, leave frames out / put back (moves to the next one still in), finish with a confirm and the train step opens, leave guard | done |
-| dataset, train, settings | not yet; the old client still serves them |
+| Train (dataset check, base model and settings checked against the server's limits, start with idempotency key, progress, stop, epoch charts, download weights, past runs); dataset files browser | done |
+| Settings (theme, label colours, training defaults, output panel; kept on the server, applied at once) | done |
 
 ## How it is put together
 

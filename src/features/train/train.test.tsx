@@ -1,0 +1,217 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import annotated from '@/test/fixtures/job-workspace-annotated.json';
+import filesFolder from '@/test/fixtures/dataset-files-folder.json';
+import filesTop from '@/test/fixtures/dataset-files-top.json';
+import datasetLinks from '@/test/fixtures/dataset-links.json';
+import datasetSummary from '@/test/fixtures/dataset-summary.json';
+import detailFixture from '@/test/fixtures/training-run-detail.json';
+import listFixture from '@/test/fixtures/training-runs-list.json';
+import startedFixture from '@/test/fixtures/training-run-started.json';
+import trainingModels from '@/test/fixtures/training-models.json';
+import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
+import { renderApp } from '@/test/renderApp.tsx';
+import { polling, validateForm } from './runs.ts';
+
+const run = (over: Record<string, unknown> = {}) => ({ ...listFixture[0], ...over });
+
+const workspace = {
+  ...annotated,
+  workflow: {
+    steps: { annotate: 'done', track: 'done', fix: 'done', review: 'done', train: 'available' },
+    unlockedUpTo: 'train',
+    trackingOutOfDate: false,
+  },
+  video: { fileName: 'clip.mp4', width: 1280, height: 720, fps: 30, frameCount: 300 },
+};
+
+interface Server {
+  mock: MockApi;
+  runs: Array<Record<string, unknown>>;
+  starts: Array<{ key: string | null; body: Record<string, unknown> }>;
+  cancels: string[];
+  epochs: Array<{ epoch: number; boxLoss: number | null; map5095: number | null }>;
+  excluded: string[];
+}
+
+function server(initial: Array<Record<string, unknown>> = [], prefs: Record<string, unknown> = {}): Server {
+  const mock = mockApi();
+  const s: Server = { mock, runs: [...initial], starts: [], cancels: [], epochs: [], excluded: [] };
+  mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
+  mock.on('GET', '/api/v1/jobs/:id', () => workspace);
+  mock.on('GET', '/api/v1/me/preferences', () => prefs);
+  mock.on('GET', '/api/v1/catalog/training-models', () => trainingModels);
+  mock.on('GET', '/api/v1/training-runs', () => s.runs);
+  mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => ({
+    ...(s.runs.find((r) => r.runId === params.id) ?? {}),
+    metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs },
+  }));
+  mock.on('POST', '/api/v1/jobs/:id/training-runs', async (request) => {
+    s.starts.push({ key: request.headers.get('Idempotency-Key'), body: (await request.json()) as Record<string, unknown> });
+    const started = { ...startedFixture, runId: 'run-2' };
+    s.runs = [started, ...s.runs];
+    return json(started, 202);
+  });
+  mock.on('POST', '/api/v1/training-runs/:id/cancel', (_request, params) => {
+    s.cancels.push(params.id!);
+    s.runs = s.runs.map((r) => (r.runId === params.id ? { ...r, status: 'CANCELLING' } : r));
+    return json(s.runs.find((r) => r.runId === params.id), 202);
+  });
+  mock.on('GET', '/api/v1/jobs/:id/quality-issues', () => ({
+    items: s.excluded.map((frameId) => ({ frameId, fileName: `${frameId}.jpg`, errors: [], warnings: [], status: 'ignored' })),
+    total: s.excluded.length,
+    nextCursor: null,
+  }));
+  mock.on('GET', '/api/v1/jobs/:id/dataset', () => datasetSummary);
+  mock.on('GET', '/api/v1/jobs/:id/dataset/files', (request) =>
+    new URL(request.url).searchParams.get('path') === 'previews' ? filesFolder : filesTop,
+  );
+  mock.on('POST', '/api/v1/jobs/:id/dataset-links', () => datasetLinks);
+  return s;
+}
+
+async function open(s: Server) {
+  const view = await renderApp('/jobs/1001/train', s.mock);
+  await screen.findByRole('heading', { name: 'Train' });
+  await screen.findByRole('option', { name: 'yolo26n' });
+  return view;
+}
+
+beforeEach(() => {
+  polling.ms = 40;
+});
+afterEach(() => {
+  polling.ms = 5000;
+  vi.restoreAllMocks();
+});
+
+describe('the train step', () => {
+  it('shows what will be trained on', async () => {
+    const s = server();
+    s.excluded = ['000003', '000004'];
+    await open(s);
+    const check = screen.getByLabelText('Dataset check');
+    expect(within(check).getByText('300')).toBeInTheDocument(); // frames
+    await waitFor(() => expect(within(check).getByText('2')).toBeInTheDocument()); // left out
+  });
+
+  it('starts a run with the chosen model and settings, once, with an idempotency key', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.selectOptions(screen.getByLabelText('Base model'), 'yolo26s');
+    await userEvent.clear(screen.getByLabelText(/^Epochs/));
+    await userEvent.type(screen.getByLabelText(/^Epochs/), '30');
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual({ modelId: 'yolo26s', epochs: 30, batchSize: 16, imageSize: 640 });
+    expect(s.starts[0]!.key).toMatch(/[0-9a-f-]{36}/);
+    // The run it started is now on the page, and starting another is not offered.
+    expect(await screen.findByLabelText('Training run')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+  });
+
+  it('fills the form from the saved defaults', async () => {
+    await open(server([], { trainingDefaults: { epochs: 120, batchSize: 8, imageSize: 512 } }));
+    await waitFor(() => expect(screen.getByLabelText(/^Epochs/)).toHaveValue(120));
+    expect(screen.getByLabelText(/^Batch size/)).toHaveValue(8);
+    expect(screen.getByLabelText(/^Image size/)).toHaveValue(512);
+  });
+
+  it('will not start with settings the server would refuse', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.clear(screen.getByLabelText(/^Epochs/));
+    await userEvent.type(screen.getByLabelText(/^Epochs/), '0');
+    expect(await screen.findByRole('alert')).toHaveTextContent('from 1 to 1000');
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    expect(s.starts).toHaveLength(0);
+  });
+
+  it('shows a run in progress with its chart, and stops it on request', async () => {
+    const s = server([run()]);
+    s.epochs = [{ epoch: 1, boxLoss: 1.2, map5095: 0.1 }, { epoch: 2, boxLoss: 0.9, map5095: 0.25 }];
+    await open(s);
+    const panel = await screen.findByLabelText('Training run');
+    expect(within(panel).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
+    await waitFor(() => expect(within(panel).getByRole('img', { name: /Box loss: 0.900 after epoch 2/ })).toBeInTheDocument());
+    expect(within(panel).getByRole('img', { name: /mAP50-95: 0.250 after epoch 2/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    await userEvent.click(within(panel).getByRole('button', { name: 'Stop training' }));
+    await waitFor(() => expect(s.cancels).toEqual(['run-1']));
+    await waitFor(() => expect(within(panel).getByRole('progressbar')).toHaveAccessibleName(/Stopping/));
+  });
+
+  it('follows a run to its end by itself, then offers the weights', async () => {
+    const s = server([run()]);
+    await open(s);
+    await screen.findByLabelText('Training run');
+    s.runs = [run({ status: 'COMPLETED', percent: 100, modelPath: 'blob://training/run-1/models/best.pt' })];
+    expect(await screen.findByRole('button', { name: 'Download model' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled();
+  });
+
+  it('downloads the weights through a short-lived link', async () => {
+    const s = server([run({ status: 'COMPLETED', percent: 100, modelPath: 'blob://training/run-1/models/best.pt' })]);
+    const link = 'https://blob.test/training/best.pt?sig=abc';
+    let asked = '';
+    s.mock.on('GET', '/api/v1/training-runs/:id/artifacts/model', (request) => {
+      asked = new URL(request.url).search;
+      return { url: link };
+    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    await open(s);
+    await userEvent.click(await screen.findByRole('button', { name: 'Download model' }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(asked).toBe('?redirect=false');
+  });
+
+  it('keeps earlier runs one click away', async () => {
+    const s = server([
+      run({ runId: 'run-2', status: 'COMPLETED', percent: 100, startedAt: '2026-11-14T02:00:00+00:00' }),
+      run({ runId: 'run-1', status: 'FAILED', error: 'Out of memory', startedAt: '2026-11-14T01:00:00+00:00' }),
+    ]);
+    await open(s);
+    const history = await screen.findByRole('list', { name: 'Recent runs' });
+    const buttons = within(history).getAllByRole('button');
+    expect(buttons[0]).toHaveAttribute('aria-pressed', 'true'); // newest first
+    await userEvent.click(buttons[1]!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Out of memory');
+  });
+
+  it('shows no run panel for a job that was never trained', async () => {
+    await open(server());
+    expect(screen.queryByLabelText('Training run')).toBeNull();
+  });
+});
+
+describe('the dataset files', () => {
+  it('browses a folder and previews a picture', async () => {
+    await open(server());
+    await userEvent.click(screen.getByText('Dataset files'));
+    const root = await screen.findByRole('list', { name: 'Dataset' });
+    await userEvent.click(within(root).getByRole('button', { name: /previews/ }));
+    const folder = await screen.findByRole('list', { name: 'Files in previews' });
+    await userEvent.click(within(folder).getByRole('button', { name: /000000\.jpg/ }));
+    expect(await screen.findByRole('img', { name: 'Preview of previews/000000.jpg' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Dataset' }));
+    expect(await screen.findByRole('list', { name: 'Dataset' })).toBeInTheDocument();
+  });
+
+  it('says so when tracking has not produced a dataset yet', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id/dataset', () => json({ code: 'http.404', detail: 'This job has no dataset yet.' }, 404));
+    await open(s);
+    await userEvent.click(screen.getByText('Dataset files'));
+    expect(await screen.findByText(/no dataset yet/i)).toBeInTheDocument();
+  });
+});
+
+describe('the form rules', () => {
+  it('accepts the usual values and names the field that is wrong', () => {
+    expect(validateForm({ epochs: '50', batchSize: '16', imageSize: '640' })).toEqual({});
+    expect(Object.keys(validateForm({ epochs: '0', batchSize: '300', imageSize: '10.5' }))).toEqual(['epochs', 'batchSize', 'imageSize']);
+    expect(validateForm({ epochs: '', batchSize: '16', imageSize: '640' }).epochs).toBeDefined();
+  });
+});
+

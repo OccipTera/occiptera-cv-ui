@@ -1,0 +1,21 @@
+{
+  "items": [
+    {
+      "childCount": null,
+      "kind": "file",
+      "name": "000000.jpg",
+      "path": "previews/000000.jpg",
+      "sizeBytes": 1827
+    },
+    {
+      "childCount": null,
+      "kind": "file",
+      "name": "000001.jpg",
+      "path": "previews/000001.jpg",
+      "sizeBytes": 1827
+    }
+  ],
+  "nextCursor": null,
+  "path": "previews",
+  "total": 2
+}

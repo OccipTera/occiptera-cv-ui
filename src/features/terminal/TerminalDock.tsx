@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePreferences, useUpdatePreferences } from '@/features/settings/preferences.ts';
 import { useJobLogs } from './useJobLogs.ts';
 import { useRunRefresh } from './useRunRefresh.ts';
 import { useLogStore, type Connection } from './logStore.ts';
@@ -31,17 +32,21 @@ const STATUS: Record<Connection, string> = {
 export function TerminalDock({ jobId }: { jobId: string }) {
   useJobLogs(jobId, useRunRefresh(jobId));
   const connection = useLogStore((s) => s.jobs[jobId]?.connection ?? 'idle');
-  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const saved = usePreferences().terminalDockCollapsed;
+  const savePreference = useUpdatePreferences();
+  // What I just chose wins; else the saved choice (follows me between browsers); else this browser's last choice.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const collapsed = chosen ?? saved ?? readCollapsed();
 
   function toggle() {
-    setCollapsed((value) => {
-      try {
-        window.localStorage.setItem(KEY, value ? '0' : '1');
-      } catch {
-        // not saved; it still works for this visit
-      }
-      return !value;
-    });
+    const next = !collapsed;
+    setChosen(next);
+    try {
+      window.localStorage.setItem(KEY, next ? '1' : '0');
+    } catch {
+      // not remembered locally; it still works for this visit
+    }
+    savePreference.mutate({ terminalDockCollapsed: next });
   }
 
   return (

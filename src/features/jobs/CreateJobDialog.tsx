@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState, type DragEvent } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { useVideoUpload } from '@/features/uploads/useVideoUpload.ts';
+import { usePreferences } from '@/features/settings/preferences.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
@@ -38,7 +39,7 @@ function sizeText(bytes: number): string {
 }
 
 let nextKey = 1;
-const newRow = (index: number): LabelRow => ({ key: nextKey++, name: '', color: nextPaletteColor(index) });
+const newRow = (index: number, palette?: readonly string[]): LabelRow => ({ key: nextKey++, name: '', color: nextPaletteColor(index, palette) });
 
 /**
  * Create a job: name the labels, pick the video, and the video uploads in blocks straight
@@ -50,7 +51,8 @@ export function CreateJobDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const upload = useVideoUpload();
-  const [labels, setLabels] = useState<LabelRow[]>(() => [newRow(0)]);
+  const palette = usePreferences().classPalette;
+  const [labels, setLabels] = useState<LabelRow[]>(() => [newRow(0, palette)]);
   const [file, setFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<LabelErrors>({});
   const [jobId, setJobId] = useState<string | null>(null);
@@ -145,7 +147,7 @@ export function CreateJobDialog({ onClose }: { onClose: () => void }) {
             </Button>
           </div>
         ))}
-        <Button onClick={() => setLabels((all) => [...all, newRow(all.length)])}>Add label</Button>
+        <Button onClick={() => setLabels((all) => [...all, newRow(all.length, palette)])}>Add label</Button>
         {errors.labels ? <p role="alert" className={styles.error}>{errors.labels}</p> : null}
       </fieldset>
 

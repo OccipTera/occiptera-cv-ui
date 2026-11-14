@@ -1,0 +1,46 @@
+.charts {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.series {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.series figcaption {
+  font-weight: 600;
+}
+
+.latest {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.svg {
+  width: 260px;
+  height: 90px;
+  background: var(--bg-sunken);
+  border-radius: 8px;
+}
+
+.empty {
+  width: 260px;
+  height: 90px;
+  display: grid;
+  place-items: center;
+  background: var(--bg-sunken);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}

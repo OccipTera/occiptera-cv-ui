@@ -1,0 +1,30 @@
+{
+  "error": null,
+  "finishedAt": null,
+  "jobId": "1001",
+  "metrics": {
+    "epochs": [
+      {
+        "boxLoss": 1.2,
+        "epoch": 1,
+        "map5095": 0.1
+      },
+      {
+        "boxLoss": 0.9,
+        "epoch": 2,
+        "map5095": 0.25
+      }
+    ],
+    "error": null,
+    "finalMetrics": null,
+    "modelPath": null,
+    "runId": "run-1",
+    "status": "TRAINING"
+  },
+  "modelId": "yolo26n",
+  "modelPath": null,
+  "percent": 40.0,
+  "runId": "run-1",
+  "startedAt": "2026-11-14T00:00:00+00:00",
+  "status": "TRAINING"
+}

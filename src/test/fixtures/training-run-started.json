@@ -1,0 +1,11 @@
+{
+  "error": null,
+  "finishedAt": null,
+  "jobId": "1001",
+  "modelId": "yolo26n",
+  "modelPath": null,
+  "percent": 40.0,
+  "runId": "run-1",
+  "startedAt": "2026-11-14T00:00:00+00:00",
+  "status": "TRAINING"
+}

@@ -4,8 +4,12 @@ const PALETTE = [
   '#8b5cf6', '#ec4899', '#84cc16', '#14b8a6', '#f97316',
 ];
 
-export function nextPaletteColor(usedCount: number): string {
-  return PALETTE[usedCount % PALETTE.length]!;
+export const DEFAULT_PALETTE: readonly string[] = PALETTE;
+
+/** The colour for the next label; `palette` is the person's own list when they saved one. */
+export function nextPaletteColor(usedCount: number, palette: readonly string[] = PALETTE): string {
+  const colors = palette.length > 0 ? palette : PALETTE;
+  return colors[usedCount % colors.length]!;
 }
 
 /** Black or white text, whichever reads better on `hex`. */

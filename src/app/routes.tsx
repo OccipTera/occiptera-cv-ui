@@ -14,6 +14,8 @@ import { STEPS, STEP_LABELS, type Step } from '@/features/jobs/paths.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { AnnotatePage } from '@/features/annotate/AnnotatePage.tsx';
 import { FixPage } from '@/features/fix/FixPage.tsx';
+import { SettingsPage } from '@/features/settings/SettingsPage.tsx';
+import { TrainPage } from '@/features/train/TrainPage.tsx';
 import { ReviewPage } from '@/features/review/ReviewPage.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
 import { JobLayout } from '@/features/workspace/JobLayout.tsx';
@@ -109,7 +111,7 @@ const stepRoutes = STEPS.map((step) =>
         throw redirect({ to: `/jobs/$jobId/${target}` as const, params: { jobId } });
       }
     },
-    component: step === 'annotate' ? AnnotatePage : step === 'track' ? TrackPage : step === 'fix' ? FixPage : step === 'review' ? ReviewPage : () => <StepPlaceholder step={step} />,
+    component: step === 'annotate' ? AnnotatePage : step === 'track' ? TrackPage : step === 'fix' ? FixPage : step === 'review' ? ReviewPage : step === 'train' ? TrainPage : () => <StepPlaceholder step={step} />,
   }),
 );
 
@@ -123,12 +125,7 @@ const callbackRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'settings',
-  component: () => (
-    <section>
-      <h2>Settings</h2>
-      <p>Preferences are saved on the server; this page moves over next.</p>
-    </section>
-  ),
+  component: SettingsPage,
 });
 
 const routeTree = rootRoute.addChildren([

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
+import { usePreferences } from '@/features/settings/preferences.ts';
 import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -43,6 +44,7 @@ export function AnnotatePage() {
   const tool = useEditor((s) => s.tool);
   const objects = useEditor((s) => s.objects);
   const classes = useEditor((s) => s.classes);
+  const palette = usePreferences().classPalette;
   const selection = useEditor((s) => s.selection);
   const dirty = useEditor((s) => s.isDirty());
   const canUndo = useEditor((s) => s.canUndo());
@@ -172,7 +174,7 @@ export function AnnotatePage() {
   function addLabel() {
     const name = newLabel.trim();
     if (!name || classes.some((c) => c.name.toLowerCase() === name.toLowerCase())) return;
-    const created = store.getState().addClass(name, nextPaletteColor(classes.length));
+    const created = store.getState().addClass(name, nextPaletteColor(classes.length, palette));
     setActiveClass(Number(created.id));
     setNewLabel('');
   }

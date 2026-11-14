@@ -1,6 +1,7 @@
 import { Link, Outlet } from '@tanstack/react-router';
 import { SessionExpiredDialog } from '@/features/auth/SessionExpiredDialog.tsx';
 import { UserMenu } from '@/features/auth/UserMenu.tsx';
+import { ThemeApplier } from '@/features/settings/ThemeApplier.tsx';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary.tsx';
 import { ToastViewport } from '@/shared/ui/ToastViewport.tsx';
 import styles from './AppShell.module.css';
@@ -31,6 +32,7 @@ export function AppShell() {
           <Outlet />
         </ErrorBoundary>
       </main>
+      <ThemeApplier />
       <ToastViewport />
       <SessionExpiredDialog />
     </div>
