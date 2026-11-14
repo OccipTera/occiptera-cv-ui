@@ -7,6 +7,7 @@ import { useEditor } from '@/features/annotate/EditorProvider.tsx';
 import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
 import { qualityKeys } from '@/features/fix/issues.ts';
 import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
+import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
@@ -14,7 +15,6 @@ import { Modal } from '@/shared/ui/Modal.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { editedFrames, editsReducer, effectiveBox, padFrame, savePayload } from './overrides.ts';
 import { excludedFramesOptions, reviewFrameOptions, reviewKeys } from './queries.ts';
-import styles from './ReviewPage.module.css';
 
 /** How long after the last edit the review is saved by itself. */
 export const REVIEW_AUTOSAVE_MS = 2500;
@@ -45,6 +45,7 @@ export function ReviewPage() {
   const [edits, dispatch] = useReducer(editsReducer, {});
   const [selected, setSelected] = useState<number[]>([]);
   const [finishing, setFinishing] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]));
   const region = useRef<HTMLDivElement>(null);
 
@@ -203,87 +204,222 @@ export function ReviewPage() {
     return <p role="status">The video details are not ready yet. Check back in a moment.</p>;
   }
   const reviewedCount = visited.size;
+  const includedCount = Math.max(0, total - excluded.size);
+  const reviewOpen = isUnlocked(parseWorkflow(workspace.workflow), 'train');
+  const rows = showing
+    ? [...data.tracked.entries()].map(([id, tracked]) => {
+        const shown = effectiveBox(tracked, data.saved.get(id), edits[frame]?.[id]);
+        const klass = classes.find((c) => Number(c.id) === objects[id]?.classId);
+        return { id, name: `${klass?.name ?? 'object'} #${id}`, box: shown.box, modified: shown.source !== 'tracked' };
+      })
+    : [];
 
   return (
-    <section ref={region} className={styles.page} tabIndex={0} aria-label="Review">
-      <div className={styles.top}>
-        <h2>Review</h2>
-        <span className={styles.counter}>
-          Frame {frame + 1} of {total}
-        </span>
-        <span className={styles.spacer} />
-        <span role="status" className={styles.save}>
-          {save.isPending ? 'Saving…' : dirty ? 'Unsaved edits' : 'All edits saved'}
-        </span>
-        <Button disabled={!dirty} busy={save.isPending} onClick={() => void saveNow().catch(() => undefined)}>
-          Save
-        </Button>
-        <Button variant="primary" disabled={finish.isPending} onClick={() => setFinishing(true)}>
-          Finish review
-        </Button>
+    <section ref={region} className="view review-view" tabIndex={0} aria-label="Review">
+      <div className="review-view-body">
+        <div className="review-main-column">
+          <section className="panel review-image-panel">
+            <div className="review-image-stage" style={{ containerType: 'size', overflow: 'hidden' }}>
+              <div
+                className="review-image-box"
+                style={{
+                  position: 'relative',
+                  aspectRatio: `${width} / ${height}`,
+                  width: `min(100cqw, calc(100cqh * ${width / height}))`,
+                  transform: `scale(${zoom})`,
+                  opacity: isExcluded || !showing ? 0.45 : 1,
+                }}
+              >
+                {data?.imageUrl ? (
+                  <img
+                    className="review-preview"
+                    src={data.imageUrl}
+                    alt={`Frame ${frame + 1}`}
+                    draggable={false}
+                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+                    onError={() => void queryClient.invalidateQueries({ queryKey: reviewKeys.frame(jobId, frame) })}
+                  />
+                ) : (
+                  <span className="muted" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+                    Loading frame…
+                  </span>
+                )}
+                <div style={{ position: 'absolute', inset: 0 }}>
+                  <AnnotationStage
+                    width={width}
+                    height={height}
+                    boxes={stageBoxes}
+                    tool="select"
+                    onDraw={() => undefined}
+                    onSelect={(ids, additive) => setSelected((cur) => (additive ? [...new Set([...cur, ...ids])] : ids))}
+                    onGestureStart={() => undefined}
+                    onBoxesChange={onBoxesChange}
+                    onGestureEnd={() => undefined}
+                  />
+                </div>
+                {isExcluded ? (
+                  <div className="review-excluded-badge" style={{ position: 'absolute', top: 10, left: 10 }}>
+                    Left out of training
+                  </div>
+                ) : null}
+              </div>
+            </div>
+            <div className="review-zoom-controls">
+              <Button className="btn-icon" title="Zoom out" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, z / 1.2))}>
+                &minus;
+              </Button>
+              <span className="review-zoom-level" aria-label="Zoom level">
+                {Math.round(zoom * 100)}%
+              </span>
+              <Button className="btn-icon" title="Zoom in" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(6, z * 1.2))}>
+                +
+              </Button>
+              <Button className="btn-icon" title="Reset zoom" aria-label="Reset zoom" onClick={() => setZoom(1)}>
+                &#11036;
+              </Button>
+            </div>
+          </section>
+
+          <div className="review-playback-bar">
+            <div className="review-frame-nav">
+              <Button className="btn-icon review-transport-btn" title="First frame" aria-label="First frame" disabled={frame === 0} onClick={() => go(0)}>
+                &#9198;
+              </Button>
+              <Button className="btn-icon review-transport-btn" title="Back 10 frames" aria-label="Back 10 frames" disabled={frame === 0} onClick={() => go(frame - 10)}>
+                &#171;
+              </Button>
+              <Button className="btn-icon review-transport-btn" title="Previous frame" aria-label="Previous frame" disabled={frame === 0} onClick={() => go(frame - 1)}>
+                &#8249;
+              </Button>
+              <Button className="btn-icon review-transport-btn" title="Next frame" aria-label="Next frame" disabled={frame >= total - 1} onClick={() => go(frame + 1)}>
+                &#8250;
+              </Button>
+              <Button className="btn-icon review-transport-btn" title="Forward 10 frames" aria-label="Forward 10 frames" disabled={frame >= total - 1} onClick={() => go(frame + 10)}>
+                &#187;
+              </Button>
+              <Button className="btn-icon review-transport-btn" title="Last frame" aria-label="Last frame" disabled={frame >= total - 1} onClick={() => go(total - 1)}>
+                &#9197;
+              </Button>
+              <input
+                type="range"
+                className="review-track"
+                aria-label="Frame"
+                min={0}
+                max={total - 1}
+                value={frame}
+                style={{ flex: 1, accentColor: 'var(--accent)', cursor: 'pointer' }}
+                onChange={(event) => go(Number(event.target.value))}
+              />
+              <span className="review-frame-counter" aria-live="polite">
+                {frame + 1} / {total}
+                <span className="visually-hidden">
+                  {' '}
+                  Frame {frame + 1} of {total}
+                </span>
+              </span>
+              <input
+                className="review-frame-input"
+                type="number"
+                min={1}
+                max={total}
+                value={frame + 1}
+                aria-label="Go to frame number"
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  if (Number.isInteger(value) && value >= 1 && value <= total) go(value - 1);
+                }}
+              />
+              <Button
+                className="btn-icon review-exclude-btn"
+                title={isExcluded ? 'Put this frame back in the dataset' : 'Exclude frame from dataset'}
+                aria-label={isExcluded ? 'Put this frame back' : 'Leave this frame out'}
+                busy={toggleExcluded.isPending}
+                onClick={() => toggleExcluded.mutate({ frame, exclude: !isExcluded })}
+              >
+                &#128465;
+              </Button>
+              {isExcluded ? <span className="review-excluded-badge">Excluded</span> : null}
+            </div>
+          </div>
+        </div>
+
+        <div className="review-right-rail">
+          <div className="panel review-rail-card">
+            <div className="review-card-title">Dataset summary</div>
+            <div className="review-stats">
+              <div className="review-stat">
+                <span className="review-stat-value">{total}</span>
+                <span className="review-stat-label">Frames</span>
+              </div>
+              <div className="review-stat">
+                <span className="review-stat-value review-stat-good">{includedCount}</span>
+                <span className="review-stat-label">Included</span>
+              </div>
+              <div className="review-stat">
+                <span className="review-stat-value">{excluded.size}</span>
+                <span className="review-stat-label">Excluded</span>
+              </div>
+            </div>
+            <p className="review-summary-hint">Step through frames and exclude any you do not want in the dataset.</p>
+          </div>
+
+          <div className="panel review-rail-card">
+            <div className="review-card-title">Boxes on this frame</div>
+            <div className="review-box-list">
+              {!showing ? <p className="muted">Loading…</p> : rows.length === 0 ? <p className="muted">No boxes on this frame.</p> : null}
+              {rows.map((row) => (
+                <div key={row.id} className={`review-box-row${selected.includes(row.id) ? ' selected' : ''}`} onClick={() => setSelected([row.id])}>
+                  <span className="review-box-row-name">{row.name}</span>
+                  <span className="muted review-box-row-bbox">
+                    {Math.round(row.box.x1)}, {Math.round(row.box.y1)} · {Math.round(row.box.x2 - row.box.x1)}×{Math.round(row.box.y2 - row.box.y1)}
+                  </span>
+                  {row.modified ? <span className="review-box-row-modified">modified</span> : null}
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              <Button size="sm" disabled={!edits[frame] || Object.keys(edits[frame] ?? {}).length === 0} onClick={() => dispatch({ type: 'undoFrame', frame })}>
+                Undo my changes on this frame
+              </Button>
+              <Button
+                size="sm"
+                disabled={!showing || data.saved.size === 0}
+                onClick={() => {
+                  for (const id of data!.saved.keys()) dispatch({ type: 'set', frame, objectId: id, box: null });
+                }}
+              >
+                Use the tracked boxes
+              </Button>
+            </div>
+          </div>
+
+          <div className="review-save-group">
+            <Button variant="primary" className="review-save-btn" title="Save box overrides to the backend" disabled={!dirty} busy={save.isPending} onClick={() => void saveNow().catch(() => undefined)}>
+              Save
+            </Button>
+            <span className={`review-unsaved-badge${dirty || save.isPending ? '' : ' hidden'}`} aria-hidden="true">
+              {save.isPending ? 'Saving…' : dirty ? '⚠ Unsaved changes' : ''}
+            </span>
+            <span className="visually-hidden" role="status">
+              {save.isPending ? 'Saving…' : dirty ? 'Unsaved edits' : 'All edits saved'}
+            </span>
+          </div>
+          <Button variant="primary" className="review-finish-btn" disabled={finish.isPending} onClick={() => setFinishing(true)}>
+            Finish review
+          </Button>
+          <p className="muted review-finish-status">
+            {excluded.size} frame{excluded.size === 1 ? '' : 's'} left out · {reviewedCount} looked at
+          </p>
+        </div>
       </div>
 
-      <div className={`${styles.picture} ${isExcluded || !showing ? styles.dim : ''}`} style={{ aspectRatio: `${width} / ${height}` }}>
-        {data?.imageUrl ? (
-          <img src={data.imageUrl} alt={`Frame ${frame + 1}`} onError={() => void queryClient.invalidateQueries({ queryKey: reviewKeys.frame(jobId, frame) })} />
-        ) : (
-          <span className={styles.loading}>Loading frame…</span>
-        )}
-        <AnnotationStage
-          width={width}
-          height={height}
-          boxes={stageBoxes}
-          tool="select"
-          onDraw={() => undefined}
-          onSelect={(ids, additive) => setSelected((cur) => (additive ? [...new Set([...cur, ...ids])] : ids))}
-          onGestureStart={() => undefined}
-          onBoxesChange={onBoxesChange}
-          onGestureEnd={() => undefined}
-        />
-        {isExcluded ? <div className={styles.banner}>Left out of training</div> : null}
-      </div>
-
-      <div className={styles.scrub}>
-        <Button aria-label="Previous frame" onClick={() => go(frame - 1)} disabled={frame === 0}>
-          ◀
+      <div className="step-nav">
+        <Button className="next-button-back" onClick={() => void navigate({ to: '/jobs/$jobId/track', params: { jobId } })}>
+          Back
         </Button>
-        <input
-          type="range"
-          aria-label="Frame"
-          min={0}
-          max={total - 1}
-          value={frame}
-          onChange={(event) => go(Number(event.target.value))}
-        />
-        <Button aria-label="Next frame" onClick={() => go(frame + 1)} disabled={frame >= total - 1}>
-          ▶
+        <Button variant="primary" className="next-button" title="Continue to Use dataset" disabled={!reviewOpen} onClick={() => void navigate({ to: '/jobs/$jobId/dataset', params: { jobId } })}>
+          Continue to Use dataset
         </Button>
-      </div>
-
-      <div className={styles.actions}>
-        <Button
-          busy={toggleExcluded.isPending}
-          onClick={() => toggleExcluded.mutate({ frame, exclude: !isExcluded })}
-        >
-          {isExcluded ? 'Put this frame back' : 'Leave this frame out'}
-        </Button>
-        <Button
-          disabled={!edits[frame] || Object.keys(edits[frame] ?? {}).length === 0}
-          onClick={() => dispatch({ type: 'undoFrame', frame })}
-        >
-          Undo my changes on this frame
-        </Button>
-        <Button
-          disabled={!showing || data!.saved.size === 0}
-          onClick={() => {
-            for (const id of data!.saved.keys()) dispatch({ type: 'set', frame, objectId: id, box: null });
-          }}
-        >
-          Use the tracked boxes
-        </Button>
-        <span className={styles.stats}>
-          {excluded.size} frame{excluded.size === 1 ? '' : 's'} left out · {reviewedCount} looked at
-        </span>
       </div>
 
       {finishing ? (
