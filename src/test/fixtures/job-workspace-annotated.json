@@ -1,0 +1,73 @@
+{
+  "annotationsEtag": "W/\"a-4bce620e067000781eb6\"",
+  "classes": [
+    {
+      "color": "#ef4444",
+      "id": "0",
+      "name": "car"
+    }
+  ],
+  "job": {
+    "created_at": "2026-11-14T00:00:00+00:00",
+    "current_frame": null,
+    "datasetPath": null,
+    "draft": false,
+    "job_id": "1001",
+    "model_id": null,
+    "modified": false,
+    "objects_count": 0,
+    "output_dir": "x",
+    "progress": 0.0,
+    "reannotation": null,
+    "review": null,
+    "status": "COMPLETED",
+    "thumbnail_url": null,
+    "total_frames": null,
+    "updated_at": "2026-11-14T00:00:00+00:00",
+    "user_id": 1000,
+    "video_file": "clip-1001.mp4"
+  },
+  "objects": [
+    {
+      "class_id": 0,
+      "class_name": "car",
+      "end_frame": null,
+      "initial_bbox": {
+        "x1": 10.0,
+        "x2": 110.0,
+        "y1": 20.0,
+        "y2": 90.0
+      },
+      "object_id": 1,
+      "reanchors": [
+        {
+          "bbox": {
+            "x1": 30.0,
+            "x2": 140.0,
+            "y1": 25.0,
+            "y2": 100.0
+          },
+          "frame": 40
+        }
+      ],
+      "start_frame": 12,
+      "start_time": null
+    }
+  ],
+  "workflow": {
+    "completedSteps": [
+      "annotate",
+      "track"
+    ],
+    "next": "fix",
+    "steps": {
+      "annotate": "done",
+      "fix": "available",
+      "review": "available",
+      "track": "done",
+      "train": "locked"
+    },
+    "trackingOutOfDate": false,
+    "unlockedUpTo": "review"
+  }
+}

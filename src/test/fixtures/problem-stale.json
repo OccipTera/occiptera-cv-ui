@@ -1,0 +1,8 @@
+{
+  "code": "precondition.failed",
+  "detail": "The annotations changed. Reload them and try again.",
+  "status": 412,
+  "title": "Precondition Failed",
+  "traceId": "trace-id",
+  "type": "about:blank"
+}
