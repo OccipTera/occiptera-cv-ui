@@ -4,6 +4,7 @@ import { useApi } from '@/app/services.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { STEPS, type Step } from '@/features/jobs/paths.ts';
 import { jobDisplayName } from '@/shared/lib/format.ts';
+import { EditorProvider } from '@/features/annotate/EditorProvider.tsx';
 import { StepStrip } from './StepStrip.tsx';
 import { parseWorkflow } from './workflow.ts';
 import styles from './JobLayout.module.css';
@@ -30,7 +31,10 @@ export function JobLayout() {
       <h1 className={styles.title}>{name}</h1>
       <StepStrip jobId={jobId} workflow={parseWorkflow(workspace.workflow)} current={current as Step | null} />
       <div className={styles.step}>
-        <Outlet />
+        {/* A new editor (boxes, undo history, selection) for every job; nothing carries over. */}
+        <EditorProvider key={jobId} objects={workspace.objects} classes={workspace.classes}>
+          <Outlet />
+        </EditorProvider>
       </div>
     </div>
   );

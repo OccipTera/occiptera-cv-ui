@@ -243,3 +243,23 @@ describe('the editor store', () => {
     expect(fingerprint(b.getState().objects)).toBe('[]');
   });
 });
+
+describe('labels in the editor store', () => {
+  it('adding a label is an unsaved change with the next free id, and saving clears it', () => {
+    const store = createEditorStore({}, [{ id: '0', name: 'car', color: '#ef4444' }]);
+    const created = store.getState().addClass('bus', '#22c55e');
+    expect(created.id).toBe('1');
+    expect(store.getState().isDirty()).toBe(true);
+    store.getState().markSaved(store.getState().objects);
+    expect(store.getState().isDirty()).toBe(false);
+  });
+
+  it('loading from the server replaces labels and history', () => {
+    const store = createEditorStore(sample(), []);
+    store.getState().apply((o) => removeObjects(o, [1]));
+    store.getState().load({}, [{ id: '5', name: 'x', color: '#000000' }]);
+    expect(store.getState().classes.map((c) => c.id)).toEqual(['5']);
+    expect(store.getState().canUndo()).toBe(false);
+    expect(store.getState().isDirty()).toBe(false);
+  });
+});

@@ -23,7 +23,8 @@ npm run gen:api    # regenerate src/shared/api/schema.d.ts from ../docs/openapi.
 | Toasts (one per error code), error boundary, buttons, badges, progress bars | done |
 | Sign-in (MSAL, access tokens, silent renewal, session-ended prompt), user menu and profile | done (needs a real Entra tenant to try) |
 | Create job (labels, drag-and-drop video, resumable block upload with progress, retry, cancel), delete job | done |
-| Annotate, track and fix, review, train, terminal, settings | not yet; the old client still serves them |
+| Annotate: video with frame-accurate stepping, draw / move / resize boxes (SVG overlay), labels, multi-select, undo and redo, autosave, save conflict handling, leave guard | done |
+| Track and fix, review, train, terminal, settings | not yet; the old client still serves them |
 
 ## How it is put together
 
@@ -37,6 +38,9 @@ npm run gen:api    # regenerate src/shared/api/schema.d.ts from ../docs/openapi.
   (`workflow`), and the app only reads it.
 - **Errors** become an `ApiError` with a stable `code` and a `traceId`. A failed request
   shows one toast per code. 401 asks the auth provider for a new token and retries once.
+- **Boxes are SVG, not Konva.** The plan named react-konva; the Annotate step shows a handful of boxes per frame, so an SVG overlay in video-pixel space is simpler, accessible, keyed per box and testable without a canvas. Revisit if a step needs hundreds of shapes.
+- **One editor per job.** `features/annotate/editorStore` holds the boxes, labels, selection and undo history; `JobLayout` mounts it with the job id as key, so another job always starts clean. Every edit is a pure function on the object map (`editorModel`); a drag is one undo step.
+- **Shortcuts are scoped** to the editor region (`useHotkeys`) and ignored while typing in a field.
 - **Live progress** comes from `GET /api/v1/me/job-updates` over `fetch` (the token goes
   in a header, never the URL). Events patch the job lists in the query cache, so only
   the card that changed re-renders.

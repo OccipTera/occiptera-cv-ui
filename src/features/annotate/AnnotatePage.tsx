@@ -1,0 +1,313 @@
+import { useQuery } from '@tanstack/react-query';
+import { useBlocker, useParams } from '@tanstack/react-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useApi } from '@/app/services.tsx';
+import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
+import { workspaceOptions } from '@/features/jobs/queries.ts';
+import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
+import { nextPaletteColor } from '@/shared/lib/color.ts';
+import { Button } from '@/shared/ui/Button.tsx';
+import { Modal } from '@/shared/ui/Modal.tsx';
+import { AnnotationStage, type BoxChange, type StageBox } from './AnnotationStage.tsx';
+import { useEditor, useEditorApi } from './EditorProvider.tsx';
+import { addObject, anchorsAtFrame, removeAnchor, setAnchorBox, type Box } from './editorModel.ts';
+import { ObjectList } from './ObjectList.tsx';
+import { useAutosave, useSaveAnnotations } from './useSaveAnnotations.ts';
+import { useVideoFrame } from './useVideoFrame.ts';
+import styles from './AnnotatePage.module.css';
+
+const FRAME_STEP_BIG = 10;
+
+interface VideoFacts {
+  width: number;
+  height: number;
+  fps: number;
+}
+
+function videoFacts(video: unknown): VideoFacts | null {
+  const v = (video ?? {}) as { width?: number | null; height?: number | null; fps?: number | null };
+  return v.width && v.height && v.fps && v.fps > 0 ? { width: v.width, height: v.height, fps: v.fps } : null;
+}
+
+/**
+ * The Annotate step: scrub the video, draw a box around each thing to track, label it, and
+ * adjust. Everything is saved to the server by itself a moment after the last edit (and on
+ * Ctrl+S); leaving with unsaved work asks first.
+ */
+export function AnnotatePage() {
+  const { jobId } = useParams({ strict: false }) as { jobId: string };
+  const api = useApi();
+  const { data: workspace } = useQuery(workspaceOptions(api, jobId));
+  const store = useEditorApi();
+  const frame = useEditor((s) => s.frame);
+  const tool = useEditor((s) => s.tool);
+  const objects = useEditor((s) => s.objects);
+  const classes = useEditor((s) => s.classes);
+  const selection = useEditor((s) => s.selection);
+  const dirty = useEditor((s) => s.isDirty());
+  const canUndo = useEditor((s) => s.canUndo());
+  const canRedo = useEditor((s) => s.canRedo());
+
+  const facts = videoFacts(workspace?.video);
+  const videoUrl = (workspace?.media as { videoUrl?: string } | null | undefined)?.videoUrl;
+
+  const region = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [activeClass, setActiveClass] = useState<number | null>(null);
+  const [newLabel, setNewLabel] = useState('');
+  const onFrame = useCallback((f: number) => store.getState().setFrame(f), [store]);
+  const player = useVideoFrame(video, facts?.fps ?? 0, onFrame);
+  const saver = useSaveAnnotations(jobId);
+
+  useAutosave(() => saver.save({}), saver.saving, saver.conflict);
+
+  // Save before the page leaves for the sign-in screen, so a session that ended costs nothing.
+  useEffect(
+    () =>
+      onBeforeSignIn(async () => {
+        if (store.getState().isDirty()) await saver.save({}).catch(() => undefined);
+      }),
+    [store, saver],
+  );
+
+  // Closing the tab with unsaved work.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (store.getState().isDirty()) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [store]);
+
+  const blocker = useBlocker({ shouldBlockFn: () => store.getState().isDirty(), withResolver: true, enableBeforeUnload: false });
+
+  const drawClass = activeClass ?? (classes[0] ? Number(classes[0].id) : null);
+
+  const stageBoxes: StageBox[] = useMemo(
+    () =>
+      anchorsAtFrame(objects, frame).map(({ object, anchor }) => {
+        const klass = classes.find((c) => Number(c.id) === object.classId);
+        return {
+          key: `${object.objectId}:${anchor.frame}`,
+          objectId: object.objectId,
+          frame: anchor.frame,
+          box: anchor.box,
+          color: klass?.color ?? '#2563eb',
+          label: klass?.name ?? 'Unlabelled',
+          selected: selection.includes(object.objectId),
+        };
+      }),
+    [objects, classes, frame, selection],
+  );
+
+  const onKey = useCallback(
+    (event: KeyEvent): boolean => {
+      const s = store.getState();
+      if (event.ctrl && event.key.toLowerCase() === 'z') {
+        if (event.shift) s.redo();
+        else s.undo();
+        return true;
+      }
+      if (event.ctrl && event.key.toLowerCase() === 'y') {
+        s.redo();
+        return true;
+      }
+      if (event.ctrl && event.key.toLowerCase() === 's') {
+        void saver.save({}).catch(() => undefined);
+        return true;
+      }
+      if (event.ctrl && event.key.toLowerCase() === 'a') {
+        s.select(anchorsAtFrame(s.objects, s.frame).map((e) => e.object.objectId), false);
+        return true;
+      }
+      if (event.ctrl || event.alt) return false;
+      switch (event.key) {
+        case 'Delete':
+        case 'Backspace': {
+          const ids = s.selection;
+          if (ids.length === 0) return false;
+          s.apply((o) => ids.reduce((acc, id) => removeAnchor(acc, id, s.frame), o));
+          return true;
+        }
+        case ' ':
+          player.toggle();
+          return true;
+        case 'ArrowLeft':
+          player.seekToFrame(s.frame - (event.shift ? FRAME_STEP_BIG : 1));
+          return true;
+        case 'ArrowRight':
+          player.seekToFrame(s.frame + (event.shift ? FRAME_STEP_BIG : 1));
+          return true;
+        case 'v':
+          s.setTool('select');
+          return true;
+        case 'b':
+        case 'd':
+          s.setTool('draw');
+          return true;
+        case 'Escape':
+          s.select([], false);
+          return true;
+        default:
+          return false;
+      }
+    },
+    [store, player, saver],
+  );
+  useHotkeys(region, onKey);
+
+  function draw(box: Box) {
+    if (drawClass === null) return;
+    const f = store.getState().frame;
+    store.getState().apply((o) => addObject(o, { classId: drawClass, frame: f, box }));
+    const created = Math.max(...Object.keys(store.getState().objects).map(Number));
+    store.getState().select([created], false);
+    store.getState().setTool('select');
+  }
+
+  function changeBoxes(changes: BoxChange[]) {
+    store.getState().updateGesture((o) => changes.reduce((acc, c) => setAnchorBox(acc, c.objectId, c.frame, c.box), o));
+  }
+
+  function addLabel() {
+    const name = newLabel.trim();
+    if (!name || classes.some((c) => c.name.toLowerCase() === name.toLowerCase())) return;
+    const created = store.getState().addClass(name, nextPaletteColor(classes.length));
+    setActiveClass(Number(created.id));
+    setNewLabel('');
+  }
+
+  if (!workspace) return null;
+
+  return (
+    <div ref={region} className={styles.region} tabIndex={0} aria-label="Annotation editor">
+      <div className={styles.toolbar} role="toolbar" aria-label="Tools">
+        <Button variant={tool === 'select' ? 'primary' : 'secondary'} aria-pressed={tool === 'select'} onClick={() => store.getState().setTool('select')}>
+          Select
+        </Button>
+        <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => store.getState().setTool('draw')} disabled={drawClass === null || !facts}>
+          Draw
+        </Button>
+        <Button onClick={() => store.getState().undo()} disabled={!canUndo}>
+          Undo
+        </Button>
+        <Button onClick={() => store.getState().redo()} disabled={!canRedo}>
+          Redo
+        </Button>
+        <Button
+          disabled={selection.length === 0}
+          onClick={() => {
+            const f = store.getState().frame;
+            store.getState().apply((o) => selection.reduce((acc, id) => removeAnchor(acc, id, f), o));
+          }}
+        >
+          Delete box
+        </Button>
+        <span className={styles.spacer} />
+        <span className={styles.status} role="status">
+          {saver.saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'All changes saved'}
+        </span>
+        <Button variant="primary" busy={saver.saving} disabled={!dirty} onClick={() => void saver.save({}).catch(() => undefined)}>
+          Save
+        </Button>
+      </div>
+
+      <div className={styles.workArea}>
+        <div className={styles.viewer}>
+          {!facts ? (
+            <p className={styles.notice} role="status">
+              The video details are not ready yet. Check back in a moment.
+            </p>
+          ) : (
+            <div className={styles.frame} style={{ aspectRatio: `${facts.width} / ${facts.height}` }}>
+              <video ref={video} src={videoUrl} preload="auto" playsInline muted aria-label="Video" />
+              <AnnotationStage
+                width={facts.width}
+                height={facts.height}
+                boxes={stageBoxes}
+                tool={tool}
+                onDraw={draw}
+                onSelect={(ids, additive) => store.getState().select(ids, additive)}
+                onGestureStart={() => store.getState().beginGesture()}
+                onBoxesChange={changeBoxes}
+                onGestureEnd={() => store.getState().endGesture()}
+              />
+            </div>
+          )}
+          <div className={styles.transport}>
+            <Button onClick={() => player.seekToFrame(frame - 1)} aria-label="Previous frame">
+              ◀
+            </Button>
+            <Button onClick={player.toggle}>{player.playing ? 'Pause' : 'Play'}</Button>
+            <Button onClick={() => player.seekToFrame(frame + 1)} aria-label="Next frame">
+              ▶
+            </Button>
+            <span className={styles.counter} aria-live="polite">
+              Frame {frame}
+            </span>
+          </div>
+        </div>
+
+        <aside className={styles.side}>
+          <h2>Labels</h2>
+          <div className={styles.labels} role="radiogroup" aria-label="Label for new boxes">
+            {classes.map((c) => (
+              <label key={c.id} className={styles.label}>
+                <input type="radio" name="draw-class" checked={drawClass === Number(c.id)} onChange={() => setActiveClass(Number(c.id))} />
+                <span className={styles.dot} style={{ background: c.color }} aria-hidden="true" />
+                {c.name}
+              </label>
+            ))}
+          </div>
+          <div className={styles.addLabel}>
+            <input aria-label="New label name" placeholder="New label" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addLabel()} />
+            <Button onClick={addLabel} disabled={!newLabel.trim()}>
+              Add
+            </Button>
+          </div>
+
+          <h2>Objects</h2>
+          <ObjectList onGoToFrame={player.seekToFrame} />
+        </aside>
+      </div>
+
+      {saver.conflict ? (
+        <Modal
+          title="Someone else changed this job"
+          dismissible={false}
+          footer={
+            <>
+              <Button onClick={() => void saver.reload()}>Load their version</Button>
+              <Button variant="primary" onClick={() => void saver.overwrite().catch(() => undefined)}>
+                Keep mine
+              </Button>
+            </>
+          }
+        >
+          <p>The annotations on the server changed after you opened them. Load their version (your unsaved edits are dropped) or keep yours and overwrite theirs.</p>
+        </Modal>
+      ) : null}
+
+      {blocker.status === 'blocked' ? (
+        <Modal
+          title="Leave with unsaved changes?"
+          dismissible={false}
+          footer={
+            <>
+              <Button onClick={() => blocker.reset()}>Stay</Button>
+              <Button onClick={() => blocker.proceed()}>Leave without saving</Button>
+              <Button
+                variant="primary"
+                onClick={() => void saver.save({}).then(() => blocker.proceed()).catch(() => blocker.reset())}
+              >
+                Save and leave
+              </Button>
+            </>
+          }
+        >
+          <p>Your latest changes have not been saved yet.</p>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}

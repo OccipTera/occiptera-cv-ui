@@ -1,5 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { fingerprint, type Objects } from './editorModel.ts';
+import { fingerprint, type ClassDef, type Objects } from './editorModel.ts';
+
+const classesKey = (classes: readonly ClassDef[]) => JSON.stringify(classes.map((c) => [c.id, c.name, c.color]));
 
 export type Tool = 'select' | 'draw';
 
@@ -8,8 +10,11 @@ export const UNDO_LIMIT = 100;
 
 export interface EditorState {
   objects: Objects;
+  /** The job's labels. Adding one is an unsaved change like any other. */
+  classes: ClassDef[];
   /** The annotations as last loaded from or saved to the server (what "unsaved" is measured against). */
   savedFingerprint: string;
+  savedClasses: string;
   past: Objects[];
   future: Objects[];
   /** Object ids picked on the current frame. Several are allowed (Ctrl+click). */
@@ -35,13 +40,14 @@ export interface EditorState {
 
   // view state
   select: (ids: number[], additive?: boolean) => void;
+  addClass: (name: string, color: string) => ClassDef;
   setTool: (tool: Tool) => void;
   setFrame: (frame: number) => void;
 
   // server sync
-  markSaved: (saved: Objects) => void;
+  markSaved: (savedObjects: Objects, savedClasses?: ClassDef[]) => void;
   /** Replace everything with what the server has (after a reload); clears history. */
-  load: (objects: Objects) => void;
+  load: (objects: Objects, classes?: ClassDef[]) => void;
 }
 
 /**
@@ -49,19 +55,21 @@ export interface EditorState {
  * dropped when the route goes away, so one job's boxes, undo history or selection can never
  * show up in another.
  */
-export function createEditorStore(initial: Objects): StoreApi<EditorState> {
+export function createEditorStore(initial: Objects, initialClasses: ClassDef[] = []): StoreApi<EditorState> {
   let gestureBase: Objects | null = null;
 
   return createStore<EditorState>()((set, get) => ({
     objects: initial,
+    classes: initialClasses,
     savedFingerprint: fingerprint(initial),
+    savedClasses: classesKey(initialClasses),
     past: [],
     future: [],
     selection: [],
     tool: 'select',
     frame: 0,
 
-    isDirty: () => fingerprint(get().objects) !== get().savedFingerprint,
+    isDirty: () => fingerprint(get().objects) !== get().savedFingerprint || classesKey(get().classes) !== get().savedClasses,
     canUndo: () => get().past.length > 0,
     canRedo: () => get().future.length > 0,
 
@@ -124,8 +132,25 @@ export function createEditorStore(initial: Objects): StoreApi<EditorState> {
     setTool: (tool) => set({ tool }),
     setFrame: (frame) => set({ frame: Math.max(0, Math.floor(frame)) }),
 
-    markSaved: (saved) => set({ savedFingerprint: fingerprint(saved) }),
-    load: (objects) => set({ objects, savedFingerprint: fingerprint(objects), past: [], future: [], selection: [] }),
+    addClass: (name, color) => {
+      const taken = get().classes.reduce((max, c) => Math.max(max, Number(c.id) + 1), 0);
+      const created: ClassDef = { id: String(taken), name, color };
+      set({ classes: [...get().classes, created] });
+      return created;
+    },
+
+    markSaved: (savedObjects, savedClasses) =>
+      set({ savedFingerprint: fingerprint(savedObjects), savedClasses: classesKey(savedClasses ?? get().classes), ...(savedClasses ? { classes: savedClasses } : {}) }),
+    load: (objects, classes) =>
+      set({
+        objects,
+        ...(classes ? { classes } : {}),
+        savedFingerprint: fingerprint(objects),
+        savedClasses: classesKey(classes ?? get().classes),
+        past: [],
+        future: [],
+        selection: [],
+      }),
   }));
 }
 
