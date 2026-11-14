@@ -71,6 +71,15 @@ function server(initial: Array<Record<string, unknown>> = [], prefs: Record<stri
   return s;
 }
 
+/** The dataset tree opens from a job card's Export button (it is not on the Train page). */
+async function openExport(s: Server) {
+  s.mock.on('GET', '/api/v1/jobs', () => ({ items: [{ jobId: '1001', status: 'COMPLETED', draft: false, objectsCount: 1, videoFile: 'clip.mp4', thumbnailUrl: null, live: null }], total: 1, nextCursor: null }));
+  const view = await renderApp('/jobs', s.mock);
+  await userEvent.click(await screen.findByRole('button', { name: 'Export clip' }));
+  await screen.findByRole('dialog', { name: /Export dataset/ });
+  return view;
+}
+
 async function open(s: Server) {
   const view = await renderApp('/jobs/1001/train', s.mock);
   await screen.findByRole('heading', { name: 'Train a model' });
@@ -196,6 +205,7 @@ describe('the train step', () => {
 
   it('shows no run panel for a job that was never trained', async () => {
     await open(server());
+    expect(screen.queryByText('Dataset files')).toBeNull(); // there is no file tree on the Train page
     expect(screen.getByText('Not started')).toBeInTheDocument();
     expect(screen.getByText('The trained model appears here when a run finishes.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
@@ -220,10 +230,9 @@ describe('the train step', () => {
   });
 });
 
-describe('the dataset files', () => {
+describe('the dataset files (Export on a job card)', () => {
   it('opens folders in place and previews a picture', async () => {
-    await open(server());
-    await userEvent.click(screen.getByText('Dataset files'));
+    await openExport(server());
     const tree = await screen.findByRole('tree', { name: 'Dataset' });
     await userEvent.click(within(tree).getByRole('treeitem', { name: /previews/ }));
     const folder = await screen.findByRole('group', { name: 'Files in previews' });
@@ -237,16 +246,14 @@ describe('the dataset files', () => {
   it('says so when tracking has not produced a dataset yet', async () => {
     const s = server();
     s.mock.on('GET', '/api/v1/jobs/:id/dataset', () => json({ code: 'http.404', detail: 'This job has no dataset yet.' }, 404));
-    await open(s);
-    await userEvent.click(screen.getByText('Dataset files'));
+    await openExport(s);
     expect(await screen.findByText(/dataset is empty/i)).toBeInTheDocument();
   });
 
   it('shows a text file as text', async () => {
     const s = server();
     s.mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => new Response('{"objects":[]}', { headers: { 'content-type': 'application/json' } }));
-    await open(s);
-    await userEvent.click(screen.getByText('Dataset files'));
+    await openExport(s);
     const tree = await screen.findByRole('tree', { name: 'Dataset' });
     await userEvent.click(within(tree).getByRole('treeitem', { name: /objects\.json/ }));
     expect(await screen.findByText('{"objects":[]}')).toBeInTheDocument();

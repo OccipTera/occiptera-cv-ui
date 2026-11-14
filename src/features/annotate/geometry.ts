@@ -40,7 +40,10 @@ export function timeToFrame(timeSeconds: number, fps: number): number {
  * read as "the frame at this time" rather than a generic conversion.
  */
 export function frameAtTime(time: number, fps: number): number {
-  return timeToFrame(time, fps);
+  if (!Number.isFinite(time) || !Number.isFinite(fps) || fps <= 0) return 0;
+  // Floor, not round: a seek to frame f aims half a frame past its start (so the browser lands on f, not f - 1),
+  // and rounding f + 0.5 would call that frame f + 1. The small allowance absorbs floating point error on exact frame times.
+  return Math.max(0, Math.floor(time * fps + 0.01));
 }
 
 /**

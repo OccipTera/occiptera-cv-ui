@@ -244,6 +244,8 @@ describe('re-anchoring from a flagged frame', () => {
     await userEvent.click(button);
 
     expect(await screen.findByText(/Re-anchored\./)).toBeInTheDocument();
+    // A re-annotated frame is dealt with: the server is told, so it leaves the to-check list.
+    expect(s.patches).toContainEqual({ action: 'mark-reannotated', frameIds: ['000000'] });
     expect(s.reanchors).toHaveLength(1);
     expect(s.reanchors[0]!.items).toHaveLength(1);
     expect(s.reanchors[0]!.items[0]).toMatchObject({ objectId: 1, startFrame: 0 });

@@ -5437,3 +5437,22 @@ input[type='color'] {
 .home-upload-cancel {
   margin-top: 0.5rem;
 }
+
+/* ---------- Web app additions (not in the first client) ---------- */
+/* Pages that are taller than the window grow with their content and the page area scrolls, instead of spilling
+   over their own Back / Continue buttons when the output dock takes much of the height. Annotate keeps filling
+   the window (its canvas stretches). */
+.train-view,
+.review-view,
+.use-dataset-view,
+.dataset-option-view,
+.trackfix-view {
+  height: auto;
+  min-height: 100%;
+}
+
+.train-view-body,
+.review-view-body,
+.trackfix-flagged-layout {
+  flex: none;
+}

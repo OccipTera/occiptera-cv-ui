@@ -177,7 +177,7 @@ describe('the page as the first client laid it out', () => {
     ]);
     flagged.workflow = { steps: { annotate: 'done', track: 'done', fix: 'available', review: 'locked', train: 'locked' }, unlockedUpTo: 'fix', trackingOutOfDate: false };
     const { router } = await renderApp('/jobs/1001/track', server([], flagged).mock);
-    expect(await screen.findByText('2 of 40 frames need attention (38 clean).')).toBeInTheDocument();
+    expect(await screen.findByText('1 of 40 frames need attention (39 clean).')).toBeInTheDocument(); // the accepted frame is dealt with
     expect(screen.getByText('Reviewed 1 of 2 · Each frame shows why it was flagged.')).toBeInTheDocument();
     expect(screen.getByText('Reviewed')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Review flagged frames' }));

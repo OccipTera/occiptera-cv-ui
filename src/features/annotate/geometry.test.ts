@@ -96,6 +96,11 @@ describe('frameAtTime', () => {
     expect(frameAtTime(0.0333333, 30)).toBe(1);
   });
 
+  it('a seek aims half a frame in and still reads as that frame (not the next one)', () => {
+    for (const frame of [0, 1, 11, 299]) expect(frameAtTime((frame + 0.5) / 30, 30)).toBe(frame);
+    for (const frame of [0, 7, 100]) expect(frameAtTime(frame / 29.97, 29.97)).toBe(frame);
+  });
+
   it('returns 0 for non-finite time, non-positive fps, or negative time', () => {
     expect(frameAtTime(NaN, 30)).toBe(0);
     expect(frameAtTime(1, 0)).toBe(0);

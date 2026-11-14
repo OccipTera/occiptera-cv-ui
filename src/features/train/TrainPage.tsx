@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { DatasetBrowser } from '@/features/dataset/DatasetBrowser.tsx';
 import { DatasetPathLockControl } from '@/features/dataset/DatasetOptionPage.tsx';
 import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
 import { excludedFramesOptions } from '@/features/review/queries.ts';
@@ -368,11 +367,6 @@ export function TrainPage() {
           </div>
         </div>
       </div>
-
-      <details className="panel train-card">
-        <summary>Dataset files</summary>
-        <DatasetBrowser jobId={jobId} />
-      </details>
 
       <div className="step-nav">
         <Button className="next-button-back" onClick={() => void navigate({ to: '/jobs/$jobId/dataset', params: { jobId } })}>

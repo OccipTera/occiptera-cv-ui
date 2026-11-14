@@ -96,12 +96,17 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
         params: { path: { job_id: jobId } },
         body: { items: changed.map((id) => ({ objectId: id, startFrame: frame, bbox: current(id) })) },
       });
-      return pollUntil(
+      const finished = await pollUntil(
         async () =>
           (await api.GET('/api/v1/jobs/{job_id}/reanchors/{operation_id}', { params: { path: { job_id: jobId, operation_id: operation!.operationId } } })).data!,
         (op) => TERMINAL.has(op.status.toUpperCase()),
         { intervalMs: operationPolling.ms, signal: leaving.current.signal },
       );
+      // A frame that has been re-annotated is dealt with: it leaves the "to check" list.
+      if (finished.status.toUpperCase() === 'COMPLETED') {
+        await api.PATCH('/api/v1/jobs/{job_id}/quality-issues', { params: { path: { job_id: jobId } }, body: { action: 'mark-reannotated', frameIds: [issue.frameId] } });
+      }
+      return finished;
     },
     onSuccess: (op) => {
       // The masks changed on the server, so everything derived from them is stale.

@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "eslint src",
-    "gen:api": "npx --yes openapi-typescript@7.9.1 ../docs/openapi.v1.json -o src/shared/api/schema.d.ts"
+    "gen:api": "npx --yes openapi-typescript@7.9.1 ../docs/openapi.v1.json -o src/shared/api/schema.d.ts",
+    "e2e": "node e2e/annotate.mjs && node e2e/flow.mjs && node e2e/train.mjs"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.29.1",
@@ -38,6 +39,7 @@
     "typescript": "~6.0.2",
     "typescript-eslint": "8.72.2",
     "vite": "^8.2.2",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "playwright-core": "1.65.1"
   }
 }

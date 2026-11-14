@@ -124,6 +124,8 @@ export function TrackPage() {
   const summary = parseSummary(result.summary);
   const issues = parseIssues(result.issues);
   const reviewed = issues.filter((i) => i.status !== 'pending').length;
+  // Frames still waiting for a decision (re-annotated, accepted, ignored ones are dealt with).
+  const attention = issues.filter((i) => i.status === 'pending').length;
 
   const [resetting, setResetting] = useState(false);
   const estimateBase = MODEL_BASE_FRAMES_PER_SEC.find(([key]) => chosen.includes(key))?.[1];
@@ -209,11 +211,11 @@ export function TrackPage() {
                     </div>
                   ) : !summary ? (
                     <div className="trackfix-state trackfix-state-muted">Run tracking to generate the dataset — a quality check runs automatically afterwards.</div>
-                  ) : summary.flaggedFrames > 0 ? (
+                  ) : attention > 0 ? (
                     <div className="trackfix-state trackfix-state-flagged">
                       <div className="trackfix-state-head">
                         <span className="trackfix-state-title">
-                          {summary.flaggedFrames} of {summary.totalFrames} frames need attention ({summary.goodFrames} clean).
+                          {attention} of {summary.totalFrames} frames need attention ({summary.totalFrames - attention} clean).
                         </span>
                         <Button size="sm" onClick={goFix}>
                           Review flagged frames
@@ -235,8 +237,10 @@ export function TrackPage() {
                           <CheckCircleIcon />
                         </span>
                         <div>
-                          <div className="trackfix-state-title">All {summary.totalFrames} frames passed the quality check</div>
-                          <div className="trackfix-state-sub">No re-annotation needed. You can continue to Review.</div>
+                          <div className="trackfix-state-title">
+                            {issues.length === 0 ? `All ${summary.totalFrames} frames passed the quality check` : `All ${issues.length} flagged frames have been dealt with`}
+                          </div>
+                          <div className="trackfix-state-sub">{issues.length === 0 ? 'No re-annotation needed. You can continue to Review.' : 'Run the check again to be sure, then continue to Review.'}</div>
                         </div>
                       </div>
                       <div className="trackfix-state-note">Want to be sure? Run the check again, or reset to start over.</div>
@@ -259,7 +263,7 @@ export function TrackPage() {
                     <span className="qc-stat-label">Good</span>
                   </div>
                   <div className="qc-stat">
-                    <span className="qc-stat-value">{summary ? summary.flaggedFrames : '—'}</span>
+                    <span className="qc-stat-value">{summary ? attention : '—'}</span>
                     <span className="qc-stat-label">Flagged</span>
                   </div>
                 </div>

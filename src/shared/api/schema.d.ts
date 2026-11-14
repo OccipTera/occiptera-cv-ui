@@ -355,6 +355,7 @@ export interface paths {
          *
          *     * ``accept`` / ``ignore`` apply to the listed frames; ``ignore`` removes them from the dataset.
          *     * ``mark-not-visible`` needs ``objectId``: that object is left out of those frames.
+         *     * ``mark-reannotated`` records that the listed frames were re-anchored (they leave the to-check list).
          *     * ``restore`` puts the listed frames back to pending.
          *     * ``reset`` clears every exclusion and returns all issues to pending (no frames needed).
          */
@@ -1176,7 +1177,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "accept" | "ignore" | "mark-not-visible" | "restore" | "reset";
+            action: "accept" | "ignore" | "mark-not-visible" | "mark-reannotated" | "restore" | "reset";
             /** Frameids */
             frameIds?: string[];
             /** Objectid */

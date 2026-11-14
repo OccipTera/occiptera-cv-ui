@@ -177,7 +177,7 @@ const routeTree = rootRoute.addChildren([
 ]);
 
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {
-  return createRouter({ routeTree, context, ...(history ? { history } : {}), defaultPreload: 'intent', defaultPendingMs: 150, defaultPendingMinMs: 400 });
+  return createRouter({ routeTree, context, ...(history ? { history } : {}), defaultPreload: 'intent', defaultPendingMs: 0, defaultPendingMinMs: 1500 });
 }
 
 export type AppRouter = ReturnType<typeof createAppRouter>;
