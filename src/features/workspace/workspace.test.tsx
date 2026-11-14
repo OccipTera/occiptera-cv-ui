@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderApp, workspace } from '@/test/renderApp.tsx';
 import { json, mockApi } from '@/test/mockApi.ts';
@@ -13,23 +14,46 @@ function withWorkspace(body: unknown) {
   return mock;
 }
 
+const strip = () => screen.findByRole('navigation', { name: 'Workflow steps' });
+
 describe('the job workspace', () => {
   it('opens a job at the annotate step with the strip from the server workflow', async () => {
     const { router } = await renderApp('/jobs/1001', withWorkspace(workspace()));
-    await screen.findByRole('heading', { name: 'street' });
+    const nav = await strip();
     expect(router.state.location.pathname).toBe('/jobs/1001/annotate');
-    const strip = screen.getByRole('navigation', { name: 'Workflow steps' });
-    expect(within(strip).getByRole('link', { name: /Track/ })).toBeInTheDocument();
-    // Fix, Review and Train are locked: shown, but not links.
-    for (const name of [/Fix/, /Review/, /Train/]) {
-      expect(within(strip).queryByRole('link', { name })).toBeNull();
+    expect(screen.getByText('Job#1001')).toBeInTheDocument(); // the top bar names the job
+    // Four steps, as in the first client; Track & fix is open, Review and Use dataset are locked.
+    expect(within(nav).getAllByRole('button')).toHaveLength(4);
+    expect(within(nav).getByRole('button', { name: /Track & fix/ })).not.toHaveAttribute('aria-disabled');
+    for (const name of [/Review/, /Use dataset/]) {
+      expect(within(nav).getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
     }
-    expect(within(strip).getByText('Annotate').closest('li')).toHaveAttribute('aria-current', 'step');
+    expect(within(nav).getByRole('button', { name: /Annotate/ })).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('opens a step from the strip, and does nothing for a locked one', async () => {
+    const { router } = await renderApp('/jobs/1001/annotate', withWorkspace(workspace()));
+    const nav = await strip();
+    await userEvent.click(within(nav).getByRole('button', { name: /Review/ }));
+    expect(router.state.location.pathname).toBe('/jobs/1001/annotate');
+    await userEvent.click(within(nav).getByRole('button', { name: /Track & fix/ }));
+    expect(router.state.location.pathname).toBe('/jobs/1001/track');
+    expect(within(nav).getByRole('button', { name: /Track & fix/ })).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('marks a finished step with a check and keeps Track & fix lit on both of its pages', async () => {
+    const done = workspace({
+      workflow: { steps: { annotate: 'done', track: 'done', fix: 'available', review: 'locked', train: 'locked' }, unlockedUpTo: 'fix' },
+    });
+    await renderApp('/jobs/1001/fix', withWorkspace(done));
+    const nav = await strip();
+    expect(within(nav).getByRole('button', { name: /Track & fix/ })).toHaveAttribute('aria-current', 'step');
+    expect(within(nav).getByRole('button', { name: /Annotate/ }).className).toContain('completed');
   });
 
   it('sends someone who opens a locked step to the furthest one they can use, and says why', async () => {
     const { router } = await renderApp('/jobs/1001/train', withWorkspace(workspace()));
-    await screen.findByRole('heading', { name: 'street' });
+    await strip();
     expect(router.state.location.pathname).toBe('/jobs/1001/track');
     expect(await screen.findByText(/Train is locked/)).toBeInTheDocument();
   });
@@ -56,10 +80,10 @@ describe('the job workspace', () => {
       workspace({ job: { jobId: params.id, videoFile: `clip-${params.id}.mp4` } }),
     );
     const { router } = await renderApp('/jobs/1/annotate', mock);
-    await screen.findByRole('heading', { name: 'clip-1' });
+    await screen.findByText('Job#1');
     await router.navigate({ to: '/jobs/$jobId/annotate', params: { jobId: '2' } });
-    await screen.findByRole('heading', { name: 'clip-2' });
-    expect(screen.queryByRole('heading', { name: 'clip-1' })).toBeNull();
+    await screen.findByText('Job#2');
+    expect(screen.queryByText('Job#1')).toBeNull();
   });
 });
 

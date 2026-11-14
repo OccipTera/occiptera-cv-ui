@@ -251,7 +251,7 @@ describe('leaving frames out', () => {
 });
 
 describe('finishing', () => {
-  it('confirms, records how much was looked at, and opens the train step', async () => {
+  it('confirms, records how much was looked at, and opens Use dataset', async () => {
     const s = server();
     s.excluded = ['000005'];
     const { router } = await open(s);
@@ -261,7 +261,7 @@ describe('finishing', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Finish the review?' });
     expect(dialog).toHaveTextContent('You looked at 3 of 20 frames and left out 1');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Finish review' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/train'), { timeout: 4000 });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/dataset'), { timeout: 4000 });
     expect(s.completions).toEqual([{ framesReviewed: 3, totalFrames: TOTAL }]);
   });
 

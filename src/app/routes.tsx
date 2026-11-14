@@ -17,12 +17,15 @@ import { FixPage } from '@/features/fix/FixPage.tsx';
 import { SettingsPage } from '@/features/settings/SettingsPage.tsx';
 import { TrainPage } from '@/features/train/TrainPage.tsx';
 import { ReviewPage } from '@/features/review/ReviewPage.tsx';
+import { DatasetOptionPage } from '@/features/dataset/DatasetOptionPage.tsx';
+import { UseDatasetPage } from '@/features/dataset/UseDatasetPage.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
 import { JobLayout } from '@/features/workspace/JobLayout.tsx';
 import { furthestUnlocked, isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { isApiError } from '@/shared/api/problem.ts';
 import type { Api } from '@/shared/api/client.ts';
 import { toast } from '@/shared/ui/toast.ts';
+import { ViewSlot } from '@/shared/ui/ViewSlot.tsx';
 import { AppShell } from './AppShell.tsx';
 
 export interface RouterContext {
@@ -40,7 +43,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   ),
 });
 
-const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage });
+const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <ViewSlot><HomePage /></ViewSlot> });
 
 // Both are optional so a plain link to /jobs is valid; the page applies the defaults.
 const jobsSearch = z.object({
@@ -52,7 +55,11 @@ const jobsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'jobs',
   validateSearch: (search) => jobsSearch.parse(search),
-  component: JobsPage,
+  component: () => (
+    <ViewSlot>
+      <JobsPage />
+    </ViewSlot>
+  ),
 });
 
 /**
@@ -96,24 +103,45 @@ function StepPlaceholder({ step }: { step: Step }) {
   );
 }
 
-/** Step routes. Opening a locked step redirects to the furthest one the job has unlocked. */
+/** Opening a locked page redirects to the furthest one the job has unlocked. */
+function unlockGuard(step: Step, label: string) {
+  return async ({ context, params }: { context: RouterContext; params: { jobId: string } }) => {
+    const { jobId } = params;
+    const workspace = await context.queryClient.ensureQueryData(workspaceOptions(context.api, jobId));
+    const workflow = parseWorkflow(workspace.workflow);
+    if (!isUnlocked(workflow, step)) {
+      const target = furthestUnlocked(workflow);
+      toast.info(`${label} is locked until the earlier steps are done.`, `locked-${step}`);
+      throw redirect({ to: `/jobs/$jobId/${target}` as const, params: { jobId } });
+    }
+  };
+}
+
+/** Step routes. */
 const stepRoutes = STEPS.map((step) =>
   createRoute({
     getParentRoute: () => jobRoute,
     path: step,
-    beforeLoad: async ({ context, params }) => {
-      const { jobId } = params;
-      const workspace = await context.queryClient.ensureQueryData(workspaceOptions(context.api, jobId));
-      const workflow = parseWorkflow(workspace.workflow);
-      if (!isUnlocked(workflow, step)) {
-        const target = furthestUnlocked(workflow);
-        toast.info(`${STEP_LABELS[step]} is locked until the earlier steps are done.`, `locked-${step}`);
-        throw redirect({ to: `/jobs/$jobId/${target}` as const, params: { jobId } });
-      }
-    },
+    beforeLoad: unlockGuard(step, STEP_LABELS[step]),
     component: step === 'annotate' ? AnnotatePage : step === 'track' ? TrackPage : step === 'fix' ? FixPage : step === 'review' ? ReviewPage : step === 'train' ? TrainPage : () => <StepPlaceholder step={step} />,
   }),
 );
+
+/** Use dataset: the hub after Review, and a page for each path that has no workspace yet. Open once Train is. */
+const datasetHubRoute = createRoute({
+  getParentRoute: () => jobRoute,
+  path: 'dataset',
+  beforeLoad: unlockGuard('train', 'Use dataset'),
+  component: UseDatasetPage,
+});
+
+const datasetOptionGroup = createRoute({ getParentRoute: () => jobRoute, path: 'option' });
+const datasetOptionRoute = createRoute({
+  getParentRoute: () => datasetOptionGroup,
+  path: '$pathId',
+  beforeLoad: unlockGuard('train', 'Use dataset'),
+  component: DatasetOptionPage,
+});
 
 /** MSAL finishes the sign-in on this address and then returns the user to the page they asked for. */
 const callbackRoute = createRoute({
@@ -125,13 +153,17 @@ const callbackRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'settings',
-  component: SettingsPage,
+  component: () => (
+    <ViewSlot>
+      <SettingsPage />
+    </ViewSlot>
+  ),
 });
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
   jobsRoute,
-  jobRoute.addChildren([jobIndexRoute, ...stepRoutes]),
+  jobRoute.addChildren([jobIndexRoute, ...stepRoutes, datasetHubRoute, datasetOptionGroup.addChildren([datasetOptionRoute])]),
   settingsRoute,
   callbackRoute,
 ]);

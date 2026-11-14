@@ -174,7 +174,7 @@ export function ReviewPage() {
       await queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
       await queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
       setFinishing(false);
-      void navigate({ to: '/jobs/$jobId/train', params: { jobId } });
+      void navigate({ to: '/jobs/$jobId/dataset', params: { jobId } });
     },
     onError: () => setFinishing(false),
   });

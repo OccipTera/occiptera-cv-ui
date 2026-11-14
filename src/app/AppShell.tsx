@@ -13,11 +13,9 @@ export function AppShell() {
       <AppSidebar onHelp={() => undefined} />
       <div className="app-main">
         <Topbar />
-        <div className="view-slot">
-          <ErrorBoundary>
-            <Outlet />
-          </ErrorBoundary>
-        </div>
+        <ErrorBoundary>
+          <Outlet />
+        </ErrorBoundary>
       </div>
       <ThemeApplier />
       <ToastViewport />

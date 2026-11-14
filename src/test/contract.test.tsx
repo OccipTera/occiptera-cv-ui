@@ -36,12 +36,12 @@ describe('against real API responses', () => {
     mock.on('GET', '/api/v1/jobs/:id', () => workspaceFixture);
     const { router } = await renderApp('/jobs/1001/review', mock);
     // The job record has job_id / video_file; the heading still finds the file name.
-    expect(await screen.findByRole('heading', { name: 'clip-1001' })).toBeInTheDocument();
+    expect(await screen.findByText('Job#1001')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/jobs/1001/review');
-    // The server says Track and Train are locked for this job.
+    // The server says Track and Train are locked for this job; Review is open.
     const strip = screen.getByRole('navigation', { name: 'Workflow steps' });
-    expect(within(strip).queryByRole('link', { name: /Track/ })).toBeNull();
-    expect(within(strip).getByRole('link', { name: /Review/ })).toBeInTheDocument();
+    expect(within(strip).getByRole('button', { name: /Track & fix/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(within(strip).getByRole('button', { name: /Review/ })).not.toHaveAttribute('aria-disabled');
   });
 
   it('reads the error body the server sends for a missing job', async () => {
