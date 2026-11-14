@@ -1,7 +1,6 @@
 # CV Foundry web app (React)
 
-The rewrite of the browser client (plan 11). It lives beside the old `client/` until it
-covers every flow, then replaces it. It talks only to `/api/v1`.
+The browser app (plan 11). It replaced the first client, whose look it keeps. It talks only to `/api/v1`.
 
 ```
 npm install
