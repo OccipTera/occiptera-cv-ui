@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
@@ -39,7 +39,8 @@ export function FixPage() {
 
   const [filter, setFilter] = useState<IssueStatus | 'all'>('pending');
   const [selected, setSelected] = useState<string[]>([]);
-  const anchor = useRef<string | null>(null);
+  // The frame last clicked: it is the one in view, and where a Shift-click range starts.
+  const [anchor, setAnchor] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const quality = useQualityCheck(jobId);
 
@@ -50,13 +51,13 @@ export function FixPage() {
   // Frames that left the list (a filter change, an action) are no longer selected; with none picked, the first one is in view.
   const picked = selected.filter((id) => order.includes(id));
   const chosen = picked.length > 0 ? picked : order[0] ? [order[0]] : [];
-  const activeId = chosen.includes(anchor.current ?? '') ? anchor.current : (chosen[0] ?? null);
+  const activeId = chosen.includes(anchor ?? '') ? anchor : (chosen[0] ?? null);
   const focus = list.find((i) => i.frameId === activeId);
   const position = focus ? order.indexOf(focus.frameId) : -1;
 
   function pick(frameId: string, mode: 'single' | 'toggle' | 'range') {
-    setSelected(nextSelection(picked, frameId, order, anchor.current, mode));
-    if (mode !== 'range') anchor.current = frameId;
+    setSelected(nextSelection(picked, frameId, order, anchor, mode));
+    if (mode !== 'range') setAnchor(frameId);
   }
 
   function step(delta: number) {

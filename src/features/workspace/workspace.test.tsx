@@ -63,7 +63,7 @@ describe('the job workspace', () => {
       workflow: { steps: { annotate: 'done', track: 'done', fix: 'available', review: 'locked', train: 'locked' }, unlockedUpTo: 'fix' },
     });
     const { router } = await renderApp('/jobs/1001/fix', withWorkspace(open));
-    await screen.findByRole('heading', { name: 'Fix' });
+    expect(await screen.findByRole('toolbar', { name: 'Flagged frames' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/jobs/1001/fix');
   });
 
