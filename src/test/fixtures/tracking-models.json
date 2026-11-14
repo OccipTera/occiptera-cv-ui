@@ -1,0 +1,20 @@
+[
+  {
+    "default": true,
+    "description": "Balanced accuracy/speed tracker",
+    "id": "base_plus",
+    "name": "SAM2.1 Hiera Base+"
+  },
+  {
+    "default": false,
+    "description": "Highest accuracy, slower",
+    "id": "large",
+    "name": "SAM2.1 Hiera Large"
+  },
+  {
+    "default": false,
+    "description": "Fastest, lower accuracy",
+    "id": "tiny",
+    "name": "SAM2.1 Hiera Tiny"
+  }
+]

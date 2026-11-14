@@ -1,0 +1,25 @@
+{
+  "boxes": [
+    {
+      "bbox": [
+        10,
+        20,
+        30,
+        40
+      ],
+      "objectId": 1
+    },
+    {
+      "bbox": [
+        100,
+        50,
+        150,
+        80
+      ],
+      "objectId": 2
+    }
+  ],
+  "frame": 0,
+  "imageUrl": "fake://blob/tracking-datasets/1001/previews/000000.jpg",
+  "overrides": {}
+}

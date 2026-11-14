@@ -13,6 +13,7 @@ import { HomePage } from '@/features/jobs/HomePage.tsx';
 import { STEPS, STEP_LABELS, type Step } from '@/features/jobs/paths.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { AnnotatePage } from '@/features/annotate/AnnotatePage.tsx';
+import { TrackPage } from '@/features/track/TrackPage.tsx';
 import { JobLayout } from '@/features/workspace/JobLayout.tsx';
 import { furthestUnlocked, isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { isApiError } from '@/shared/api/problem.ts';
@@ -106,7 +107,7 @@ const stepRoutes = STEPS.map((step) =>
         throw redirect({ to: `/jobs/$jobId/${target}` as const, params: { jobId } });
       }
     },
-    component: step === 'annotate' ? AnnotatePage : () => <StepPlaceholder step={step} />,
+    component: step === 'annotate' ? AnnotatePage : step === 'track' ? TrackPage : () => <StepPlaceholder step={step} />,
   }),
 );
 

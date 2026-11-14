@@ -1,0 +1,31 @@
+{
+  "items": [
+    {
+      "errors": [
+        "obj1: empty mask"
+      ],
+      "fileName": "000000.jpg",
+      "frameId": "000000",
+      "status": "pending",
+      "warnings": []
+    },
+    {
+      "errors": [
+        "obj1: large center jump"
+      ],
+      "fileName": "000020.jpg",
+      "frameId": "000020",
+      "status": "pending",
+      "warnings": [
+        "x"
+      ]
+    }
+  ],
+  "nextCursor": null,
+  "summary": {
+    "flaggedFrames": 2,
+    "goodFrames": 38,
+    "totalFrames": 40
+  },
+  "total": 2
+}
