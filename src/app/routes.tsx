@@ -3,6 +3,7 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  useNavigate,
   Link,
   type RouterHistory,
   redirect,
@@ -14,7 +15,7 @@ import { STEPS, STEP_LABELS, type Step } from '@/features/jobs/paths.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { AnnotatePage } from '@/features/annotate/AnnotatePage.tsx';
 import { FixPage } from '@/features/fix/FixPage.tsx';
-import { SettingsPage } from '@/features/settings/SettingsPage.tsx';
+import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
 import { TrainPage } from '@/features/train/TrainPage.tsx';
 import { ReviewPage } from '@/features/review/ReviewPage.tsx';
 import { DatasetOptionPage } from '@/features/dataset/DatasetOptionPage.tsx';
@@ -150,14 +151,19 @@ const callbackRoute = createRoute({
   component: () => <p>Signing you in…</p>,
 });
 
+function SettingsRoute() {
+  const navigate = useNavigate();
+  return (
+    <ViewSlot>
+      <SettingsPanel onClose={() => void navigate({ to: '/' })} />
+    </ViewSlot>
+  );
+}
+
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'settings',
-  component: () => (
-    <ViewSlot>
-      <SettingsPage />
-    </ViewSlot>
-  ),
+  component: SettingsRoute,
 });
 
 const routeTree = rootRoute.addChildren([

@@ -56,13 +56,12 @@ function ThemeIcon({ theme }: { theme: 'light' | 'dark' }) {
  * The icon rail on the left: Home and Jobs at the top; Settings, the theme switch and the guided
  * tour at the bottom (as in the first client).
  */
-export function AppSidebar({ onHelp }: { onHelp: () => void }) {
+export function AppSidebar({ onHelp, onSettings }: { onHelp: () => void; onSettings: () => void }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const theme = useThemeState((s) => s.effective);
   const savePreference = useUpdatePreferences();
   const onHome = path === '/';
   const onJobs = path === '/jobs';
-  const onSettings = path === '/settings';
 
   return (
     <aside className="app-sidebar">
@@ -75,9 +74,9 @@ export function AppSidebar({ onHelp }: { onHelp: () => void }) {
         </Link>
       </nav>
       <div className="app-sidebar-footer">
-        <Link to="/settings" className={`app-sidebar-icon${onSettings ? ' active' : ''}`} title="Settings" aria-label="Settings">
+        <button type="button" className="app-sidebar-icon" title="Settings" aria-label="Settings" onClick={onSettings}>
           <SettingsIcon />
-        </Link>
+        </button>
         <button
           type="button"
           className="app-sidebar-icon"

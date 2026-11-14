@@ -4,11 +4,19 @@ import { useApi } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { LEVELS, useLogStore, type Level, type LogEvent } from './logStore.ts';
 import { loadOlder } from './useJobLogs.ts';
-import styles from './Terminal.module.css';
+import type { Connection } from './logStore.ts';
 
 const ROW_HEIGHT = 22;
 const NEAR_BOTTOM = 40;
 const FALLBACK_RECT = { width: 800, height: 260 };
+
+const STATUS: Record<Connection, string> = {
+  idle: 'Not connected',
+  connecting: 'Connecting…',
+  live: 'Live',
+  offline: 'Reconnecting…',
+  unavailable: 'Live updates are off on this server',
+};
 
 const LEVEL_RANK: Record<string, number> = { debug: 0, info: 1, warning: 2, error: 3 };
 
@@ -35,12 +43,23 @@ function clock(iso: string): string {
  * lines cost a screenful of elements. It follows new lines while you are at the bottom and
  * leaves your place alone once you scroll up.
  */
-export function Terminal({ jobId }: { jobId: string }) {
+export function Terminal({
+  jobId,
+  collapsed = false,
+  onToggle,
+  connection = 'idle',
+}: {
+  jobId: string;
+  collapsed?: boolean;
+  onToggle?: () => void;
+  connection?: Connection;
+}) {
   const api = useApi();
   const log = useLogStore((s) => s.jobs[jobId]);
   const [minLevel, setMinLevel] = useState<Level>('info');
   const [search, setSearch] = useState('');
   const [scope, setScope] = useState('');
+  const [clearedAt, setClearedAt] = useState<string | null>(null);
   const [older, setOlder] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const [follow, setFollow] = useState(true);
@@ -48,10 +67,13 @@ export function Terminal({ jobId }: { jobId: string }) {
   // Only the kinds of output this job has produced are offered (tracking, quality, training, ...).
   const scopes = useMemo(() => [...new Set((log?.entries ?? []).filter((e) => e.type !== 'progress').map((e) => e.scope))].sort(), [log?.entries]);
   const activeScope = scopes.includes(scope) ? scope : '';
-  const lines = useMemo(
-    () => visibleLines(log?.entries ?? [], minLevel, search, activeScope || null),
-    [log?.entries, minLevel, search, activeScope],
-  );
+  // "Clear" hides what is there now; lines that arrive afterwards still show.
+  const shown = useMemo(() => {
+    const entries = log?.entries ?? [];
+    const cut = clearedAt ? entries.findIndex((e) => e.id === clearedAt) : -1;
+    return cut >= 0 ? entries.slice(cut + 1) : entries;
+  }, [log?.entries, clearedAt]);
+  const lines = useMemo(() => visibleLines(shown, minLevel, search, activeScope || null), [shown, minLevel, search, activeScope]);
 
   const virtual = useVirtualizer({
     count: lines.length,
@@ -94,12 +116,18 @@ export function Terminal({ jobId }: { jobId: string }) {
     }
   }
 
+  const last = log?.entries[log.entries.length - 1];
   return (
-    <section className={styles.terminal} aria-label="Backend output">
-      <div className={styles.tools}>
-        <label>
+    <section className="terminal" aria-label="Backend output">
+      <div className="terminal-toolbar">
+        <span className="terminal-title">Backend Output</span>
+        <span className="terminal-job muted">Job #{jobId}</span>
+        <span className="muted" style={{ fontSize: 12 }}>
+          {STATUS[connection]}
+        </span>
+        <label className="muted" style={{ marginLeft: 'auto' }}>
           Level{' '}
-          <select value={minLevel} onChange={(event) => setMinLevel(event.target.value as Level)}>
+          <select className="terminal-filter" style={{ marginLeft: 0 }} value={minLevel} onChange={(event) => setMinLevel(event.target.value as Level)}>
             {LEVELS.map((level) => (
               <option key={level} value={level}>
                 {level}
@@ -108,9 +136,9 @@ export function Terminal({ jobId }: { jobId: string }) {
           </select>
         </label>
         {scopes.length > 1 ? (
-          <label>
+          <label className="muted">
             Show{' '}
-            <select value={activeScope} onChange={(event) => setScope(event.target.value)}>
+            <select className="terminal-filter" style={{ marginLeft: 0 }} value={activeScope} onChange={(event) => setScope(event.target.value)}>
               <option value="">all output</option>
               {scopes.map((name) => (
                 <option key={name} value={name}>
@@ -120,18 +148,46 @@ export function Terminal({ jobId }: { jobId: string }) {
             </select>
           </label>
         ) : null}
-        <input type="search" aria-label="Search the output" placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input
+          type="search"
+          className="terminal-filter"
+          style={{ marginLeft: 0 }}
+          aria-label="Search the output"
+          placeholder="Search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
         {log?.hasOlder ? (
-          <Button busy={older} onClick={() => void more()}>
+          <Button size="sm" busy={older} onClick={() => void more()}>
             Load older
           </Button>
         ) : null}
-        {!follow ? <Button onClick={() => setFollow(true)}>Jump to latest</Button> : null}
+        {!follow ? (
+          <Button size="sm" onClick={() => setFollow(true)}>
+            Jump to latest
+          </Button>
+        ) : null}
+        <Button variant="ghost" size="sm" onClick={() => setClearedAt(last?.id ?? null)}>
+          Clear
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="terminal-collapse-btn"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Expand backend output' : 'Collapse backend output'}
+          title={collapsed ? 'Expand backend output' : 'Collapse backend output'}
+          onClick={onToggle}
+        >
+          {collapsed ? '▾' : '▴'}
+        </Button>
       </div>
 
-      <div ref={scroller} className={styles.scroll} onScroll={onScroll} role="log" aria-live="off" tabIndex={0}>
+      <div ref={scroller} className="terminal-log" onScroll={onScroll} role="log" aria-live="off" tabIndex={0}>
         {lines.length === 0 ? (
-          <p className={styles.empty}>{log?.loaded ? 'Nothing to show yet.' : 'Loading…'}</p>
+          <p className="muted" style={{ margin: 0 }}>
+            {log?.loaded ? 'Nothing to show yet.' : 'Loading…'}
+          </p>
         ) : (
           <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
             {virtual.getVirtualItems().map((row) => {
@@ -139,13 +195,14 @@ export function Terminal({ jobId }: { jobId: string }) {
               return (
                 <div
                   key={line.id}
-                  className={`${styles.line} ${styles[line.level] ?? ''}`}
-                  style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ROW_HEIGHT, transform: `translateY(${row.start}px)` }}
+                  className={`log-line log-${line.level === 'warning' ? 'warn' : line.level}`}
+                  style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ROW_HEIGHT, transform: `translateY(${row.start}px)`, whiteSpace: 'nowrap', overflow: 'hidden' }}
                   title={line.message}
                 >
-                  <span className={styles.time}>{clock(line.ts)}</span>
-                  <span className={styles.scope}>{line.scope}</span>
-                  <span className={styles.message}>{line.message}</span>
+                  <span className="log-time">{clock(line.ts)}</span>
+                  <span className="log-badge">{line.level.toUpperCase()}</span>
+                  <span className="log-source">[{line.scope}]</span>
+                  <span className="log-message">{line.message}</span>
                 </div>
               );
             })}

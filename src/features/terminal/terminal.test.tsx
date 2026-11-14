@@ -312,9 +312,13 @@ describe('the dock in a job', () => {
     }));
     await renderApp('/jobs/1001/annotate', mock);
     expect(await screen.findByRole('region', { name: 'Backend output' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Backend output/ }));
-    expect(screen.queryByRole('region', { name: 'Backend output' })).toBeNull();
+    const dock = screen.getByRole('region', { name: 'Backend output' }).parentElement!;
+    expect(dock).not.toHaveClass('collapsed');
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse backend output' }));
+    expect(dock).toHaveClass('collapsed');
     expect(window.localStorage.getItem('cvf.terminalCollapsed')).toBe('1');
+    await userEvent.click(screen.getByRole('button', { name: 'Expand backend output' }));
+    expect(dock).not.toHaveClass('collapsed');
   });
 });
 
@@ -343,5 +347,18 @@ describe('live events refresh the data they change', () => {
     result.current(ev('3-0', { type: 'progress' }));
     result.current(ev('4-0', { type: 'progress' }));
     expect(seen).toHaveLength(0);
+  });
+});
+
+describe('clearing the output', () => {
+  it('hides what is there, and shows what arrives afterwards', async () => {
+    useLogStore.getState().touch('A');
+    useLogStore.getState().add('A', [ev('1-0', { message: 'old line' })]);
+    mountTerminal('A');
+    expect(screen.getByText('old line')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByText('old line')).toBeNull();
+    act(() => useLogStore.getState().add('A', [ev('2-0', { message: 'new line' })]));
+    expect(screen.getByText('new line')).toBeInTheDocument();
   });
 });

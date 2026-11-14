@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { usePreferences, useUpdatePreferences } from '@/features/settings/preferences.ts';
 import { useJobLogs } from './useJobLogs.ts';
 import { useRunRefresh } from './useRunRefresh.ts';
-import { useLogStore, type Connection } from './logStore.ts';
+import { useLogStore } from './logStore.ts';
 import { Terminal } from './Terminal.tsx';
-import styles from './TerminalDock.module.css';
 
 const KEY = 'cvf.terminalCollapsed';
 
@@ -15,14 +14,6 @@ function readCollapsed(): boolean {
     return false; // storage blocked: the dock simply starts open
   }
 }
-
-const STATUS: Record<Connection, string> = {
-  idle: 'Not connected',
-  connecting: 'Connecting…',
-  live: 'Live',
-  offline: 'Reconnecting…',
-  unavailable: 'Live updates are off on this server',
-};
 
 /**
  * The output dock under a job's steps. It follows the job in view: opening it starts the
@@ -50,15 +41,8 @@ export function TerminalDock({ jobId }: { jobId: string }) {
   }
 
   return (
-    <div className={styles.dock}>
-      <button type="button" className={styles.bar} aria-expanded={!collapsed} onClick={toggle}>
-        <span>Backend output</span>
-        <span className={`${styles.state} ${styles[connection]}`}>
-          {STATUS[connection]}
-        </span>
-        <span aria-hidden="true">{collapsed ? '▲' : '▼'}</span>
-      </button>
-      {collapsed ? null : <Terminal jobId={jobId} />}
+    <div className={`terminal-dock${collapsed ? ' collapsed' : ''}`}>
+      <Terminal jobId={jobId} collapsed={collapsed} onToggle={toggle} connection={connection} />
     </div>
   );
 }
