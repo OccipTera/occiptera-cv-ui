@@ -26,6 +26,7 @@ import { furthestUnlocked, isUnlocked, parseWorkflow } from '@/features/workspac
 import { isApiError } from '@/shared/api/problem.ts';
 import type { Api } from '@/shared/api/client.ts';
 import { toast } from '@/shared/ui/toast.ts';
+import { PageLoader } from '@/shared/ui/PageLoader.tsx';
 import { ViewSlot } from '@/shared/ui/ViewSlot.tsx';
 import { AppShell } from './AppShell.tsx';
 
@@ -73,6 +74,7 @@ const jobRoute = createRoute({
   path: 'jobs/$jobId',
   loader: ({ context, params }) => context.queryClient.ensureQueryData(workspaceOptions(context.api, params.jobId)),
   errorComponent: JobError,
+  pendingComponent: PageLoader,
   component: JobLayout,
 });
 
@@ -175,7 +177,7 @@ const routeTree = rootRoute.addChildren([
 ]);
 
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {
-  return createRouter({ routeTree, context, ...(history ? { history } : {}), defaultPreload: 'intent' });
+  return createRouter({ routeTree, context, ...(history ? { history } : {}), defaultPreload: 'intent', defaultPendingMs: 150, defaultPendingMinMs: 400 });
 }
 
 export type AppRouter = ReturnType<typeof createAppRouter>;

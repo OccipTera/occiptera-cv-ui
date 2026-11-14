@@ -80,12 +80,12 @@ describe('the annotate step', () => {
   it('waits politely when the video details are not known yet', async () => {
     await open(server(workspace({ video: { fileName: 'clip.mp4' } })));
     expect(screen.getByText(/video details are not ready/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Draw' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Draw box' })).toBeDisabled();
   });
 
   it('draws a new object where the pointer went, in video pixels, on the frame in view', async () => {
     await open(server());
-    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [100, 50], [300, 200]); // half-size display: doubled in the video
     const list = screen.getByRole('list', { name: 'Objects' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
@@ -96,7 +96,7 @@ describe('the annotate step', () => {
 
   it('ignores a click that is too small to be a box', async () => {
     await open(server());
-    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [100, 50], [101, 51]);
     expect(within(screen.getByRole('list', { name: 'Objects' })).getAllByRole('listitem')).toHaveLength(1);
   });
@@ -104,7 +104,7 @@ describe('the annotate step', () => {
   it('draws over an existing box instead of moving it (drawing wins)', async () => {
     await open(server());
     await goToFrame12();
-    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     const svg = sizeStage();
     // The existing box covers video pixels (10,20)-(110,90) = screen (5,10)-(55,45); start inside it.
     drag(svg, [10, 15], [200, 150]);
@@ -115,7 +115,7 @@ describe('the annotate step', () => {
   it('saves with the version it was based on, then shows everything saved', async () => {
     const s = server();
     await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [100, 50], [300, 200]);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('All changes saved'));
@@ -129,11 +129,11 @@ describe('the annotate step', () => {
   it('a second save uses the version the first one returned', async () => {
     const s = server();
     await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [100, 50], [300, 200]);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('All changes saved'));
-    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [10, 10], [90, 90]);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(s.puts).toHaveLength(2));
@@ -144,7 +144,7 @@ describe('the annotate step', () => {
 describe('keyboard', () => {
   it('undo and redo work from the editor, and not from elsewhere on the page', async () => {
     await open(server());
-    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [100, 50], [300, 200]);
     const list = () => within(screen.getByRole('list', { name: 'Objects' })).getAllByRole('listitem');
     expect(list()).toHaveLength(2);
@@ -166,6 +166,7 @@ describe('keyboard', () => {
     await open(server());
     await goToFrame12();
     const region = screen.getByLabelText('Annotation editor');
+    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
     const labelInput = screen.getByLabelText('New label name');
     labelInput.focus();
     fireEvent.keyDown(labelInput, { key: 'Delete' });
@@ -181,7 +182,7 @@ describe('keyboard', () => {
     await open(server());
     const region = screen.getByLabelText('Annotation editor');
     fireEvent.keyDown(region, { key: 'b' });
-    expect(screen.getByRole('button', { name: 'Draw' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Draw box' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.keyDown(region, { key: 'v' });
     expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
   });
@@ -226,7 +227,7 @@ describe('moving boxes', () => {
 describe('when the server has a newer version', () => {
   async function editAndSave(s: Server) {
     await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [100, 50], [300, 200]);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   }
@@ -257,7 +258,7 @@ describe('leaving with unsaved work', () => {
   it('asks first; "Stay" keeps the page and the edits', async () => {
     const s = server();
     const { router } = await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [100, 50], [300, 200]);
     void router.navigate({ to: '/jobs' });
     const dialog = await screen.findByRole('dialog', { name: 'Leave with unsaved changes?' });
@@ -281,9 +282,9 @@ describe('saving by itself', () => {
     const s = server();
     await open(s);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); // after the page is up: waiting helpers need real timers
-    fireEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [100, 50], [300, 200]);
-    fireEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [10, 10], [90, 90]);
     expect(s.puts).toHaveLength(0);
     await act(async () => {
@@ -341,7 +342,7 @@ describe('the draft kept for the sign-in screen', () => {
   it('keeps unsaved boxes in this browser when the save fails before sign-in, and offers them back', async () => {
     const s = server(workspace(), () => json({ code: 'auth.expired', detail: 'Sign in again.' }, 401));
     await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [100, 50], [300, 200]);
     await act(async () => {
       await runBeforeSignIn();
@@ -354,7 +355,7 @@ describe('the draft kept for the sign-in screen', () => {
   it('does not keep a copy when the save went through', async () => {
     const s = server();
     await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Draw' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [100, 50], [300, 200]);
     await act(async () => {
       await runBeforeSignIn();
@@ -428,5 +429,68 @@ describe('a job whose video never arrived', () => {
     await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
     expect(await screen.findByText(/too large/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+});
+
+describe('the page as the first client laid it out', () => {
+  it('has the mode, save and zoom groups, the label card, the objects panel and the next-up hint', async () => {
+    await open(server());
+    const toolbar = screen.getByRole('toolbar', { name: 'Tools' });
+    for (const name of ['Draw box', 'Select', 'Pan', 'Undo', 'Redo', 'Save', 'Zoom out', 'Zoom in', 'Reset zoom']) {
+      expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(screen.getByText('LABEL')).toBeInTheDocument();
+    expect(screen.getByText('Next up')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue to Tracking' })).toBeEnabled();
+    expect(screen.getByText('Objects (1)')).toBeInTheDocument();
+  });
+
+  it('zooms with the buttons and the wheel, and resets', async () => {
+    await open(server());
+    const level = () => document.querySelector('.annotate-zoom-level')!.textContent;
+    expect(level()).toBe('100%');
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(level()).toBe('115%');
+    fireEvent.wheel(document.querySelector('.canvas-host')!, { deltaY: -100 });
+    expect(level()).toBe('132%');
+    await userEvent.click(screen.getByRole('button', { name: 'Reset zoom' }));
+    expect(level()).toBe('100%');
+  });
+
+  it('shows the playback controls: timeline, time and the speeds', async () => {
+    await open(server());
+    expect(screen.getByLabelText('Video timeline')).toBeInTheDocument();
+    expect(screen.getByText('0:00 / 0:00')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '2x' }));
+    expect(screen.getByRole('button', { name: '2x' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '1x' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('changes the label for new boxes from the label card, and adds a label', async () => {
+    await open(server());
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }));
+    const menu = await screen.findByRole('listbox', { name: 'Label for new boxes' });
+    expect(within(menu).getAllByRole('option').length).toBeGreaterThan(0);
+    await userEvent.click(within(menu).getAllByRole('option')[0]!);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    await userEvent.type(screen.getByLabelText('New label name'), 'Dog');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.queryByLabelText('New label name')).toBeNull();
+    expect(screen.getAllByText('Dog').length).toBeGreaterThan(0);
+  });
+
+  it('clears all objects in one step, and Continue waits for saved work', async () => {
+    await open(server());
+    await userEvent.click(screen.getByRole('button', { name: 'Clear all objects' }));
+    expect(screen.getByText('Objects')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue to Tracking' })).toBeDisabled(); // nothing to track, and unsaved
+  });
+
+  it('continues to tracking', async () => {
+    const unlocked = workspace({ workflow: { steps: { annotate: 'done', track: 'available', fix: 'locked', review: 'locked', train: 'locked' }, unlockedUpTo: 'track' } });
+    const { router } = await open(server(unlocked));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to Tracking' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/track'));
   });
 });

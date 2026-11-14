@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { useBlocker, useParams } from '@tanstack/react-router';
+import { useBlocker, useNavigate, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
+import { jobLabel } from '@/app/Topbar.tsx';
+import { parseWorkflow } from '@/features/workspace/workflow.ts';
 import { usePreferences } from '@/features/settings/preferences.ts';
 import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
@@ -13,7 +15,7 @@ import { clearDraft, readDraft, writeDraft, type Draft } from './draftBackup.ts'
 import { ContinueUpload } from '@/features/uploads/ContinueUpload.tsx';
 import { AnnotationStage, type BoxChange, type StageBox } from './AnnotationStage.tsx';
 import { useEditor, useEditorApi } from './EditorProvider.tsx';
-import { addObject, anchorsAtFrame, removeAnchor, setAnchorBox, type Box } from './editorModel.ts';
+import { addObject, anchorsAtFrame, removeAnchor, removeObjects, setAnchorBox, type Box } from './editorModel.ts';
 import { ObjectList } from './ObjectList.tsx';
 import { useAutosave, useSaveAnnotations } from './useSaveAnnotations.ts';
 import { useVideoFrame } from './useVideoFrame.ts';
@@ -21,6 +23,30 @@ import { useVideoLink } from './useVideoLink.ts';
 import styles from './AnnotatePage.module.css';
 
 const FRAME_STEP_BIG = 10;
+const RATES = [0.5, 1, 1.5, 2] as const;
+
+/** 83.2 -> "1:23". */
+function clock(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+}
+
+function PlayIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+      <path d="M8 5v14l11-7z" />
+    </svg>
+  );
+}
+
+function PauseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="5" width="4" height="14" rx="1" />
+    </svg>
+  );
+}
 
 interface VideoFacts {
   width: number;
@@ -61,6 +87,14 @@ export function AnnotatePage() {
   const videoSrc = useVideoLink(video, jobId, videoUrl);
   const [activeClass, setActiveClass] = useState<number | null>(null);
   const [newLabel, setNewLabel] = useState('');
+  const [addingLabel, setAddingLabel] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [pan, setPan] = useState(false);
+  const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
+  const panStart = useRef<{ x: number; y: number } | null>(null);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+  const navigate = useNavigate();
   const onFrame = useCallback((f: number) => store.getState().setFrame(f), [store]);
   const player = useVideoFrame(video, facts?.fps ?? 0, onFrame);
   const saver = useSaveAnnotations(jobId);
@@ -200,102 +234,265 @@ export function AnnotatePage() {
     const created = store.getState().addClass(name, nextPaletteColor(classes.length, palette));
     setActiveClass(Number(created.id));
     setNewLabel('');
+    setAddingLabel(false);
   }
 
   if (!workspace) return null;
 
-  return (
-    <div ref={region} className={styles.region} tabIndex={0} aria-label="Annotation editor">
-      <div className={styles.toolbar} role="toolbar" aria-label="Tools">
-        <Button variant={tool === 'select' ? 'primary' : 'secondary'} aria-pressed={tool === 'select'} onClick={() => store.getState().setTool('select')}>
-          Select
-        </Button>
-        <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => store.getState().setTool('draw')} disabled={drawClass === null || !facts}>
-          Draw
-        </Button>
-        <Button onClick={() => store.getState().undo()} disabled={!canUndo}>
-          Undo
-        </Button>
-        <Button onClick={() => store.getState().redo()} disabled={!canRedo}>
-          Redo
-        </Button>
-        <Button
-          disabled={selection.length === 0}
-          onClick={() => {
-            const f = store.getState().frame;
-            store.getState().apply((o) => selection.reduce((acc, id) => removeAnchor(acc, id, f), o));
-          }}
-        >
-          Delete box
-        </Button>
-        <span className={styles.spacer} />
-        <span className={styles.status} role="status">
-          {saver.saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'All changes saved'}
-        </span>
-        <Button variant="primary" busy={saver.saving} disabled={!dirty} onClick={() => void saver.save({}).catch(() => undefined)}>
-          Save
-        </Button>
-      </div>
+  const hasVideo = Boolean(workspace?.video);
+  const hasObjects = Object.keys(objects).length > 0;
+  const activeLabel = classes.find((c) => Number(c.id) === drawClass);
+  const trackingOutOfDate = parseWorkflow(workspace.workflow).trackingOutOfDate;
+  const seconds = facts ? frame / facts.fps : 0;
+  const mode: 'draw' | 'select' | 'pan' = pan ? 'pan' : tool;
+  const goToTracking = () => void navigate({ to: '/jobs/$jobId/track', params: { jobId } });
 
-      <div className={styles.workArea}>
-        <div className={styles.viewer}>
-          {!workspace?.video ? (
-            <ContinueUpload jobId={jobId} />
-          ) : !facts ? (
-            <p className={styles.notice} role="status">
-              The video details are not ready yet. Check back in a moment.
-            </p>
-          ) : (
-            <div className={styles.frame} style={{ aspectRatio: `${facts.width} / ${facts.height}` }}>
-              <video ref={video} src={videoSrc} preload="auto" playsInline muted aria-label="Video" />
-              <AnnotationStage
-                width={facts.width}
-                height={facts.height}
-                boxes={stageBoxes}
-                tool={tool}
-                onDraw={draw}
-                onSelect={(ids, additive) => store.getState().select(ids, additive)}
-                onGestureStart={() => store.getState().beginGesture()}
-                onBoxesChange={changeBoxes}
-                onGestureEnd={() => store.getState().endGesture()}
-              />
+  function chooseMode(next: 'draw' | 'select' | 'pan') {
+    setPan(next === 'pan');
+    if (next !== 'pan') store.getState().setTool(next);
+  }
+
+  function zoomBy(factor: number) {
+    setView((v) => ({ ...v, scale: Math.min(8, Math.max(0.1, v.scale * factor)) }));
+  }
+
+  function setRate(next: number) {
+    setPlaybackRate(next);
+    if (video.current) video.current.playbackRate = next;
+  }
+
+  return (
+    <section ref={region} className="view annotate-view" tabIndex={0} aria-label="Annotation editor">
+      <div className="visually-hidden" role="status">
+        {saver.saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'All changes saved'}
+      </div>
+      {dirty ? (
+        <div className="unsaved-changes-banner" aria-hidden="true">
+          <span className="unsaved-changes-banner-icon">&#9888;</span>
+          <span>You have unsaved annotation changes. Click Save to persist them.</span>
+        </div>
+      ) : null}
+      {trackingOutOfDate && !bannerDismissed ? (
+        <div className="tracked-job-banner">
+          <div className="tracked-job-banner-body">
+            <span className="tracked-job-banner-icon">&#9888; </span>
+            <span>
+              This job (<strong>{jobLabel(jobId)}</strong>) has annotation changes since it was tracked. Re-run SAM2 tracking to regenerate the dataset from your latest boxes.
+            </span>
+          </div>
+          <button type="button" className="tracked-job-banner-link" disabled={!hasVideo || !hasObjects || dirty} title="Continue to Tracking" onClick={goToTracking}>
+            Go to Tracking
+          </button>
+          <button type="button" className="tracked-job-banner-dismiss" title="Dismiss" aria-label="Dismiss warning" onClick={() => setBannerDismissed(true)}>
+            &times;
+          </button>
+        </div>
+      ) : null}
+
+      <div className="annotate-main">
+        <div className="canvas-column">
+          <div className="panel annotate-canvas-card">
+            <div className="canvas-toolbar annotate-canvas-toolbar" role="toolbar" aria-label="Tools">
+              <div className="btn-group annotate-mode-group">
+                <Button size="sm" className={`btn-toggle${mode === 'draw' ? ' active' : ''}`} aria-pressed={mode === 'draw'} title="Draw a new object with the selected label; multiple objects may share one label" disabled={drawClass === null || !facts} onClick={() => chooseMode('draw')}>
+                  Draw box
+                </Button>
+                <Button size="sm" className={`btn-toggle${mode === 'select' ? ' active' : ''}`} aria-pressed={mode === 'select'} title="Select / move box" onClick={() => chooseMode('select')}>
+                  Select
+                </Button>
+                <Button size="sm" className={`btn-toggle${mode === 'pan' ? ' active' : ''}`} aria-pressed={mode === 'pan'} title="Pan canvas" onClick={() => chooseMode('pan')}>
+                  Pan
+                </Button>
+              </div>
+              <div className="btn-group annotate-save-group">
+                <Button className="btn-icon" title="Undo" aria-label="Undo" disabled={!canUndo} onClick={() => store.getState().undo()}>
+                  &#8617;
+                </Button>
+                <Button className="btn-icon" title="Redo" aria-label="Redo" disabled={!canRedo} onClick={() => store.getState().redo()}>
+                  &#8618;
+                </Button>
+                <Button variant="primary" size="sm" className="annotate-save-btn" title="Save annotations to the backend" busy={saver.saving} disabled={!dirty} onClick={() => void saver.save({}).catch(() => undefined)}>
+                  Save
+                </Button>
+              </div>
+              <div className="btn-group annotate-zoom-group">
+                <Button className="btn-icon" title="Zoom out" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.15)}>
+                  &minus;
+                </Button>
+                <span className="annotate-zoom-level">{Math.round(view.scale * 100)}%</span>
+                <Button className="btn-icon" title="Zoom in" aria-label="Zoom in" onClick={() => zoomBy(1.15)}>
+                  +
+                </Button>
+                <Button className="btn-icon" title="Reset zoom" aria-label="Reset zoom" onClick={() => setView({ scale: 1, x: 0, y: 0 })}>
+                  &#11036;
+                </Button>
+              </div>
             </div>
-          )}
-          <div className={styles.transport}>
-            <Button onClick={() => player.seekToFrame(frame - 1)} aria-label="Previous frame">
-              ◀
+
+            <div className="canvas-wrapper">
+              <div
+                className="canvas-host"
+                style={{ containerType: 'size', display: 'grid', placeItems: 'center', cursor: pan ? 'grab' : undefined, overflow: 'hidden' }}
+                onWheel={(event) => zoomBy(event.deltaY < 0 ? 1.15 : 1 / 1.15)}
+                onPointerDown={(event) => {
+                  if (!pan) return;
+                  panStart.current = { x: event.clientX - view.x, y: event.clientY - view.y };
+                }}
+                onPointerMove={(event) => {
+                  const start = panStart.current;
+                  if (!pan || !start) return;
+                  setView((v) => ({ ...v, x: event.clientX - start.x, y: event.clientY - start.y }));
+                }}
+                onPointerUp={() => (panStart.current = null)}
+              >
+                {!workspace?.video ? (
+                  <ContinueUpload jobId={jobId} />
+                ) : !facts ? (
+                  <p className="empty-hint" role="status">
+                    The video details are not ready yet. Check back in a moment.
+                  </p>
+                ) : (
+                  <div
+                    className={styles.frame}
+                    style={{
+                      aspectRatio: `${facts.width} / ${facts.height}`,
+                      width: `min(100cqw, calc(100cqh * ${facts.width / facts.height}))`,
+                      transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+                      transformOrigin: 'center',
+                    }}
+                  >
+                    <video ref={video} src={videoSrc} preload="auto" playsInline muted aria-label="Video" />
+                    <div style={pan ? { pointerEvents: 'none' } : undefined} className={styles.overlay}>
+                      <AnnotationStage
+                        width={facts.width}
+                        height={facts.height}
+                        boxes={stageBoxes}
+                        tool={tool}
+                        onDraw={draw}
+                        onSelect={(ids, additive) => store.getState().select(ids, additive)}
+                        onGestureStart={() => store.getState().beginGesture()}
+                        onBoxesChange={changeBoxes}
+                        onGestureEnd={() => store.getState().endGesture()}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className={`video-controls${player.playing ? ' playing' : ''}`}>
+            <Button className="btn-icon" title="Previous frame" aria-label="Previous frame" disabled={!facts} onClick={() => player.seekToFrame(frame - 1)}>
+              &#9664;
             </Button>
-            <Button onClick={player.toggle}>{player.playing ? 'Pause' : 'Play'}</Button>
-            <Button onClick={() => player.seekToFrame(frame + 1)} aria-label="Next frame">
-              ▶
+            <Button className="btn-icon play-button" title={player.playing ? 'Pause video' : 'Play video'} aria-label={player.playing ? 'Pause' : 'Play'} disabled={!facts} onClick={player.toggle}>
+              {player.playing ? <PauseIcon /> : <PlayIcon />}
             </Button>
-            <span className={styles.counter} aria-live="polite">
+            <Button className="btn-icon" title="Next frame" aria-label="Next frame" disabled={!facts} onClick={() => player.seekToFrame(frame + 1)}>
+              &#9654;
+            </Button>
+            <input
+              className="video-timeline"
+              type="range"
+              min={0}
+              max={player.duration || 0}
+              step={0.01}
+              value={Math.min(seconds, player.duration || 0)}
+              disabled={!facts}
+              aria-label="Video timeline"
+              onChange={(event) => facts && player.seekToFrame(Math.round(Number(event.target.value) * facts.fps))}
+            />
+            <span className="video-time">
+              {clock(seconds)} / {clock(player.duration)}
+            </span>
+            <span className="video-time" aria-live="polite">
               Frame {frame}
             </span>
+            <div className="video-rates">
+              {RATES.map((rate) => (
+                <Button key={rate} size="sm" className={rate === playbackRate ? 'active' : ''} aria-pressed={rate === playbackRate} onClick={() => setRate(rate)}>
+                  {rate}x
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
 
-        <aside className={styles.side}>
-          <h2>Labels</h2>
-          <div className={styles.labels} role="radiogroup" aria-label="Label for new boxes">
-            {classes.map((c) => (
-              <label key={c.id} className={styles.label}>
-                <input type="radio" name="draw-class" checked={drawClass === Number(c.id)} onChange={() => setActiveClass(Number(c.id))} />
-                <span className={styles.dot} style={{ background: c.color }} aria-hidden="true" />
-                {c.name}
-              </label>
-            ))}
-          </div>
-          <div className={styles.addLabel}>
-            <input aria-label="New label name" placeholder="New label" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addLabel()} />
-            <Button onClick={addLabel} disabled={!newLabel.trim()}>
-              Add
-            </Button>
+        <div className="right-panel annotate-rail">
+          <div className="panel annotate-rail-card">
+            <div className="trackfix-card-title">LABEL</div>
+            <div className="annotate-label-row">
+              <span className="class-select-swatch" style={{ background: activeLabel?.color ?? 'transparent' }} />
+              <span className="annotate-label-name">{activeLabel?.name ?? 'Choose a label…'}</span>
+              <Button variant="ghost" size="sm" title="Change the active label" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
+                Change
+              </Button>
+            </div>
+            {menuOpen ? (
+              <div className="class-select">
+                <div className="class-select-menu" role="listbox" aria-label="Label for new boxes">
+                  {classes.map((c) => (
+                    <div
+                      key={c.id}
+                      role="option"
+                      aria-selected={drawClass === Number(c.id)}
+                      tabIndex={0}
+                      className={`class-select-row${drawClass === Number(c.id) ? ' selected' : ''}`}
+                      onClick={() => {
+                        setActiveClass(Number(c.id));
+                        setMenuOpen(false);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setActiveClass(Number(c.id));
+                          setMenuOpen(false);
+                        }
+                      }}
+                    >
+                      <span className="class-select-swatch" style={{ background: c.color }} />
+                      <span className="class-select-label">{c.name}</span>
+                      {drawClass === Number(c.id) ? <span className="class-select-check">&#10003;</span> : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {addingLabel ? (
+              <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+                <input aria-label="New label name" placeholder="New label" value={newLabel} autoFocus onChange={(e) => setNewLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addLabel()} style={{ flex: 1, minWidth: 0 }} />
+                <Button size="sm" onClick={addLabel} disabled={!newLabel.trim()}>
+                  Add
+                </Button>
+              </div>
+            ) : (
+              <Button size="sm" className="annotate-add-label" title="Add a new label to this job" onClick={() => setAddingLabel(true)}>
+                + Add label
+              </Button>
+            )}
           </div>
 
-          <h2>Objects</h2>
-          <ObjectList onGoToFrame={player.seekToFrame} />
-        </aside>
+          <div className="objects-panel panel">
+            <div className="panel-heading">{hasObjects ? `Objects (${Object.keys(objects).length})` : 'Objects'}</div>
+            <ObjectList onGoToFrame={player.seekToFrame} />
+            {hasObjects ? (
+              <Button size="sm" onClick={() => store.getState().apply((o) => removeObjects(o, Object.keys(o).map(Number)))}>
+                Clear all objects
+              </Button>
+            ) : null}
+          </div>
+
+          <div className="panel annotate-rail-card annotate-next-up">
+            <div className="annotate-next-up-title">Next up</div>
+            <p className="annotate-next-up-text">Box every object on this frame, then continue to run SAM 2 tracking.</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="step-nav annotate-footer">
+        <Button variant="primary" className="next-button" title="Continue to Tracking" disabled={!hasVideo || !hasObjects || dirty} onClick={goToTracking}>
+          Continue to Tracking
+        </Button>
       </div>
 
       {draft ? (
@@ -352,6 +549,6 @@ export function AnnotatePage() {
           <p>Your latest changes have not been saved yet.</p>
         </Modal>
       ) : null}
-    </div>
+    </section>
   );
 }
