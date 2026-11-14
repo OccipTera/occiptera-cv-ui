@@ -7,6 +7,7 @@ import issuesFixture from '@/test/fixtures/quality-issues.json';
 import reanchorStarted from '@/test/fixtures/reanchor-started.json';
 import reviewFrame from '@/test/fixtures/review-frame.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
+import { objectsNamedIn } from './issues.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 import { operationPolling } from './FrameEditor.tsx';
 import { checkPolling } from './FixPage.tsx';
@@ -26,7 +27,7 @@ function workspace() {
 interface Server {
   mock: MockApi;
   issueRequests: URLSearchParams[];
-  patches: Array<{ action: string; frameIds: string[] }>;
+  patches: Array<{ action: string; frameIds: string[]; objectId?: number }>;
   reanchors: Array<{ items: Array<Record<string, unknown>> }>;
 }
 
@@ -144,6 +145,35 @@ describe('the fix step', () => {
     release();
     expect(await screen.findByText('Ignore: 2 frames.')).toBeInTheDocument();
     expect(s.patches).toEqual([{ action: 'ignore', frameIds: ['000000', '000020'] }]);
+  });
+
+  it('asks which object is not visible, suggests the one the check named, and sends it', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Select all to check' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Not visible' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Which object is not visible?' });
+    expect(s.patches).toEqual([]); // nothing is sent until an object is chosen
+    expect(within(dialog).getByRole('combobox')).toHaveValue('1'); // the fixture's issues name obj1
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark not visible' }));
+    await waitFor(() => expect(s.patches).toEqual([{ action: 'mark-not-visible', frameIds: ['000000', '000020'], objectId: 1 }]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('can be cancelled without sending anything', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Select all to check' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Not visible' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(s.patches).toEqual([]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('names objects found in the check messages', () => {
+    const issue = (errors: string[], warnings: string[] = []) => ({ frameId: '1', fileName: '', errors, warnings, status: 'pending' });
+    expect(objectsNamedIn([issue(['obj3: empty mask'], ['obj1: jump']), issue(['obj3: again', 'nothing here'])])).toEqual([3, 1]);
+    expect(objectsNamedIn([issue(['object 2 is odd'])])).toEqual([]);
   });
 
   it('resets the whole check after a confirmation, and not before', async () => {

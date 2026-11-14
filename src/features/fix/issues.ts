@@ -92,3 +92,17 @@ export function nextSelection(
   const [a, b] = from <= to ? [from, to] : [to, from];
   return order.slice(a, b + 1);
 }
+
+/** The objects the check named in these frames ("obj1: large center jump" names object 1), in order of first mention. */
+export function objectsNamedIn(issues: readonly Issue[]): number[] {
+  const found: number[] = [];
+  for (const issue of issues) {
+    for (const message of [...issue.errors, ...issue.warnings]) {
+      for (const match of message.matchAll(/\bobj(\d+)\b/gi)) {
+        const id = Number(match[1]);
+        if (!found.includes(id)) found.push(id);
+      }
+    }
+  }
+  return found;
+}

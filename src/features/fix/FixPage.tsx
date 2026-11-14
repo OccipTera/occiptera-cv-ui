@@ -3,8 +3,10 @@ import { useParams } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
+import { useEditor } from '@/features/annotate/EditorProvider.tsx';
 import { reviewKeys } from '@/features/review/queries.ts';
 import { Button } from '@/shared/ui/Button.tsx';
+import { Modal } from '@/shared/ui/Modal.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
 import { pollUntil } from '@/shared/lib/poll.ts';
@@ -16,6 +18,7 @@ import {
   frameNumber,
   issuesOptions,
   nextSelection,
+  objectsNamedIn,
   qualityKeys,
   type IssueAction,
   type IssueStatus,
@@ -86,8 +89,12 @@ export function FixPage() {
   const checking = runCheck.isPending;
 
   const [confirmReset, setConfirmReset] = useState(false);
+  // "Not visible" is about one object, so the person says which. null: the question is not open.
+  const [asking, setAsking] = useState<{ objectId: number } | null>(null);
+  const objects = useEditor((s) => s.objects);
+  const classes = useEditor((s) => s.classes);
   const act = useMutation({
-    mutationFn: async (input: { action: IssueAction; frameIds: string[] }) =>
+    mutationFn: async (input: { action: IssueAction; frameIds: string[]; objectId?: number }) =>
       (await api.PATCH('/api/v1/jobs/{job_id}/quality-issues', { params: { path: { job_id: jobId } }, body: input })).data!,
     onSuccess: (result) => {
       const skipped = result.skipped?.length ?? 0;
@@ -99,6 +106,7 @@ export function FixPage() {
       void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
       void queryClient.invalidateQueries({ queryKey: reviewKeys.excluded(jobId) });
       setConfirmReset(false);
+      setAsking(null);
     },
   });
 
@@ -164,7 +172,11 @@ export function FixPage() {
                 key={action}
                 busy={act.isPending && act.variables?.action === action}
                 disabled={frames === 0 || act.isPending}
-                onClick={() => act.mutate({ action, frameIds: chosen })}
+                onClick={() => {
+                  if (action !== 'mark-not-visible') return act.mutate({ action, frameIds: chosen });
+                  const named = objectsNamedIn(list.filter((i) => chosen.includes(i.frameId))).find((id) => id in objects);
+                  setAsking({ objectId: named ?? Number(Object.keys(objects)[0] ?? 0) });
+                }}
               >
                 {ACTION_LABELS[action]}
               </Button>
@@ -183,6 +195,41 @@ export function FixPage() {
       {focus && video.width && video.height ? (
         <FrameEditor key={focus.frameId} jobId={jobId} issue={focus} frame={frameNumber(focus.frameId)} width={video.width} height={video.height} />
       ) : null}
+      {asking ? (
+        <Modal
+          title="Which object is not visible?"
+          onClose={() => setAsking(null)}
+          footer={
+            <>
+              <Button onClick={() => setAsking(null)} disabled={act.isPending}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                busy={act.isPending}
+                onClick={() => act.mutate({ action: 'mark-not-visible', frameIds: chosen, objectId: asking.objectId })}
+              >
+                Mark not visible
+              </Button>
+            </>
+          }
+        >
+          <label>
+            Object{' '}
+            <select value={asking.objectId} onChange={(event) => setAsking({ objectId: Number(event.target.value) })}>
+              {Object.values(objects).map((object) => (
+                <option key={object.objectId} value={object.objectId}>
+                  #{object.objectId} {classes.find((c) => Number(c.id) === object.classId)?.name ?? ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            It will be left out of the {chosen.length} selected frame{chosen.length === 1 ? '' : 's'}.
+          </p>
+        </Modal>
+      ) : null}
+
       {confirmReset ? (
         <ConfirmDialog
           title="Reset the quality check?"
