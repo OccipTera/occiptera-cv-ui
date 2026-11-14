@@ -69,11 +69,11 @@ afterEach(() => {
 
 async function open(s: Server) {
   const view = await renderApp('/jobs/1001/fix', s.mock);
-  await screen.findByRole('list', { name: 'Flagged frames' });
+  await screen.findByRole('group', { name: 'Flagged frames' });
   return view;
 }
 
-const strip = () => screen.getByRole('list', { name: 'Flagged frames' });
+const strip = () => screen.getByRole('group', { name: 'Flagged frames' });
 
 describe('the fix step', () => {
   it('lists the flagged frames with their pictures and the totals', async () => {
@@ -95,7 +95,7 @@ describe('the fix step', () => {
   it('says so when the check has not been run, and when nothing is flagged', async () => {
     const empty = { items: [], summary: null, total: 0, nextCursor: null };
     await renderApp('/jobs/1001/fix', server(empty).mock);
-    expect(await screen.findByText('The quality check has not been run for this job.')).toBeInTheDocument();
+    expect(await screen.findByText(/The quality check has not been run for this job\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run the quality check' })).toBeEnabled();
   });
 
@@ -139,35 +139,42 @@ describe('the fix step', () => {
     await open(s);
     await userEvent.click(screen.getByRole('button', { name: 'Select all to check' }));
     expect(screen.getByText('2 selected')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Ignore' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ignore 2 frames' }));
     expect(await screen.findByText('Ignore 2 frames…')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled(); // no second action while one runs
+    expect(screen.getByRole('button', { name: 'Accept 2 frames' })).toBeDisabled(); // no second action while one runs
     release();
     expect(await screen.findByText('Ignore: 2 frames.')).toBeInTheDocument();
     expect(s.patches).toEqual([{ action: 'ignore', frameIds: ['000000', '000020'] }]);
   });
 
-  it('asks which object is not visible, suggests the one the check named, and sends it', async () => {
+  it('marks the object the check named as not visible on every selected frame, using the object chosen in the FIX card', async () => {
     const s = server();
     await open(s);
     await userEvent.click(screen.getByRole('button', { name: 'Select all to check' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Not visible' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Which object is not visible?' });
-    expect(s.patches).toEqual([]); // nothing is sent until an object is chosen
-    expect(within(dialog).getByRole('combobox')).toHaveValue('1'); // the fixture's issues name obj1
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark not visible' }));
+    const object = await screen.findByLabelText('Object to re-anchor');
+    await waitFor(() => expect(object).toHaveValue('1')); // the fixture's issues name obj1
+    const button = screen.getByRole('button', { name: 'Object not visible on 2 frames' });
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(s.patches).toEqual([]); // nothing is sent until the button is pressed
+    await userEvent.click(button);
     await waitFor(() => expect(s.patches).toEqual([{ action: 'mark-not-visible', frameIds: ['000000', '000020'], objectId: 1 }]));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('can be cancelled without sending anything', async () => {
+  it('skips just the frame in view when only one is picked', async () => {
     const s = server();
     await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Select all to check' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Not visible' }));
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-    expect(s.patches).toEqual([]);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Ignore frame' }));
+    await waitFor(() => expect(s.patches).toEqual([{ action: 'ignore', frameIds: ['000000'] }]));
+  });
+
+  it('moves between flagged frames with Previous and Next', async () => {
+    await open(server());
+    expect(await screen.findByText('Frame 1 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '← Previous' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Next →' }));
+    expect(await screen.findByText('Frame 2 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Frame 20' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Next →' })).toBeDisabled();
   });
 
   it('names objects found in the check messages', () => {
@@ -208,10 +215,10 @@ describe('the fix step', () => {
     await open(s);
     const before = s.issueRequests.length;
     await userEvent.click(screen.getByRole('button', { name: 'Run the check again' }));
-    expect(await screen.findByText('Checking the frames…')).toBeInTheDocument();
+    expect(await screen.findByText('Running the quality check…')).toBeInTheDocument();
     expect(await screen.findByText('Quality check finished.')).toBeInTheDocument();
     await waitFor(() => expect(s.issueRequests.length).toBeGreaterThan(before));
-    expect(screen.queryByText('Checking the frames…')).toBeNull();
+    expect(screen.queryByText('Running the quality check…')).toBeNull();
   });
 });
 
@@ -220,9 +227,9 @@ describe('re-anchoring from a flagged frame', () => {
     const s = server();
     await open(s);
     await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
-    const editor = await screen.findByRole('region', { name: 'Frame 0' });
-    expect(within(editor).getByText('obj1: empty mask')).toBeInTheDocument();
-    expect(within(editor).getByRole('button', { name: /Re-anchor 0 objects/ })).toBeDisabled();
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    expect(screen.getByText('✕ Empty mask')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Re-annotate from this frame/ })).toBeDisabled();
 
     // Review frame boxes: object 1 at (10,20)-(40,60); the stage shows 1280x720 at half size.
     const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
@@ -232,7 +239,7 @@ describe('re-anchoring from a flagged frame', () => {
     fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
     fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
 
-    const button = within(editor).getByRole('button', { name: /Re-anchor 1 object/ });
+    const button = screen.getByRole('button', { name: /Re-annotate from this frame/ });
     expect(button).toBeEnabled();
     await userEvent.click(button);
 

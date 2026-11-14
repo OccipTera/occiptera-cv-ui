@@ -63,8 +63,8 @@ describe('the track step', () => {
   it('starts a run with the chosen model and shows it waiting', async () => {
     const s = server();
     await renderApp('/jobs/1001/track', s.mock);
-    await screen.findByRole('option', { name: /Tiny/ }); // the model list arrives separately
-    await userEvent.selectOptions(screen.getByLabelText('Model'), 'tiny');
+    // The model list arrives separately; each model is a card.
+    await userEvent.click(await screen.findByRole('radio', { name: /Tiny/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Start tracking' }));
     expect(await screen.findByLabelText('Tracking run')).toBeInTheDocument();
     expect(screen.getByText('Waiting for a GPU worker')).toBeInTheDocument();
@@ -86,7 +86,7 @@ describe('the track step', () => {
 
     s.runs = [run({ state: 'COMPLETED', progress: 100 })];
     expect(await screen.findByText('Tracking finished')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Check the results in Fix' })).toHaveAttribute('href', '/jobs/1001/fix');
+    expect(screen.getByText(/Tracking, quality check and re-annotation are one loop/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Track again' })).toBeEnabled();
   });
 
@@ -108,7 +108,7 @@ describe('the track step', () => {
 
   it('uses the real frame count, not a placeholder', async () => {
     await renderApp('/jobs/1001/track', server().mock);
-    expect(await screen.findByText(/300 frames and 1 object will be tracked/)).toBeInTheDocument();
+    expect(await screen.findByText('Tracking 300 frames from 1 seed box(es)')).toBeInTheDocument();
   });
 
   it('cannot start without a video, and says why', async () => {
@@ -155,5 +155,51 @@ describe('the track step', () => {
     await renderApp('/jobs/1001/track', s.mock);
     await userEvent.click(await screen.findByRole('button', { name: 'Start tracking' }));
     expect(await screen.findByText(/already/i)).toBeInTheDocument();
+  });
+});
+
+describe('the page as the first client laid it out', () => {
+  const quality = (summary: unknown, issues: unknown[] = []) => workspace({ quality: { summary, issues } });
+
+  it('has three numbered cards and the quality rail', async () => {
+    await renderApp('/jobs/1001/track', server().mock);
+    for (const title of ['1 · TRACKING MODEL', '2 · RUN', '3 · FIX FLAGGED FRAMES', 'QUALITY CHECK']) {
+      expect(await screen.findByText(title)).toBeInTheDocument();
+    }
+    expect(screen.getByText('Why one step?')).toBeInTheDocument();
+    expect(screen.getByText(/Run tracking to generate the dataset/)).toBeInTheDocument();
+  });
+
+  it('shows the frames that need attention, and opens the fix page from them', async () => {
+    const flagged = quality({ totalFrames: 40, goodFrames: 38, flaggedFrames: 2 }, [
+      { frameId: '000000', fileName: '000000.jpg', errors: ['obj1: empty mask'], warnings: [], status: 'pending' },
+      { frameId: '000020', fileName: '000020.jpg', errors: ['obj1: jump'], warnings: ['x'], status: 'accepted' },
+    ]);
+    flagged.workflow = { steps: { annotate: 'done', track: 'done', fix: 'available', review: 'locked', train: 'locked' }, unlockedUpTo: 'fix', trackingOutOfDate: false };
+    const { router } = await renderApp('/jobs/1001/track', server([], flagged).mock);
+    expect(await screen.findByText('2 of 40 frames need attention (38 clean).')).toBeInTheDocument();
+    expect(screen.getByText('Reviewed 1 of 2 · Each frame shows why it was flagged.')).toBeInTheDocument();
+    expect(screen.getByText('Reviewed')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Review flagged frames' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/fix'));
+  });
+
+  it('says when every frame passed', async () => {
+    await renderApp('/jobs/1001/track', server([], quality({ totalFrames: 40, goodFrames: 40, flaggedFrames: 0 })).mock);
+    expect(await screen.findByText('All 40 frames passed the quality check')).toBeInTheDocument();
+    expect(screen.getByText('No re-annotation needed. You can continue to Review.')).toBeInTheDocument();
+  });
+
+  it('continues to Review only when the server has opened it, and goes back to Annotate', async () => {
+    const open = workspace({ workflow: { steps: { annotate: 'done', track: 'done', fix: 'done', review: 'available', train: 'locked' }, unlockedUpTo: 'review', trackingOutOfDate: false } });
+    const { router } = await renderApp('/jobs/1001/track', server([], open).mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue to Review' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/review'));
+  });
+
+  it('keeps Continue to Review disabled while the review is locked', async () => {
+    await renderApp('/jobs/1001/track', server().mock);
+    expect(await screen.findByRole('button', { name: 'Continue to Review' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
   });
 });

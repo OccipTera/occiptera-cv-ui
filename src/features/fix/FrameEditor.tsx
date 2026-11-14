@@ -3,27 +3,26 @@ import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { AnnotationStage, type BoxChange, type StageBox } from '@/features/annotate/AnnotationStage.tsx';
 import { useEditor } from '@/features/annotate/EditorProvider.tsx';
-import { jobKeys } from '@/features/jobs/queries.ts';
-import { Button } from '@/shared/ui/Button.tsx';
-import { pollUntil } from '@/shared/lib/poll.ts';
-import { toast } from '@/shared/ui/toast.ts';
 import type { Box } from '@/features/annotate/editorModel.ts';
+import { jobKeys } from '@/features/jobs/queries.ts';
+import { pollUntil } from '@/shared/lib/poll.ts';
+import { Button } from '@/shared/ui/Button.tsx';
+import { toast } from '@/shared/ui/toast.ts';
 import { qualityKeys, type Issue } from './issues.ts';
-import styles from './FrameEditor.module.css';
 
-interface ServerBox {
-  objectId: number;
-  bbox: [number, number, number, number];
-}
-
-const TERMINAL = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
+/** How often the re-anchor is asked whether it has finished (tests shorten it). */
 export const operationPolling = { ms: 1500 };
+const TERMINAL = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
 
-function toBox(b: ServerBox): Box {
-  return { x1: b.bbox[0], y1: b.bbox[1], x2: b.bbox[0] + b.bbox[2], y2: b.bbox[1] + b.bbox[3] };
-}
-
+type ServerBox = { objectId: number; bbox: [number, number, number, number] };
+const toBox = ({ bbox: [x, y, w, h] }: ServerBox): Box => ({ x1: x, y1: y, x2: x + w, y2: y + h });
 const same = (a: Box, b: Box) => a.x1 === b.x1 && a.y1 === b.y1 && a.x2 === b.x2 && a.y2 === b.y2;
+
+/** "obj1: large center jump" -> "Large center jump". */
+export function displayIssueMessage(message: string): string {
+  const text = message.replace(/^obj\d+:\s*/i, '').trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : message;
+}
 
 interface Props {
   jobId: string;
@@ -32,20 +31,29 @@ interface Props {
   /** The video's size in pixels (the space boxes are in). */
   width: number;
   height: number;
+  /** How many frames the skip buttons apply to (one, or the whole selection). */
+  selectedCount: number;
+  /** True while a skip action is being sent. */
+  acting: boolean;
+  /** Ignore / not visible / restore / accept on the selected frames; `objectId` is the object chosen in the FIX card. */
+  onSkip: (action: 'accept' | 'ignore' | 'mark-not-visible' | 'restore', objectId: number | null) => void;
 }
 
 /**
- * Look at one flagged frame, correct the boxes that are wrong, and re-anchor those objects from
- * this frame: the model tracks them again from here on. All the corrected objects go in one
- * request (the old screen sent one request per object, one after another).
+ * Look at one flagged frame, correct the boxes that are wrong, and re-anchor those objects from this
+ * frame (the model tracks them again from here on). All the corrected objects go in one request. The
+ * cards beside the picture are FRAME (what was found), FIX (which object, re-annotate) and OR SKIP THIS
+ * FRAME (ignore, mark an object not visible, restore).
  */
-export function FrameEditor({ jobId, issue, frame, width, height }: Props) {
+export function FrameEditor({ jobId, issue, frame, width, height, selectedCount, acting, onSkip }: Props) {
   const api = useApi();
   const queryClient = useQueryClient();
   const objects = useEditor((s) => s.objects);
   const classes = useEditor((s) => s.classes);
   const [edits, setEdits] = useState<Record<number, Box>>({});
   const [selected, setSelected] = useState<number[]>([]);
+  const [chosenObject, setChosenObject] = useState<number | null>(null);
+  const [zoom, setZoom] = useState(1);
 
   const data = useQuery({
     queryKey: ['review-frame', jobId, frame],
@@ -56,8 +64,13 @@ export function FrameEditor({ jobId, issue, frame, width, height }: Props) {
   const originals = new Map<number, Box>(((data.data?.boxes ?? []) as unknown as ServerBox[]).map((b) => [b.objectId, toBox(b)]));
   const current = (id: number): Box => edits[id] ?? originals.get(id)!;
   const changed = [...originals.keys()].filter((id) => edits[id] && !same(edits[id]!, originals.get(id)!));
+  const ids = [...originals.keys()];
+  // The object the FIX and SKIP cards are about: the one picked in the list, else one named in the findings, else the first.
+  const named = [...issue.errors, ...issue.warnings].map((m) => /\bobj(\d+)\b/i.exec(m)?.[1]).find((id) => id !== undefined && ids.includes(Number(id)));
+  const objectId = chosenObject !== null && ids.includes(chosenObject) ? chosenObject : named !== undefined ? Number(named) : (ids[0] ?? null);
+  const nameOf = (id: number) => `${classes.find((c) => Number(c.id) === objects[id]?.classId)?.name ?? 'unknown'} #${id}`;
 
-  const boxes: StageBox[] = [...originals.keys()].map((id) => {
+  const boxes: StageBox[] = ids.map((id) => {
     const klass = classes.find((c) => Number(c.id) === objects[id]?.classId);
     return {
       key: `${id}:${frame}`,
@@ -66,7 +79,7 @@ export function FrameEditor({ jobId, issue, frame, width, height }: Props) {
       box: current(id),
       color: klass?.color ?? '#2563eb',
       label: klass?.name ?? `Object ${id}`,
-      selected: selected.includes(id),
+      selected: selected.includes(id) || id === objectId,
     };
   });
 
@@ -101,55 +114,150 @@ export function FrameEditor({ jobId, issue, frame, width, height }: Props) {
     },
   });
   const busy = start.isPending;
+  const bulk = (single: string, plural: string) => (selectedCount > 1 ? plural.replace('{n}', String(selectedCount)) : single);
 
   function onBoxesChange(changes: BoxChange[]) {
     setEdits((all) => ({ ...all, ...Object.fromEntries(changes.map((c) => [c.objectId, c.box])) }));
   }
 
+  const skip = issue.status;
   return (
-    <section className={styles.editor} aria-label={`Frame ${frame}`}>
-      <div className={styles.picture} style={{ aspectRatio: `${width} / ${height}` }}>
-        {data.data?.imageUrl ? (
-          <img src={data.data.imageUrl} alt={`Frame ${frame}`} onError={() => void data.refetch()} />
-        ) : (
-          <span className={styles.loading}>{data.isError ? 'This frame could not be loaded.' : 'Loading frame…'}</span>
-        )}
-        <AnnotationStage
-          width={width}
-          height={height}
-          boxes={boxes}
-          tool="select"
-          onDraw={() => undefined}
-          onSelect={(ids, additive) => setSelected((cur) => (additive ? [...new Set([...cur, ...ids])] : ids))}
-          onGestureStart={() => undefined}
-          onBoxesChange={onBoxesChange}
-          onGestureEnd={() => undefined}
-        />
+    <div className="trackfix-flagged-layout">
+      <div className="panel reannotate-image-panel">
+        <div className="reannotate-image-stage" style={{ containerType: 'size', overflow: 'hidden' }}>
+          <div
+            className="reannotate-image-box"
+            aria-label={`Frame ${frame}`}
+            role="group"
+            style={{
+              aspectRatio: `${width} / ${height}`,
+              width: `min(100cqw, calc(100cqh * ${width / height}))`,
+              transform: `scale(${zoom})`,
+            }}
+          >
+            {data.data?.imageUrl ? (
+              <img className="issue-preview" src={data.data.imageUrl} alt={`Frame ${frame}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} onError={() => void data.refetch()} />
+            ) : (
+              <span className="muted" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+                {data.isError ? 'This frame could not be loaded.' : 'Loading frame…'}
+              </span>
+            )}
+            <div style={{ position: 'absolute', inset: 0 }}>
+              <AnnotationStage
+                width={width}
+                height={height}
+                boxes={boxes}
+                tool="select"
+                onDraw={() => undefined}
+                onSelect={(picked, additive) => setSelected((cur) => (additive ? [...new Set([...cur, ...picked])] : picked))}
+                onGestureStart={() => undefined}
+                onBoxesChange={onBoxesChange}
+                onGestureEnd={() => undefined}
+              />
+            </div>
+          </div>
+          <div className="reannotate-zoom-controls">
+            <Button className="btn-icon" title="Zoom out" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, z / 1.2))}>
+              &minus;
+            </Button>
+            <span className="reannotate-zoom-level" aria-label="Zoom level">
+              {Math.round(zoom * 100)}%
+            </span>
+            <Button className="btn-icon" title="Zoom in" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(6, z * 1.2))}>
+              +
+            </Button>
+            <Button className="btn-icon" title="Reset zoom" aria-label="Reset zoom" onClick={() => setZoom(1)}>
+              &#11036;
+            </Button>
+          </div>
+        </div>
+        <div className="reannotate-help-row">
+          <p className="muted reannotate-help">Drag a wrong box into place, then re-annotate from this frame.</p>
+          {busy ? <span className="muted" role="status">Re-tracking from frame {frame}…</span> : null}
+        </div>
       </div>
 
-      <div className={styles.side}>
-        <h3>What was found</h3>
-        <ul>
-          {issue.errors.map((text) => (
-            <li key={`e-${text}`}>{text}</li>
-          ))}
-          {issue.warnings.map((text) => (
-            <li key={`w-${text}`} className={styles.warning}>
-              {text}
-            </li>
-          ))}
-        </ul>
-        <p className={styles.hint}>Drag a wrong box into place, then re-anchor it from this frame.</p>
-        <div className={styles.actions}>
+      <div className="trackfix-flagged-cards">
+        <div className="panel trackfix-frame-card">
+          <div className="trackfix-card-title">FRAME {issue.fileName.toUpperCase()}</div>
+          <div className="issue-findings">
+            {issue.errors.map((text) => (
+              <span key={`e-${text}`} className="issue-chip issue-error-chip" title={text}>
+                ✕ {displayIssueMessage(text)}
+              </span>
+            ))}
+            {issue.warnings.map((text) => (
+              <span key={`w-${text}`} className="issue-chip issue-warning-chip" title={text}>
+                ! {displayIssueMessage(text)}
+              </span>
+            ))}
+          </div>
+          <p className="trackfix-frame-guidance">Draw a box around the object, then re-annotate from this frame.</p>
+        </div>
+
+        <div className="panel trackfix-fix-card">
+          <div className="trackfix-card-title">FIX</div>
+          <div className="trackfix-object-row">
+            <select className="reannotate-object-select" aria-label="Object to re-anchor" value={objectId ?? ''} onChange={(event) => setChosenObject(Number(event.target.value))}>
+              {ids.map((id) => (
+                <option key={id} value={id}>
+                  {nameOf(id)}
+                </option>
+              ))}
+            </select>
+          </div>
           <Button variant="primary" busy={busy} disabled={changed.length === 0} onClick={() => start.mutate()}>
-            Re-anchor {changed.length} object{changed.length === 1 ? '' : 's'}
+            Re-annotate from this frame{changed.length > 1 ? ` (${changed.length} objects)` : ''}
           </Button>
-          <Button disabled={changed.length === 0 || busy} onClick={() => setEdits({})}>
-            Reset boxes
+          <Button
+            disabled={busy || objectId === null || !edits[objectId]}
+            onClick={() =>
+              setEdits((all) => {
+                const rest = { ...all };
+                if (objectId !== null) delete rest[objectId];
+                return rest;
+              })
+            }
+          >
+            Clear box
           </Button>
         </div>
-        {busy ? <p role="status">Re-tracking from frame {frame}…</p> : null}
+
+        <div className="panel trackfix-skip-card">
+          <div className="trackfix-card-title">OR SKIP THIS FRAME</div>
+          {skip === 'ignored' ? (
+            <>
+              <Button disabled={acting || objectId === null} onClick={() => onSkip('mark-not-visible', objectId)}>
+                {bulk('Object not visible', 'Object not visible on {n} frames')}
+              </Button>
+              <Button disabled={acting} onClick={() => onSkip('restore', null)}>
+                {bulk('Restore frame', 'Restore {n} frames')}
+              </Button>
+            </>
+          ) : skip === 'not_visible' ? (
+            <>
+              <Button disabled={acting} onClick={() => onSkip('ignore', null)}>
+                {bulk('Ignore frame', 'Ignore {n} frames')}
+              </Button>
+              <Button disabled={acting || objectId === null} onClick={() => onSkip('restore', objectId)}>
+                {bulk('Restore object', 'Restore object on {n} frames')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button disabled={acting} onClick={() => onSkip('ignore', null)}>
+                {bulk('Ignore frame', 'Ignore {n} frames')}
+              </Button>
+              <Button disabled={acting || objectId === null} onClick={() => onSkip('mark-not-visible', objectId)}>
+                {bulk('Object not visible', 'Object not visible on {n} frames')}
+              </Button>
+              <Button disabled={acting} onClick={() => onSkip('accept', null)}>
+                {bulk('Accept frame', 'Accept {n} frames')}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
-    </section>
+    </div>
   );
 }

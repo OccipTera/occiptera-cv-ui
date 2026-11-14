@@ -1,25 +1,57 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { useEditor } from '@/features/annotate/EditorProvider.tsx';
 import { useSaveAnnotations } from '@/features/annotate/useSaveAnnotations.ts';
+import { useDatasetImage } from '@/features/dataset/useDatasetImage.ts';
+import { parseIssues, parseSummary, type Issue } from '@/features/fix/issues.ts';
+import { useQualityCheck } from '@/features/fix/useQualityCheck.ts';
 import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
-import { parseWorkflow } from '@/features/workspace/workflow.ts';
+import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
+import { formatEta, relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
-import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { currentRun, isActive, runSummary, trackingKeys, trackingModelsOptions, trackingRunsOptions } from './runs.ts';
-import styles from './TrackPage.module.css';
+
+/** Rough frames per second for one object on a mid-range GPU, by model size; replaced by real numbers once a run reports them. */
+const MODEL_BASE_FRAMES_PER_SEC: Array<[string, number]> = [
+  ['tiny', 25],
+  ['base_plus', 12],
+  ['large', 5],
+];
+
+function CheckCircleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 12.5l2.5 2.5L16 9.5" />
+    </svg>
+  );
+}
+
+function FlaggedThumb({ jobId, issue, onOpen }: { jobId: string; issue: Issue; onOpen: () => void }) {
+  const { url, refresh } = useDatasetImage(jobId, `previews/${issue.frameId}.jpg`);
+  const count = issue.errors.length + issue.warnings.length;
+  return (
+    <button type="button" className={`issue-thumb${issue.status !== 'pending' ? ' reviewed' : ''}`} title={`${issue.fileName} — ${count} issue${count === 1 ? '' : 's'}`} onClick={onOpen}>
+      <span className="issue-thumb-media">{url ? <img className="issue-thumb-img" src={url} alt={issue.fileName} loading="lazy" decoding="async" onError={refresh} /> : null}</span>
+      <span className="issue-thumb-name">{issue.fileName}</span>
+      <span className="issue-thumb-count">{count}</span>
+    </button>
+  );
+}
 
 /**
- * The Track step: choose a model, start tracking, watch it, stop it. What is on screen comes
- * from the server's run list, so refreshing the page in the middle of a run shows the same run
- * and Start stays disabled while one is in progress.
+ * The Track & fix step, as in the first client: pick a tracking model, run it, and see the quality
+ * check's verdict with the flagged frames. What is on screen comes from the server's run list and the
+ * job's quality result, so refreshing in the middle of a run shows the same run.
  */
 export function TrackPage() {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const workspace = useQuery(workspaceOptions(api, jobId)).data;
   const runs = useQuery(trackingRunsOptions(api, jobId));
@@ -27,12 +59,15 @@ export function TrackPage() {
   const objects = useEditor((s) => s.objects);
   const dirty = useEditor((s) => s.isDirty());
   const saver = useSaveAnnotations(jobId);
+  const quality = useQualityCheck(jobId);
 
   const run = currentRun(runs.data ?? []);
   const active = isActive(run);
   const video = (workspace?.video ?? {}) as { frameCount?: number | null; fileName?: string };
   const objectCount = Object.keys(objects).length;
   const workflow = parseWorkflow(workspace?.workflow);
+  const frames = video.frameCount ?? 0;
+  const state = run?.state.toUpperCase();
 
   const [modelId, setModelId] = useState<string | null>(null);
   const chosen = modelId ?? models.data?.find((m) => m.default)?.id ?? models.data?.[0]?.id ?? '-1';
@@ -67,13 +102,13 @@ export function TrackPage() {
   // When a run reaches an end state, what the job offers next has changed (steps unlock, cards update).
   const lastState = useRef<string | null>(null);
   useEffect(() => {
-    const state = run?.state.toUpperCase() ?? null;
-    if (lastState.current && isActive({ state: lastState.current }) && state && !isActive({ state })) {
+    const now = run?.state.toUpperCase() ?? null;
+    if (lastState.current && isActive({ state: lastState.current }) && now && !isActive({ state: now })) {
       void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
       void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
-      if (state === 'COMPLETED') toast.success('Tracking finished.', `tracked-${run?.runId}`);
+      if (now === 'COMPLETED') toast.success('Tracking finished.', `tracked-${run?.runId}`);
     }
-    lastState.current = state;
+    lastState.current = now;
   }, [run?.state, run?.runId, jobId, queryClient]);
 
   const blocker = !video.fileName
@@ -83,58 +118,192 @@ export function TrackPage() {
       : active
         ? 'A run is already in progress.'
         : null;
-  const state = run?.state.toUpperCase();
+
+  // The quality result the job already carries.
+  const result = (workspace?.quality ?? {}) as { summary?: unknown; issues?: unknown };
+  const summary = parseSummary(result.summary);
+  const issues = parseIssues(result.issues);
+  const reviewed = issues.filter((i) => i.status !== 'pending').length;
+
+  const [resetting, setResetting] = useState(false);
+  const estimateBase = MODEL_BASE_FRAMES_PER_SEC.find(([key]) => chosen.includes(key))?.[1];
+  const estimate = estimateBase && frames && objectCount ? `Est. ~${formatEta((frames / (estimateBase / objectCount)))} — ${frames} frames, ${objectCount} object${objectCount === 1 ? '' : 's'} (${chosen})` : '';
+  const percent = Math.round(run?.progress ?? 0);
+  const title = run && (active || state === 'COMPLETED' || state === 'FAILED') ? runSummary(run) : `Tracking ${frames} frames from ${objectCount} seed box(es)`;
+  const reviewOpen = isUnlocked(workflow, 'review');
+  const goFix = () => void navigate({ to: '/jobs/$jobId/fix', params: { jobId } });
 
   return (
-    <section className={styles.page}>
-      <h2>Track</h2>
-      <p className={styles.lead}>
-        {video.frameCount ? `${video.frameCount} frames` : 'The video'} and {objectCount} object{objectCount === 1 ? '' : 's'} will be tracked.
-      </p>
-      {workflow.trackingOutOfDate ? (
-        <p role="status" className={styles.warn}>
-          The boxes changed since the last tracking run. Track again to bring the results up to date.
-        </p>
-      ) : null}
+    <section className="view trackfix-view">
+      <div className="trackfix-content">
+        <div className="trackfix-main">
+          {workflow.trackingOutOfDate ? (
+            <div className="tracked-job-banner" role="status">
+              <div className="tracked-job-banner-body">
+                <span className="tracked-job-banner-icon">&#9888; </span>
+                <span>The boxes changed since the last tracking run. Track again to bring the results up to date.</span>
+              </div>
+            </div>
+          ) : null}
+          <div className="trackfix-layout">
+            <div className="trackfix-left">
+              <div className="panel trackfix-card">
+                <div className="trackfix-card-title">1 · TRACKING MODEL</div>
+                <div className="model-cards" role="radiogroup" aria-label="Tracking model">
+                  {(models.data ?? []).map((model) => (
+                    <button
+                      key={model.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={model.id === chosen}
+                      disabled={active}
+                      className={`model-card${model.id === chosen ? ' selected' : ''}`}
+                      onClick={() => setModelId(model.id)}
+                    >
+                      <span className="model-card-name">{model.name}</span>
+                      <span className="model-card-desc">{model.description ?? ''}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-      <div className={styles.controls}>
-        <label>
-          Model{' '}
-          <select value={chosen} disabled={active} onChange={(event) => setModelId(event.target.value)}>
-            {(models.data ?? []).map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button variant="primary" busy={start.isPending} disabled={Boolean(blocker)} title={blocker ?? undefined} onClick={() => start.mutate()}>
-          {state === 'COMPLETED' || state === 'FAILED' || state === 'CANCELLED' ? 'Track again' : 'Start tracking'}
-        </Button>
-        {blocker && !active ? <span className={styles.hint}>{blocker}</span> : null}
+              <div className="panel trackfix-card" aria-label="Tracking run">
+                <div className="trackfix-card-title">2 · RUN</div>
+                <div className="trackfix-run-head">
+                  <div className="trackfix-run-title">{title}</div>
+                  <span className="trackfix-run-percent">{percent}%</span>
+                </div>
+                <div className="trackfix-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={run ? runSummary(run) : 'Tracking progress'}>
+                  <div className="trackfix-progress-fill" style={{ width: `${percent}%` }} />
+                </div>
+                {run?.error && state === 'FAILED' ? (
+                  <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>
+                    {run.error}
+                  </p>
+                ) : null}
+                <div className="trackfix-run-estimate">{!active ? estimate : ''}</div>
+                <div className="trackfix-run-actions">
+                  <Button variant="primary" busy={start.isPending} disabled={Boolean(blocker)} title={blocker ?? undefined} onClick={() => start.mutate()}>
+                    {state === 'COMPLETED' || state === 'FAILED' || state === 'CANCELLED' ? 'Track again' : 'Start tracking'}
+                  </Button>
+                  <Button disabled={!active || state === 'CANCELLING' || !run} busy={cancel.isPending} onClick={() => run && cancel.mutate(run.runId)}>
+                    Stop
+                  </Button>
+                  {blocker && !active ? <span className="muted" style={{ alignSelf: 'center', fontSize: 13 }}>{blocker}</span> : null}
+                </div>
+              </div>
+
+              <div className="panel trackfix-card">
+                <div className="trackfix-card-title">3 · FIX FLAGGED FRAMES</div>
+                <div className="trackfix-flagged">
+                  {quality.checking ? (
+                    <div className="trackfix-state trackfix-state-running">
+                      <div className="trackfix-running-head">
+                        <span className="qc-spinner trackfix-running-spinner" aria-hidden="true" />
+                        <span className="trackfix-state-title">Running the quality check…</span>
+                      </div>
+                      <div className="qc-progress" role="progressbar" aria-label="Quality check progress" aria-valuenow={Math.round(quality.progress)}>
+                        <div className="qc-progress-fill" />
+                      </div>
+                      <div className="trackfix-state-note">Scanning every frame for segmentation issues — flagged frames will appear here.</div>
+                    </div>
+                  ) : !summary ? (
+                    <div className="trackfix-state trackfix-state-muted">Run tracking to generate the dataset — a quality check runs automatically afterwards.</div>
+                  ) : summary.flaggedFrames > 0 ? (
+                    <div className="trackfix-state trackfix-state-flagged">
+                      <div className="trackfix-state-head">
+                        <span className="trackfix-state-title">
+                          {summary.flaggedFrames} of {summary.totalFrames} frames need attention ({summary.goodFrames} clean).
+                        </span>
+                        <Button size="sm" onClick={goFix}>
+                          Review flagged frames
+                        </Button>
+                      </div>
+                      <div className="issue-strip trackfix-flagged-strip">
+                        {issues.map((issue) => (
+                          <FlaggedThumb key={issue.frameId} jobId={jobId} issue={issue} onOpen={goFix} />
+                        ))}
+                      </div>
+                      <div className="trackfix-state-note">
+                        Reviewed {reviewed} of {issues.length} · Each frame shows why it was flagged.
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="trackfix-state trackfix-state-clean">
+                        <span className="trackfix-state-icon">
+                          <CheckCircleIcon />
+                        </span>
+                        <div>
+                          <div className="trackfix-state-title">All {summary.totalFrames} frames passed the quality check</div>
+                          <div className="trackfix-state-sub">No re-annotation needed. You can continue to Review.</div>
+                        </div>
+                      </div>
+                      <div className="trackfix-state-note">Want to be sure? Run the check again, or reset to start over.</div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="trackfix-rail">
+              <div className="panel trackfix-rail-card">
+                <div className="trackfix-card-title">QUALITY CHECK</div>
+                <div className="qc-stats">
+                  <div className="qc-stat">
+                    <span className="qc-stat-value">{summary ? summary.totalFrames : '—'}</span>
+                    <span className="qc-stat-label">Reviewed</span>
+                  </div>
+                  <div className="qc-stat">
+                    <span className="qc-stat-value qc-stat-good">{summary ? summary.goodFrames : '—'}</span>
+                    <span className="qc-stat-label">Good</span>
+                  </div>
+                  <div className="qc-stat">
+                    <span className="qc-stat-value">{summary ? summary.flaggedFrames : '—'}</span>
+                    <span className="qc-stat-label">Flagged</span>
+                  </div>
+                </div>
+                {summary && (workspace?.job as { reannotation?: { updatedAt?: string } } | undefined)?.reannotation?.updatedAt ? (
+                  <div className="qc-last-check">Last check {relativeTime((workspace!.job as { reannotation: { updatedAt: string } }).reannotation.updatedAt).toLowerCase()}</div>
+                ) : null}
+                <div className="qc-actions">
+                  <Button size="sm" busy={quality.checking} disabled={!video.fileName || active} onClick={() => quality.run.mutate()}>
+                    Run check again
+                  </Button>
+                  <Button size="sm" disabled={quality.checking || !summary} onClick={() => setResetting(true)}>
+                    Reset
+                  </Button>
+                </div>
+              </div>
+              <div className="panel trackfix-rail-card trackfix-why">
+                <div className="trackfix-why-title">Why one step?</div>
+                <p className="trackfix-why-text">Tracking, quality check and re-annotation are one loop: run, see what failed, fix, repeat.</p>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {run ? (
-        <div className={styles.run} aria-label="Tracking run">
-          <ProgressBar
-            percent={run.progress ?? 0}
-            label={runSummary(run)}
-            done={state === 'COMPLETED'}
-          />
-          {state === 'FAILED' && run.error ? <p role="alert" className={styles.error}>{run.error}</p> : null}
-          {active && state !== 'CANCELLING' ? (
-            <Button busy={cancel.isPending} onClick={() => cancel.mutate(run.runId)}>
-              Stop
-            </Button>
-          ) : null}
-          {state === 'COMPLETED' ? (
-            <p>
-              <Link to="/jobs/$jobId/fix" params={{ jobId }}>
-                Check the results in Fix
-              </Link>
-            </p>
-          ) : null}
-        </div>
+      <div className="step-nav">
+        <Button className="next-button-back" onClick={() => void navigate({ to: '/jobs/$jobId/annotate', params: { jobId } })}>
+          Back
+        </Button>
+        <Button variant="primary" className="next-button" title="Continue to Review" disabled={!reviewOpen} onClick={() => void navigate({ to: '/jobs/$jobId/review', params: { jobId } })}>
+          Continue to Review
+        </Button>
+      </div>
+
+      {resetting ? (
+        <ConfirmDialog
+          title="Reset the quality check?"
+          confirmLabel="Reset the check"
+          danger
+          busy={quality.act.isPending}
+          onConfirm={() => quality.act.mutate({ action: 'reset', frameIds: [] }, { onSuccess: () => setResetting(false) })}
+          onCancel={() => setResetting(false)}
+        >
+          <p>Every frame goes back to &ldquo;To check&rdquo;, and frames you left out are put back in. Your box corrections are kept.</p>
+        </ConfirmDialog>
       ) : null}
     </section>
   );
