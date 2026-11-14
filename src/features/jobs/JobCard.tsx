@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { jobDisplayName, relativeTime, formatEta } from '@/shared/lib/format.ts';
 import { Badge } from '@/shared/ui/Badge.tsx';
 import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
+import { DeleteJobButton } from './DeleteJobButton.tsx';
 import { ACTIVE_STATUSES, liveLabel, parseLive, statusInfo, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
 import styles from './JobCard.module.css';
 
@@ -34,6 +35,9 @@ export const JobCard = memo(function JobCard({ card }: { card: Card }) {
         <div className={styles.meta}>
           <span>{card.objectsCount} object{card.objectsCount === 1 ? '' : 's'}</span>
           {card.lastAccessedAt ? <span>{relativeTime(card.lastAccessedAt)}</span> : null}
+        </div>
+        <div className={styles.actions}>
+          <DeleteJobButton jobId={card.jobId} name={name} />
         </div>
         {running ? (
           <div className={styles.progress}>

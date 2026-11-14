@@ -11,10 +11,10 @@ import type { MockApi } from './mockApi.ts';
 export const API_BASE = 'http://api.test';
 
 /** The whole app (router, providers, API client) at `path`, talking to the given mock API. */
-export async function renderApp(path: string, mock: MockApi) {
+export async function renderApp(path: string, mock: MockApi, extra: Partial<Services> = {}) {
   const config = { apiBaseUrl: API_BASE };
   const api = createApi({ baseUrl: API_BASE, fetch: mock.fetch as typeof fetch });
-  const services: Services = { api, config, auth: noAuth, session: null };
+  const services: Services = { api, config, auth: noAuth, session: null, ...extra };
   const queryClient = createQueryClient();
   // No retries in tests: a failing request should fail the test, not hang it.
   queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });

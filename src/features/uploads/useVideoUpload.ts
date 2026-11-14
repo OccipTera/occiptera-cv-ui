@@ -1,0 +1,66 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useServices } from '@/app/services.tsx';
+import { UploadCancelled, UploadRejected, uploadInBlocks } from './blockUploader.ts';
+import { createUploadDeps } from './uploadDeps.ts';
+
+export type UploadState =
+  | { phase: 'idle' }
+  | { phase: 'uploading'; sent: number; total: number }
+  | { phase: 'verifying'; total: number }
+  | { phase: 'done' }
+  | { phase: 'error'; message: string; code?: string };
+
+const NEEDS_NEW_FILE = new Set(['upload.invalid_codec', 'upload.invalid_container', 'upload.too_large_dimensions']);
+
+/** A reason fit for the person, from the server's stable rejection code. */
+export function describeUploadError(error: unknown): { message: string; code?: string } {
+  if (error instanceof UploadRejected) {
+    return {
+      code: error.code,
+      message: NEEDS_NEW_FILE.has(error.code) ? `${error.message} Choose a different video.` : error.message,
+    };
+  }
+  return { message: error instanceof Error ? error.message : 'The upload failed.' };
+}
+
+/**
+ * Upload one video to a job and report progress. Starting while an upload runs is ignored;
+ * leaving the page (unmount) cancels the upload and removes it on the server.
+ */
+export function useVideoUpload() {
+  const { api, uploads } = useServices();
+  const deps = uploads;
+  const [state, setState] = useState<UploadState>({ phase: 'idle' });
+  const controller = useRef<AbortController | null>(null);
+
+  useEffect(() => () => controller.current?.abort(), []);
+
+  const start = useCallback(
+    async (jobId: string, file: File): Promise<boolean> => {
+      if (controller.current) return false;
+      const abort = new AbortController();
+      controller.current = abort;
+      setState({ phase: 'uploading', sent: 0, total: file.size });
+      try {
+        await uploadInBlocks(file, createUploadDeps(api, jobId, deps ?? {}), {
+          signal: abort.signal,
+          onProgress: (sent, total) =>
+            setState(sent >= total ? { phase: 'verifying', total } : { phase: 'uploading', sent, total }),
+        });
+        setState({ phase: 'done' });
+        return true;
+      } catch (error) {
+        setState(error instanceof UploadCancelled ? { phase: 'idle' } : { phase: 'error', ...describeUploadError(error) });
+        return false;
+      } finally {
+        controller.current = null;
+      }
+    },
+    [api, deps],
+  );
+
+  const cancel = useCallback(() => controller.current?.abort(), []);
+  const reset = useCallback(() => setState({ phase: 'idle' }), []);
+
+  return { state, start, cancel, reset };
+}

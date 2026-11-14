@@ -1,6 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { JobGrid } from './JobGrid.tsx';
+import { NewJobButton } from './NewJobButton.tsx';
 import styles from './JobsPage.module.css';
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -31,6 +32,7 @@ export function JobsPage() {
   return (
     <>
       <h1>All jobs</h1>
+      <NewJobButton />
       <div className={styles.filters}>
         <label>
           <span className="visually-hidden">Search jobs</span>

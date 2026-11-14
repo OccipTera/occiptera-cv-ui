@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { AuthProvider } from '@/shared/api/auth.ts';
 import type { Api } from '@/shared/api/client.ts';
+import type { DepsOptions } from '@/features/uploads/uploadDeps.ts';
 import type { Session } from '@/features/auth/msalAuth.ts';
 import type { RuntimeConfig } from '@/shared/config/runtimeConfig.ts';
 
@@ -11,6 +12,8 @@ export interface Services {
   auth: AuthProvider;
   /** Sign in / sign out. Null when the server has sign-in turned off. */
   session: Session | null;
+  /** Replaces how uploads reach storage; tests use it, the app does not. */
+  uploads?: DepsOptions;
 }
 
 const ServicesContext = createContext<Services | null>(null);

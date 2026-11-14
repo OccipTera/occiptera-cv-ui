@@ -1,0 +1,183 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import type { UploadDeps } from '@/features/uploads/blockUploader.ts';
+import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
+import { card, renderApp } from '@/test/renderApp.tsx';
+import { validateNewJob } from './CreateJobDialog.tsx';
+
+const TICKET = {
+  uploadId: 'u1', blobUrl: 'https://blob.test/c/u1?sas=1', expiresAt: '', blockSizeBytes: 4, maxConcurrency: 2,
+  sizeBytes: 8, resumed: false,
+};
+
+/** A fake Blob Storage: the block PUTs and the block-list commit succeed or fail as the test says. */
+function storage(over: { failBlocks?: number; commits?: string[] } = {}) {
+  let failures = over.failBlocks ?? 0;
+  const putBlocks: number[] = [];
+  const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
+    const text = String(url);
+    if (text.includes('blocklisttype=uncommitted')) return new Response('<BlockList/>', { status: 200 });
+    if (init?.method === 'PUT') {
+      over.commits?.push(String(init.body));
+      return new Response(null, { status: 201 });
+    }
+    return new Response(null, { status: 404 });
+  }) as typeof fetch;
+  const putBlock: UploadDeps['putBlock'] = async (_url, index, _body, onBytes) => {
+    if (failures > 0) {
+      failures -= 1;
+      throw new Error('network');
+    }
+    onBytes(4);
+    putBlocks.push(index);
+  };
+  return { options: { fetch: fetchFn, putBlock }, putBlocks };
+}
+
+function uploadApi(mock: MockApi, verdicts: Array<Record<string, unknown>> = [{ uploadId: 'u1', status: 'ready' }]) {
+  mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
+  mock.on('POST', '/api/v1/jobs', () => json({ jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0 }, 201));
+  mock.on('GET', '/api/v1/jobs/:id', () => ({ job: { jobId: '2001', videoFile: 'clip.mp4' }, workflow: { steps: { annotate: 'available' }, unlockedUpTo: 'annotate' } }));
+  mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => json(TICKET, 201));
+  mock.on('POST', '/api/v1/jobs/:id/video-uploads/:upload/complete', () => ({ uploadId: 'u1', status: 'probing' }));
+  mock.on('GET', '/api/v1/jobs/:id/video-uploads/:upload', () => verdicts.shift() ?? { uploadId: 'u1', status: 'ready' });
+  mock.on('DELETE', '/api/v1/jobs/:id/video-uploads/:upload', () => new Response(null, { status: 204 }));
+}
+
+const video = () => new File(['12345678'], 'clip.mp4', { type: 'video/mp4' });
+
+async function openDialog(mock: MockApi, options: ReturnType<typeof storage>['options']) {
+  const view = await renderApp('/', mock, { uploads: options });
+  await userEvent.click(await screen.findByRole('button', { name: 'New job' }));
+  await screen.findByRole('dialog', { name: 'New job' });
+  return view;
+}
+
+describe('the rules for a new job', () => {
+  it('needs a label, a name on every label, unique names, and a video', () => {
+    const file = video();
+    expect(validateNewJob([], file).labels).toBe('Add at least one label.');
+    expect(validateNewJob([{ name: ' ' }], file).labels).toBe('Every label needs a name.');
+    expect(validateNewJob([{ name: 'Car' }, { name: 'car ' }], file).labels).toBe('Label names must be unique.');
+    expect(validateNewJob([{ name: 'Car' }], null).video).toBe('Choose a video to upload.');
+    expect(validateNewJob([{ name: 'Car' }, { name: 'Bus' }], file)).toEqual({});
+  });
+});
+
+describe('creating a job', () => {
+  it('creates the job, uploads the video in blocks and opens the job', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    const store = storage({ commits: [] });
+    const { router } = await openDialog(mock, store.options);
+
+    await userEvent.type(screen.getByLabelText('Label 1 name'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create job' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/2001/annotate'), { timeout: 4000 });
+    expect(store.putBlocks.sort()).toEqual([0, 1]); // 8 bytes in 4-byte blocks
+    const created = mock.callsTo('/api/v1/jobs').find((c) => c.method === 'POST');
+    expect(created).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('sends the label names and colours with the new job', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    let body: unknown;
+    mock.on('POST', '/api/v1/jobs', async (request) => {
+      body = await request.json();
+      return json({ jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0 }, 201);
+    });
+    await openDialog(mock, storage().options);
+    await userEvent.type(screen.getByLabelText('Label 1 name'), '  Car ');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create job' }));
+    await waitFor(() => expect(body).toBeTruthy(), { timeout: 4000 });
+    expect(body).toEqual({ classes: [{ name: 'Car', color: '#ef4444' }] });
+  });
+
+  it('stops with a message and creates nothing when the form is incomplete', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Create job' }));
+    expect(await screen.findByText('Every label needs a name.')).toBeInTheDocument();
+    expect(screen.getByText('Choose a video to upload.')).toBeInTheDocument();
+    expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(0);
+  });
+
+  it('shows the reason a video is rejected and keeps the job so a different file can be tried', async () => {
+    const mock = mockApi();
+    uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' }]);
+    const store = storage();
+    await openDialog(mock, store.options);
+    await userEvent.type(screen.getByLabelText('Label 1 name'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create job' }));
+
+    expect(await screen.findByText(/That video format is not supported\. Choose a different video\./, {}, { timeout: 5000 })).toBeInTheDocument();
+    // The job exists; trying again must not create a second one.
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mock.callsTo('/api/v1/jobs/2001/video-uploads').length).toBeGreaterThan(1), { timeout: 5000 });
+    expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(1);
+  });
+
+  it('cancelling the upload removes it on the server and leaves the dialog open', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const store = storage();
+    store.options.putBlock = async (_u, _i, _b, onBytes, signal) => {
+      onBytes(1);
+      await new Promise<void>((resolve, reject) => {
+        void gate.then(resolve);
+        signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+      });
+    };
+    await openDialog(mock, store.options);
+    await userEvent.type(screen.getByLabelText('Label 1 name'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create job' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel upload' }));
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(true), { timeout: 4000 });
+    expect(screen.getByRole('dialog', { name: 'New job' })).toBeInTheDocument();
+    release();
+  });
+});
+
+describe('deleting a job', () => {
+  it('asks first, then deletes and refreshes the list', async () => {
+    const mock = mockApi();
+    let jobs = [card({ jobId: '7', videoFile: 'old.mp4' })];
+    mock.on('GET', '/api/v1/jobs', () => ({ items: jobs, total: jobs.length, nextCursor: null }));
+    mock.on('DELETE', '/api/v1/jobs/:id', () => {
+      jobs = [];
+      return { orphanedArtifacts: [] };
+    });
+    await renderApp('/jobs', mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete old' }));
+    expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(false); // nothing happens before confirming
+    await userEvent.click(screen.getByRole('button', { name: 'Delete job' }));
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'old' })).toBeNull());
+    expect(await screen.findByText('Deleted old.')).toBeInTheDocument();
+  });
+
+  it('leaves the job alone when the delete is cancelled, and reports a refusal', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', () => ({ items: [card({ jobId: '7', videoFile: 'busy.mp4' })], total: 1, nextCursor: null }));
+    mock.on('DELETE', '/api/v1/jobs/:id', () => json({ code: 'job.running', detail: 'The job is running; stop it first.' }, 409));
+    await renderApp('/jobs', mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete busy' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(false);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete busy' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete job' }));
+    expect(await screen.findByText(/The job is running; stop it first/)).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'busy' })).toBeInTheDocument();
+  });
+});
