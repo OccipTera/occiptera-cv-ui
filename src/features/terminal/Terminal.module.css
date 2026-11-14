@@ -1,0 +1,73 @@
+.terminal {
+  display: flex;
+  flex-direction: column;
+  background: var(--terminal-bg);
+  color: var(--terminal-text);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+}
+
+.tools select,
+.tools input {
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+.scroll {
+  height: 260px;
+  overflow: auto;
+  font: 12px/22px var(--mono);
+}
+
+.line {
+  display: flex;
+  gap: 10px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.time {
+  color: #7b8394;
+  flex: none;
+}
+
+.scope {
+  color: #7aa2f7;
+  flex: none;
+  min-width: 70px;
+}
+
+.message {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.warning .message {
+  color: #e0af68;
+}
+
+.error .message {
+  color: #f7768e;
+}
+
+.debug .message {
+  color: #7b8394;
+}
+
+.empty {
+  margin: 0;
+  padding: 12px;
+  color: #7b8394;
+}

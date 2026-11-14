@@ -1,0 +1,49 @@
+{
+  "hasOlder": false,
+  "items": [
+    {
+      "attemptId": "A1",
+      "data": {},
+      "event": "tracking.started",
+      "id": "1700000000000-0",
+      "jobId": "1005",
+      "level": "info",
+      "message": "Worker process starting",
+      "scope": "tracking",
+      "ts": "2026-11-14T10:00:00+00:00",
+      "type": "log"
+    },
+    {
+      "attemptId": "A1",
+      "data": {
+        "currentFrame": 30,
+        "percent": 10.0,
+        "stage": "tracking",
+        "totalFrames": 300
+      },
+      "event": "tracking.progress",
+      "id": "1700000000001-0",
+      "jobId": "1005",
+      "level": "info",
+      "message": "Progress: 30/300 frames (10%).",
+      "scope": "tracking",
+      "ts": "2026-11-14T10:00:05+00:00",
+      "type": "progress"
+    },
+    {
+      "attemptId": "A1",
+      "data": {},
+      "event": "tracking.output",
+      "id": "1700000000002-0",
+      "jobId": "1005",
+      "level": "error",
+      "message": "Frame 40: object 1 empty",
+      "scope": "tracking",
+      "ts": "2026-11-14T10:00:09+00:00",
+      "type": "log"
+    }
+  ],
+  "nextCursor": "1700000000002-0",
+  "prevCursor": "1700000000000-0",
+  "source": "live"
+}

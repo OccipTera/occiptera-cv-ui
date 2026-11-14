@@ -14,6 +14,8 @@ export interface Services {
   session: Session | null;
   /** Replaces how uploads reach storage; tests use it, the app does not. */
   uploads?: DepsOptions;
+  /** Replaces `fetch` for the live streams; tests use it, the app does not. */
+  streamFetch?: typeof fetch;
 }
 
 const ServicesContext = createContext<Services | null>(null);

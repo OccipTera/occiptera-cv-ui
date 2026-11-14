@@ -24,6 +24,7 @@ npm run gen:api    # regenerate src/shared/api/schema.d.ts from ../docs/openapi.
 | Sign-in (MSAL, access tokens, silent renewal, session-ended prompt), user menu and profile | done (needs a real Entra tenant to try) |
 | Create job (labels, drag-and-drop video, resumable block upload with progress, retry, cancel), delete job | done |
 | Annotate: video with frame-accurate stepping, draw / move / resize boxes (SVG overlay), labels, multi-select, undo and redo, autosave, save conflict handling, leave guard | done |
+| Terminal under every job: history then live, resumes from the newest line, one buffer per job (most recent 10 kept), virtualised, level and text filters, load older, collapsible; its events refresh the run and check panels | done |
 | Track (model, start with idempotency key, run progress, stop, restores after refresh); Fix (quality check, flagged-frame strip, bulk actions, re-anchor in one request) | done |
 |  review, train, terminal, settings | not yet; the old client still serves them |
 

@@ -5,6 +5,7 @@ import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { STEPS, type Step } from '@/features/jobs/paths.ts';
 import { jobDisplayName } from '@/shared/lib/format.ts';
 import { EditorProvider } from '@/features/annotate/EditorProvider.tsx';
+import { TerminalDock } from '@/features/terminal/TerminalDock.tsx';
 import { StepStrip } from './StepStrip.tsx';
 import { parseWorkflow } from './workflow.ts';
 import styles from './JobLayout.module.css';
@@ -36,6 +37,7 @@ export function JobLayout() {
           <Outlet />
         </EditorProvider>
       </div>
+      <TerminalDock key={jobId} jobId={jobId} />
     </div>
   );
 }

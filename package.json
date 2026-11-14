@@ -16,6 +16,7 @@
     "@microsoft/fetch-event-source": "2.0.1",
     "@tanstack/react-query": "5.107.1",
     "@tanstack/react-router": "1.170.46",
+    "@tanstack/react-virtual": "^3.14.26",
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

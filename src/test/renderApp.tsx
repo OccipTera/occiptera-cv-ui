@@ -14,7 +14,7 @@ export const API_BASE = 'http://api.test';
 export async function renderApp(path: string, mock: MockApi, extra: Partial<Services> = {}) {
   const config = { apiBaseUrl: API_BASE };
   const api = createApi({ baseUrl: API_BASE, fetch: mock.fetch as typeof fetch });
-  const services: Services = { api, config, auth: noAuth, session: null, ...extra };
+  const services: Services = { api, config, auth: noAuth, session: null, streamFetch: ((input, init) => mock.fetch(new Request(input as Request | string, init))) as typeof fetch, ...extra };
   const queryClient = createQueryClient();
   // No retries in tests: a failing request should fail the test, not hang it.
   queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });

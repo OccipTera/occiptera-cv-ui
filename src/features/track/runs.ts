@@ -44,8 +44,8 @@ export function currentRun(runs: TrackingRun[]): TrackingRun | null {
   return sorted.filter(isActive).pop() ?? sorted.pop() ?? null;
 }
 
-/** How often a run that is in progress is re-read, until the per-job live stream carries it. */
-export const RUN_POLL_MS = 2000;
+/** Safety-net poll for a run in progress; the live events (useRunRefresh) normally update it first. */
+export const RUN_POLL_MS = 5000;
 
 /** The interval in use (tests shorten it). */
 export const polling = { ms: RUN_POLL_MS };

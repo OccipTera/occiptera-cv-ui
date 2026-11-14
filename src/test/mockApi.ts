@@ -48,6 +48,11 @@ export function mockApi() {
     throw new Error(`No mock for ${request.method} ${url.pathname}${url.search}`);
   }
 
+  // The terminal under every job asks for its history and opens its stream; by default the server has live updates off.
+  on('GET', '/api/v1/jobs/:id/logs', () => ({ items: [], hasOlder: false, source: 'live' }));
+  on('GET', '/api/v1/jobs/:id/events', () => json({ code: 'http.503', detail: 'Live updates are not enabled.' }, 503));
+  on('GET', '/api/v1/me/job-updates', () => json({ code: 'http.503' }, 503));
+
   // Every page shows the signed-in user; a test that cares about /me registers its own (newest wins).
   on('GET', '/api/v1/me', () => ({ userId: 1, displayName: 'Test User', status: 'active' }));
 

@@ -1,0 +1,5 @@
+[
+  "id: 1700000000000-0\nevent: log\ndata: {\"ts\":\"2026-11-14T10:00:00+00:00\",\"jobId\":\"1005\",\"attemptId\":\"A1\",\"scope\":\"tracking\",\"type\":\"log\",\"level\":\"info\",\"event\":\"tracking.started\",\"message\":\"Worker process starting\",\"data\":{},\"id\":\"1700000000000-0\"}\n\n",
+  "id: 1700000000001-0\nevent: progress\ndata: {\"ts\":\"2026-11-14T10:00:05+00:00\",\"jobId\":\"1005\",\"attemptId\":\"A1\",\"scope\":\"tracking\",\"type\":\"progress\",\"level\":\"info\",\"event\":\"tracking.progress\",\"message\":\"Progress: 30/300 frames (10%).\",\"data\":{\"percent\":10.0,\"currentFrame\":30,\"totalFrames\":300,\"stage\":\"tracking\"},\"id\":\"1700000000001-0\"}\n\n",
+  "id: 1700000000002-0\nevent: log\ndata: {\"ts\":\"2026-11-14T10:00:09+00:00\",\"jobId\":\"1005\",\"attemptId\":\"A1\",\"scope\":\"tracking\",\"type\":\"log\",\"level\":\"error\",\"event\":\"tracking.output\",\"message\":\"Frame 40: object 1 empty\",\"data\":{},\"id\":\"1700000000002-0\"}\n\n"
+]
