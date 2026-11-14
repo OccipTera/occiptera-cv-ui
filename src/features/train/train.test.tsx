@@ -186,16 +186,17 @@ describe('the train step', () => {
 });
 
 describe('the dataset files', () => {
-  it('browses a folder and previews a picture', async () => {
+  it('opens folders in place and previews a picture', async () => {
     await open(server());
     await userEvent.click(screen.getByText('Dataset files'));
-    const root = await screen.findByRole('list', { name: 'Dataset' });
-    await userEvent.click(within(root).getByRole('button', { name: /previews/ }));
-    const folder = await screen.findByRole('list', { name: 'Files in previews' });
-    await userEvent.click(within(folder).getByRole('button', { name: /000000\.jpg/ }));
+    const tree = await screen.findByRole('tree', { name: 'Dataset' });
+    await userEvent.click(within(tree).getByRole('treeitem', { name: /previews/ }));
+    const folder = await screen.findByRole('group', { name: 'Files in previews' });
+    await userEvent.click(within(folder).getByRole('treeitem', { name: /000000\.jpg/ }));
     expect(await screen.findByRole('img', { name: 'Preview of previews/000000.jpg' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Dataset' }));
-    expect(await screen.findByRole('list', { name: 'Dataset' })).toBeInTheDocument();
+    // Closing the folder hides its files again.
+    await userEvent.click(within(tree).getByRole('treeitem', { name: /previews/, expanded: true }));
+    expect(screen.queryByRole('group', { name: 'Files in previews' })).toBeNull();
   });
 
   it('says so when tracking has not produced a dataset yet', async () => {
@@ -203,7 +204,17 @@ describe('the dataset files', () => {
     s.mock.on('GET', '/api/v1/jobs/:id/dataset', () => json({ code: 'http.404', detail: 'This job has no dataset yet.' }, 404));
     await open(s);
     await userEvent.click(screen.getByText('Dataset files'));
-    expect(await screen.findByText(/no dataset yet/i)).toBeInTheDocument();
+    expect(await screen.findByText(/dataset is empty/i)).toBeInTheDocument();
+  });
+
+  it('shows a text file as text', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => new Response('{"objects":[]}', { headers: { 'content-type': 'application/json' } }));
+    await open(s);
+    await userEvent.click(screen.getByText('Dataset files'));
+    const tree = await screen.findByRole('tree', { name: 'Dataset' });
+    await userEvent.click(within(tree).getByRole('treeitem', { name: /objects\.json/ }));
+    expect(await screen.findByText('{"objects":[]}')).toBeInTheDocument();
   });
 });
 

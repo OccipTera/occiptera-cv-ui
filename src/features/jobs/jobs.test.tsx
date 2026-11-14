@@ -25,8 +25,17 @@ describe('job cards', () => {
     await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4', objectsCount: 1 })]));
     const article = await screen.findByRole('article', { name: 'street' });
     expect(within(article).getByText('Completed')).toBeInTheDocument();
-    expect(within(article).getByText('1 object')).toBeInTheDocument();
-    expect(within(article).getByRole('link', { name: 'street' })).toHaveAttribute('href', '/jobs/1001/annotate');
+    expect(within(article).getByText(/1 object ·/)).toBeInTheDocument();
+  });
+
+  it('opens the job from its Open button and from the card itself', async () => {
+    const { router } = await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
+    const article = await screen.findByRole('article', { name: 'street' });
+    await userEvent.click(within(article).getByRole('button', { name: 'Open' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/annotate'));
+    await router.navigate({ to: '/jobs' });
+    await userEvent.click(await screen.findByRole('article', { name: 'street' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/annotate'));
   });
 
   it('shows live progress only on a running job', async () => {
@@ -55,7 +64,7 @@ describe('job cards', () => {
 
   it('says so when there are no jobs', async () => {
     await renderApp('/jobs', withJobs([]));
-    expect(await screen.findByText('No jobs match.')).toBeInTheDocument();
+    expect(await screen.findByText('No jobs match your search.')).toBeInTheDocument();
   });
 
   it('offers a retry when loading fails', async () => {

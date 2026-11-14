@@ -2,14 +2,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState, type DragEvent } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { useVideoUpload } from '@/features/uploads/useVideoUpload.ts';
 import { usePreferences } from '@/features/settings/preferences.ts';
+import { useVideoUpload } from '@/features/uploads/useVideoUpload.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
 import { jobKeys } from './queries.ts';
-import styles from './CreateJobDialog.module.css';
 
 interface LabelRow {
   key: number;
@@ -29,7 +28,7 @@ export function validateNewJob(labels: Array<{ name: string }>, file: File | nul
   if (labels.length < 1) errors.labels = 'Add at least one label.';
   else if (names.some((name) => !name)) errors.labels = 'Every label needs a name.';
   else if (new Set(names.map((name) => name.toLowerCase())).size !== names.length) errors.labels = 'Label names must be unique.';
-  if (!file) errors.video = 'Choose a video to upload.';
+  if (!file) errors.video = 'Attach a video to create the job.';
   return errors;
 }
 
@@ -46,25 +45,28 @@ const newRow = (index: number, palette?: readonly string[]): LabelRow => ({ key:
  * to storage while this dialog shows progress. A failed upload keeps the new (draft) job,
  * so "Try again" resumes it instead of making another one.
  */
-export function CreateJobDialog({ onClose }: { onClose: () => void }) {
+export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void; initialFile?: File }) {
   const api = useApi();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const upload = useVideoUpload();
   const palette = usePreferences().classPalette;
-  const [labels, setLabels] = useState<LabelRow[]>(() => [newRow(0, palette)]);
-  const [file, setFile] = useState<File | null>(null);
+  const [labels, setLabels] = useState<LabelRow[]>([]);
+  const [file, setFile] = useState<File | null>(initialFile ?? null);
   const [errors, setErrors] = useState<LabelErrors>({});
   const [jobId, setJobId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const lastName = useRef<HTMLInputElement | null>(null);
 
   const createJob = useMutation({
     mutationFn: async () =>
       (await api.POST('/api/v1/jobs', { body: { classes: labels.map((l) => ({ name: l.name.trim(), color: l.color })) } })).data!,
   });
 
-  const working = createJob.isPending || upload.state.phase === 'uploading' || upload.state.phase === 'verifying';
+  const state = upload.state;
+  const uploading = state.phase === 'uploading' || state.phase === 'verifying';
+  const working = createJob.isPending || uploading;
 
   async function submit() {
     const found = validateNewJob(labels, file);
@@ -98,93 +100,143 @@ export function CreateJobDialog({ onClose }: { onClose: () => void }) {
     choose(event.dataTransfer.files[0]);
   }
 
-  const state = upload.state;
+  function addLabel() {
+    setLabels((all) => [...all, newRow(all.length, palette)]);
+    setErrors((e) => ({ ...e, labels: undefined }));
+    // The new row's name box takes focus once it exists.
+    setTimeout(() => lastName.current?.focus(), 0);
+  }
+
+  const locked = working || Boolean(jobId);
   return (
     <Modal
-      title="New job"
+      title="Create job"
       dismissible={!working}
       onClose={onClose}
       footer={
         <>
-          {state.phase === 'uploading' || state.phase === 'verifying' ? (
+          {uploading ? (
             <Button onClick={upload.cancel}>Cancel upload</Button>
           ) : (
-            <Button onClick={onClose} disabled={working}>
+            <Button className="create-job-cancel" onClick={onClose} disabled={working}>
               {jobId ? 'Close' : 'Cancel'}
             </Button>
           )}
-          <Button variant="primary" busy={working} onClick={() => void submit()}>
-            {state.phase === 'error' || state.phase === 'idle' && jobId ? 'Try again' : 'Create job'}
+          <Button variant="primary" className="create-job-create" busy={working} onClick={() => void submit()}>
+            {state.phase === 'error' || (state.phase === 'idle' && jobId) ? 'Try again' : 'Create & start'}
           </Button>
         </>
       }
     >
-      <fieldset className={styles.section} disabled={working || Boolean(jobId)}>
-        <legend>Labels</legend>
-        {labels.map((row, index) => (
-          <div key={row.key} className={styles.row}>
-            <input
-              type="color"
-              aria-label={`Colour for label ${index + 1}`}
-              value={row.color}
-              onChange={(e) => setLabels((all) => all.map((r) => (r.key === row.key ? { ...r, color: e.target.value } : r)))}
-            />
-            <input
-              aria-label={`Label ${index + 1} name`}
-              placeholder="Label name"
-              value={row.name}
-              onChange={(e) => {
-                setLabels((all) => all.map((r) => (r.key === row.key ? { ...r, name: e.target.value } : r)));
-                setErrors((prev) => ({ ...prev, labels: undefined }));
-              }}
-            />
-            <Button
-              variant="ghost"
-              aria-label={`Remove label ${index + 1}`}
-              onClick={() => setLabels((all) => all.filter((r) => r.key !== row.key))}
-            >
-              ×
-            </Button>
-          </div>
-        ))}
-        <Button onClick={() => setLabels((all) => [...all, newRow(all.length, palette)])}>Add label</Button>
-        {errors.labels ? <p role="alert" className={styles.error}>{errors.labels}</p> : null}
-      </fieldset>
+      <div className="create-job-form">
+        <div className="create-job-id-row">
+          <label className="create-job-id-label" htmlFor="create-job-id">
+            Job ID
+          </label>
+          <input id="create-job-id" type="text" className="create-job-id-input" value={jobId ? (/^\d+$/.test(jobId) ? `Job#${jobId}` : jobId) : 'Assigned on create'} disabled aria-label="Job ID (read-only)" />
+        </div>
 
-      <section className={styles.section}>
-        <h3 className={styles.heading}>Video</h3>
-        <div
-          className={`${styles.drop} ${dragging ? styles.dragging : ''}`}
-          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
-        >
-          <input
-            ref={picker}
-            type="file"
-            accept="video/*"
-            aria-label="Video file"
-            className="visually-hidden"
-            onChange={(e) => choose(e.target.files?.[0])}
-          />
-          {file ? (
-            <span>
-              {file.name} <span className={styles.muted}>({sizeText(file.size)})</span>
-            </span>
-          ) : (
-            <span className={styles.muted}>Drop a video here</span>
-          )}
-          <Button disabled={working} onClick={() => picker.current?.click()}>
-            Choose file
+        <div className={`create-job-section${errors.labels ? ' create-job-section--invalid' : ''}`}>
+          <h3 className="create-job-section-title">
+            Labels <span className="create-job-required">*</span>
+          </h3>
+          <div className="create-job-classes classes-list">
+            {labels.map((row, index) => (
+              <div key={row.key} className="class-row create-job-class-chip" style={{ ['--chip-color' as string]: row.color }}>
+                <input
+                  type="color"
+                  className="create-job-class-color"
+                  value={row.color}
+                  disabled={locked}
+                  aria-label={`Class color for ${row.name || index + 1}`}
+                  onChange={(e) => setLabels((all) => all.map((r) => (r.key === row.key ? { ...r, color: e.target.value } : r)))}
+                />
+                <input
+                  type="text"
+                  className="create-job-class-name"
+                  placeholder="Label name"
+                  value={row.name}
+                  disabled={locked}
+                  aria-label={`Class name ${index + 1}`}
+                  ref={index === labels.length - 1 ? lastName : undefined}
+                  onChange={(e) => {
+                    setLabels((all) => all.map((r) => (r.key === row.key ? { ...r, name: e.target.value } : r)));
+                    setErrors((prev) => ({ ...prev, labels: undefined }));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.preventDefault();
+                  }}
+                />
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="create-job-class-remove"
+                  disabled={locked}
+                  aria-label={`Remove class ${row.name || index + 1}`}
+                  onClick={() => setLabels((all) => all.filter((r) => r.key !== row.key))}
+                >
+                  &times;
+                </Button>
+              </div>
+            ))}
+          </div>
+          {labels.length === 0 ? <p className="create-job-class-hint muted">No labels yet — add the objects you want to track.</p> : null}
+          <div className="create-job-error" role="alert" aria-live="polite">
+            {errors.labels ? <span className="create-job-error-item">&#10005; {errors.labels}</span> : null}
+          </div>
+          <Button size="sm" className="create-job-add-class" disabled={locked} onClick={addLabel}>
+            + Add label
           </Button>
         </div>
-        {errors.video ? <p role="alert" className={styles.error}>{errors.video}</p> : null}
-        {state.phase === 'uploading' ? (
-          <ProgressBar percent={(100 * state.sent) / Math.max(1, state.total)} label={`Uploading ${sizeText(state.sent)} of ${sizeText(state.total)}`} />
-        ) : null}
-        {state.phase === 'verifying' ? <ProgressBar percent={100} label="Checking the video…" /> : null}
-        {state.phase === 'error' ? <p role="alert" className={styles.error}>{state.message}</p> : null}
-      </section>
+
+        <div className={`create-job-section${errors.video ? ' create-job-section--invalid' : ''}`}>
+          <div
+            className={`create-job-video-zone${dragging ? ' create-job-video-zone--dragover' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+          >
+            <p className="create-job-video-hint">Drop a video here</p>
+            <p className="create-job-video-formats muted">MP4, WebM, MOV · one video per job</p>
+            <Button size="sm" className="create-job-choose-file" disabled={working} onClick={() => picker.current?.click()}>
+              Choose file
+            </Button>
+          </div>
+          <div className="create-job-video-row">
+            {file ? (
+              <div className="create-job-video-attached">
+                <span className="create-job-video-thumb" aria-hidden="true">
+                  &#9635;
+                </span>
+                <span className="create-job-video-name">
+                  {file.name} ({sizeText(file.size)})
+                </span>
+                {!working ? (
+                  <Button variant="ghost" size="xs" className="create-job-video-remove" aria-label="Remove video" onClick={() => setFile(null)}>
+                    &times;
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+          <div className="create-job-error" role="alert" aria-live="polite">
+            {errors.video ? <span className="create-job-error-item">&#10005; {errors.video}</span> : null}
+          </div>
+          {state.phase === 'uploading' ? (
+            <ProgressBar percent={(100 * state.sent) / Math.max(1, state.total)} label={`Uploading ${sizeText(state.sent)} of ${sizeText(state.total)}`} />
+          ) : null}
+          {state.phase === 'verifying' ? <ProgressBar percent={100} label="Checking the video…" /> : null}
+          {state.phase === 'error' ? (
+            <div className="create-job-error" role="alert">
+              <span className="create-job-error-item">&#10005; {state.message}</span>
+            </div>
+          ) : null}
+          <input ref={picker} type="file" accept="video/*" aria-label="Video file" className="create-job-file-input" hidden onChange={(e) => choose(e.target.files?.[0])} />
+        </div>
+      </div>
     </Modal>
   );
 }

@@ -1,54 +1,96 @@
-import { Link } from '@tanstack/react-router';
-import { memo } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { memo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { jobDisplayName, relativeTime, formatEta } from '@/shared/lib/format.ts';
-import { Badge } from '@/shared/ui/Badge.tsx';
-import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
+import { Button } from '@/shared/ui/Button.tsx';
+import { ExportDatasetButton } from '@/features/dataset/ExportDatasetModal.tsx';
 import { DeleteJobButton } from './DeleteJobButton.tsx';
 import { ACTIVE_STATUSES, liveLabel, parseLive, statusInfo, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
-import styles from './JobCard.module.css';
+
+/** "Nov 14, 2026", or "Date unknown". */
+export function formatJobDate(createdAt?: string | null): string {
+  if (!createdAt) return 'Date unknown';
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return 'Date unknown';
+  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+/** The name shown for a job: "Job#1002" for numeric ids. */
+export const jobTitle = (card: Pick<Card, 'jobId'>): string => (/^\d+$/.test(card.jobId) ? `Job#${card.jobId}` : card.jobId);
+
+const VARIANT = { success: 'completed', info: 'progress', danger: 'failed', warn: 'cancelled', neutral: 'draft' } as const;
 
 /**
- * One job in a list. It renders only from its card data, so when a realtime
- * update patches the list cache this card (and only this card) redraws with the
- * new progress. An unknown status shows neutrally rather than breaking the card.
+ * One job in a list, as in the first client: a thumbnail, `Job#<id>` with its status, the video's file
+ * name, "N objects · date", and Open / Export / Delete. The whole card opens the job. It renders only
+ * from its card data, so when a live update patches the list, this card (and only this card) redraws.
  */
 export const JobCard = memo(function JobCard({ card }: { card: Card }) {
+  const navigate = useNavigate();
   const name = jobDisplayName(card);
   const status = card.status.toUpperCase();
-  const info = statusInfo(card.status, card.draft);
+  const info = statusInfo(card.status, false);
   const live = parseLive(card.live);
   const running = !card.draft && ACTIVE_STATUSES.has(status);
   const finishedLive = live?.status && TERMINAL_STATUSES.has(live.status.toUpperCase()) ? live.status.toUpperCase() : null;
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const badge = finishedLive === 'FAILED' ? 'danger' : info.tone;
+
+  const open = () => void navigate({ to: '/jobs/$jobId/annotate', params: { jobId: card.jobId } });
+  const stop = (handler: () => void) => (event: MouseEvent) => {
+    event.stopPropagation();
+    handler();
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      open();
+    }
+  };
 
   return (
-    <article className={styles.card} aria-label={name}>
-      <div className={styles.thumb}>
-        {card.thumbnailUrl ? <img src={card.thumbnailUrl} alt="" loading="lazy" /> : <span aria-hidden="true">▶</span>}
-      </div>
-      <div className={styles.body}>
-        <div className={styles.title}>
-          <Link to="/jobs/$jobId/annotate" params={{ jobId: card.jobId }} className={styles.name}>
-            {name}
-          </Link>
-          <Badge tone={finishedLive === 'FAILED' ? 'danger' : info.tone}>{finishedLive ? statusInfo(finishedLive).label : info.label}</Badge>
+    <article className="job-card job-card--tile" aria-label={name} tabIndex={0} title="Open this job" onClick={open} onKeyDown={onKey}>
+      {card.thumbnailUrl && !thumbFailed ? (
+        <img className="job-card-thumb" src={card.thumbnailUrl} alt={`${card.videoFile ?? name} preview`} loading="lazy" onError={() => setThumbFailed(true)} />
+      ) : (
+        <div className="job-card-thumb job-card-thumb--empty">No video</div>
+      )}
+      <div className="job-card-body">
+        <div className="job-card-title-row">
+          <span className="job-card-title">{jobTitle(card)}</span>
+          <span className={`job-badge job-badge--${VARIANT[badge]}`}>
+            {finishedLive ? statusInfo(finishedLive).label : running ? 'In Progress' : info.label}
+          </span>
+          {card.draft ? <span className="job-badge job-badge--draft">Draft</span> : null}
         </div>
-        <div className={styles.meta}>
-          <span>{card.objectsCount} object{card.objectsCount === 1 ? '' : 's'}</span>
-          {card.lastAccessedAt ? <span>{relativeTime(card.lastAccessedAt)}</span> : null}
-        </div>
-        <div className={styles.actions}>
-          <DeleteJobButton jobId={card.jobId} name={name} />
+        <div className="job-card-video-name">{card.videoFile ?? 'No video yet'}</div>
+        <div className="job-card-meta">
+          {card.objectsCount} object{card.objectsCount === 1 ? '' : 's'} · {formatJobDate(card.createdAt)}
+          {card.lastAccessedAt ? <span className="visually-hidden"> opened {relativeTime(card.lastAccessedAt)}</span> : null}
         </div>
         {running ? (
-          <div className={styles.progress}>
-            <ProgressBar
-              percent={live?.percent ?? 0}
-              label={live ? liveLabel(live) : 'Queued'}
-              done={Boolean(finishedLive)}
-            />
-            {live?.etaSeconds != null ? <span className={styles.eta}>{formatEta(live.etaSeconds)}</span> : null}
+          <div
+            className={`job-progress${finishedLive ? ' job-progress--done' : ''}`}
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(live?.percent ?? 0)}
+            aria-label={live ? liveLabel(live) : 'Queued'}
+          >
+            <div className="job-progress-track">
+              <div className="job-progress-fill" style={{ width: `${Math.max(0, Math.min(100, live?.percent ?? 0))}%` }} />
+            </div>
+            <span className="job-progress-label">{finishedLive ? statusInfo(finishedLive).label : live ? liveLabel(live) : 'Queued'}</span>
+            {live?.etaSeconds != null ? <span className="job-progress-label">{formatEta(live.etaSeconds)}</span> : null}
           </div>
         ) : null}
+        <div className="job-card-actions">
+          <Button variant="primary" size="sm" className="job-card-open" onClick={stop(open)}>
+            Open
+          </Button>
+          {card.videoFile ? <ExportDatasetButton jobId={card.jobId} name={name} onClick={(event) => event.stopPropagation()} /> : null}
+          <DeleteJobButton jobId={card.jobId} name={name} />
+        </div>
       </div>
     </article>
   );

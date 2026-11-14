@@ -49,8 +49,8 @@ const video = () => new File(['12345678'], 'clip.mp4', { type: 'video/mp4' });
 
 async function openDialog(mock: MockApi, options: ReturnType<typeof storage>['options']) {
   const view = await renderApp('/', mock, { uploads: options });
-  await userEvent.click(await screen.findByRole('button', { name: 'New job' }));
-  await screen.findByRole('dialog', { name: 'New job' });
+  await userEvent.click(await screen.findByRole('button', { name: '+ New job' }));
+  await screen.findByRole('dialog', { name: 'Create job' });
   return view;
 }
 
@@ -60,7 +60,7 @@ describe('the rules for a new job', () => {
     expect(validateNewJob([], file).labels).toBe('Add at least one label.');
     expect(validateNewJob([{ name: ' ' }], file).labels).toBe('Every label needs a name.');
     expect(validateNewJob([{ name: 'Car' }, { name: 'car ' }], file).labels).toBe('Label names must be unique.');
-    expect(validateNewJob([{ name: 'Car' }], null).video).toBe('Choose a video to upload.');
+    expect(validateNewJob([{ name: 'Car' }], null).video).toBe('Attach a video to create the job.');
     expect(validateNewJob([{ name: 'Car' }, { name: 'Bus' }], file)).toEqual({});
   });
 });
@@ -72,9 +72,10 @@ describe('creating a job', () => {
     const store = storage({ commits: [] });
     const { router } = await openDialog(mock, store.options);
 
-    await userEvent.type(screen.getByLabelText('Label 1 name'), 'Car');
+    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
     await userEvent.upload(screen.getByLabelText('Video file'), video());
-    await userEvent.click(screen.getByRole('button', { name: 'Create job' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/2001/annotate'), { timeout: 4000 });
     expect(store.putBlocks.sort()).toEqual([0, 1]); // 8 bytes in 4-byte blocks
@@ -92,9 +93,10 @@ describe('creating a job', () => {
       return json({ jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0 }, 201);
     });
     await openDialog(mock, storage().options);
-    await userEvent.type(screen.getByLabelText('Label 1 name'), '  Car ');
+    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), '  Car ');
     await userEvent.upload(screen.getByLabelText('Video file'), video());
-    await userEvent.click(screen.getByRole('button', { name: 'Create job' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
     await waitFor(() => expect(body).toBeTruthy(), { timeout: 4000 });
     expect(body).toEqual({ classes: [{ name: 'Car', color: '#ef4444' }] });
   });
@@ -103,9 +105,13 @@ describe('creating a job', () => {
     const mock = mockApi();
     uploadApi(mock);
     await openDialog(mock, storage().options);
-    await userEvent.click(screen.getByRole('button', { name: 'Create job' }));
-    expect(await screen.findByText('Every label needs a name.')).toBeInTheDocument();
-    expect(screen.getByText('Choose a video to upload.')).toBeInTheDocument();
+    expect(screen.getByText(/No labels yet/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/Add at least one label\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/Every label needs a name\./)).toBeInTheDocument();
+    expect(screen.getByText(/Attach a video to create the job\./)).toBeInTheDocument();
     expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(0);
   });
 
@@ -114,9 +120,10 @@ describe('creating a job', () => {
     uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' }]);
     const store = storage();
     await openDialog(mock, store.options);
-    await userEvent.type(screen.getByLabelText('Label 1 name'), 'Car');
+    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
     await userEvent.upload(screen.getByLabelText('Video file'), video());
-    await userEvent.click(screen.getByRole('button', { name: 'Create job' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
 
     expect(await screen.findByText(/That video format is not supported\. Choose a different video\./, {}, { timeout: 5000 })).toBeInTheDocument();
     // The job exists; trying again must not create a second one.
@@ -139,12 +146,13 @@ describe('creating a job', () => {
       });
     };
     await openDialog(mock, store.options);
-    await userEvent.type(screen.getByLabelText('Label 1 name'), 'Car');
+    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
     await userEvent.upload(screen.getByLabelText('Video file'), video());
-    await userEvent.click(screen.getByRole('button', { name: 'Create job' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel upload' }));
     await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(true), { timeout: 4000 });
-    expect(screen.getByRole('dialog', { name: 'New job' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Create job' })).toBeInTheDocument();
     release();
   });
 });

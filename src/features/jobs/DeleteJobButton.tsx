@@ -26,12 +26,20 @@ export function DeleteJobButton({ jobId, name }: { jobId: string; name: string }
 
   return (
     <>
-      <Button variant="ghost" aria-label={`Delete ${name}`} onClick={() => setAsking(true)}>
+      <Button
+        size="sm"
+        className="job-card-delete"
+        aria-label={`Delete ${name}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          setAsking(true);
+        }}
+      >
         Delete
       </Button>
       {asking ? (
         <ConfirmDialog
-          title="Delete this job?"
+          title="Delete job"
           confirmLabel="Delete job"
           danger
           busy={remove.isPending}
@@ -39,7 +47,7 @@ export function DeleteJobButton({ jobId, name }: { jobId: string; name: string }
           onCancel={() => setAsking(false)}
         >
           <p>
-            <strong>{name}</strong> and its video, annotations, tracking results and trained models will be removed. This cannot be undone.
+            Permanently delete <strong>{name}</strong>? This removes the job, its uploaded video, its dataset and trained models. This cannot be undone.
           </p>
         </ConfirmDialog>
       ) : null}
