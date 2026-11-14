@@ -1,17 +1,18 @@
 import type { ButtonHTMLAttributes } from 'react';
-import styles from './Button.module.css';
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'outline' | 'success';
+  size?: 'sm' | 'xs';
   busy?: boolean;
 }
 
-export function Button({ variant = 'secondary', busy = false, className, disabled, children, ...rest }: Props) {
+/** The app's button, in the look of the first client (`.btn` family in foundry.css). */
+export function Button({ variant = 'secondary', size, busy = false, className, disabled, children, ...rest }: Props) {
   return (
     <button
       type="button"
       {...rest}
-      className={[styles.button, styles[variant], className].filter(Boolean).join(' ')}
+      className={['btn', `btn-${variant}`, size ? `btn-${size}` : '', className].filter(Boolean).join(' ')}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
     >

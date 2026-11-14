@@ -31,8 +31,8 @@ export interface MsalApp extends MsalLike {
 
 export type AuthStart =
   | { kind: 'ready'; auth: AuthProvider; session: Session | null }
-  /** The browser is leaving for the sign-in page; render nothing. */
-  | { kind: 'redirecting' };
+  /** Nobody is signed in: show the landing page; `signIn` sends the browser to the sign-in page. */
+  | { kind: 'signed-out'; signIn: () => Promise<void> };
 
 export interface BootstrapOptions {
   config: ServerAuthConfig;
@@ -42,7 +42,7 @@ export interface BootstrapOptions {
 /**
  * Get a signed-in session before the app renders (plan 08):
  * sign-in off on the server -> no auth; otherwise finish a redirect that just came
- * back, reuse an existing account, or send the browser to sign in.
+ * back, reuse an existing account, or offer to sign in (the landing page).
  */
 export async function startAuth({ config, createMsal }: BootstrapOptions): Promise<AuthStart> {
   if (config.mode !== 'oidc') return { kind: 'ready', auth: noAuth, session: null };
@@ -55,9 +55,13 @@ export async function startAuth({ config, createMsal }: BootstrapOptions): Promi
   const returned = await msal.handleRedirectPromise();
   const account = returned?.account ?? msal.getAllAccounts()[0] ?? null;
   if (!account) {
-    rememberReturnTo();
-    await msal.loginRedirect({ scopes });
-    return { kind: 'redirecting' };
+    return {
+      kind: 'signed-out',
+      signIn: async () => {
+        rememberReturnTo();
+        await msal.loginRedirect({ scopes });
+      },
+    };
   }
   msal.setActiveAccount(account);
 

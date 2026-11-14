@@ -125,11 +125,14 @@ describe('starting up', () => {
     expect(started).toEqual({ kind: 'ready', auth: noAuth, session: null });
   });
 
-  it('sends a visitor with no account to sign in, remembering the page', async () => {
+  it('offers a visitor with no account the landing page, and signs in (remembering the page) only when asked', async () => {
     window.history.replaceState(null, '', '/jobs/1001/track?x=1');
     const msal = app();
     const started = await startAuth({ config, createMsal: () => msal });
-    expect(started.kind).toBe('redirecting');
+    expect(started.kind).toBe('signed-out');
+    expect(msal.logins).toEqual([]); // nothing happens until the person chooses to sign in
+    if (started.kind !== 'signed-out') throw new Error('unreachable');
+    await started.signIn();
     expect(msal.logins).toEqual([{ scopes: ['api://x/access_as_user'] }]);
     expect(takeReturnTo()).toBe('/jobs/1001/track?x=1');
   });

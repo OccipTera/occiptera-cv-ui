@@ -4,12 +4,14 @@ import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CALLBACK_PATH, takeReturnTo } from '@/features/auth/returnTo.ts';
+import { SignInPage, startingTheme } from '@/features/auth/SignInPage.tsx';
 import { fetchAuthConfig, startAuth, type MsalApp } from '@/features/auth/bootstrap.ts';
 import { RealtimeProvider } from '@/features/realtime/RealtimeProvider.tsx';
 import { createApi } from '@/shared/api/client.ts';
 import { ConfigError, loadRuntimeConfig } from '@/shared/config/runtimeConfig.ts';
 import '@/shared/styles/tokens.css';
 import '@/shared/styles/global.css';
+import '@/shared/styles/foundry.css';
 import { createQueryClient } from './queryClient.ts';
 import { createAppRouter } from './routes.tsx';
 import { ServicesProvider, type Services } from './services.tsx';
@@ -33,8 +35,9 @@ async function start(): Promise<void> {
     const config = await loadRuntimeConfig();
     const serverAuth = await fetchAuthConfig(config.apiBaseUrl);
     const started = await startAuth({ config: serverAuth, createMsal });
-    if (started.kind === 'redirecting') {
-      root.render(<p style={{ padding: 24 }}>Taking you to sign in…</p>);
+    if (started.kind === 'signed-out') {
+      document.documentElement.dataset.theme = startingTheme();
+      root.render(<SignInPage onSignIn={started.signIn} />);
       return;
     }
     const { auth, session } = started;

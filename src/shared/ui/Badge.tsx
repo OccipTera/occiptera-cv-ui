@@ -1,8 +1,16 @@
 import type { ReactNode } from 'react';
-import styles from './Badge.module.css';
 
 export type Tone = 'neutral' | 'info' | 'success' | 'warn' | 'danger';
 
+/** Job status colours of the first client: completed (green), progress (accent), failed, cancelled, draft. */
+const VARIANT: Record<Tone, string> = {
+  success: 'completed',
+  info: 'progress',
+  danger: 'failed',
+  warn: 'cancelled',
+  neutral: 'draft',
+};
+
 export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={`${styles.badge} ${styles[tone]}`}>{children}</span>;
+  return <span className={`job-badge job-badge--${VARIANT[tone]}`}>{children}</span>;
 }

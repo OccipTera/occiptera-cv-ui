@@ -1,15 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useApi, useServices } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { meOptions, meKeys } from './queries.ts';
-import styles from './UserMenu.module.css';
+
+/** "Ada Lovelace" -> "AL", "ada" -> "AD". */
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase();
+}
 
 /**
- * Who is signed in, with Profile and Sign out. A failed `/me` shows a quiet notice; it
- * never signs anyone out (the old client did, on any error).
+ * Who is signed in: a chip with the initials and name that opens Profile and Sign out. A failed
+ * `/me` shows a quiet notice; it never signs anyone out.
  */
 export function UserMenu() {
   const api = useApi();
@@ -17,73 +24,105 @@ export function UserMenu() {
   const me = useQuery(meOptions(api));
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
 
-  if (me.isError) return <span className={styles.notice} title="Your profile could not be loaded">Profile unavailable</span>;
+  // A click anywhere else closes the menu.
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (!wrap.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [open]);
+
+  if (me.isError) {
+    return (
+      <span className="backend-pill" title="Your profile could not be loaded">
+        Profile unavailable
+      </span>
+    );
+  }
   if (!me.data) return null;
 
   return (
-    <div className={styles.menu}>
-      <button type="button" className={styles.trigger} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        {me.data.displayName}
+    <div className="user-menu-wrap" ref={wrap}>
+      <button type="button" className="user-chip" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className="user-avatar" aria-hidden="true">{initials(me.data.displayName)}</span>
+        <span className="user-name">{me.data.displayName}</span>
+        <span className="user-caret" aria-hidden="true">▾</span>
       </button>
       {open ? (
-        <ul role="menu" className={styles.items}>
-          <li role="none">
-            <button role="menuitem" type="button" onClick={() => { setOpen(false); setEditing(true); }}>
-              Profile
-            </button>
-          </li>
+        <div className="user-menu" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            className="user-menu-item"
+            onClick={() => {
+              setOpen(false);
+              setEditing(true);
+            }}
+          >
+            Profile
+          </button>
           {session ? (
-            <li role="none">
-              <button role="menuitem" type="button" onClick={() => void session.signOut()}>
-                Sign out
-              </button>
-            </li>
+            <button type="button" role="menuitem" className="user-menu-item" onClick={() => void session.signOut()}>
+              Sign out
+            </button>
           ) : null}
-        </ul>
+        </div>
       ) : null}
-      {editing ? <ProfileDialog name={me.data.displayName} onClose={() => setEditing(false)} /> : null}
+      {editing ? <ProfileDialog me={me.data} onClose={() => setEditing(false)} /> : null}
     </div>
   );
 }
 
-function ProfileDialog({ name, onClose }: { name: string; onClose: () => void }) {
+function ProfileDialog({ me, onClose }: { me: { displayName: string; email?: string | null; status: string }; onClose: () => void }) {
   const api = useApi();
+  const { session } = useServices();
   const queryClient = useQueryClient();
-  const [value, setValue] = useState(name);
+  const [value, setValue] = useState(me.displayName);
   const save = useMutation({
     mutationFn: async (displayName: string) => (await api.PATCH('/api/v1/me', { body: { displayName } })).data!,
     onSuccess: (updated) => {
       queryClient.setQueryData(meKeys.me, updated);
-      toast.success('Name updated.');
-      onClose();
+      toast.success('Profile updated.');
     },
   });
   const trimmed = value.trim();
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (trimmed && trimmed !== name) save.mutate(trimmed);
+    if (trimmed && trimmed !== me.displayName) save.mutate(trimmed);
   }
 
   return (
-    <Modal
-      title="Your profile"
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" busy={save.isPending} disabled={!trimmed || trimmed === name} onClick={() => save.mutate(trimmed)}>
-            Save
-          </Button>
-        </>
-      }
-    >
-      <form onSubmit={submit}>
-        <label>
-          Display name
-          <input value={value} maxLength={200} onChange={(event) => setValue(event.target.value)} />
-        </label>
+    <Modal title="Your profile" onClose={onClose}>
+      <form className="profile-modal" onSubmit={submit}>
+        <div className="profile-row">
+          <span className="profile-label">Display name</span>
+          <div className="profile-field">
+            <input className="profile-input" value={value} maxLength={200} aria-label="Display name" onChange={(event) => setValue(event.target.value)} />
+            <Button variant="primary" busy={save.isPending} disabled={!trimmed || trimmed === me.displayName} onClick={() => save.mutate(trimmed)}>
+              Save
+            </Button>
+          </div>
+        </div>
+        <div className="profile-row">
+          <span className="profile-label">Email</span>
+          <span className="profile-value">{me.email ?? '—'}</span>
+        </div>
+        <div className="profile-row">
+          <span className="profile-label">Account</span>
+          <span className={`profile-value profile-status-${me.status}`}>{me.status}</span>
+        </div>
+        {session ? (
+          <div className="profile-actions">
+            <Button variant="ghost" onClick={() => void session.signOut()}>
+              Sign out
+            </Button>
+          </div>
+        ) : null}
       </form>
     </Modal>
   );

@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import styles from './Modal.module.css';
 
 interface Props {
   title: string;
@@ -9,6 +8,8 @@ interface Props {
   dismissible?: boolean;
   children: ReactNode;
   footer?: ReactNode;
+  /** Wider panels for settings and forms with columns. */
+  size?: 'wide' | 'xwide';
 }
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -17,7 +18,7 @@ const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabi
  * An in-app dialog (never `confirm()`). Focus moves into it when it opens, Tab stays
  * inside it, Escape closes it when it may be closed, and focus returns to where it was.
  */
-export function Modal({ title, onClose, dismissible = true, children, footer }: Props) {
+export function Modal({ title, onClose, dismissible = true, children, footer, size }: Props) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
 
@@ -49,21 +50,29 @@ export function Modal({ title, onClose, dismissible = true, children, footer }: 
   }
 
   return createPortal(
-    <div className={styles.backdrop} onMouseDown={(event) => event.target === event.currentTarget && dismissible && onClose?.()}>
+    <div className="modal-root">
+      <div className="modal-backdrop" onMouseDown={() => dismissible && onClose?.()} />
       <div
         ref={panel}
-        className={styles.panel}
+        className={`modal-panel${size ? ` modal-${size}` : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={onKeyDown}
       >
-        <h2 id={titleId} className={styles.title}>
-          {title}
-        </h2>
-        <div className={styles.body}>{children}</div>
-        {footer ? <div className={styles.footer}>{footer}</div> : null}
+        <div className="modal-header">
+          <h2 id={titleId}>{title}</h2>
+          {dismissible && onClose ? (
+            <button type="button" className="modal-close" aria-label="Close dialog" onClick={onClose}>
+              &times;
+            </button>
+          ) : null}
+        </div>
+        <div className="modal-body">
+          {children}
+          {footer ? <div className="modal-actions">{footer}</div> : null}
+        </div>
       </div>
     </div>,
     document.body,
