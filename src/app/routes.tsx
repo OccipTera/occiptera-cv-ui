@@ -1,0 +1,140 @@
+import type { QueryClient } from '@tanstack/react-query';
+import {
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  Link,
+  type RouterHistory,
+  redirect,
+} from '@tanstack/react-router';
+import { z } from 'zod';
+import { JobsPage } from '@/features/jobs/JobsPage.tsx';
+import { HomePage } from '@/features/jobs/HomePage.tsx';
+import { STEPS, STEP_LABELS, type Step } from '@/features/jobs/paths.ts';
+import { workspaceOptions } from '@/features/jobs/queries.ts';
+import { JobLayout } from '@/features/workspace/JobLayout.tsx';
+import { furthestUnlocked, isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
+import { isApiError } from '@/shared/api/problem.ts';
+import type { Api } from '@/shared/api/client.ts';
+import { toast } from '@/shared/ui/toast.ts';
+import { AppShell } from './AppShell.tsx';
+
+export interface RouterContext {
+  queryClient: QueryClient;
+  api: Api;
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: AppShell,
+  notFoundComponent: () => (
+    <div style={{ padding: 24 }}>
+      <h2>Page not found</h2>
+      <Link to="/">Back to Home</Link>
+    </div>
+  ),
+});
+
+const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage });
+
+// Both are optional so a plain link to /jobs is valid; the page applies the defaults.
+const jobsSearch = z.object({
+  status: z.string().optional().catch(undefined),
+  q: z.string().optional().catch(undefined),
+});
+
+const jobsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'jobs',
+  validateSearch: (search) => jobsSearch.parse(search),
+  component: JobsPage,
+});
+
+/**
+ * The job layout owns the job: its loader fetches the single workspace aggregate, and every
+ * child reads that cache entry. Navigating to another job changes the route param, so the
+ * previous job's data and editors cannot leak into the next (plan 11 section 3.3).
+ */
+const jobRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'jobs/$jobId',
+  loader: ({ context, params }) => context.queryClient.ensureQueryData(workspaceOptions(context.api, params.jobId)),
+  errorComponent: JobError,
+  component: JobLayout,
+});
+
+function JobError({ error }: { error: unknown }) {
+  const missing = isApiError(error) && (error.status === 404 || error.status === 403);
+  return (
+    <div role="alert" style={{ padding: 24 }}>
+      <h2>{missing ? 'Job not found' : 'This job could not be opened'}</h2>
+      <p>{missing ? 'It does not exist, or it is not yours.' : error instanceof Error ? error.message : ''}</p>
+      <Link to="/jobs">All jobs</Link>
+    </div>
+  );
+}
+
+const jobIndexRoute = createRoute({
+  getParentRoute: () => jobRoute,
+  path: '/',
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/jobs/$jobId/annotate', params: { jobId: params.jobId } });
+  },
+});
+
+function StepPlaceholder({ step }: { step: Step }) {
+  return (
+    <section style={{ padding: '16px 0' }}>
+      <h2>{STEP_LABELS[step]}</h2>
+      <p>This step moves over from the old client next.</p>
+    </section>
+  );
+}
+
+/** Step routes. Opening a locked step redirects to the furthest one the job has unlocked. */
+const stepRoutes = STEPS.map((step) =>
+  createRoute({
+    getParentRoute: () => jobRoute,
+    path: step,
+    beforeLoad: async ({ context, params }) => {
+      const { jobId } = params;
+      const workspace = await context.queryClient.ensureQueryData(workspaceOptions(context.api, jobId));
+      const workflow = parseWorkflow(workspace.workflow);
+      if (!isUnlocked(workflow, step)) {
+        const target = furthestUnlocked(workflow);
+        toast.info(`${STEP_LABELS[step]} is locked until the earlier steps are done.`, `locked-${step}`);
+        throw redirect({ to: `/jobs/$jobId/${target}` as const, params: { jobId } });
+      }
+    },
+    component: () => <StepPlaceholder step={step} />,
+  }),
+);
+
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'settings',
+  component: () => (
+    <section>
+      <h2>Settings</h2>
+      <p>Preferences are saved on the server; this page moves over next.</p>
+    </section>
+  ),
+});
+
+const routeTree = rootRoute.addChildren([
+  homeRoute,
+  jobsRoute,
+  jobRoute.addChildren([jobIndexRoute, ...stepRoutes]),
+  settingsRoute,
+]);
+
+export function createAppRouter(context: RouterContext, history?: RouterHistory) {
+  return createRouter({ routeTree, context, ...(history ? { history } : {}), defaultPreload: 'intent' });
+}
+
+export type AppRouter = ReturnType<typeof createAppRouter>;
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: AppRouter;
+  }
+}

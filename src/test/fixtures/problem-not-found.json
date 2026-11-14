@@ -1,0 +1,8 @@
+{
+  "code": "job.not_found",
+  "detail": "Job not found",
+  "status": 404,
+  "title": "Not Found",
+  "traceId": "trace-id",
+  "type": "about:blank"
+}

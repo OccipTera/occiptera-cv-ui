@@ -1,0 +1,45 @@
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { isApiError } from '@/shared/api/problem.ts';
+import { toast } from '@/shared/ui/toast.ts';
+
+/**
+ * What the user is told about a failed request. One message per error `code`
+ * (the toast store de-duplicates by key), so ten failed requests for the same
+ * reason show one toast, with the trace id to quote.
+ */
+export function describeError(error: unknown): { key: string; message: string } {
+  if (isApiError(error)) {
+    const ref = error.traceId ? ` (ref ${error.traceId})` : '';
+    return { key: error.code, message: `${error.message}${ref}` };
+  }
+  if (error instanceof TypeError) return { key: 'network', message: 'Could not reach the server. Check your connection.' };
+  return { key: 'unknown', message: error instanceof Error ? error.message : 'Something went wrong.' };
+}
+
+function report(error: unknown): void {
+  // Auth problems have their own prompt; a missing job is the route's error page.
+  if (isApiError(error) && (error.status === 401 || error.status === 404)) return;
+  const { key, message } = describeError(error);
+  toast.error(message, key);
+}
+
+export function createQueryClient(): QueryClient {
+  return new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        // Background refetches that fail while data is on screen are not worth a toast.
+        if (query.state.data === undefined) report(error);
+      },
+    }),
+    mutationCache: new MutationCache({ onError: (error) => report(error) }),
+    defaultOptions: {
+      queries: {
+        staleTime: 15_000,
+        refetchOnWindowFocus: true,
+        // Retry only what is safe to repeat: network failures and server errors, not 4xx.
+        retry: (count, error) => count < 2 && (!isApiError(error) || error.status >= 500),
+      },
+      mutations: { retry: false },
+    },
+  });
+}

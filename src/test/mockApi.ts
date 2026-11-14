@@ -1,0 +1,54 @@
+/**
+ * A tiny in-memory API for component tests. The app's own API client is given
+ * `mock.fetch`, so nothing touches the network and a request nobody planned for
+ * fails the test loudly instead of hanging.
+ */
+
+type Body = unknown;
+type Handler = (request: Request, params: Record<string, string>) => Response | Body | Promise<Response | Body>;
+
+interface Route {
+  method: string;
+  pattern: RegExp;
+  keys: string[];
+  handler: Handler;
+}
+
+export function json(body: Body, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': status >= 400 ? 'application/problem+json' : 'application/json', ...headers },
+  });
+}
+
+export function mockApi() {
+  const routes: Route[] = [];
+  const calls: Array<{ method: string; url: URL }> = [];
+
+  function on(method: string, path: string, handler: Handler): void {
+    const keys: string[] = [];
+    const pattern = new RegExp(
+      '^' + path.replace(/:([A-Za-z_]+)/g, (_, key: string) => (keys.push(key), '([^/]+)')) + '$',
+    );
+    // Newest first, so a test can override an earlier default.
+    routes.unshift({ method: method.toUpperCase(), pattern, keys, handler });
+  }
+
+  async function fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    calls.push({ method: request.method, url });
+    for (const route of routes) {
+      if (route.method !== request.method) continue;
+      const match = route.pattern.exec(url.pathname);
+      if (!match) continue;
+      const params = Object.fromEntries(route.keys.map((key, i) => [key, decodeURIComponent(match[i + 1] ?? '')]));
+      const result = await route.handler(request, params);
+      return result instanceof Response ? result : json(result);
+    }
+    throw new Error(`No mock for ${request.method} ${url.pathname}${url.search}`);
+  }
+
+  return { on, fetch, calls };
+}
+
+export type MockApi = ReturnType<typeof mockApi>;

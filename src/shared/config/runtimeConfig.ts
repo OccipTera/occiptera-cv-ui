@@ -1,0 +1,81 @@
+import { z } from 'zod';
+
+/**
+ * Per-environment settings the page reads at start-up from `/config.json`
+ * (plan 09), so one build runs against dev and prod by swapping that file.
+ *
+ *     { "apiBaseUrl": "https://api.example.com" }
+ *
+ * Development may run without the file (it falls back to VITE_API_BASE_URL or the
+ * local API). A production build refuses to start without a valid one instead of
+ * quietly calling localhost.
+ */
+
+const schema = z.object({
+  apiBaseUrl: z
+    .string({ error: '"apiBaseUrl" is required (the address of the API).' })
+    .trim()
+    .refine((value) => /^https?:\/\//.test(value) && URL.canParse(value), {
+      error: '"apiBaseUrl" must be a full address starting with http:// or https://',
+    })
+    .transform((value) => value.replace(/\/+$/, '')),
+});
+
+export type RuntimeConfig = z.infer<typeof schema>;
+
+export class ConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ConfigError';
+  }
+}
+
+export function parseRuntimeConfig(raw: unknown): RuntimeConfig {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new ConfigError('config.json must contain a JSON object.');
+  }
+  const result = schema.safeParse(raw);
+  if (!result.success) {
+    throw new ConfigError(`config.json: ${result.error.issues[0]?.message ?? 'invalid'}`);
+  }
+  return result.data;
+}
+
+export interface LoadOptions {
+  fetchFn?: typeof fetch;
+  production?: boolean;
+  url?: string;
+  /** Used when development has no config file. */
+  fallbackApiBaseUrl?: string;
+}
+
+export async function loadRuntimeConfig(options: LoadOptions = {}): Promise<RuntimeConfig> {
+  const fetchFn = options.fetchFn ?? fetch;
+  const production = options.production ?? import.meta.env.PROD;
+
+  let response: Response | null = null;
+  try {
+    response = await fetchFn(options.url ?? '/config.json', { cache: 'no-store' });
+  } catch {
+    response = null;
+  }
+  // A dev server answers unknown paths with index.html; that is "no file", not an error.
+  const isJson = response?.ok && (response.headers.get('content-type') ?? '').includes('json');
+  if (!response || !isJson) {
+    if (production) {
+      throw new ConfigError(
+        'This deployment has no /config.json. Ask whoever deployed it to add one with the API address.',
+      );
+    }
+    return parseRuntimeConfig({
+      apiBaseUrl: options.fallbackApiBaseUrl ?? import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000',
+    });
+  }
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new ConfigError('config.json is not valid JSON.');
+  }
+  return parseRuntimeConfig(body);
+}

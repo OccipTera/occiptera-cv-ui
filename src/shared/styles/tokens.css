@@ -1,0 +1,52 @@
+/* Design tokens, carried over from the first client's style.css. Theme with [data-theme]. */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --bg-elevated: #ffffff;
+  --bg-sunken: #eceef1;
+  --border: #e5e7eb;
+  --text: #111827;
+  --text-muted: #6b7280;
+  --accent: #4f5df0;
+  --accent-hover: #4350d6;
+  --accent-bg: rgba(79, 93, 240, 0.1);
+  --accent-soft: #eef0fe;
+  --success: #16a34a;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --shadow: 0 8px 24px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.08);
+  --terminal-bg: #10131a;
+  --terminal-text: #d7dbe4;
+  --radius: 12px;
+  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, 'SFMono-Regular', monospace;
+  /* Job-card glass surface + glow (Issue 8). */
+  --card-surface: color-mix(in srgb, var(--bg-elevated) 78%, transparent);
+  --card-glow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent), 0 4px 16px rgba(15, 23, 42, 0.12);
+  --card-glow-hover: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 6px 22px rgba(15, 23, 42, 0.16);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #14161c;
+  --bg-elevated: #1c1f27;
+  --bg-sunken: #10121a;
+  --border: #2c3140;
+  --text: #e7e9ee;
+  --text-muted: #9aa2b1;
+  --accent: #7c88f5;
+  --accent-hover: #4f5df0;
+  --accent-bg: rgba(124, 136, 245, 0.16);
+  --accent-soft: #23264a;
+  --success: #4ade80;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --terminal-bg: #0a0c11;
+  --terminal-text: #d7dbe4;
+  /* Job-card glass surface + glow (Issue 8) — stronger accent glow in dark. */
+  --card-surface: color-mix(in srgb, var(--bg-elevated) 62%, transparent);
+  --card-glow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 14%, transparent), 0 4px 16px rgba(0, 0, 0, 0.4);
+  --card-glow-hover: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent), 0 0 26px color-mix(in srgb, var(--accent) 26%, transparent), 0 6px 22px rgba(0, 0, 0, 0.5);
+}
