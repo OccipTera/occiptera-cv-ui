@@ -109,6 +109,13 @@ const stepRoutes = STEPS.map((step) =>
   }),
 );
 
+/** MSAL finishes the sign-in on this address and then returns the user to the page they asked for. */
+const callbackRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'auth/callback',
+  component: () => <p>Signing you in…</p>,
+});
+
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'settings',
@@ -125,6 +132,7 @@ const routeTree = rootRoute.addChildren([
   jobsRoute,
   jobRoute.addChildren([jobIndexRoute, ...stepRoutes]),
   settingsRoute,
+  callbackRoute,
 ]);
 
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {

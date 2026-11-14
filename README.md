@@ -21,7 +21,8 @@ npm run gen:api    # regenerate src/shared/api/schema.d.ts from ../docs/openapi.
 | Home and All jobs (filters in the URL, cursor paging), job cards with live progress | done |
 | Live updates: job-updates stream patches the cached lists | done |
 | Toasts (one per error code), error boundary, buttons, badges, progress bars | done |
-| Sign-in (MSAL), create job and upload, annotate, track and fix, review, train, terminal, settings | not yet; the old client still serves them |
+| Sign-in (MSAL, access tokens, silent renewal, session-ended prompt), user menu and profile | done (needs a real Entra tenant to try) |
+| Create job and upload, annotate, track and fix, review, train, terminal, settings | not yet; the old client still serves them |
 
 ## How it is put together
 

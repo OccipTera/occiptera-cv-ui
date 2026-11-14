@@ -48,7 +48,13 @@ export function mockApi() {
     throw new Error(`No mock for ${request.method} ${url.pathname}${url.search}`);
   }
 
-  return { on, fetch, calls };
+  // Every page shows the signed-in user; a test that cares about /me registers its own (newest wins).
+  on('GET', '/api/v1/me', () => ({ userId: 1, displayName: 'Test User', status: 'active' }));
+
+  /** Requests that went to `path` (the page also asks for /me, so tests count only what they care about). */
+  const callsTo = (path: string) => calls.filter((call) => call.url.pathname === path);
+
+  return { on, fetch, calls, callsTo };
 }
 
 export type MockApi = ReturnType<typeof mockApi>;

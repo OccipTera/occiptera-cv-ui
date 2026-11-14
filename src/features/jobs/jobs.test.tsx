@@ -74,11 +74,12 @@ describe('job cards', () => {
     );
     await renderApp('/jobs?status=completed&q=fir', mock);
     await screen.findByRole('article', { name: 'first' });
-    expect(mock.calls[0]?.url.searchParams.get('status')).toBe('completed');
-    expect(mock.calls[0]?.url.searchParams.get('search')).toBe('fir');
+    const first = mock.callsTo('/api/v1/jobs');
+    expect(first[0]?.url.searchParams.get('status')).toBe('completed');
+    expect(first[0]?.url.searchParams.get('search')).toBe('fir');
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
     await screen.findByRole('article', { name: 'second' });
-    expect(mock.calls[1]?.url.searchParams.get('cursor')).toBe('c2');
+    expect(mock.callsTo('/api/v1/jobs')[1]?.url.searchParams.get('cursor')).toBe('c2');
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 });
