@@ -1,5 +1,5 @@
 // Real-browser check of live job cards (plan 04): a running job's card moves on Home and on All jobs without a refresh.
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import fs from 'node:fs';
 
 const FIX = new URL('../src/test/fixtures/', import.meta.url);
@@ -11,7 +11,7 @@ let seq = 0;
 const json = (route, body, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
 const problems = [];

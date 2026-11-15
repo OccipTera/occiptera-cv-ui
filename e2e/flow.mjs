@@ -1,5 +1,5 @@
 // Real-browser check of: the loading animation, Track & fix (re-anchor clears the frame), Train layout.
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -26,7 +26,7 @@ const workspace = () => {
 const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1800, height: 1150 } });
 await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
 const problems = [];

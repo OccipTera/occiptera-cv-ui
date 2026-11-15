@@ -19,3 +19,7 @@ What each script covers:
   order and once; a refresh restores them; 50,000 live lines keep the DOM under 200 rows and scrolling at one frame
   per refresh (about 16.7 ms, headless).
 - `cards.mjs`: a running job's card moves on Home and on All jobs from the live update stream.
+
+In CI (`.github/workflows/ci.yml`, job `web-e2e`) the same scripts run against the dev server with the runner's Chrome
+(`CHROME=/usr/bin/google-chrome`, `CI=true` adds `--no-sandbox`). Software rendering there is slower than a desktop GPU, so
+the scroll-smoothness limit is relaxed with `FRAME_P95_MS` (default 20 ms).

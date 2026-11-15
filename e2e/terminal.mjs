@@ -1,6 +1,6 @@
 // Real-browser check of the per-job terminal (plan 04): only the job in view, missed lines on return, restore after a
 // refresh, and a heavy stream (50k lines) that keeps the DOM small and the scroll smooth.
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 import fs from 'node:fs';
 
 const FIX = new URL('../src/test/fixtures/', import.meta.url);
@@ -26,7 +26,7 @@ const cmp = (a, b) => Number(a.split('-')[0]) - Number(b.split('-')[0]);
 const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
 const problems = [];
@@ -164,7 +164,7 @@ const stats = await page.evaluate(() => new Promise((resolve) => {
 }));
 console.log('scroll frame times (ms):', JSON.stringify(stats));
 check(stats.rows < 200, `rows stay bounded while scrolling (${stats.rows})`);
-check(stats.p95 < 20, `scrolling holds 60fps at the 95th percentile (${stats.p95.toFixed(1)} ms; median ${stats.median.toFixed(1)})`);
+check(stats.p95 < Number(process.env.FRAME_P95_MS ?? 20), `scrolling holds the frame budget at the 95th percentile (${stats.p95.toFixed(1)} ms; median ${stats.median.toFixed(1)})`);
 
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
 await browser.close();
