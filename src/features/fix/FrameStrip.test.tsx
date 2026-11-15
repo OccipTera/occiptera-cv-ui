@@ -1,0 +1,109 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '@/app/queryClient.ts';
+import { ServicesProvider } from '@/app/services.tsx';
+import { noAuth } from '@/shared/api/auth.ts';
+import { createApi } from '@/shared/api/client.ts';
+import { mockApi } from '@/test/mockApi.ts';
+import { FrameStrip } from './FrameStrip.tsx';
+import type { Issue } from './issues.ts';
+
+const issue = (frameId: string, over: Partial<Issue> = {}): Issue => ({
+  frameId,
+  fileName: `${frameId}.jpg`,
+  errors: ['obj1: empty mask'],
+  warnings: [],
+  status: 'pending',
+  ...over,
+});
+
+function mount(issues: Issue[], onPick: (frameId: string, mode: 'single' | 'toggle' | 'range') => void = vi.fn()) {
+  const mock = mockApi();
+  mock.on('POST', '/api/v1/jobs/:id/dataset-links', async (request) => {
+    const { paths } = (await request.json()) as { paths: string[] };
+    return { links: Object.fromEntries(paths.map((p) => [p, `https://blob.test/${p}?sig=1`])) };
+  });
+  const api = createApi({ baseUrl: 'http://api.test', fetch: mock.fetch as typeof fetch });
+  const queryClient = createQueryClient();
+  queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
+  const view = render(
+    <ServicesProvider services={{ api, config: { apiBaseUrl: 'http://api.test' }, auth: noAuth, session: null }}>
+      <QueryClientProvider client={queryClient}>
+        <FrameStrip jobId="1001" issues={issues} selected={['000000', '000002']} active="000002" onPick={onPick} />
+      </QueryClientProvider>
+    </ServicesProvider>,
+  );
+  return { ...view, onPick, mock };
+}
+
+describe('the flagged-frames strip', () => {
+  it('renders one thumbnail per issue, with its number, picture and finding count', async () => {
+    mount([issue('000000'), issue('000020', { warnings: ['x'] })]);
+    const strip = screen.getByRole('group', { name: 'Flagged frames' });
+    const thumbs = screen.getAllByRole('button');
+    expect(thumbs.map((t) => t.getAttribute('aria-label'))).toEqual(['Frame 0', 'Frame 20']);
+    expect(thumbs[0]!.textContent).toContain('000000.jpg');
+    expect(thumbs[1]!.textContent).toContain('000020.jpg');
+    expect(thumbs[1]!.querySelector('.issue-thumb-count')!.textContent).toBe('2'); // one error plus one warning
+    await waitFor(() => expect(strip.querySelectorAll('img')).toHaveLength(2));
+    expect(strip.querySelectorAll('img')[0]).toHaveAttribute('src', 'https://blob.test/previews/000000.jpg?sig=1');
+  });
+
+  it('marks the picked frames, and the one being edited differently', () => {
+    mount([issue('000000'), issue('000002'), issue('000004')]);
+    const picked = screen.getByRole('button', { name: 'Frame 0' }); // picked, not the one being edited
+    const active = screen.getByRole('button', { name: 'Frame 2' });
+    const free = screen.getByRole('button', { name: 'Frame 4' });
+    expect(picked).toHaveAttribute('aria-pressed', 'true');
+    expect(picked).toHaveClass('selected');
+    expect(picked).not.toHaveClass('active');
+    expect(active).toHaveAttribute('aria-pressed', 'true');
+    expect(active).toHaveClass('active');
+    expect(active).not.toHaveClass('selected');
+    expect(free).toHaveAttribute('aria-pressed', 'false');
+    expect(free).not.toHaveClass('selected');
+  });
+
+  it('asks for the pictures of every frame in one request', async () => {
+    const { mock } = mount([issue('000000'), issue('000010'), issue('000020')]);
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Flagged frames' }).querySelectorAll('img')).toHaveLength(3));
+    expect(mock.callsTo('/api/v1/jobs/1001/dataset-links')).toHaveLength(1);
+  });
+
+  it('a plain click picks the frame, Ctrl+click toggles it, Shift+click picks a range', () => {
+    const { onPick } = mount([issue('000000'), issue('000010')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    expect(onPick).toHaveBeenLastCalledWith('000000', 'single');
+    fireEvent.click(screen.getByRole('button', { name: 'Frame 0' }), { ctrlKey: true });
+    expect(onPick).toHaveBeenLastCalledWith('000000', 'toggle');
+    fireEvent.click(screen.getByRole('button', { name: 'Frame 10' }), { shiftKey: true });
+    expect(onPick).toHaveBeenLastCalledWith('000010', 'range');
+  });
+
+  it('the mouse wheel scrolls the strip sideways, and only when the wheel moves down', () => {
+    mount([issue('000000'), issue('000010')]);
+    const row = screen.getByRole('group', { name: 'Flagged frames' });
+    fireEvent.wheel(row, { deltaY: 120 });
+    expect(row.scrollLeft).toBe(120);
+    fireEvent.wheel(row, { deltaX: 80, deltaY: 20 }); // a sideways gesture: the browser scrolls it
+    expect(row.scrollLeft).toBe(120);
+  });
+
+  it('shows the empty state when nothing is flagged', () => {
+    mount([]);
+    expect(screen.getByText('No flagged frames.')).toBeInTheDocument();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('shows an icon for ignored and not-visible frames, and a check for the rest once reviewed', () => {
+    mount([
+      issue('000000', { status: 'ignored' }),
+      issue('000010', { status: 'not_visible' }),
+      issue('000020', { status: 'accepted' }),
+    ]);
+    expect(screen.getByRole('button', { name: 'Frame 0' }).querySelector('.issue-thumb-status-ignored')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Frame 10' }).querySelector('.issue-thumb-status-notvisible')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Frame 20' }).querySelector('.issue-thumb-check')!.textContent).toBe('✓');
+  });
+});
