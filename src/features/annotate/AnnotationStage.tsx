@@ -206,6 +206,11 @@ export function AnnotationStage({
 
   function onStageKeyDown(event: KeyboardEvent, index?: number): boolean {
     if (boxes.length === 0) return false;
+    const isArrow = event.key.startsWith('Arrow');
+    // The arrow keys belong to a box only while the box itself has keyboard focus (reached with Tab or [ and ]). With the stage
+    // (or anything else) focused they pass through to the page, which steps frames with them: clicking the video must not
+    // stop the arrow keys from stepping.
+    if (isArrow && index === undefined) return false;
     const target = index ?? targetIndex();
     const entry = boxes[target];
     if (!entry) return false;
@@ -224,7 +229,7 @@ export function AnnotationStage({
             changeBox(target, box);
             setAnnouncement(describeResize(target + 1, box));
           }
-        } else if (entry.selected) {
+        } else {
           const box = moveBox(entry.box, dx, dy, bounds);
           if (box !== entry.box) {
             changeBox(target, box);
@@ -320,6 +325,8 @@ export function AnnotationStage({
               boxRefs.current[index] = node;
             }}
             onFocus={() => setFocusIndex(index)}
+            // A mouse click selects the box but does not move keyboard focus onto it, so a pointer user's arrow keys keep stepping frames.
+            onMouseDown={(event) => event.preventDefault()}
             onPointerDown={(event) => onBoxDown(event, entry)}
           />
           <g transform={`translate(${entry.box.x1} ${Math.max(0, entry.box.y1 - 18 * u)})`} pointerEvents="none">

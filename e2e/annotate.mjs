@@ -100,6 +100,31 @@ const selected = await page.locator('svg[aria-label="Boxes on the current frame"
 check(selected === 1, 'the clicked object is highlighted on the frame (' + selected + ')');
 await page.screenshot({ path: 'e2e/out/annotate-selected.png' });
 
+// Keyboard: clicking the video must not stop the arrow keys from stepping frames, and a box moves with the arrows only while it has
+// keyboard focus (reached with [ and ]).
+await page.goto('http://localhost:5173/jobs/1001/annotate');
+await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2, null, { timeout: 15000 });
+await page.waitForTimeout(500);
+const stage = page.locator('svg[aria-label="Boxes on the current frame"]');
+const stageBox = await stage.boundingBox();
+await page.mouse.click(stageBox.x + stageBox.width * 0.9, stageBox.y + stageBox.height * 0.9);
+const beforeKey = await frameText();
+await page.keyboard.press('ArrowRight');
+await page.waitForTimeout(500);
+check((await frameText()) !== beforeKey, 'after clicking the video, ArrowRight still steps the frame (' + beforeKey + ' -> ' + (await frameText()) + ')');
+await page.keyboard.press('ArrowLeft');
+await page.waitForTimeout(500);
+check((await frameText()).includes('Frame 0'), 'ArrowLeft steps back to frame 0: ' + (await frameText()));
+await page.locator('svg[aria-label="Boxes on the current frame"]').focus();
+await page.keyboard.press(']');
+const focusedBox = await page.evaluate(() => document.activeElement?.getAttribute('data-object-id') ?? null);
+check(focusedBox !== null, 'the ] key moves keyboard focus onto a box');
+const x0 = Number(await page.locator('rect[data-object-id]').first().getAttribute('x'));
+await page.keyboard.press('ArrowRight');
+await page.waitForTimeout(300);
+const x1 = Number(await page.locator('rect[data-object-id]').first().getAttribute('x'));
+check(x1 === x0 + 1 && (await frameText()).includes('Frame 0'), 'with a box focused, ArrowRight moves the box one pixel and not the frame (' + x0 + ' -> ' + x1 + ')');
+
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
 await browser.close();
 process.exit(fail.length ? 1 : 0);

@@ -43,6 +43,14 @@ This screen is for drawing one box around each object, on the frame where it fir
   - Delete: remove the selected box
   - Ctrl+Z: undo; Ctrl+Shift+Z or Ctrl+Y: redo; Ctrl+S: save
   - Escape: clear the selection
+- Working without a mouse: press Tab until the video area has focus. The keys below apply to a box that has keyboard focus.
+  - `[` and `]`: move focus to the previous or next box on the frame
+  - Arrow keys: move the focused box by one pixel; with Shift, ten pixels
+  - Alt + arrow keys: make the focused box bigger or smaller from its bottom-right corner (Shift for ten pixels)
+  - Enter in draw mode: create a box in the middle of the frame, then move and resize it with the keys above
+  - Enter or Space on a box: select it
+  If you click the video with the mouse, the arrow keys keep stepping frames as before; they move a box only
+  while the box itself has keyboard focus.
 - When every object on the frame is boxed, click **Continue to Tracking**.
 
 ## Step 2 — Track & fix
