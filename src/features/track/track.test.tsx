@@ -203,3 +203,21 @@ describe('the page as the first client laid it out', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
   });
 });
+
+describe('a run that waits a long time for a worker', () => {
+  it('explains the cold start once it has waited a while, and not before', async () => {
+    const longAgo = new Date(Date.now() - 2 * 60_000).toISOString();
+    const waited = server([run({ state: 'QUEUED', queuedAt: longAgo })]);
+    await renderApp('/jobs/1001/track', waited.mock);
+    await screen.findByText('Waiting for a GPU worker');
+    // The hint appears on the next clock tick (every few seconds), so allow for it.
+    expect(await screen.findByText(/GPU worker from idle can take a few minutes/, {}, { timeout: 8000 })).toBeInTheDocument();
+  }, 15000);
+
+  it('says nothing extra for a run that has only just been queued', async () => {
+    const fresh = server([run({ state: 'QUEUED', queuedAt: new Date().toISOString() })]);
+    await renderApp('/jobs/1001/track', fresh.mock);
+    await screen.findByText('Waiting for a GPU worker');
+    expect(screen.queryByText(/can take a few minutes/)).toBeNull();
+  });
+});

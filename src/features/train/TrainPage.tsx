@@ -8,6 +8,7 @@ import { excludedFramesOptions } from '@/features/review/queries.ts';
 import { usePreferences } from '@/features/settings/preferences.ts';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
+import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { LOSS_COLOR, MAP_COLOR, TrainingChart, formatTick, seriesFrom, windowSeries } from './TrainingChart.tsx';
 import {
@@ -66,6 +67,8 @@ export function TrainPage() {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const shown = list.find((r) => r.runId === pickedId) ?? live;
   const active = list.some(isActiveRun);
+  const waitingForWorker = list.some((r) => ['QUEUED', 'STARTING'].includes(r.status.toUpperCase()));
+  const waitingNow = useNow(waitingForWorker);
   const metrics = useQuery({ ...trainingRunOptions(api, shown?.runId ?? '', isActiveRun(shown)), enabled: Boolean(shown) });
 
   // Form values: what I typed, else my saved defaults, else the usual ones.
@@ -265,6 +268,11 @@ export function TrainPage() {
             <div className="train-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(shown?.percent ?? 0)} aria-label={shown ? runLabel(shown, epochs) : 'Training progress'}>
               <div className={`train-progress-fill${preparing ? ' preparing' : ''}`} style={{ width: `${Math.max(0, Math.min(100, shown?.percent ?? 0))}%` }} />
             </div>
+            {waitingHint({ waiting: shownStatus === 'QUEUED' || shownStatus === 'STARTING', since: shown?.startedAt, nowMs: waitingNow }) ? (
+              <p className="muted" role="status" style={{ margin: 0 }}>
+                {waitingHint({ waiting: true, since: shown?.startedAt, nowMs: waitingNow })}
+              </p>
+            ) : null}
             {shownStatus === 'FAILED' && shown?.error ? (
               <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>
                 {shown.error}

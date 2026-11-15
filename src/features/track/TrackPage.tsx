@@ -12,6 +12,7 @@ import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { formatEta, relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
+import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { currentRun, isActive, runSummary, trackingKeys, trackingModelsOptions, trackingRunsOptions } from './runs.ts';
 
@@ -68,6 +69,9 @@ export function TrackPage() {
   const workflow = parseWorkflow(workspace?.workflow);
   const frames = video.frameCount ?? 0;
   const state = run?.state.toUpperCase();
+  // A run waiting for a worker: after a while say why (a GPU worker from idle takes a few minutes to start).
+  const waiting = state === 'QUEUED' || state === 'STARTING' || state === 'RETRYING';
+  const waitingNow = useNow(waiting);
 
   const [modelId, setModelId] = useState<string | null>(null);
   const chosen = modelId ?? models.data?.find((m) => m.default)?.id ?? models.data?.[0]?.id ?? '-1';
@@ -183,7 +187,9 @@ export function TrackPage() {
                     {run.error}
                   </p>
                 ) : null}
-                <div className="trackfix-run-estimate">{!active ? estimate : ''}</div>
+                <div className="trackfix-run-estimate" role="status">
+                  {!active ? estimate : (waitingHint({ waiting, since: run?.queuedAt, nowMs: waitingNow, place: run?.queuePosition }) ?? '')}
+                </div>
                 <div className="trackfix-run-actions">
                   <Button variant="primary" busy={start.isPending} disabled={Boolean(blocker)} title={blocker ?? undefined} onClick={() => start.mutate()}>
                     {state === 'COMPLETED' || state === 'FAILED' || state === 'CANCELLED' ? 'Track again' : 'Start tracking'}
