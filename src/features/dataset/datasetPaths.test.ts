@@ -49,13 +49,19 @@ describe('the locked dataset paths', () => {
       expect(fresh.getState().toggle('1', 'export')).toBe(true);
       expect(fresh.getState().locked['1']).toEqual(['export']);
     }
-    // A JSON array is tolerated as an object: it is kept, but nothing in it is a valid lock.
+    // Shapes we never write are dropped too: a JSON array, a job whose value is not a list, unknown ids, repeats, too many.
     window.localStorage.setItem(KEY, '["train"]');
     vi.resetModules();
-    const { useDatasetPaths: kept } = await import('./datasetPaths.ts');
-    expect(kept.getState().locked['1'] ?? []).toEqual([]);
-    expect(kept.getState().toggle('1', 'export')).toBe(true);
-    expect(kept.getState().locked['1']).toEqual(['export']);
+    expect((await import('./datasetPaths.ts')).useDatasetPaths.getState().locked).toEqual({});
+    window.localStorage.setItem(
+      KEY,
+      JSON.stringify({ 1: 'train', 2: ['export', 'export', 'nonsense', 7], 3: ['train', 'export', 'augment', 'pipeline'] }),
+    );
+    vi.resetModules();
+    const { useDatasetPaths: sanitized } = await import('./datasetPaths.ts');
+    expect(sanitized.getState().locked['1']).toBeUndefined();
+    expect(sanitized.getState().locked['2']).toEqual(['export']);
+    expect(sanitized.getState().locked['3']).toHaveLength(MAX_LOCKED_DATASET_PATHS);
   });
 
   it('keeps the jobs apart: one job at the limit does not block another', () => {

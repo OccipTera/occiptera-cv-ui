@@ -46,7 +46,15 @@ function read(): Record<string, DatasetPathId[]> {
   try {
     const raw = window.localStorage.getItem(KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, DatasetPathId[]>) : {};
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    // Keep only what we could have written: per job, a short list of known path ids.
+    const clean: Record<string, DatasetPathId[]> = {};
+    for (const [jobId, ids] of Object.entries(parsed)) {
+      if (!Array.isArray(ids)) continue;
+      const known = ids.filter((id): id is DatasetPathId => typeof id === 'string' && getDatasetPath(id) !== undefined);
+      if (known.length > 0) clean[jobId] = [...new Set(known)].slice(0, MAX_LOCKED_DATASET_PATHS);
+    }
+    return clean;
   } catch {
     return {};
   }
