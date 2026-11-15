@@ -23,7 +23,7 @@ function withQuery(url: string, query: string): string {
  * One block straight to storage. `XMLHttpRequest` is used (not `fetch`) because it reports
  * how many bytes of the block have left the browser, which drives the progress bar.
  */
-export function putBlockXhr(
+function putBlockXhr(
   url: string,
   index: number,
   body: Blob,

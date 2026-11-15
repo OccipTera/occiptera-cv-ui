@@ -4,7 +4,7 @@ import type { Step } from '@/features/jobs/paths.ts';
 /** A place in the job's pages: one of the five server steps, or the Use dataset hub and its option pages. */
 export type Place = Step | 'dataset' | 'option';
 
-export interface DisplayStep {
+interface DisplayStep {
   label: string;
   /** Where clicking the step goes. */
   entry: '/jobs/$jobId/annotate' | '/jobs/$jobId/track' | '/jobs/$jobId/review' | '/jobs/$jobId/dataset';
@@ -24,7 +24,7 @@ export const DISPLAY_STEPS: readonly DisplayStep[] = [
   { label: 'Use dataset', entry: '/jobs/$jobId/dataset', places: ['dataset', 'train', 'option'], steps: ['train'], fork: true },
 ];
 
-export interface DisplayState {
+interface DisplayState {
   active: boolean;
   completed: boolean;
   locked: boolean;

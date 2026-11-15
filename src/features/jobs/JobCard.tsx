@@ -7,7 +7,7 @@ import { DeleteJobButton } from './DeleteJobButton.tsx';
 import { ACTIVE_STATUSES, liveLabel, parseLive, statusInfo, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
 
 /** "Nov 14, 2026", or "Date unknown". */
-export function formatJobDate(createdAt?: string | null): string {
+function formatJobDate(createdAt?: string | null): string {
   if (!createdAt) return 'Date unknown';
   const date = new Date(createdAt);
   if (Number.isNaN(date.getTime())) return 'Date unknown';
@@ -15,7 +15,7 @@ export function formatJobDate(createdAt?: string | null): string {
 }
 
 /** The name shown for a job: "Job#1002" for numeric ids. */
-export const jobTitle = (card: Pick<Card, 'jobId'>): string => (/^\d+$/.test(card.jobId) ? `Job#${card.jobId}` : card.jobId);
+const jobTitle = (card: Pick<Card, 'jobId'>): string => (/^\d+$/.test(card.jobId) ? `Job#${card.jobId}` : card.jobId);
 
 const VARIANT = { success: 'completed', info: 'progress', danger: 'failed', warn: 'cancelled', neutral: 'draft' } as const;
 

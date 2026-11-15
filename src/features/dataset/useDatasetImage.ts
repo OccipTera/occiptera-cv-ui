@@ -10,7 +10,7 @@ const registry = new WeakMap<Api, DatasetLinks>();
  * storage (an `<img>` cannot send a bearer token); requests made in the same moment go out as
  * one call, and a link is reused until shortly before it expires.
  */
-export function datasetLinksFor(api: Api): DatasetLinks {
+function datasetLinksFor(api: Api): DatasetLinks {
   let links = registry.get(api);
   if (!links) {
     links = new DatasetLinks(async (jobId, paths) => {

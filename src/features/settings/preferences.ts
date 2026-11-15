@@ -20,7 +20,7 @@ const schema = z.object({
 
 export type Preferences = z.infer<typeof schema>;
 
-export const preferenceKeys = { all: ['preferences'] as const };
+const preferenceKeys = { all: ['preferences'] as const };
 
 export function preferencesOptions(api: Api) {
   return queryOptions({

@@ -52,7 +52,7 @@ export function swapVideoSource(video: SwappableVideo, url: string): void {
   video.src = url;
 }
 
-export interface MediaLinkOptions {
+interface MediaLinkOptions {
   /** Ask the server for a fresh link. */
   mint(): Promise<string>;
   /** Called with each fresh link (swap it into the player). */

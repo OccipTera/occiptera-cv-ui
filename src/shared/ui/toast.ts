@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 
-export type ToastTone = 'info' | 'success' | 'error';
+type ToastTone = 'info' | 'success' | 'error';
 
-export interface Toast {
+interface Toast {
   id: number;
   /** Same key = same toast: a repeated error shows once, not once per failed request. */
   key: string;

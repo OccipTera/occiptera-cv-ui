@@ -3,7 +3,7 @@
  * on, a `traceId` to quote to support, and for validation failures the fields.
  */
 
-export interface FieldError {
+interface FieldError {
   loc: string;
   message: string;
   type: string;

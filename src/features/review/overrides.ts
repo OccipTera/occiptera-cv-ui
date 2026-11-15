@@ -23,7 +23,7 @@ export function boxToXywh(box: Box): [number, number, number, number] {
 
 const sameBox = (a: Box, b: Box) => a.x1 === b.x1 && a.y1 === b.y1 && a.x2 === b.x2 && a.y2 === b.y2;
 
-export type EditAction =
+type EditAction =
   | { type: 'set'; frame: number; objectId: number; box: Edit }
   | { type: 'undoFrame'; frame: number }
   | { type: 'clear'; frames?: readonly number[] };

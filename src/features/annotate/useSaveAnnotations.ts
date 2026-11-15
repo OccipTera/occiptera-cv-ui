@@ -7,7 +7,7 @@ import { useEditorApi } from './EditorProvider.tsx';
 import { parseClasses, parseObjects, toServerObjects } from './editorModel.ts';
 
 /** How long after the last edit the work is saved by itself. */
-export const AUTOSAVE_MS = 2500;
+const AUTOSAVE_MS = 2500;
 
 type WorkspaceData = { annotationsEtag?: string | null } & Record<string, unknown>;
 

@@ -5,7 +5,7 @@ import type { paths } from './schema';
 
 export type Api = ReturnType<typeof createApi>;
 
-export interface ApiOptions {
+interface ApiOptions {
   baseUrl: string;
   auth?: AuthProvider;
   fetch?: typeof fetch;

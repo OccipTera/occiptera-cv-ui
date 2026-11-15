@@ -17,12 +17,12 @@ export interface Box {
   y2: number;
 }
 
-export interface Anchor {
+interface Anchor {
   frame: number;
   box: Box;
 }
 
-export interface TrackedObject {
+interface TrackedObject {
   objectId: number;
   classId: number;
   /** Anchors sorted by frame; `anchors[0]` is the seed. Never empty. */
@@ -39,7 +39,7 @@ export interface ClassDef {
 
 export const MIN_BOX_SIZE = 2;
 
-export type ServerObject = components['schemas']['ObjectIn'];
+type ServerObject = components['schemas']['ObjectIn'];
 
 // -- reading what the server sends -----------------------------------------------------
 
@@ -103,7 +103,7 @@ export function parseClasses(raw: unknown): ClassDef[] {
 // -- writing what the server expects -------------------------------------------------------
 
 /** The request shape for one object. Class names come from the class list. */
-export function toServerObject(object: TrackedObject, classes: ClassDef[]): ServerObject {
+function toServerObject(object: TrackedObject, classes: ClassDef[]): ServerObject {
   const [seed, ...rest] = object.anchors;
   const klass = classes.find((c) => Number(c.id) === object.classId);
   return {

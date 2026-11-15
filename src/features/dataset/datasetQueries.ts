@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import type { Api } from '@/shared/api/client.ts';
 
-export const datasetKeys = {
+const datasetKeys = {
   summary: (jobId: string) => ['dataset', jobId] as const,
   folder: (jobId: string, path: string) => ['dataset-files', jobId, path] as const,
 };
@@ -45,13 +45,13 @@ const pageSchema = z.object({
   nextCursor: z.string().nullish().catch(null),
 });
 
-export interface FolderPage {
+interface FolderPage {
   items: DatasetEntry[];
   total: number;
   nextCursor: string | null;
 }
 
-export const FOLDER_PAGE = 100;
+const FOLDER_PAGE = 100;
 
 export async function readFolder(api: Api, jobId: string, path: string, cursor: string | null, signal?: AbortSignal): Promise<FolderPage> {
   const { data } = await api.GET('/api/v1/jobs/{job_id}/dataset/files', {

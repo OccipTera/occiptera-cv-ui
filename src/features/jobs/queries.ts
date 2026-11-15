@@ -8,7 +8,7 @@ export interface JobFilters {
 }
 
 export const DEFAULT_FILTERS: JobFilters = { status: 'all', search: '' };
-export const PAGE_SIZE = 20;
+const PAGE_SIZE = 20;
 
 /** Query keys per feature (plan 11 section 3.4): one place, so invalidation cannot miss a spelling. */
 export const jobKeys = {

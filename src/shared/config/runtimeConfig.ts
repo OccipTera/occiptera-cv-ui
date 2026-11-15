@@ -41,7 +41,7 @@ export function parseRuntimeConfig(raw: unknown): RuntimeConfig {
   return result.data;
 }
 
-export interface LoadOptions {
+interface LoadOptions {
   fetchFn?: typeof fetch;
   production?: boolean;
   url?: string;

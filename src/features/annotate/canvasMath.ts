@@ -11,7 +11,7 @@ export interface Point {
   y: number;
 }
 
-export interface Bounds {
+interface Bounds {
   width: number;
   height: number;
 }
@@ -28,7 +28,7 @@ export function handlePoint(box: Box, handle: Handle): Point {
   return { x, y };
 }
 
-export function clampPoint(point: Point, bounds: Bounds): Point {
+function clampPoint(point: Point, bounds: Bounds): Point {
   return { x: clamp(point.x, 0, bounds.width), y: clamp(point.y, 0, bounds.height) };
 }
 

@@ -58,7 +58,7 @@ export function mergeEvents(entries: LogEvent[], incoming: LogEvent[], limit: nu
 
 export type Connection = 'idle' | 'connecting' | 'live' | 'offline' | 'unavailable';
 
-export interface JobLog {
+interface JobLog {
   entries: LogEvent[];
   /** Newest event seen: where a reconnect resumes from. */
   lastEventId: string | null;

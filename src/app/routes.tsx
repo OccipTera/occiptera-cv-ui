@@ -30,7 +30,7 @@ import { PageLoader } from '@/shared/ui/PageLoader.tsx';
 import { ViewSlot } from '@/shared/ui/ViewSlot.tsx';
 import { AppShell } from './AppShell.tsx';
 
-export interface RouterContext {
+interface RouterContext {
   queryClient: QueryClient;
   api: Api;
 }
@@ -180,7 +180,7 @@ export function createAppRouter(context: RouterContext, history?: RouterHistory)
   return createRouter({ routeTree, context, ...(history ? { history } : {}), defaultPreload: 'intent', defaultPendingMs: 0, defaultPendingMinMs: 1500 });
 }
 
-export type AppRouter = ReturnType<typeof createAppRouter>;
+type AppRouter = ReturnType<typeof createAppRouter>;
 
 declare module '@tanstack/react-router' {
   interface Register {
