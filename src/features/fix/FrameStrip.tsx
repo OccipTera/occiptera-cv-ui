@@ -52,17 +52,26 @@ export function FrameStrip({ jobId, issues, selected, active, onPick }: Props) {
   );
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  ignored: 'ignored',
+  not_visible: 'not visible',
+  accepted: 'accepted',
+  reannotated: 're-annotated',
+};
+
 function Thumb({ jobId, issue, selected, active, onClick }: { jobId: string; issue: Issue; selected: boolean; active: boolean; onClick: (e: MouseEvent, id: string) => void }) {
   const { url, refresh } = useDatasetImage(jobId, `previews/${issue.frameId}.jpg`);
   const count = issue.errors.length + issue.warnings.length;
   const reviewed = issue.status !== 'pending';
   const number = frameNumber(issue.frameId);
+  const statusLabel = STATUS_LABELS[issue.status];
+  const name = statusLabel ? `Frame ${number}, ${statusLabel}` : `Frame ${number}`;
   return (
     <button
       type="button"
       className={`issue-thumb${reviewed ? ' reviewed' : ''}${selected && !active ? ' selected' : ''}${active ? ' active' : ''}`}
       aria-pressed={selected}
-      aria-label={`Frame ${number}`}
+      aria-label={name}
       title={`${issue.fileName} — ${count} issue${count === 1 ? '' : 's'}`}
       onClick={(event) => onClick(event, issue.frameId)}
     >

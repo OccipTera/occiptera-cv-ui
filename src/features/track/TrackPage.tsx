@@ -10,6 +10,7 @@ import { useQualityCheck } from '@/features/fix/useQualityCheck.ts';
 import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { formatEta, relativeTime } from '@/shared/lib/format.ts';
+import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
@@ -75,6 +76,17 @@ export function TrackPage() {
 
   const [modelId, setModelId] = useState<string | null>(null);
   const chosen = modelId ?? models.data?.find((m) => m.default)?.id ?? models.data?.[0]?.id ?? '-1';
+
+  // Radio pattern: one tab stop on the checked card; the arrows move the checked state.
+  const modelList = models.data ?? [];
+  const modelIndex = Math.max(0, modelList.findIndex((m) => m.id === chosen));
+  const { setItemRef: setModelRef, onKeyDown: onModelKeyDown } = useRovingFocus({
+    direction: 'horizontal',
+    count: modelList.length,
+    activeIndex: modelIndex,
+    onMove: (index) => setModelId(modelList[index]!.id),
+    disabled: active ? modelList.map((_, i) => i) : [],
+  });
 
   // One key per attempt: retrying a request that may or may not have arrived cannot start a second run.
   const attemptKey = useRef<string | null>(null);
@@ -155,13 +167,15 @@ export function TrackPage() {
             <div className="trackfix-left">
               <div className="panel trackfix-card">
                 <div className="trackfix-card-title">1 · TRACKING MODEL</div>
-                <div className="model-cards" role="radiogroup" aria-label="Tracking model">
-                  {(models.data ?? []).map((model) => (
+                <div className="model-cards" role="radiogroup" aria-label="Tracking model" onKeyDown={onModelKeyDown}>
+                  {modelList.map((model, index) => (
                     <button
                       key={model.id}
+                      ref={setModelRef(index)}
                       type="button"
                       role="radio"
                       aria-checked={model.id === chosen}
+                      tabIndex={index === modelIndex ? 0 : -1}
                       disabled={active}
                       className={`model-card${model.id === chosen ? ' selected' : ''}`}
                       onClick={() => setModelId(model.id)}

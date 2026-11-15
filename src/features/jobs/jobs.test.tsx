@@ -104,6 +104,29 @@ describe('job cards', () => {
   });
 });
 
+describe('the status tabs', () => {
+  it('moves and activates the tab with the arrows, wrapping at the ends', async () => {
+    const { router } = await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
+    const all = await screen.findByRole('tab', { name: 'All' });
+    const inProgress = screen.getByRole('tab', { name: 'In progress' });
+    const completed = screen.getByRole('tab', { name: 'Completed' });
+    // The active tab is the single tab stop and is selected.
+    expect(all).toHaveAttribute('aria-selected', 'true');
+    expect(all).toHaveAttribute('tabindex', '0');
+    expect(inProgress).toHaveAttribute('tabindex', '-1');
+    // Each tab controls the results panel.
+    expect(all).toHaveAttribute('aria-controls', 'jobs-results');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'jobs-tab-all');
+    all.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(inProgress).toHaveAttribute('aria-selected', 'true');
+    expect(inProgress).toHaveFocus();
+    expect(router.state.location.search).toMatchObject({ status: 'progress' });
+    await userEvent.keyboard('{ArrowRight}');
+    expect(completed).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
 describe('live updates', () => {
   it('patches only the matching card in the cached lists', async () => {
     const { queryClient } = await renderApp(

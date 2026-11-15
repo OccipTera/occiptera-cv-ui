@@ -368,13 +368,13 @@ export function ReviewPage() {
             <div className="review-box-list">
               {!showing ? <p className="muted">Loading…</p> : rows.length === 0 ? <p className="muted">No boxes on this frame.</p> : null}
               {rows.map((row) => (
-                <div key={row.id} className={`review-box-row${selected.includes(row.id) ? ' selected' : ''}`} onClick={() => setSelected([row.id])}>
+                <button key={row.id} type="button" className={`review-box-row${selected.includes(row.id) ? ' selected' : ''}`} aria-pressed={selected.includes(row.id)} onClick={() => setSelected([row.id])}>
                   <span className="review-box-row-name">{row.name}</span>
                   <span className="muted review-box-row-bbox">
                     {Math.round(row.box.x1)}, {Math.round(row.box.y1)} · {Math.round(row.box.x2 - row.box.x1)}×{Math.round(row.box.y2 - row.box.y1)}
                   </span>
                   {row.modified ? <span className="review-box-row-modified">modified</span> : null}
-                </div>
+                </button>
               ))}
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>

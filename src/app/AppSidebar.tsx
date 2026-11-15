@@ -66,10 +66,10 @@ export function AppSidebar({ onHelp, onSettings }: { onHelp: () => void; onSetti
   return (
     <aside className="app-sidebar">
       <nav className="app-sidebar-nav" aria-label="Main">
-        <Link to="/" className={`app-sidebar-icon${onHome ? ' active' : ''}`} title="Home" aria-label="Home">
+        <Link to="/" className={`app-sidebar-icon${onHome ? ' active' : ''}`} title="Home" aria-label="Home" aria-current={onHome ? 'page' : undefined}>
           <HomeIcon />
         </Link>
-        <Link to="/jobs" className={`app-sidebar-icon${onJobs ? ' active' : ''}`} title="Jobs" aria-label="Jobs">
+        <Link to="/jobs" className={`app-sidebar-icon${onJobs ? ' active' : ''}`} title="Jobs" aria-label="Jobs" aria-current={onJobs ? 'page' : undefined}>
           <JobsIcon />
         </Link>
       </nav>

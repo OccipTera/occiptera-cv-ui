@@ -7,8 +7,12 @@
   --border: #e5e7eb;
   --text: #111827;
   --text-muted: #6b7280;
+  /* A darker muted for small text that needs 4.5:1 on --bg-sunken (e.g. the backend pill). */
+  --text-strong: #5b6472;
   --accent: #4f5df0;
   --accent-hover: #4350d6;
+  /* --accent on --accent-soft is 4.46:1; this darker variant clears 4.5:1 for text on that surface. */
+  --accent-text: #3f4fd6;
   --accent-bg: rgba(79, 93, 240, 0.1);
   --accent-soft: #eef0fe;
   --success: #16a34a;
@@ -34,8 +38,12 @@
   --border: #2c3140;
   --text: #e7e9ee;
   --text-muted: #9aa2b1;
+  /* The dark theme's muted already clears 4.5:1 on --bg-sunken, so it needs no darker variant. */
+  --text-strong: #9aa2b1;
   --accent: #7c88f5;
   --accent-hover: #4f5df0;
+  /* The dark theme's --accent already clears 4.5:1 on --accent-soft, so it needs no darker variant. */
+  --accent-text: #7c88f5;
   --accent-bg: rgba(124, 136, 245, 0.16);
   --accent-soft: #23264a;
   --success: #4ade80;
@@ -149,7 +157,7 @@ select {
 
 .app-sidebar-icon.active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .app-main {
@@ -241,6 +249,8 @@ select {
 }
 
 /* Backend status pill (mock: light pill + green dot + "Backend connected"). */
+/* The pill text is 12px, so it needs 4.5:1; --text-muted on --bg-sunken is 4.16:1 in the light
+   theme, so the pill uses a darker muted colour (5.4:1). */
 .backend-pill {
   display: inline-flex;
   align-items: center;
@@ -249,7 +259,7 @@ select {
   border-radius: 999px;
   background: var(--bg-sunken);
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--text-strong);
 }
 
 .backend-pill--online {
@@ -347,7 +357,7 @@ select {
 
 .step-strip-item.active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -439,7 +449,7 @@ select {
 .step-strip-item.dataset-path-item.active {
   border-color: transparent;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -2190,7 +2200,6 @@ input[type='color'] {
 }
 
 .review-frame-input:focus {
-  outline: none;
   border-color: var(--accent);
 }
 
@@ -3166,7 +3175,6 @@ input[type='color'] {
 }
 
 .jobs-search:focus {
-  outline: none;
   border-color: var(--accent);
 }
 
@@ -3197,7 +3205,7 @@ input[type='color'] {
 
 .jobs-tab.active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .jobs-count {
@@ -3481,10 +3489,6 @@ input[type='color'] {
   background: transparent;
   font-size: 13px;
   padding: 2px 0;
-}
-
-.create-job-class-chip .create-job-class-name:focus {
-  outline: none;
 }
 
 .create-job-class-hint {
@@ -4851,7 +4855,7 @@ input[type='color'] {
 
 .settings-tab.active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -4978,7 +4982,7 @@ input[type='color'] {
   height: 38px;
   border-radius: 10px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4995,7 +4999,7 @@ input[type='color'] {
 
 .use-dataset-badge--recommended {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .use-dataset-badge--advanced {
@@ -5126,7 +5130,7 @@ input[type='color'] {
   justify-content: center;
   border-radius: 14px;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 16px;
   font-weight: 700;
 }
@@ -5499,4 +5503,26 @@ input[type='color'] {
 .annotate-view {
   height: auto;
   min-height: 100%;
+}
+
+/* ---------- Reduced motion ---------- */
+/* Stop the infinite animations and shorten transitions for people who prefer reduced motion.
+   Spinners stay visible as a static ring (the border-top colour already marks the "active" edge). */
+@media (prefers-reduced-motion: reduce) {
+  .qc-spinner,
+  .loader-spinner,
+  .refresh-icon-btn.spinning svg,
+  .qc-progress-fill,
+  .tracking-status-dot.pulse,
+  .auth-spinner {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

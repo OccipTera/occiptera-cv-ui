@@ -214,6 +214,36 @@ describe('the user menu', () => {
     expect(signOut).not.toHaveBeenCalled();
   });
 
+  it('closes on Escape and returns focus to the chip that opened it', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/me', () => ({ userId: 1, displayName: 'Ada L', status: 'active' }));
+    renderWith(<UserMenu />, mock, { account, signIn: async () => {}, signOut: async () => {} });
+    const chip = await screen.findByRole('button', { name: 'Ada L' });
+    await userEvent.click(chip);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(chip).toHaveFocus();
+  });
+
+  it('moves between the items with the arrows, wrapping at the ends', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/me', () => ({ userId: 1, displayName: 'Ada L', status: 'active' }));
+    renderWith(<UserMenu />, mock, { account, signIn: async () => {}, signOut: async () => {} });
+    const chip = await screen.findByRole('button', { name: 'Ada L' });
+    await userEvent.click(chip);
+    const profile = screen.getByRole('menuitem', { name: 'Profile' });
+    const signOut = screen.getByRole('menuitem', { name: 'Sign out' });
+    // Focus starts on the first item; down wraps to the last, up wraps back.
+    profile.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(signOut).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(profile).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}');
+    expect(signOut).toHaveFocus();
+  });
+
   it('renames the user and shows the new name', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/me', () => ({ userId: 1, displayName: 'Ada L', status: 'active' }));

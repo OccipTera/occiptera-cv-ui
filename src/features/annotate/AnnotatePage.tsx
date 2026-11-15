@@ -15,12 +15,13 @@ import { clearDraft, readDraft, writeDraft, type Draft } from './draftBackup.ts'
 import { ContinueUpload } from '@/features/uploads/ContinueUpload.tsx';
 import { AnnotationStage, type BoxChange, type StageBox } from './AnnotationStage.tsx';
 import { useEditor, useEditorApi } from './EditorProvider.tsx';
-import { addObject, anchorsAtFrame, removeAnchor, removeObjects, setAnchorBox, type Box } from './editorModel.ts';
+import { addObject, anchorsAtFrame, removeAnchor, removeObjects, setAnchorBox, type Box, type ClassDef } from './editorModel.ts';
 import { ObjectList } from './ObjectList.tsx';
 import { ScrubTimeline } from './ScrubTimeline.tsx';
 import { useAutosave, useSaveAnnotations } from './useSaveAnnotations.ts';
 import { useVideoFrame } from './useVideoFrame.ts';
 import { useVideoLink } from './useVideoLink.ts';
+import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
 import styles from './AnnotatePage.module.css';
 
 const FRAME_STEP_BIG = 10;
@@ -143,6 +144,8 @@ export function AnnotatePage() {
   const blocker = useBlocker({ shouldBlockFn: () => store.getState().isDirty(), withResolver: true, enableBeforeUnload: false });
 
   const drawClass = activeClass ?? (classes[0] ? Number(classes[0].id) : null);
+
+  const selectedOption = Math.max(0, classes.findIndex((c) => Number(c.id) === drawClass));
 
   const stageBoxes: StageBox[] = useMemo(
     () =>
@@ -429,34 +432,15 @@ export function AnnotatePage() {
               </Button>
             </div>
             {menuOpen ? (
-              <div className="class-select">
-                <div className="class-select-menu" role="listbox" aria-label="Label for new boxes">
-                  {classes.map((c) => (
-                    <div
-                      key={c.id}
-                      role="option"
-                      aria-selected={drawClass === Number(c.id)}
-                      tabIndex={0}
-                      className={`class-select-row${drawClass === Number(c.id) ? ' selected' : ''}`}
-                      onClick={() => {
-                        setActiveClass(Number(c.id));
-                        setMenuOpen(false);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          setActiveClass(Number(c.id));
-                          setMenuOpen(false);
-                        }
-                      }}
-                    >
-                      <span className="class-select-swatch" style={{ background: c.color }} />
-                      <span className="class-select-label">{c.name}</span>
-                      {drawClass === Number(c.id) ? <span className="class-select-check">&#10003;</span> : null}
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <LabelListbox
+                classes={classes}
+                selected={drawClass}
+                selectedOption={selectedOption}
+                onSelect={(id) => {
+                  setActiveClass(id);
+                  setMenuOpen(false);
+                }}
+              />
             ) : null}
             {addingLabel ? (
               <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
@@ -550,5 +534,62 @@ export function AnnotatePage() {
         </Modal>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * The label picker: a listbox with one tab stop. It mounts fresh each time it opens, so the active
+ * option always starts on the label that is already selected, and the arrows move it from there.
+ */
+function LabelListbox({
+  classes,
+  selected,
+  selectedOption,
+  onSelect,
+}: {
+  classes: ClassDef[];
+  selected: number | null;
+  selectedOption: number;
+  onSelect: (id: number) => void;
+}) {
+  const [activeOption, setActiveOption] = useState(selectedOption);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const { setItemRef: setOptionRef, onKeyDown: onOptionKeyDown } = useRovingFocus({
+    direction: 'vertical',
+    count: classes.length,
+    activeIndex: activeOption,
+    onMove: setActiveOption,
+  });
+  useEffect(() => {
+    const id = setTimeout(() => menuRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[selectedOption]?.focus(), 0);
+    return () => clearTimeout(id);
+  }, [selectedOption]);
+
+  return (
+    <div className="class-select">
+      <div className="class-select-menu" ref={menuRef} role="listbox" aria-label="Label for new boxes" onKeyDown={onOptionKeyDown}>
+        {classes.map((c, index) => (
+          <div
+            key={c.id}
+            ref={setOptionRef(index)}
+            role="option"
+            aria-selected={selected === Number(c.id)}
+            tabIndex={index === activeOption ? 0 : -1}
+            className={`class-select-row${selected === Number(c.id) ? ' selected' : ''}`}
+            onClick={() => onSelect(Number(c.id))}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onSelect(Number(c.id));
+              }
+            }}
+          >
+            <span className="class-select-swatch" style={{ background: c.color }} />
+            <span className="class-select-label">{c.name}</span>
+            {selected === Number(c.id) ? <span className="class-select-check">&#10003;</span> : null}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

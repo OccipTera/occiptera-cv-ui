@@ -145,6 +145,21 @@ describe('the train step', () => {
     expect(s.starts).toHaveLength(0);
   });
 
+  it('links an invalid field to its error message with aria-describedby', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit settings' }));
+    const epochs = screen.getByLabelText(/^Epochs/);
+    // A valid value: no error, no describedby.
+    expect(epochs).not.toHaveAttribute('aria-describedby');
+    await userEvent.clear(epochs);
+    await userEvent.type(epochs, '0');
+    const error = await screen.findByText('Enter a whole number from 1 to 1000.');
+    expect(epochs).toHaveAttribute('aria-invalid', 'true');
+    expect(epochs).toHaveAttribute('aria-describedby', error.id);
+    expect(error).toHaveAttribute('role', 'alert');
+  });
+
   it('shows a run in progress with its chart, and stops it on request', async () => {
     const s = server([run()]);
     s.epochs = [{ epoch: 1, boxLoss: 1.2, map5095: 0.1 }, { epoch: 2, boxLoss: 0.9, map5095: 0.25 }];
