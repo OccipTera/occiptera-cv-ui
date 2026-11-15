@@ -480,6 +480,27 @@ describe('the page as the first client laid it out', () => {
     expect(screen.getAllByText('Dog').length).toBeGreaterThan(0);
   });
 
+  it('moves between labels with the arrows and selects on Enter', async () => {
+    const multi = workspace({ classes: [
+      { id: '0', name: 'car', color: '#ef4444' },
+      { id: '1', name: 'dog', color: '#22c55e' },
+      { id: '2', name: 'cat', color: '#3b82f6' },
+    ] });
+    await open(server(multi));
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }));
+    const menu = await screen.findByRole('listbox', { name: 'Label for new boxes' });
+    const options = within(menu).getAllByRole('option');
+    expect(options).toHaveLength(3);
+    // The picker opens with focus on the selected option (the first one).
+    expect(options[0]!).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(options[1]!).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    // The label the arrow moved to is now the active one.
+    expect(screen.getByText('dog')).toBeInTheDocument();
+  });
+
   it('clears all objects in one step, and Continue waits for saved work', async () => {
     await open(server());
     await userEvent.click(screen.getByRole('button', { name: 'Clear all objects' }));

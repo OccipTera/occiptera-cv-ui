@@ -74,6 +74,26 @@ describe('the track step', () => {
     expect(screen.getByRole('button', { name: 'Start tracking' })).toBeDisabled();
   });
 
+  it('moves the checked model with the arrows, wrapping at the ends', async () => {
+    const s = server();
+    await renderApp('/jobs/1001/track', s.mock);
+    const base = await screen.findByRole('radio', { name: /Base\+/ });
+    const large = screen.getByRole('radio', { name: /Large/ });
+    const tiny = screen.getByRole('radio', { name: /Tiny/ });
+    // The default (Base+) is checked and is the single tab stop.
+    expect(base).toHaveAttribute('aria-checked', 'true');
+    expect(base).toHaveAttribute('tabindex', '0');
+    expect(large).toHaveAttribute('tabindex', '-1');
+    base.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(large).toHaveAttribute('aria-checked', 'true');
+    expect(large).toHaveFocus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(tiny).toHaveAttribute('aria-checked', 'true');
+    await userEvent.keyboard('{ArrowRight}');
+    expect(base).toHaveAttribute('aria-checked', 'true'); // wraps back to the first
+  });
+
   it('follows the run to the end without a reload, and offers the next step', async () => {
     const s = server();
     await renderApp('/jobs/1001/track', s.mock);

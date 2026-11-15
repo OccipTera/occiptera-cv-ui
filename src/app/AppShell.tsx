@@ -7,6 +7,7 @@ import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary.tsx';
 import { ToastViewport } from '@/shared/ui/ToastViewport.tsx';
+import { useFocusOnNavigation } from '@/shared/a11y/useFocusOnNavigation.ts';
 import { AppSidebar } from './AppSidebar.tsx';
 import { Topbar } from './Topbar.tsx';
 
@@ -14,6 +15,7 @@ import { Topbar } from './Topbar.tsx';
 export function AppShell() {
   const [tour, setTour] = useState(shouldShowOnboarding);
   const [settings, setSettings] = useState(false);
+  useFocusOnNavigation();
   return (
     <div className="app-shell">
       <AppSidebar onHelp={() => setTour(true)} onSettings={() => setSettings(true)} />

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useApi, useServices } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
@@ -25,6 +25,7 @@ export function UserMenu() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const chip = useRef<HTMLButtonElement>(null);
 
   // A click anywhere else closes the menu.
   useEffect(() => {
@@ -45,9 +46,43 @@ export function UserMenu() {
   }
   if (!me.data) return null;
 
+  const closeAndReturnFocus = () => {
+    setOpen(false);
+    chip.current?.focus();
+  };
+
+  // Menu keyboard behaviour: Escape closes and returns focus to the chip; the arrows (and Home/End)
+  // move between the items; Tab leaves the menu as usual.
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeAndReturnFocus();
+      return;
+    }
+    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    if (items.length === 0) return;
+    const index = items.indexOf(event.target as HTMLButtonElement);
+    let next: number | null = null;
+    if (event.key === 'ArrowDown') next = (index + 1) % items.length;
+    else if (event.key === 'ArrowUp') next = (index - 1 + items.length) % items.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    if (next !== null) {
+      event.preventDefault();
+      items[next]!.focus();
+    }
+  };
+
   return (
-    <div className="user-menu-wrap" ref={wrap}>
-      <button type="button" className="user-chip" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+    <div className="user-menu-wrap" ref={wrap} onKeyDown={open ? onMenuKeyDown : undefined}>
+      <button
+        ref={chip}
+        type="button"
+        className="user-chip"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
         <span className="user-avatar" aria-hidden="true">{initials(me.data.displayName)}</span>
         <span className="user-name">{me.data.displayName}</span>
         <span className="user-caret" aria-hidden="true">▾</span>

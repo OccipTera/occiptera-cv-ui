@@ -96,14 +96,29 @@ describe('the flagged-frames strip', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
+  it('puts the status in the accessible name so a screen reader can tell the frames apart', () => {
+    mount([
+      issue('000000'),
+      issue('000001', { status: 'ignored' }),
+      issue('000002', { status: 'not_visible' }),
+      issue('000003', { status: 'accepted' }),
+      issue('000004', { status: 'reannotated' }),
+    ]);
+    expect(screen.getByRole('button', { name: 'Frame 0' })).toBeInTheDocument(); // pending: no status
+    expect(screen.getByRole('button', { name: 'Frame 1, ignored' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Frame 2, not visible' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Frame 3, accepted' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Frame 4, re-annotated' })).toBeInTheDocument();
+  });
+
   it('shows an icon for ignored and not-visible frames, and a check for the rest once reviewed', () => {
     mount([
       issue('000000', { status: 'ignored' }),
       issue('000010', { status: 'not_visible' }),
       issue('000020', { status: 'accepted' }),
     ]);
-    expect(screen.getByRole('button', { name: 'Frame 0' }).querySelector('.issue-thumb-status-ignored')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Frame 10' }).querySelector('.issue-thumb-status-notvisible')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Frame 20' }).querySelector('.issue-thumb-check')!.textContent).toBe('✓');
+    expect(screen.getByRole('button', { name: /^Frame 0, ignored$/ }).querySelector('.issue-thumb-status-ignored')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /^Frame 10, not visible$/ }).querySelector('.issue-thumb-status-notvisible')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /^Frame 20, accepted$/ }).querySelector('.issue-thumb-check')!.textContent).toBe('✓');
   });
 });

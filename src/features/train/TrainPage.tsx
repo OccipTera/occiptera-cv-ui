@@ -164,6 +164,7 @@ export function TrainPage() {
 
   function field(key: keyof FormValues, label: string) {
     const limit = LIMITS[key];
+    const errorId = `train-error-${key}`;
     return (
       <label className="settings-field" key={key}>
         <span>{label}</span>
@@ -176,10 +177,11 @@ export function TrainPage() {
           disabled={active}
           aria-label={label}
           aria-invalid={errors[key] ? true : undefined}
+          aria-describedby={errors[key] ? errorId : undefined}
           onChange={(event) => setTyped((prev) => ({ ...prev, [key]: event.target.value }))}
         />
         {errors[key] ? (
-          <span role="alert" style={{ color: 'var(--danger)' }}>
+          <span id={errorId} role="alert" style={{ color: 'var(--danger)' }}>
             {errors[key]}
           </span>
         ) : (

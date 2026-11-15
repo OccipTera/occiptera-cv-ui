@@ -1,5 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { CreateJobDialog } from './CreateJobDialog.tsx';
 import { JobGrid } from './JobGrid.tsx';
@@ -59,6 +60,15 @@ export function JobsPage() {
     return () => clearTimeout(timer);
   }, [text, q, status, navigate]);
 
+  // Tab pattern: one tab stop on the selected tab; the arrows move and activate the tab.
+  const activeTabIndex = Math.max(0, TABS.findIndex(([value]) => value === status));
+  const { setItemRef: setTabRef, onKeyDown: onTabKeyDown } = useRovingFocus({
+    direction: 'horizontal',
+    count: TABS.length,
+    activeIndex: activeTabIndex,
+    onMove: (index) => void navigate({ search: { status: TABS[index]![0], q } }),
+  });
+
   return (
     <div className="home-view jobs-view">
       <div className="home-header">
@@ -79,14 +89,18 @@ export function JobsPage() {
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
-        <div className="jobs-tabs" role="tablist" aria-label="Status">
-          {TABS.map(([value, label]) => (
+        <div className="jobs-tabs" role="tablist" aria-label="Status" onKeyDown={onTabKeyDown}>
+          {TABS.map(([value, label], index) => (
             <button
               key={value}
+              ref={setTabRef(index)}
               type="button"
               role="tab"
-              className={`jobs-tab${status === value ? ' active' : ''}`}
+              id={`jobs-tab-${value}`}
+              aria-controls="jobs-results"
               aria-selected={status === value}
+              tabIndex={index === activeTabIndex ? 0 : -1}
+              className={`jobs-tab${status === value ? ' active' : ''}`}
               onClick={() => void navigate({ search: { status: value, q } })}
             >
               {label}
@@ -94,7 +108,7 @@ export function JobsPage() {
           ))}
         </div>
       </div>
-      <div className="jobs-results">
+      <div className="jobs-results" id="jobs-results" role="tabpanel" aria-labelledby={`jobs-tab-${status}`}>
         <JobGrid filters={{ status, search: q }} emptyText="No jobs match your search." leading={<NewJobCard onStart={() => setCreating(true)} />} onTotal={setTotal} />
       </div>
       {creating ? <CreateJobDialog onClose={() => setCreating(false)} /> : null}
