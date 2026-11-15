@@ -19,7 +19,7 @@ const toBox = ({ bbox: [x, y, w, h] }: ServerBox): Box => ({ x1: x, y1: y, x2: x
 const same = (a: Box, b: Box) => a.x1 === b.x1 && a.y1 === b.y1 && a.x2 === b.x2 && a.y2 === b.y2;
 
 /** "obj1: large center jump" -> "Large center jump". */
-export function displayIssueMessage(message: string): string {
+function displayIssueMessage(message: string): string {
   const text = message.replace(/^obj\d+:\s*/i, '').trim();
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : message;
 }

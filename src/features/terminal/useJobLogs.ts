@@ -4,7 +4,7 @@ import { useServices } from '@/app/services.tsx';
 import type { Api } from '@/shared/api/client.ts';
 import { parseEvent, useLogStore, type LogEvent } from './logStore.ts';
 
-export const HISTORY_PAGE = 200;
+const HISTORY_PAGE = 200;
 
 class StopStream extends Error {}
 class Reconnect extends Error {}
@@ -41,7 +41,7 @@ export async function loadOlder(api: Api, jobId: string): Promise<void> {
   useLogStore.getState().setHistory(jobId, events, hasOlder, 'older');
 }
 
-export interface FollowOptions {
+interface FollowOptions {
   api: Api;
   baseUrl: string;
   getToken: () => Promise<string | null>;

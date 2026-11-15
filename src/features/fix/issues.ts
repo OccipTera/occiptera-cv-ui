@@ -35,7 +35,7 @@ export function parseSummary(raw: unknown): Summary | null {
   return parsed.success ? parsed.data : null;
 }
 
-export const ISSUE_PAGE_SIZE = 100;
+const ISSUE_PAGE_SIZE = 100;
 
 export function issuesOptions(api: Api, jobId: string, status: IssueStatus | 'all') {
   return infiniteQueryOptions({

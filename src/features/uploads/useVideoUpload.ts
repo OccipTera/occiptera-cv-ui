@@ -3,7 +3,7 @@ import { useServices } from '@/app/services.tsx';
 import { UploadCancelled, UploadRejected, uploadInBlocks } from './blockUploader.ts';
 import { createUploadDeps } from './uploadDeps.ts';
 
-export type UploadState =
+type UploadState =
   | { phase: 'idle' }
   | { phase: 'uploading'; sent: number; total: number }
   | { phase: 'verifying'; total: number }
@@ -13,7 +13,7 @@ export type UploadState =
 const NEEDS_NEW_FILE = new Set(['upload.invalid_codec', 'upload.invalid_container', 'upload.too_large_dimensions']);
 
 /** A reason fit for the person, from the server's stable rejection code. */
-export function describeUploadError(error: unknown): { message: string; code?: string } {
+function describeUploadError(error: unknown): { message: string; code?: string } {
   if (error instanceof UploadRejected) {
     return {
       code: error.code,

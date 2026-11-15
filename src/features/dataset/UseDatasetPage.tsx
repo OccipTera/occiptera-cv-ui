@@ -29,7 +29,7 @@ const VALIDATE_CARDS: HubCard[] = [
 ];
 
 /** Opens a dataset path: Train has its own page, the others a page that says they are coming. */
-export function useOpenPath(jobId: string) {
+function useOpenPath(jobId: string) {
   const navigate = useNavigate();
   return (id: DatasetPathId) => {
     if (id === 'train') void navigate({ to: '/jobs/$jobId/train', params: { jobId } });

@@ -27,7 +27,7 @@ export function statusInfo(status: string, draft = false): { label: string; tone
   return STATUS_INFO[status.toUpperCase()] ?? { label: status || 'Unknown', tone: 'neutral' };
 }
 
-export const liveSchema = z.object({
+const liveSchema = z.object({
   percent: z.number().catch(0),
   stage: z.string().optional().catch(undefined),
   status: z.string().optional().catch(undefined),

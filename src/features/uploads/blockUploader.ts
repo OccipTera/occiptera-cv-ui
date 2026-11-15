@@ -63,7 +63,7 @@ export interface UploadDeps {
   now(): number;
 }
 
-export interface UploadOptions {
+interface UploadOptions {
   onProgress?: (bytesSent: number, totalBytes: number) => void;
   signal?: AbortSignal;
   /** Retries per block before the upload fails. */
@@ -74,7 +74,7 @@ export interface UploadOptions {
   progressIntervalMs?: number;
 }
 
-export interface UploadResult {
+interface UploadResult {
   uploadId: string;
 }
 

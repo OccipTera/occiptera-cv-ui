@@ -7,14 +7,14 @@
  * store, no Konva) so the contract can be unit-tested directly.
  */
 
-export interface SourceBox {
+interface SourceBox {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
 }
 
-export interface FitResult {
+interface FitResult {
   scale: number;
   x: number;
   y: number;

@@ -26,7 +26,7 @@ const runSchema = z.object({
   startedAt: z.string().nullish().catch(null),
   finishedAt: z.string().nullish().catch(null),
 });
-export type TrainingRun = z.infer<typeof runSchema>;
+type TrainingRun = z.infer<typeof runSchema>;
 
 const ACTIVE = new Set(['PREPARING', 'QUEUED', 'STARTING', 'TRAINING', 'CANCELLING']);
 
@@ -74,7 +74,7 @@ const metricsSchema = z.object({
   finalMetrics: z.record(z.string(), z.unknown()).nullish().catch(null),
 });
 
-export interface RunMetrics {
+interface RunMetrics {
   epochs: EpochPoint[];
   finalMetrics: Record<string, unknown> | null;
 }

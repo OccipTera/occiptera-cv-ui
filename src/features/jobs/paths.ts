@@ -9,7 +9,3 @@ export const STEP_LABELS: Record<Step, string> = {
   review: 'Review',
   train: 'Train',
 };
-
-export function jobPath(jobId: string, step: Step | 'dataset' = 'annotate'): string {
-  return `/jobs/${encodeURIComponent(jobId)}/${step}`;
-}

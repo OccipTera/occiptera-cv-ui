@@ -16,7 +16,7 @@ interface LabelRow {
   color: string;
 }
 
-export interface LabelErrors {
+interface LabelErrors {
   labels?: string;
   video?: string;
 }

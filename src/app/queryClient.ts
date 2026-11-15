@@ -7,7 +7,7 @@ import { toast } from '@/shared/ui/toast.ts';
  * (the toast store de-duplicates by key), so ten failed requests for the same
  * reason show one toast, with the trace id to quote.
  */
-export function describeError(error: unknown): { key: string; message: string } {
+function describeError(error: unknown): { key: string; message: string } {
   if (isApiError(error)) {
     const ref = error.traceId ? ` (ref ${error.traceId})` : '';
     return { key: error.code, message: `${error.message}${ref}` };

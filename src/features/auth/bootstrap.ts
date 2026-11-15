@@ -11,7 +11,7 @@ const authConfigSchema = z.object({
   scopes: z.array(z.string()).optional(),
 });
 
-export type ServerAuthConfig = z.infer<typeof authConfigSchema>;
+type ServerAuthConfig = z.infer<typeof authConfigSchema>;
 
 /** `GET /api/v1/auth/config`: public, asked before there is a token. */
 export async function fetchAuthConfig(apiBaseUrl: string, fetchFn: typeof fetch = fetch): Promise<ServerAuthConfig> {
@@ -29,12 +29,12 @@ export interface MsalApp extends MsalLike {
   loginRedirect(request: { scopes: string[] }): Promise<void>;
 }
 
-export type AuthStart =
+type AuthStart =
   | { kind: 'ready'; auth: AuthProvider; session: Session | null }
   /** Nobody is signed in: show the landing page; `signIn` sends the browser to the sign-in page. */
   | { kind: 'signed-out'; signIn: () => Promise<void> };
 
-export interface BootstrapOptions {
+interface BootstrapOptions {
   config: ServerAuthConfig;
   createMsal: (config: { clientId: string; authority: string }) => MsalApp;
 }

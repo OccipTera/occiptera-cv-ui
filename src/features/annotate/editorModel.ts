@@ -17,12 +17,12 @@ export interface Box {
   y2: number;
 }
 
-export interface Anchor {
+interface Anchor {
   frame: number;
   box: Box;
 }
 
-export interface TrackedObject {
+interface TrackedObject {
   objectId: number;
   classId: number;
   /** Anchors sorted by frame; `anchors[0]` is the seed. Never empty. */
@@ -39,7 +39,7 @@ export interface ClassDef {
 
 export const MIN_BOX_SIZE = 2;
 
-export type ServerObject = components['schemas']['ObjectIn'];
+type ServerObject = components['schemas']['ObjectIn'];
 
 // -- reading what the server sends -----------------------------------------------------
 
@@ -103,7 +103,7 @@ export function parseClasses(raw: unknown): ClassDef[] {
 // -- writing what the server expects -------------------------------------------------------
 
 /** The request shape for one object. Class names come from the class list. */
-export function toServerObject(object: TrackedObject, classes: ClassDef[]): ServerObject {
+function toServerObject(object: TrackedObject, classes: ClassDef[]): ServerObject {
   const [seed, ...rest] = object.anchors;
   const klass = classes.find((c) => Number(c.id) === object.classId);
   return {
@@ -141,13 +141,29 @@ export function startFrameOf(object: TrackedObject): number {
   return object.anchors[0]!.frame;
 }
 
-/** The anchors visible on `frame`: boxes the user drew or can edit on exactly that frame. */
+/**
+ * The anchors visible on `frame`: boxes the user drew or can edit on exactly that frame.
+ * Each object's anchors are sorted by frame, so per object this is a binary search instead
+ * of a scan of every anchor (called once per presented video frame).
+ */
 export function anchorsAtFrame(objects: Objects, frame: number): Array<{ object: TrackedObject; anchor: Anchor; isSeed: boolean }> {
-  return Object.values(objects)
-    .flatMap((object) =>
-      object.anchors.flatMap((anchor, index) => (anchor.frame === frame ? [{ object, anchor, isSeed: index === 0 }] : [])),
-    )
-    .sort((a, b) => a.object.objectId - b.object.objectId);
+  const found: Array<{ object: TrackedObject; anchor: Anchor; isSeed: boolean }> = [];
+  for (const object of Object.values(objects)) {
+    const anchors = object.anchors;
+    let lo = 0;
+    let hi = anchors.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const midFrame = anchors[mid]!.frame;
+      if (midFrame < frame) lo = mid + 1;
+      else if (midFrame > frame) hi = mid - 1;
+      else {
+        found.push({ object, anchor: anchors[mid]!, isSeed: mid === 0 });
+        break;
+      }
+    }
+  }
+  return found.sort((a, b) => a.object.objectId - b.object.objectId);
 }
 
 export function addObject(objects: Objects, input: { classId: number; frame: number; box: Box }): Objects {

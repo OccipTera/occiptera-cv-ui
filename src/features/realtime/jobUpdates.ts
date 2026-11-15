@@ -50,7 +50,7 @@ const TERMINAL = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
 class StopStream extends Error {}
 class Reconnect extends Error {}
 
-export interface JobUpdatesOptions {
+interface JobUpdatesOptions {
   baseUrl: string;
   auth: AuthProvider;
   queryClient: QueryClient;

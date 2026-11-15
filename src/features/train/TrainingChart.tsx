@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { EpochPoint } from './runs.ts';
 
-export interface ChartSeries {
+interface ChartSeries {
   label: string;
   color: string;
   /** (epoch, value) points; value may be null when the run lacks the metric. */

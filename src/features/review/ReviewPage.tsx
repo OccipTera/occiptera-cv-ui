@@ -17,7 +17,7 @@ import { editedFrames, editsReducer, effectiveBox, padFrame, savePayload } from 
 import { excludedFramesOptions, reviewFrameOptions, reviewKeys } from './queries.ts';
 
 /** How long after the last edit the review is saved by itself. */
-export const REVIEW_AUTOSAVE_MS = 2500;
+const REVIEW_AUTOSAVE_MS = 2500;
 const PREFETCH_AHEAD = 2;
 const NO_FRAMES: ReadonlySet<number> = new Set();
 

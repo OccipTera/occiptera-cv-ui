@@ -12,7 +12,7 @@ export type DatasetPathId =
   | 'version-share'
   | 'pipeline';
 
-export interface DatasetPath {
+interface DatasetPath {
   id: DatasetPathId;
   glyph: string;
   title: string;

@@ -8,7 +8,7 @@ import { STEPS, type Step } from '@/features/jobs/paths.ts';
  */
 const stepState = z.enum(['done', 'available', 'running', 'locked', 'failed', 'attention']).catch('locked');
 
-export const workflowSchema = z.object({
+const workflowSchema = z.object({
   steps: z.record(z.string(), stepState).catch({}),
   unlockedUpTo: z.string().catch('annotate'),
   next: z.string().nullable().optional().catch(null),
@@ -16,7 +16,7 @@ export const workflowSchema = z.object({
 });
 
 export type Workflow = z.infer<typeof workflowSchema>;
-export type StepState = z.infer<typeof stepState>;
+type StepState = z.infer<typeof stepState>;
 
 export function parseWorkflow(raw: unknown): Workflow {
   const parsed = workflowSchema.safeParse(raw ?? {});

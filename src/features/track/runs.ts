@@ -45,7 +45,7 @@ export function currentRun(runs: TrackingRun[]): TrackingRun | null {
 }
 
 /** Safety-net poll for a run in progress; the live events (useRunRefresh) normally update it first. */
-export const RUN_POLL_MS = 5000;
+const RUN_POLL_MS = 5000;
 
 /** The interval in use (tests shorten it). */
 export const polling = { ms: RUN_POLL_MS };
@@ -61,7 +61,6 @@ export function trackingRunsOptions(api: Api, jobId: string) {
 }
 
 const modelSchema = z.object({ id: z.string(), name: z.string(), description: z.string().optional(), default: z.boolean().optional() });
-export type TrackingModel = z.infer<typeof modelSchema>;
 
 export function trackingModelsOptions(api: Api) {
   return queryOptions({

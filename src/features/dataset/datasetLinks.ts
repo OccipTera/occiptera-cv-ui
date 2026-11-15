@@ -9,7 +9,7 @@
 
 import { sasExpiresAt } from '@/shared/lib/mediaLink.ts';
 
-export type LinkFetcher = (jobId: string, paths: string[]) => Promise<Record<string, string | null>>;
+type LinkFetcher = (jobId: string, paths: string[]) => Promise<Record<string, string | null>>;
 
 interface Pending {
   resolve(url: string | null): void;
