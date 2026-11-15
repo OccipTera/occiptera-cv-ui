@@ -24,6 +24,9 @@ This screen is for drawing one box around each object, on the frame where it fir
 
 - Move through the video with the timeline, the play button, or the previous/next frame
   buttons. The speed buttons (0.5x to 2x) change playback speed.
+- While you hover or drag the timeline, a small picture of that moment shows above it, so you
+  can see where you are going. That works for videos uploaded after this feature; older videos
+  show the plain slider.
 - Pick the label for the box you are about to draw: in the **LABEL** panel on the right, click
   **Change** to pick an existing label, or **+ Add label** to make a new one.
 - Click **Draw box** in the toolbar, then drag a box around the object. The box is created with
