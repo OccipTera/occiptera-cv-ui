@@ -1,0 +1,72 @@
+import { useRef, useState, type ChangeEvent } from 'react';
+import { parseScrub, previewLeft, secondsAtPointer, tileAt, type ScrubLayout } from './scrub.ts';
+
+interface Props {
+  /** The `video` part of the workspace (carries `scrub` when the sprite exists). */
+  video: unknown;
+  /** Signed link to the sprite picture. */
+  scrubUrl: string | undefined;
+  value: number;
+  max: number;
+  disabled: boolean;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  clock: (seconds: number) => string;
+}
+
+interface Hover {
+  seconds: number;
+  left: number;
+}
+
+/**
+ * The video timeline slider. Looks and behaves like the plain range input; when the video has a preview sprite it also shows a
+ * picture of the moment under the pointer, above the slider, while you hover or drag.
+ */
+export function ScrubTimeline({ video, scrubUrl, value, max, disabled, onChange, clock }: Props) {
+  const layout: ScrubLayout | null = scrubUrl ? parseScrub(video) : null;
+  const wrap = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState<Hover | null>(null);
+
+  function track(clientX: number) {
+    if (!layout || !wrap.current || !(max > 0)) return;
+    const box = wrap.current.getBoundingClientRect();
+    setHover({ seconds: secondsAtPointer(clientX, box, max), left: previewLeft(clientX, box, layout.tileWidth) });
+  }
+
+  const tile = layout && hover ? tileAt(layout, hover.seconds) : null;
+  return (
+    <div
+      ref={wrap}
+      className="video-timeline-wrap"
+      onPointerMove={(event) => track(event.clientX)}
+      onPointerLeave={() => setHover(null)}
+    >
+      <input
+        className="video-timeline"
+        type="range"
+        min={0}
+        max={max}
+        step={0.01}
+        value={value}
+        disabled={disabled}
+        aria-label="Video timeline"
+        onChange={onChange}
+      />
+      {layout && hover && tile ? (
+        <div className="video-timeline-preview" style={{ left: hover.left, width: layout.tileWidth }} aria-hidden="true" data-testid="timeline-preview">
+          <div
+            className="video-timeline-preview-picture"
+            style={{
+              width: layout.tileWidth,
+              height: layout.tileHeight,
+              backgroundImage: `url("${scrubUrl}")`,
+              backgroundSize: `${layout.cols * layout.tileWidth}px ${layout.rows * layout.tileHeight}px`,
+              backgroundPosition: `-${tile.x}px -${tile.y}px`,
+            }}
+          />
+          <span className="video-timeline-preview-time">{clock(hover.seconds)}</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}

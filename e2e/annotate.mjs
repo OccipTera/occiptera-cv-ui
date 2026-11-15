@@ -20,7 +20,10 @@ const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
 
 const browser = await launch();
-const page = await browser.newPage({ viewport: { width: 1800, height: 1150 } });
+// `node e2e/annotate.mjs 1500x950` runs the same checks in a short window (a laptop with the output dock open), where the page used to
+// let the canvas cover the playback controls.
+const [vw, vh] = (process.argv[2] ?? '1800x1150').split('x').map(Number);
+const page = await browser.newPage({ viewport: { width: vw, height: vh } });
 await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
 const problems = [];
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));

@@ -59,6 +59,25 @@ const expiry = (url) => Date.parse(decodeURIComponent(/[?&]se=([^&]+)/.exec(url)
 const firstExpiry = expiry(first);
 check(Number.isFinite(firstExpiry) && firstExpiry - Date.now() < 170000, `the link is short-lived (${Math.round((firstExpiry - Date.now()) / 1000)} s left)`);
 
+// Timeline previews: hovering the slider shows the picture of that moment, cut from a real sprite the media worker made.
+const timeline = page.getByLabel('Video timeline');
+const timelineBox = await timeline.boundingBox();
+await page.mouse.move(timelineBox.x + timelineBox.width * 0.5, timelineBox.y + timelineBox.height / 2);
+const preview = page.getByTestId('timeline-preview');
+await preview.waitFor({ timeout: 10000 }).catch(() => undefined);
+check((await preview.count()) === 1, 'hovering the timeline shows a preview of that moment');
+if (await preview.count()) {
+  const css = await preview.locator('.video-timeline-preview-picture').evaluate((el) => ({ image: el.style.backgroundImage, size: el.style.backgroundSize, pos: el.style.backgroundPosition }));
+  const spriteUrl = /url\("(.+)"\)/.exec(css.image)?.[1];
+  check(Boolean(spriteUrl) && /sprite\.jpg/.test(spriteUrl) && /sig=/.test(spriteUrl), `the preview comes from the signed sprite link (${css.size}, at ${css.pos})`);
+  const dims = await page.evaluate((url) => new Promise((resolve) => { const img = new Image(); img.onload = () => resolve([img.naturalWidth, img.naturalHeight]); img.onerror = () => resolve(null); img.src = url; }), spriteUrl);
+  const [bw, bh] = css.size.split(' ').map((v) => parseInt(v, 10));
+  check(Array.isArray(dims) && dims[0] === bw && dims[1] === bh, `the sprite picture is the size the layout says (${JSON.stringify(dims)} against ${bw}x${bh})`);
+  await page.screenshot({ path: 'e2e/out/timeline-preview.png' });
+}
+await page.mouse.move(5, 5);
+check((await preview.count()) === 0, 'the preview goes away when the pointer leaves the timeline');
+
 // Play, then wait for the link to be renewed while the video keeps its place.
 await page.evaluate(() => { const v = document.querySelector('video'); v.muted = true; v.currentTime = 1.0; });
 await page.waitForTimeout(800);

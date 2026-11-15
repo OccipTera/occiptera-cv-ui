@@ -5456,3 +5456,47 @@ input[type='color'] {
 .trackfix-flagged-layout {
   flex: none;
 }
+
+/* The video timeline with its hover preview (the picture of the moment under the pointer). */
+.video-timeline-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 100px;
+  display: flex;
+}
+
+.video-timeline-wrap .video-timeline {
+  flex: 1;
+  width: 100%;
+}
+
+.video-timeline-preview {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  pointer-events: none;
+  z-index: 5;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--terminal-bg);
+  box-shadow: var(--shadow);
+}
+
+.video-timeline-preview-picture {
+  background-repeat: no-repeat;
+}
+
+.video-timeline-preview-time {
+  display: block;
+  padding: 2px 0;
+  text-align: center;
+  color: var(--terminal-text);
+  font: 11px var(--mono);
+}
+
+/* A short window (a laptop with the output dock open): the annotate page grows and scrolls instead of the canvas, which
+   cannot shrink below its minimum height, spilling over the playback controls and swallowing their clicks. */
+.annotate-view {
+  height: auto;
+  min-height: 100%;
+}

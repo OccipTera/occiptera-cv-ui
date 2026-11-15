@@ -17,6 +17,7 @@ import { AnnotationStage, type BoxChange, type StageBox } from './AnnotationStag
 import { useEditor, useEditorApi } from './EditorProvider.tsx';
 import { addObject, anchorsAtFrame, removeAnchor, removeObjects, setAnchorBox, type Box } from './editorModel.ts';
 import { ObjectList } from './ObjectList.tsx';
+import { ScrubTimeline } from './ScrubTimeline.tsx';
 import { useAutosave, useSaveAnnotations } from './useSaveAnnotations.ts';
 import { useVideoFrame } from './useVideoFrame.ts';
 import { useVideoLink } from './useVideoLink.ts';
@@ -81,6 +82,7 @@ export function AnnotatePage() {
 
   const facts = videoFacts(workspace?.video);
   const videoUrl = (workspace?.media as { videoUrl?: string } | null | undefined)?.videoUrl;
+  const scrubUrl = (workspace?.media as { scrubUrl?: string } | null | undefined)?.scrubUrl;
 
   const region = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -391,15 +393,13 @@ export function AnnotatePage() {
             <Button className="btn-icon" title="Next frame" aria-label="Next frame" disabled={!facts} onClick={() => player.seekToFrame(frame + 1)}>
               &#9654;
             </Button>
-            <input
-              className="video-timeline"
-              type="range"
-              min={0}
+            <ScrubTimeline
+              video={workspace?.video}
+              scrubUrl={scrubUrl}
               max={player.duration || 0}
-              step={0.01}
               value={Math.min(seconds, player.duration || 0)}
               disabled={!facts}
-              aria-label="Video timeline"
+              clock={clock}
               onChange={(event) => facts && player.seekToFrame(Math.round(Number(event.target.value) * facts.fps))}
             />
             <span className="video-time">
