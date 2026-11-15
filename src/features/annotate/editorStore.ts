@@ -57,6 +57,27 @@ export interface EditorState {
  */
 export function createEditorStore(initial: Objects, initialClasses: ClassDef[] = []): StoreApi<EditorState> {
   let gestureBase: Objects | null = null;
+  // `isDirty` runs on every store change (once per presented video frame); serialising the
+  // whole annotation set each time is the cost, so the fingerprint is cached by reference.
+  let cachedObjects: Objects | null = null;
+  let cachedObjectsFingerprint: string | null = null;
+  let cachedClasses: ClassDef[] | null = null;
+  let cachedClassesKey: string | null = null;
+
+  const objectsFingerprint = (objects: Objects) => {
+    if (objects !== cachedObjects) {
+      cachedObjects = objects;
+      cachedObjectsFingerprint = fingerprint(objects);
+    }
+    return cachedObjectsFingerprint!;
+  };
+  const classesKeyOf = (classes: ClassDef[]) => {
+    if (classes !== cachedClasses) {
+      cachedClasses = classes;
+      cachedClassesKey = classesKey(classes);
+    }
+    return cachedClassesKey!;
+  };
 
   return createStore<EditorState>()((set, get) => ({
     objects: initial,
@@ -69,7 +90,7 @@ export function createEditorStore(initial: Objects, initialClasses: ClassDef[] =
     tool: 'select',
     frame: 0,
 
-    isDirty: () => fingerprint(get().objects) !== get().savedFingerprint || classesKey(get().classes) !== get().savedClasses,
+    isDirty: () => objectsFingerprint(get().objects) !== get().savedFingerprint || classesKeyOf(get().classes) !== get().savedClasses,
     canUndo: () => get().past.length > 0,
     canRedo: () => get().future.length > 0,
 
@@ -93,7 +114,7 @@ export function createEditorStore(initial: Objects, initialClasses: ClassDef[] =
       gestureBase = null;
       if (!base) return;
       const { objects, past } = get();
-      if (fingerprint(objects) === fingerprint(base)) {
+      if (objectsFingerprint(objects) === objectsFingerprint(base)) {
         set({ objects: base }); // nothing really changed: no undo step, no dirty flag
         return;
       }
@@ -140,13 +161,13 @@ export function createEditorStore(initial: Objects, initialClasses: ClassDef[] =
     },
 
     markSaved: (savedObjects, savedClasses) =>
-      set({ savedFingerprint: fingerprint(savedObjects), savedClasses: classesKey(savedClasses ?? get().classes), ...(savedClasses ? { classes: savedClasses } : {}) }),
+      set({ savedFingerprint: objectsFingerprint(savedObjects), savedClasses: classesKeyOf(savedClasses ?? get().classes), ...(savedClasses ? { classes: savedClasses } : {}) }),
     load: (objects, classes) =>
       set({
         objects,
         ...(classes ? { classes } : {}),
-        savedFingerprint: fingerprint(objects),
-        savedClasses: classesKey(classes ?? get().classes),
+        savedFingerprint: objectsFingerprint(objects),
+        savedClasses: classesKeyOf(classes ?? get().classes),
         past: [],
         future: [],
         selection: [],

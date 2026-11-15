@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Button } from '@/shared/ui/Button.tsx';
 import { useEditor, useEditorApi } from './EditorProvider.tsx';
 import { removeObjects, setObjectsClass, startFrameOf } from './editorModel.ts';
@@ -16,7 +17,8 @@ export function ObjectList({ onGoToFrame }: Props) {
   const objects = useEditor((s) => s.objects);
   const classes = useEditor((s) => s.classes);
   const selection = useEditor((s) => s.selection);
-  const list = Object.values(objects).sort((a, b) => startFrameOf(a) - startFrameOf(b) || a.objectId - b.objectId);
+  // Sorted once per change of `objects`; selecting a row must not re-sort the list.
+  const list = useMemo(() => Object.values(objects).sort((a, b) => startFrameOf(a) - startFrameOf(b) || a.objectId - b.objectId), [objects]);
 
   if (list.length === 0) return <div className="empty-hint">No objects yet. Choose a label and draw on the canvas to add one.</div>;
 
