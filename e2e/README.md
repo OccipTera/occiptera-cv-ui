@@ -23,3 +23,23 @@ What each script covers:
 In CI (`.github/workflows/ci.yml`, job `web-e2e`) the same scripts run against the dev server with the runner's Chrome
 (`CHROME=/usr/bin/google-chrome`, `CI=true` adds `--no-sandbox`). Software rendering there is slower than a desktop GPU, so
 the scroll-smoothness limit is relaxed with `FRAME_P95_MS` (default 20 ms).
+
+## Real-stack checks (upload and playback)
+
+`upload.mjs` and `upload-soak.mjs` are not mocked: they drive a real browser against a real API, Azurite storage, Redis and
+the media worker, so they are not part of `npm run e2e`. They were written to close the deploy-time checks of plan 07.
+
+Start the stack (all on loopback; the ports are chosen so they do not clash with `docker compose up`):
+
+    docker run -d --name cvf-verify-azurite -p 127.0.0.1:20000:10000 -p 127.0.0.1:20001:10001 -p 127.0.0.1:20002:10002 \
+        mcr.microsoft.com/azure-storage/azurite:3.35.0 azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0 --skipApiVersionCheck --loose
+    docker run -d --name cvf-verify-redis -p 127.0.0.1:26379:6379 redis:7.4-alpine
+
+then the API from `backend/` with the Azurite connection strings (Microsoft's published development account) pointed at those
+ports, `AUTH_MODE=disabled`, `REDIS_PORT=26379`, `BLOB_PUBLIC_ACCOUNT_URL=http://127.0.0.1:20000/devstoreaccount1`,
+`UPLOAD_BLOCK_SIZE_BYTES=4194304` and `BLOB_SIGNED_URL_TTL_SECONDS=150` (so the playback link is renewed within a minute), and
+the media image as the worker (`WORKER_QUEUES=jobs-media`, the same strings with `host.docker.internal` in place of `127.0.0.1`).
+Put a webm or mp4 of 20 MB or more in `e2e/out/big.webm` (or set `VIDEO`), keep `npm run dev` running, then:
+
+    API=http://127.0.0.1:18000 node e2e/upload.mjs         # dropped connection, resume, signed link, renewal, thumbnail
+    node e2e/upload-soak.mjs                                # browser memory while a large file uploads (VIDEO, THROTTLE_MBIT)
