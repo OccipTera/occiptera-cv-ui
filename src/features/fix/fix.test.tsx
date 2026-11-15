@@ -234,7 +234,7 @@ describe('re-anchoring from a flagged frame', () => {
     // Review frame boxes: object 1 at (10,20)-(40,60); the stage shows 1280x720 at half size.
     const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
     svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
-    const box = await within(editor).findByRole('img', { name: 'car box' }, { timeout: 3000 }).catch(() => within(editor).getAllByRole('img').find((el) => el.getAttribute('data-object-id') === '1')!);
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 }).catch(() => within(editor).getAllByRole('button').find((el) => el.getAttribute('data-object-id') === '1')!);
     fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
     fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
     fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
@@ -251,5 +251,30 @@ describe('re-anchoring from a flagged frame', () => {
     expect(s.reanchors[0]!.items[0]).toMatchObject({ objectId: 1, startFrame: 0 });
     // The box moved 20 screen px right = 40 video px.
     expect((s.reanchors[0]!.items[0] as { bbox: { x1: number } }).bbox.x1).toBe(50);
+  });
+
+  it('a keyboard move of a box enables Re-annotate, just like a drag', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    expect(screen.getByRole('button', { name: /Re-annotate from this frame/ })).toBeDisabled();
+
+    // Object 1 at (10,20)-(40,60) is selected by default in the Fix step.
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 });
+    box.focus();
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowDown}');
+    expect(box).toHaveAttribute('x', '12');
+    expect(box).toHaveAttribute('y', '21');
+
+    const button = screen.getByRole('button', { name: /Re-annotate from this frame/ });
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(await screen.findByText(/Re-anchored\./)).toBeInTheDocument();
+    expect(s.reanchors).toHaveLength(1);
+    expect(s.reanchors[0]!.items).toHaveLength(1);
+    expect(s.reanchors[0]!.items[0]).toMatchObject({ objectId: 1, startFrame: 0 });
+    // Two arrow presses right, one down: (10,20) -> (12,21).
+    expect((s.reanchors[0]!.items[0] as { bbox: { x1: number; y1: number } }).bbox).toMatchObject({ x1: 12, y1: 21 });
   });
 });

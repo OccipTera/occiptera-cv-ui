@@ -43,6 +43,11 @@ function server(ws: unknown = workspace(), put?: (n: number) => Response | unkno
   return { mock, puts };
 }
 
+/** The page's own status line (the stage keeps a separate one for keyboard announcements). */
+function pageStatus() {
+  return screen.getAllByRole('status').find((el) => el.classList.contains('visually-hidden'))!;
+}
+
 /** Make the overlay report a size, so a pointer position can be turned into video pixels (1280x720 shown at half size). */
 function sizeStage() {
   const svg = screen.getByRole('group', { name: 'Boxes on the current frame' });
@@ -71,9 +76,9 @@ describe('the annotate step', () => {
   it('lists the job\'s objects and shows the boxes that belong to the frame in view', async () => {
     await open(server());
     expect(screen.getByRole('button', { name: /#1 car/ })).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: 'car box' })).toBeNull(); // frame 0: nothing seeded here
+    expect(screen.queryByRole('button', { name: 'car box' })).toBeNull(); // frame 0: nothing seeded here
     await goToFrame12();
-    expect(await screen.findByRole('img', { name: 'car box' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'car box' })).toBeInTheDocument();
     expect(screen.getByText('Frame 12')).toBeInTheDocument();
   });
 
@@ -90,8 +95,8 @@ describe('the annotate step', () => {
     const list = screen.getByRole('list', { name: 'Objects' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(within(list).getByRole('button', { name: /#2 car/ })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
-    expect(screen.getByRole('img', { name: 'car box' })).toHaveAttribute('width', '400'); // (300-100) * 2
+    expect(pageStatus()).toHaveTextContent('Unsaved changes');
+    expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('width', '400'); // (300-100) * 2
   });
 
   it('ignores a click that is too small to be a box', async () => {
@@ -118,7 +123,7 @@ describe('the annotate step', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [100, 50], [300, 200]);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('All changes saved'));
+    await waitFor(() => expect(pageStatus()).toHaveTextContent('All changes saved'));
     expect(s.puts).toHaveLength(1);
     expect(s.puts[0]!.ifMatch).toBe(annotated.annotationsEtag);
     expect(s.puts[0]!.body.objects).toHaveLength(2);
@@ -132,7 +137,7 @@ describe('the annotate step', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [100, 50], [300, 200]);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('All changes saved'));
+    await waitFor(() => expect(pageStatus()).toHaveTextContent('All changes saved'));
     await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
     drag(sizeStage(), [10, 10], [90, 90]);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -194,33 +199,136 @@ describe('moving boxes', () => {
     await goToFrame12();
     const svg = sizeStage();
     // Box (10,20)-(110,90) -> screen (5,10)-(55,45). Press inside, drag 20 screen px right (= 40 video px).
-    const box = screen.getByRole('img', { name: 'car box' });
+    const box = screen.getByRole('button', { name: 'car box' });
     fireEvent.pointerDown(box, { clientX: 20, clientY: 20, pointerId: 1 });
     fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
     fireEvent.pointerMove(svg, { clientX: 40, clientY: 20, pointerId: 1 });
     fireEvent.pointerUp(svg, { clientX: 40, clientY: 20, pointerId: 1 });
-    expect(screen.getByRole('img', { name: 'car box' })).toHaveAttribute('x', '50'); // 10 + 40
-    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
+    expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '50'); // 10 + 40
+    expect(pageStatus()).toHaveTextContent('Unsaved changes');
 
     fireEvent.keyDown(screen.getByLabelText('Annotation editor'), { key: 'z', ctrlKey: true });
-    expect(screen.getByRole('img', { name: 'car box' })).toHaveAttribute('x', '10');
-    expect(screen.getByRole('status')).toHaveTextContent('All changes saved');
+    expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '10');
+    expect(pageStatus()).toHaveTextContent('All changes saved');
   });
 
   it('a resize handle changes only the edge it controls', async () => {
     await open(server());
     await goToFrame12();
     const svg = sizeStage();
-    const box = screen.getByRole('img', { name: 'car box' });
+    const box = screen.getByRole('button', { name: 'car box' });
     fireEvent.pointerDown(box, { clientX: 20, clientY: 20, pointerId: 1 }); // select it
     fireEvent.pointerUp(svg, { clientX: 20, clientY: 20, pointerId: 1 });
     const east = document.querySelector('[data-handle="e"]')!;
     fireEvent.pointerDown(east, { clientX: 55, clientY: 27, pointerId: 1 });
     fireEvent.pointerMove(svg, { clientX: 100, clientY: 27, pointerId: 1 });
     fireEvent.pointerUp(svg, { clientX: 100, clientY: 27, pointerId: 1 });
-    const resized = screen.getByRole('img', { name: 'car box' });
+    const resized = screen.getByRole('button', { name: 'car box' });
     expect(resized).toHaveAttribute('x', '10');
     expect(resized).toHaveAttribute('width', '190'); // right edge to screen 100 = video 200
+  });
+});
+
+describe('keyboard editing of boxes', () => {
+  // The fixture's object 1 "car" is seeded on frame 12 with the box (10,20)-(110,90) in video pixels.
+
+  it('moves a selected box by one video pixel per arrow key, ten with Shift, and clamps at the frame', async () => {
+    await open(server());
+    await goToFrame12();
+    const box = screen.getByRole('button', { name: 'car box' });
+    box.focus();
+    await userEvent.keyboard('{Enter}'); // select it
+    expect(box).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.keyboard('{ArrowRight}{ArrowDown}');
+    expect(box).toHaveAttribute('x', '11');
+    expect(box).toHaveAttribute('y', '21');
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    expect(box).toHaveAttribute('x', '21'); // 11 + 10
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}');
+    expect(box).toHaveAttribute('x', '0'); // clamped at the left edge
+    expect(screen.getByTestId('stage-announcement')).toHaveTextContent('Box 1 moved to x 0, y 21');
+    expect(pageStatus()).toHaveTextContent('Unsaved changes');
+  });
+
+  it('each key press is one undo step', async () => {
+    await open(server());
+    await goToFrame12();
+    const box = screen.getByRole('button', { name: 'car box' });
+    box.focus();
+    await userEvent.keyboard('{Enter}{ArrowRight}{ArrowRight}');
+    expect(box).toHaveAttribute('x', '12');
+    const region = screen.getByLabelText('Annotation editor');
+    fireEvent.keyDown(region, { key: 'z', ctrlKey: true });
+    expect(box).toHaveAttribute('x', '11');
+    fireEvent.keyDown(region, { key: 'z', ctrlKey: true });
+    expect(box).toHaveAttribute('x', '10');
+  });
+
+  it('Alt+arrow resizes from the bottom-right, never below the minimum size or outside the frame', async () => {
+    await open(server());
+    await goToFrame12();
+    const box = screen.getByRole('button', { name: 'car box' });
+    box.focus();
+    await userEvent.keyboard('{Enter}{Alt>}{ArrowRight}{/Alt}{Alt>}{ArrowDown}{/Alt}');
+    expect(box).toHaveAttribute('width', '101'); // 100 + 1
+    expect(box).toHaveAttribute('height', '71'); // 70 + 1
+    await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}');
+    expect(box).toHaveAttribute('width', '100');
+    await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}'.repeat(98));
+    expect(box).toHaveAttribute('width', '2'); // the minimum size
+    expect(screen.getByTestId('stage-announcement')).toHaveTextContent('Box 1 resized to 2 by 71');
+  });
+
+  it('moves between boxes with [ and ] and keeps one tab stop', async () => {
+    const ws = workspace({
+      objects: [
+        ...annotated.objects,
+        { object_id: 2, class_id: 0, class_name: 'car', start_frame: 12, initial_bbox: { x1: 500, y1: 100, x2: 600, y2: 200 }, reanchors: null },
+      ],
+    });
+    await open(server(ws));
+    await goToFrame12();
+    const boxes = screen.getAllByRole('button', { name: 'car box' });
+    expect(boxes.map((b) => b.getAttribute('tabindex'))).toEqual(['0', '-1']);
+    const stage = sizeStage();
+    stage.focus();
+    await userEvent.keyboard(']');
+    expect(boxes[1]).toHaveFocus();
+    expect(boxes.map((b) => b.getAttribute('tabindex'))).toEqual(['-1', '0']);
+    await userEvent.keyboard('[[');
+    expect(boxes[0]).toHaveFocus(); // wraps around
+    expect(boxes.map((b) => b.getAttribute('tabindex'))).toEqual(['0', '-1']);
+  });
+
+  it('Enter in the draw tool creates a box in the middle of the frame and selects it', async () => {
+    await open(server());
+    await goToFrame12();
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
+    sizeStage().focus();
+    await userEvent.keyboard('{Enter}');
+    const list = screen.getByRole('list', { name: 'Objects' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    const box = screen.getByRole('button', { name: 'car box', pressed: true });
+    expect(box).toHaveAttribute('x', '544'); // centred: (1280 - 192) / 2
+    expect(box).toHaveAttribute('y', '306'); // centred: (720 - 108) / 2
+    expect(box).toHaveAttribute('width', '192'); // 15 % of 1280
+    expect(box).toHaveAttribute('height', '108'); // 15 % of 720
+    expect(box).toHaveAttribute('aria-pressed', 'true');
+    expect(within(list).getByRole('button', { name: /#2 car/ })).toBeInTheDocument();
+  });
+
+  it('keeps the pointer drag working exactly as before', async () => {
+    await open(server());
+    await goToFrame12();
+    const svg = sizeStage();
+    // Box (10,20)-(110,90) -> screen (5,10)-(55,45). Press inside, drag 20 screen px right (= 40 video px).
+    const box = screen.getByRole('button', { name: 'car box' });
+    fireEvent.pointerDown(box, { clientX: 20, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 40, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 40, clientY: 20, pointerId: 1 });
+    expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '50'); // 10 + 40
+    expect(pageStatus()).toHaveTextContent('Unsaved changes');
   });
 });
 
@@ -240,7 +348,7 @@ describe('when the server has a newer version', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(s.puts).toHaveLength(2);
     expect(s.puts[1]!.ifMatch).toBe('W/"fresh"'); // the version fetched just now
-    expect(screen.getByRole('status')).toHaveTextContent('All changes saved');
+    expect(pageStatus()).toHaveTextContent('All changes saved');
   });
 
   it('"load their version" drops my edits and shows the server\'s objects', async () => {
@@ -250,7 +358,7 @@ describe('when the server has a newer version', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Load their version' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(within(screen.getByRole('list', { name: 'Objects' })).getAllByRole('listitem')).toHaveLength(1);
-    expect(screen.getByRole('status')).toHaveTextContent('All changes saved');
+    expect(pageStatus()).toHaveTextContent('All changes saved');
   });
 });
 

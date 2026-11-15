@@ -13,6 +13,14 @@
 
 .box {
   cursor: move;
+  outline: none;
+}
+
+/* The keyboard focus ring: an SVG stroke, visible in light and dark themes. */
+.box:focus-visible {
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-dasharray: 6 4;
 }
 
 .handle {
@@ -28,4 +36,14 @@
   stroke: var(--accent);
   stroke-dasharray: 6 4;
   pointer-events: none;
+}
+
+/* The keyboard announcement: a visually hidden status line inside the stage, read by the page and the tests. */
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

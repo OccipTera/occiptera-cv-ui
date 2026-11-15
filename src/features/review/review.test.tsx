@@ -88,6 +88,11 @@ function sizeStage() {
   return svg;
 }
 
+/** The page's own status line (the stage keeps a separate one for keyboard announcements). */
+function pageStatus() {
+  return screen.getAllByRole('status').find((el) => el.classList.contains('visually-hidden'))!;
+}
+
 async function open(s: Server, path = '/jobs/1001/review') {
   const view = await renderApp(path, s.mock);
   await screen.findByText(/Frame 1 of 20/);
@@ -97,7 +102,7 @@ async function open(s: Server, path = '/jobs/1001/review') {
 
 function dragBox(dx: number) {
   const svg = sizeStage();
-  const box = screen.getByRole('img', { name: /^car.* box$/ });
+  const box = screen.getByRole('button', { name: /^car.* box$/ });
   fireEvent.pointerDown(box, { clientX: 100, clientY: 100, pointerId: 1 });
   fireEvent.pointerMove(svg, { clientX: 100 + dx, clientY: 100, pointerId: 1 });
   fireEvent.pointerUp(svg, { clientX: 100 + dx, clientY: 100, pointerId: 1 });
@@ -107,8 +112,8 @@ describe('the review step', () => {
   it('shows the frame with its tracked boxes', async () => {
     await open(server());
     expect(screen.getByRole('img', { name: 'Frame 1' })).toHaveAttribute('src', 'https://blob.test/previews/000000.jpg');
-    expect(screen.getByRole('img', { name: 'car box' })).toHaveAttribute('x', '100');
-    expect(screen.getByRole('status')).toHaveTextContent('All edits saved');
+    expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '100');
+    expect(pageStatus()).toHaveTextContent('All edits saved');
   });
 
   it('steps with the buttons, the slider and the arrow keys (only inside the review)', async () => {
@@ -137,7 +142,7 @@ describe('the review step', () => {
     release(); // the slow answer for frame 5 arrives now
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(screen.getByRole('img', { name: 'Frame 7' })).toHaveAttribute('src', expect.stringContaining('000006.jpg'));
-    expect(screen.getByRole('img', { name: 'car box' })).toHaveAttribute('x', '160'); // frame 6's box: 100 + 6 * 10
+    expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '160'); // frame 6's box: 100 + 6 * 10
   });
 
   it('warms the next frames so stepping forward is instant', async () => {
@@ -155,10 +160,10 @@ describe('editing boxes', () => {
     const s = server();
     await open(s);
     dragBox(20); // 20 screen px = 40 video px
-    expect(screen.getByRole('img', { name: /^car.* box$/ })).toHaveAttribute('x', '140');
-    expect(screen.getByRole('status')).toHaveTextContent('Unsaved edits');
+    expect(screen.getByRole('button', { name: /^car.* box$/ })).toHaveAttribute('x', '140');
+    expect(pageStatus()).toHaveTextContent('Unsaved edits');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('All edits saved'));
+    await waitFor(() => expect(pageStatus()).toHaveTextContent('All edits saved'));
     expect(s.saves).toEqual([{ frames: { '000000': { '1': [140, 100, 200, 120] } } }]);
   });
 
@@ -167,7 +172,7 @@ describe('editing boxes', () => {
     await open(s);
     dragBox(20);
     await waitFor(() => expect(s.saves).toHaveLength(1), { timeout: 5000 });
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('All edits saved'));
+    await waitFor(() => expect(pageStatus()).toHaveTextContent('All edits saved'));
   });
 
   it('moving a box and putting it back is not a change', async () => {
@@ -175,7 +180,7 @@ describe('editing boxes', () => {
     await open(s);
     dragBox(20);
     dragBox(-20);
-    expect(screen.getByRole('status')).toHaveTextContent('All edits saved');
+    expect(pageStatus()).toHaveTextContent('All edits saved');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
@@ -185,7 +190,7 @@ describe('editing boxes', () => {
     dragBox(20);
     await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
     await screen.findByText(/Frame 2 of 20/);
-    await waitFor(() => expect(screen.getByRole('img', { name: 'car box' })).toHaveAttribute('x', '110'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '110'));
     dragBox(10);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(s.saves).toHaveLength(1));
@@ -196,15 +201,15 @@ describe('editing boxes', () => {
     await open(server());
     dragBox(20);
     await userEvent.click(screen.getByRole('button', { name: 'Undo my changes on this frame' }));
-    expect(screen.getByRole('img', { name: 'car box' })).toHaveAttribute('x', '100');
-    expect(screen.getByRole('status')).toHaveTextContent('All edits saved');
+    expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '100');
+    expect(pageStatus()).toHaveTextContent('All edits saved');
   });
 
   it('"use the tracked boxes" removes a saved edit', async () => {
     const s = server();
     s.saved[0] = { '1': [300, 100, 200, 120] };
     await open(s);
-    expect(screen.getByRole('img', { name: /^car.* box$/ })).toHaveAttribute('x', '300');
+    expect(screen.getByRole('button', { name: /^car.* box$/ })).toHaveAttribute('x', '300');
     await userEvent.click(screen.getByRole('button', { name: 'Use the tracked boxes' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(s.saves).toEqual([{ frames: { '000000': { '1': null } } }]));
@@ -218,6 +223,21 @@ describe('editing boxes', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Leave with unsaved edits?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
     expect(router.state.location.pathname).toBe('/jobs/1001/review');
+  });
+});
+
+describe('the boxes list', () => {
+  it('each row is a real button that selects the box', async () => {
+    await open(server());
+    const row = screen.getByRole('button', { name: /car #1/ });
+    expect(row).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(row);
+    expect(row).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('aria-pressed', 'true');
+    // And it works from the keyboard.
+    row.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(row).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
