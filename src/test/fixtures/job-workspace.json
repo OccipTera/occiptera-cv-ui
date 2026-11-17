@@ -22,7 +22,6 @@
     "video_file": "clip-1001.mp4"
   },
   "media": {
-    "thumbnailUrl": "fake://blob/source-videos/1001/clip-1001.mp4.jpg",
     "videoUrl": "fake://blob/source-videos/1001/clip-1001.mp4"
   },
   "objects": [],

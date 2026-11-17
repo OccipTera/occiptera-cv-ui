@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { useEditor } from '@/features/annotate/EditorProvider.tsx';
 import { useSaveAnnotations } from '@/features/annotate/useSaveAnnotations.ts';
-import { useDatasetImage } from '@/features/dataset/useDatasetImage.ts';
+import { datasetImagePath } from '@/features/dataset/datasetImage.ts';
+import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { parseIssues, parseSummary, type Issue } from '@/features/fix/issues.ts';
 import { useQualityCheck } from '@/features/fix/useQualityCheck.ts';
 import { shownPercent } from '@/features/jobs/model.ts';
@@ -51,11 +52,10 @@ function CheckCircleIcon() {
 }
 
 function FlaggedThumb({ jobId, issue, onOpen }: { jobId: string; issue: Issue; onOpen: () => void }) {
-  const { url, refresh } = useDatasetImage(jobId, `previews/${issue.frameId}.jpg`);
   const count = issue.errors.length + issue.warnings.length;
   return (
     <button type="button" className={`issue-thumb${issue.status !== 'pending' ? ' reviewed' : ''}`} title={`${issue.fileName} — ${count} issue${count === 1 ? '' : 's'}`} onClick={onOpen}>
-      <span className="issue-thumb-media">{url ? <img className="issue-thumb-img" src={url} alt={issue.fileName} loading="lazy" decoding="async" onError={refresh} /> : null}</span>
+      <span className="issue-thumb-media"><AuthedImage className="issue-thumb-img" src={datasetImagePath(jobId, `previews/${issue.frameId}.jpg`)} alt={issue.fileName} decoding="async" /></span>
       <span className="issue-thumb-name">{issue.fileName}</span>
       <span className="issue-thumb-count">{count}</span>
     </button>

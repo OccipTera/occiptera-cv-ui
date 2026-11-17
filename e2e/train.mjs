@@ -57,8 +57,8 @@ await page.route('http://api.test/**', async (route) => {
     for (const i of state.issues) if (body.frameIds?.includes(i.frameId) && target) i.status = target;
     return json(route, { action: body.action, applied: body.frameIds ?? [], skipped: [] });
   }
-  if (p === '/api/v1/jobs/1001/dataset-links') { const { paths } = route.request().postDataJSON(); return json(route, { links: Object.fromEntries(paths.map((x) => [x, 'http://media.test/' + x])) }); }
-  if (p.startsWith('/api/v1/jobs/1001/review/frames/')) return json(route, { frame: Number(p.split('/').pop()), imageUrl: 'http://media.test/frame.png', boxes: [{ objectId: 1, bbox: [100, 80, 200, 140] }], overrides: {} });
+  if (p === '/api/v1/jobs/1001/dataset/files/content') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' }, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') });
+  if (p.startsWith('/api/v1/jobs/1001/review/frames/')) return json(route, { frame: Number(p.split('/').pop()), imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg', boxes: [{ objectId: 1, bbox: [100, 80, 200, 140] }], overrides: {} });
   if (p === '/api/v1/jobs/1001/reanchors' && m === 'POST') { state.reanchors += 1; return json(route, { operationId: 'op1', status: 'QUEUED' }, 202); }
   if (p === '/api/v1/jobs/1001/reanchors/op1') return json(route, { operationId: 'op1', status: 'COMPLETED' });
   if (p === '/api/v1/jobs/1001/tracking-runs') return json(route, [{ runId: 'r1', jobId: '1001', state: 'COMPLETED', progress: 100 }]);

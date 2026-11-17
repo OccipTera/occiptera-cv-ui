@@ -40,16 +40,13 @@ function server(page: unknown = issuesFixture): Server {
     s.issueRequests.push(new URL(request.url).searchParams);
     return page;
   });
-  mock.on('POST', '/api/v1/jobs/:id/dataset-links', async (request) => {
-    const { paths } = (await request.json()) as { paths: string[] };
-    return { links: Object.fromEntries(paths.map((p) => [p, `https://blob.test/${p}?sig=1`])) };
-  });
+  mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 }));
   mock.on('PATCH', '/api/v1/jobs/:id/quality-issues', async (request) => {
     const body = (await request.json()) as { action: string; frameIds: string[] };
     s.patches.push(body);
     return { ...changedFixture, action: body.action, applied: body.frameIds };
   });
-  mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', () => ({ ...reviewFrame, imageUrl: 'https://blob.test/previews/000000.jpg?sig=1' }));
+  mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', () => ({ ...reviewFrame, imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg' }));
   mock.on('POST', '/api/v1/jobs/:id/reanchors', async (request) => {
     s.reanchors.push((await request.json()) as { items: Array<Record<string, unknown>> });
     return json({ ...reanchorStarted, operationId: 'op-1' }, 202);
@@ -82,14 +79,15 @@ describe('the fix step', () => {
     const frames = within(strip()).getAllByRole('button');
     expect(frames.map((f) => f.getAttribute('aria-label'))).toEqual(['Frame 0', 'Frame 20']);
     await waitFor(() => expect(strip().querySelectorAll('img')).toHaveLength(2));
-    expect(strip().querySelectorAll('img')[0]).toHaveAttribute('src', 'https://blob.test/previews/000000.jpg?sig=1');
+    expect(strip().querySelectorAll('img')[0]).toHaveAttribute('data-source', '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg');
   });
 
-  it('asks for the pictures of all frames in one request', async () => {
+  it('reads each picture through the signed-in route, never from an open link', async () => {
     const s = server();
     await open(s);
     await waitFor(() => expect(strip().querySelectorAll('img')).toHaveLength(2));
-    expect(s.mock.callsTo('/api/v1/jobs/1001/dataset-links')).toHaveLength(1);
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/jobs/1001/dataset/files/content').length).toBeGreaterThanOrEqual(2));
+    expect(s.mock.callsTo('/api/v1/jobs/1001/dataset-links')).toHaveLength(0);
   });
 
   it('goes back to Track & fix, where the check is run and shown, when nothing is flagged', async () => {

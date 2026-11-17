@@ -6,7 +6,7 @@
       "jobId": "1001",
       "objectsCount": 0,
       "status": "COMPLETED",
-      "thumbnailUrl": "fake://blob/source-videos/1001/clip-1001.mp4.jpg",
+      "thumbnailUrl": "/api/v1/jobs/1001/thumbnail",
       "videoFile": "clip-1001.mp4"
     },
     {
@@ -21,7 +21,7 @@
       },
       "objectsCount": 0,
       "status": "TRACKING",
-      "thumbnailUrl": "fake://blob/source-videos/1002/clip-1002.mp4.jpg",
+      "thumbnailUrl": "/api/v1/jobs/1002/thumbnail",
       "videoFile": "clip-1002.mp4"
     },
     {
@@ -30,7 +30,7 @@
       "jobId": "1003",
       "objectsCount": 0,
       "status": "QUEUED",
-      "thumbnailUrl": "fake://blob/source-videos/1003/clip-1003.mp4.jpg",
+      "thumbnailUrl": "/api/v1/jobs/1003/thumbnail",
       "videoFile": "clip-1003.mp4"
     }
   ],

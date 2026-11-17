@@ -20,6 +20,6 @@
     }
   ],
   "frame": 0,
-  "imageUrl": "fake://blob/tracking-datasets/1001/previews/000000.jpg",
+  "imageUrl": "/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg",
   "overrides": {}
 }

@@ -24,7 +24,7 @@ function report(error: unknown): void {
 }
 
 export function createQueryClient(): QueryClient {
-  return new QueryClient({
+  const client = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
         // Background refetches that fail while data is on screen are not worth a toast.
@@ -42,4 +42,11 @@ export function createQueryClient(): QueryClient {
       mutations: { retry: false },
     },
   });
+  // A downloaded picture is an object URL; free it when its cache entry goes.
+  client.getQueryCache().subscribe((event) => {
+    if (event.type === 'removed' && event.query.queryKey[0] === 'image' && typeof event.query.state.data === 'string' && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(event.query.state.data);
+    }
+  });
+  return client;
 }

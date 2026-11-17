@@ -190,28 +190,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/{job_id}/dataset-links": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Signed links for dataset files
-         * @description Short-lived read links for dataset files (previews, masks, labels...), so
-         *     images load straight from storage without a bearer header. A path that is not
-         *     a previewable dataset file gets ``null``.
-         */
-        post: operations["datasetLinks_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/jobs/{job_id}/dataset/files": {
         parameters: {
             query?: never;
@@ -239,8 +217,7 @@ export interface paths {
         /**
          * Read one small dataset file (image, text, JSON or XML)
          * @description The file's bytes with its real content type and a safe download name. Large
-         *     files and unsupported types are refused; use a signed link
-         *     (``POST .../dataset-links``) for images shown on a page.
+         *     files and unsupported types are refused. Pictures shown on a page are read from here too, with the user's sign-in.
          */
         get: operations["dataset_getFile"];
         put?: never;
@@ -426,7 +403,7 @@ export interface paths {
         /**
          * One frame's boxes, the reviewer's edits and a link to its image
          * @description The boxes found for the frame, the reviewer's overrides for it, and a short-lived
-         *     link to the preview image (load it directly, no bearer token needed).
+         *     path to the preview image (read it with the same sign-in as any other request).
          */
         get: operations["review_getFrame"];
         put?: never;
@@ -452,6 +429,26 @@ export interface paths {
          *     were updated and deleted.
          */
         put: operations["review_saveOverrides"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The job's first-frame picture
+         * @description The picture's bytes, for the owner only. It is not a storage link: nobody without a valid sign-in can open it.
+         */
+        get: operations["jobs_getThumbnail"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -820,6 +817,8 @@ export interface paths {
         /**
          * Readiness probe
          * @description Ready when the table and blob stores were reachable at startup.
+         *
+         *     The answer is public (load balancers call it), so it says ready or not (plus the event-loop lag the benchmarks read); which dependency is down goes to the log.
          */
         get: operations["health_ready"];
         put?: never;
@@ -964,11 +963,6 @@ export interface components {
             path: string;
             /** Total */
             total: number;
-        };
-        /** DatasetLinksRequest */
-        DatasetLinksRequest: {
-            /** Paths */
-            paths: string[];
         };
         /** DatasetSummary */
         DatasetSummary: {
@@ -1860,45 +1854,6 @@ export interface operations {
             };
         };
     };
-    datasetLinks_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatasetLinksRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: {
-                            [key: string]: string | null;
-                        };
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     dataset_listFiles: {
         parameters: {
             query?: {
@@ -2381,6 +2336,44 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jobs_getThumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description No picture for this job. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

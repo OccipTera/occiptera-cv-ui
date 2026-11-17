@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import filesFolder from '@/test/fixtures/dataset-files-folder.json';
 import filesTop from '@/test/fixtures/dataset-files-top.json';
-import datasetLinks from '@/test/fixtures/dataset-links.json';
 import datasetSummary from '@/test/fixtures/dataset-summary.json';
 import detailFixture from '@/test/fixtures/training-run-detail.json';
 import listFixture from '@/test/fixtures/training-runs-list.json';
@@ -67,7 +66,6 @@ function server(initial: Array<Record<string, unknown>> = [], prefs: Record<stri
   mock.on('GET', '/api/v1/jobs/:id/dataset/files', (request) =>
     new URL(request.url).searchParams.get('path') === 'previews' ? filesFolder : filesTop,
   );
-  mock.on('POST', '/api/v1/jobs/:id/dataset-links', () => datasetLinks);
   return s;
 }
 

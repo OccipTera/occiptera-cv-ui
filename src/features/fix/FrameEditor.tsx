@@ -1,3 +1,4 @@
+import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
@@ -141,7 +142,7 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
             }}
           >
             {data.data?.imageUrl ? (
-              <img className="issue-preview" src={data.data.imageUrl} alt={`Frame ${frame}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} onError={() => void data.refetch()} />
+              <AuthedImage className="issue-preview" src={data.data.imageUrl} alt={`Frame ${frame}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
             ) : (
               <span className="muted" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
                 {data.isError ? 'This frame could not be loaded.' : 'Loading frame…'}

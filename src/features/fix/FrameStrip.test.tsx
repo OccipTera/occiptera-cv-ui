@@ -20,15 +20,12 @@ const issue = (frameId: string, over: Partial<Issue> = {}): Issue => ({
 
 function mount(issues: Issue[], onPick: (frameId: string, mode: 'single' | 'toggle' | 'range') => void = vi.fn()) {
   const mock = mockApi();
-  mock.on('POST', '/api/v1/jobs/:id/dataset-links', async (request) => {
-    const { paths } = (await request.json()) as { paths: string[] };
-    return { links: Object.fromEntries(paths.map((p) => [p, `https://blob.test/${p}?sig=1`])) };
-  });
+  mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 }));
   const api = createApi({ baseUrl: 'http://api.test', fetch: mock.fetch as typeof fetch });
   const queryClient = createQueryClient();
   queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
   const view = render(
-    <ServicesProvider services={{ api, config: { apiBaseUrl: 'http://api.test' }, auth: noAuth, session: null }}>
+    <ServicesProvider services={{ api, config: { apiBaseUrl: 'http://api.test' }, auth: noAuth, session: null, streamFetch: ((input, init) => mock.fetch(new Request(input as Request | string, init))) as typeof fetch }}>
       <QueryClientProvider client={queryClient}>
         <FrameStrip jobId="1001" issues={issues} selected={['000000', '000002']} active="000002" onPick={onPick} />
       </QueryClientProvider>
@@ -47,7 +44,7 @@ describe('the flagged-frames strip', () => {
     expect(thumbs[1]!.textContent).toContain('000020.jpg');
     expect(thumbs[1]!.querySelector('.issue-thumb-count')!.textContent).toBe('2'); // one error plus one warning
     await waitFor(() => expect(strip.querySelectorAll('img')).toHaveLength(2));
-    expect(strip.querySelectorAll('img')[0]).toHaveAttribute('src', 'https://blob.test/previews/000000.jpg?sig=1');
+    expect(strip.querySelectorAll('img')[0]).toHaveAttribute('data-source', '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg');
   });
 
   it('marks the picked frames, and the one being edited differently', () => {
@@ -65,10 +62,11 @@ describe('the flagged-frames strip', () => {
     expect(free).not.toHaveClass('selected');
   });
 
-  it('asks for the pictures of every frame in one request', async () => {
+  it('reads each picture through the signed-in route, never from an open link', async () => {
     const { mock } = mount([issue('000000'), issue('000010'), issue('000020')]);
     await waitFor(() => expect(screen.getByRole('group', { name: 'Flagged frames' }).querySelectorAll('img')).toHaveLength(3));
-    expect(mock.callsTo('/api/v1/jobs/1001/dataset-links')).toHaveLength(1);
+    await waitFor(() => expect(mock.callsTo('/api/v1/jobs/1001/dataset/files/content')).toHaveLength(3));
+    expect(mock.callsTo('/api/v1/jobs/1001/dataset-links')).toHaveLength(0);
   });
 
   it('a plain click picks the frame, Ctrl+click toggles it, Shift+click picks a range', () => {

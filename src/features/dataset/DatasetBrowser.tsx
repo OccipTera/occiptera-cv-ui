@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { datasetSummaryOptions, folderOptions, formatBytes, isImage, readFolder, type DatasetEntry } from './datasetQueries.ts';
-import { useDatasetImage } from './useDatasetImage.ts';
+import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
+import { datasetImagePath } from './datasetImage.ts';
 
 const TEXT_FILE = /\.(json|txt|xml|yaml|yml|csv|md)$/i;
 const MAX_TEXT = 100_000;
@@ -11,7 +12,6 @@ const MAX_TEXT = 100_000;
 function Preview({ jobId, file }: { jobId: string; file: DatasetEntry }) {
   const api = useApi();
   const image = isImage(file.path);
-  const { url, refresh } = useDatasetImage(jobId, image ? file.path : null);
   const text = useQuery({
     queryKey: ['dataset-text', jobId, file.path],
     enabled: !image && TEXT_FILE.test(file.path),
@@ -26,7 +26,7 @@ function Preview({ jobId, file }: { jobId: string; file: DatasetEntry }) {
   });
 
   if (image) {
-    return url ? <img className="export-preview-img" src={url} alt={`Preview of ${file.path}`} onError={refresh} /> : <p className="export-preview-empty">Loading {file.name}…</p>;
+    return <AuthedImage className="export-preview-img" src={datasetImagePath(jobId, file.path)} alt={`Preview of ${file.path}`} />;
   }
   if (TEXT_FILE.test(file.path)) {
     if (text.isPending) return <p className="export-preview-empty">Loading {file.name}…</p>;

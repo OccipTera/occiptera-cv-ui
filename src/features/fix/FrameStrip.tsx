@@ -1,5 +1,6 @@
 import { useRef, type MouseEvent, type WheelEvent } from 'react';
-import { useDatasetImage } from '@/features/dataset/useDatasetImage.ts';
+import { datasetImagePath } from '@/features/dataset/datasetImage.ts';
+import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { frameNumber, type Issue } from './issues.ts';
 
 interface Props {
@@ -60,7 +61,6 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 function Thumb({ jobId, issue, selected, active, onClick }: { jobId: string; issue: Issue; selected: boolean; active: boolean; onClick: (e: MouseEvent, id: string) => void }) {
-  const { url, refresh } = useDatasetImage(jobId, `previews/${issue.frameId}.jpg`);
   const count = issue.errors.length + issue.warnings.length;
   const reviewed = issue.status !== 'pending';
   const number = frameNumber(issue.frameId);
@@ -75,7 +75,7 @@ function Thumb({ jobId, issue, selected, active, onClick }: { jobId: string; iss
       title={`${issue.fileName} — ${count} issue${count === 1 ? '' : 's'}`}
       onClick={(event) => onClick(event, issue.frameId)}
     >
-      <span className="issue-thumb-media">{url ? <img className="issue-thumb-img" src={url} alt="" loading="lazy" decoding="async" onError={refresh} /> : null}</span>
+      <span className="issue-thumb-media"><AuthedImage className="issue-thumb-img" src={datasetImagePath(jobId, `previews/${issue.frameId}.jpg`)} alt="" decoding="async" /></span>
       <span className="issue-thumb-name">{issue.fileName}</span>
       <span className="issue-thumb-count">{count}</span>
       {issue.status === 'ignored' ? (

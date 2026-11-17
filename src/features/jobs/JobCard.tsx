@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { memo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { jobDisplayName, relativeTime, formatEta } from '@/shared/lib/format.ts';
+import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ExportDatasetButton } from '@/features/dataset/ExportDatasetModal.tsx';
 import { DeleteJobButton } from './DeleteJobButton.tsx';
@@ -51,7 +52,7 @@ export const JobCard = memo(function JobCard({ card }: { card: Card }) {
   return (
     <article className="job-card job-card--tile" aria-label={name} tabIndex={0} title="Open this job" onClick={open} onKeyDown={onKey}>
       {card.thumbnailUrl && !thumbFailed ? (
-        <img className="job-card-thumb" src={card.thumbnailUrl} alt={`${card.videoFile ?? name} preview`} loading="lazy" onError={() => setThumbFailed(true)} />
+        <AuthedImage className="job-card-thumb" src={card.thumbnailUrl} alt={`${card.videoFile ?? name} preview`} onFail={() => setThumbFailed(true)} />
       ) : (
         <div className="job-card-thumb job-card-thumb--empty">No video</div>
       )}

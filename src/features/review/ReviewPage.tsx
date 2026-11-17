@@ -1,3 +1,4 @@
+import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -231,13 +232,12 @@ export function ReviewPage() {
                 }}
               >
                 {data?.imageUrl ? (
-                  <img
+                  <AuthedImage
                     className="review-preview"
                     src={data.imageUrl}
                     alt={`Frame ${frame + 1}`}
                     draggable={false}
                     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-                    onError={() => void queryClient.invalidateQueries({ queryKey: reviewKeys.frame(jobId, frame) })}
                   />
                 ) : (
                   <span className="muted" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>

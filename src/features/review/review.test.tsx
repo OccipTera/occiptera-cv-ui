@@ -44,7 +44,7 @@ function server(): Server {
     await s.gates.get(n);
     return {
       frame: n,
-      imageUrl: `https://blob.test/previews/${String(n).padStart(6, '0')}.jpg`,
+      imageUrl: `/api/v1/jobs/1001/dataset/files/content?path=previews/${String(n).padStart(6, '0')}.jpg`,
       // Each frame's box sits at a different place, so mixing frames would show.
       boxes: [{ objectId: 1, bbox: [100 + n * 10, 100, 200, 120] }],
       overrides: s.saved[n] ?? {},
@@ -111,7 +111,7 @@ function dragBox(dx: number) {
 describe('the review step', () => {
   it('shows the frame with its tracked boxes', async () => {
     await open(server());
-    expect(screen.getByRole('img', { name: 'Frame 1' })).toHaveAttribute('src', 'https://blob.test/previews/000000.jpg');
+    expect(screen.getByRole('img', { name: 'Frame 1' })).toHaveAttribute('data-source', '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg');
     expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '100');
     expect(pageStatus()).toHaveTextContent('All edits saved');
   });
@@ -138,10 +138,10 @@ describe('the review step', () => {
     fireEvent.change(screen.getByLabelText('Frame'), { target: { value: '5' } }); // slow
     fireEvent.change(screen.getByLabelText('Frame'), { target: { value: '6' } }); // fast
     await screen.findByText(/Frame 7 of 20/);
-    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 7' })).toHaveAttribute('src', expect.stringContaining('000006.jpg')));
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 7' })).toHaveAttribute('data-source', expect.stringContaining('000006.jpg')));
     release(); // the slow answer for frame 5 arrives now
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(screen.getByRole('img', { name: 'Frame 7' })).toHaveAttribute('src', expect.stringContaining('000006.jpg'));
+    expect(screen.getByRole('img', { name: 'Frame 7' })).toHaveAttribute('data-source', expect.stringContaining('000006.jpg'));
     expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '160'); // frame 6's box: 100 + 6 * 10
   });
 
