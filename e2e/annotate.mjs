@@ -68,6 +68,7 @@ await page.waitForFunction(() => document.querySelector('video')?.readyState >= 
 await page.waitForTimeout(500);
 await page.screenshot({ path: 'e2e/out/annotate-0.png' });
 check((await frameText()).includes('Frame 0'), 'starts on frame 0: ' + (await frameText()));
+if (vw >= 1800) check(!(await page.evaluate(() => { const s = document.querySelector('.view-slot'); return s ? s.scrollHeight > s.clientHeight + 1 : false; })), 'no scrollbar on Annotate in a full-size window');
 check((await boxes()) === 1, 'the box shows on frame 0 (' + (await boxes()) + ')');
 
 // Step forward with the button, then back.

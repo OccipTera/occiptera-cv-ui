@@ -75,6 +75,7 @@ const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) 
 
 // 1. the loading animation
 state.delay = 1200;
+const noScroll = async (what) => check(!(await page.evaluate(() => { const s = document.querySelector('.view-slot'); return s ? s.scrollHeight > s.clientHeight + 1 : false; })), 'no scrollbar on ' + what);
 await page.goto('http://localhost:5173/jobs/1001/track');
 let loader = false;
 try { await page.waitForSelector('.page-loader', { timeout: 3000 }); loader = true; } catch { /* not shown */ }
@@ -89,6 +90,7 @@ await page.waitForSelector('.trackfix-layout', { timeout: 15000 });
 await page.waitForTimeout(500);
 await page.screenshot({ path: 'e2e/out/track.png' });
 check((await page.getByText('2 of 90 frames need attention').count()) === 1, 'Track shows 2 frames needing attention');
+await noScroll('Track & fix');
 
 // 2. the fix page: re-anchor frame 10, it leaves the to-check list
 await page.getByRole('button', { name: 'Review flagged frames' }).click();
@@ -96,6 +98,7 @@ await page.waitForSelector('.trackfix-flagged-layout', { timeout: 10000 });
 await page.waitForTimeout(800);
 await page.screenshot({ path: 'e2e/out/fix.png' });
 check((await page.locator('.issue-thumb').count()) === 2, 'Fix lists 2 flagged frames');
+await noScroll('Fix flagged frames');
 // drag the box a little
 const svg = page.locator('svg[aria-label="Boxes on the current frame"]');
 const rect = page.locator('svg[aria-label="Boxes on the current frame"] rect[data-object-id]').first();
