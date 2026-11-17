@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { card, renderApp } from '@/test/renderApp.tsx';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { patchJobLists } from '@/features/realtime/jobUpdates.ts';
+import { patchActivity } from './activity.ts';
 import { applyUpdateToCard, liveLabel, parseLive, statusInfo } from './model.ts';
 
 function withJobs(items: unknown[]) {
@@ -169,25 +170,25 @@ describe('live updates', () => {
 });
 
 describe('the jobs tray', () => {
-  const trayJobs = [
-    card({ jobId: '1', status: 'TRACKING', videoFile: 'a.mp4', live: { percent: 30, stage: 'tracking', currentFrame: 3, totalFrames: 10 } }),
-    card({ jobId: '2', status: 'QUEUED', videoFile: 'b.mp4' }),
+  const running = [
+    { jobId: '1', kind: 'tracking', state: 'RUNNING', percent: 30, stage: 'tracking' },
+    { jobId: '2', kind: 'training', state: 'QUEUED', percent: 0, stage: null },
   ];
 
   function trayApi(items: unknown[]) {
     const mock = mockApi();
-    mock.on('GET', '/api/v1/jobs', (request) =>
-      isTrayRequest(request) ? { items, total: items.length, nextCursor: null } : { items: [], total: 0, nextCursor: null },
-    );
+    mock.on('GET', '/api/v1/me/activity', () => ({ items }));
     return mock;
   }
 
-  it('counts the jobs working in the background and lists them with their progress', async () => {
-    await renderApp('/jobs', trayApi(trayJobs));
+  it('counts the work running in the background, whatever its kind, and lists it with its progress', async () => {
+    await renderApp('/jobs', trayApi(running));
     await userEvent.click(await screen.findByRole('button', { name: /2 running/ }));
-    const list = screen.getByRole('list', { name: 'Jobs running now' });
-    expect(within(list).getByRole('link', { name: 'a' })).toHaveAttribute('href', '/jobs/1/annotate');
+    const list = screen.getByRole('list', { name: 'Running in the background' });
+    expect(within(list).getByRole('link', { name: 'Job#1 · Tracking' })).toHaveAttribute('href', '/jobs/1');
+    expect(within(list).getByRole('link', { name: 'Job#2 · Training' })).toBeInTheDocument();
     expect(within(list).getAllByRole('progressbar')).toHaveLength(2);
+    expect(within(list).getByText('Training: waiting')).toBeInTheDocument();
   });
 
   it('is not there when nothing is running', async () => {
@@ -196,12 +197,32 @@ describe('the jobs tray', () => {
     expect(screen.queryByRole('button', { name: /running/ })).toBeNull();
   });
 
-  it('drops a job as soon as the stream says it finished', async () => {
-    const { queryClient } = await renderApp('/jobs', trayApi(trayJobs));
+  it('follows the live stream: new work appears, finished work goes', async () => {
+    const { queryClient } = await renderApp('/jobs', trayApi(running));
     await screen.findByRole('button', { name: /2 running/ });
     await act(async () => {
-      patchJobLists(queryClient, { jobId: '1', status: 'COMPLETED', percent: 100 });
+      patchActivity(queryClient, { jobId: '3', scope: 'quality', percent: 10 });
     });
-    expect(await screen.findByRole('button', { name: /1 running/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /3 running/ })).toBeInTheDocument();
+    await act(async () => {
+      patchActivity(queryClient, { jobId: '3', scope: 'quality', ended: true });
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: /2 running/ })).toBeInTheDocument());
+  });
+});
+
+describe('background work on a card', () => {
+  it('shows each kind of work running on the job, and the live stream moves and ends it', async () => {
+    const { queryClient } = await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4', activity: [{ kind: 'training', state: 'RUNNING', percent: 40, stage: 'training' }] })]));
+    const article = await screen.findByRole('article', { name: 'street' });
+    expect(within(article).getByText('Training 40%')).toBeInTheDocument();
+    await act(async () => {
+      patchJobLists(queryClient, { jobId: '1001', scope: 'training', percent: 55 });
+    });
+    await waitFor(() => expect(within(article).getByText('Training 55%')).toBeInTheDocument());
+    await act(async () => {
+      patchJobLists(queryClient, { jobId: '1001', scope: 'training', ended: true });
+    });
+    await waitFor(() => expect(within(article).queryByText(/Training/)).toBeNull());
   });
 });

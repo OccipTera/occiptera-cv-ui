@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Tone } from '@/shared/ui/Badge.tsx';
 import type { components } from '@/shared/api/schema';
+import { applyActivity, parseActivities } from './activity.ts';
 
 export type JobCard = components['schemas']['JobCard'];
 
@@ -82,6 +83,9 @@ export const cardUpdateSchema = z.object({
   stage: z.string().optional(),
   percent: z.number().optional(),
   etaSeconds: z.number().nullable().optional(),
+  // Which kind of work the event is about (tracking, training, ...), and whether that work just ended.
+  scope: z.string().optional(),
+  ended: z.boolean().optional(),
 });
 
 export type CardUpdate = z.infer<typeof cardUpdateSchema>;
@@ -97,5 +101,6 @@ export function applyUpdateToCard(card: JobCard, update: CardUpdate): JobCard {
     ...(update.status !== undefined ? { status: update.status } : {}),
     ...(update.etaSeconds !== undefined ? { etaSeconds: update.etaSeconds } : {}),
   };
-  return { ...card, status: update.status ?? card.status, live };
+  const activity = applyActivity(parseActivities(card.activity), update, (base) => base) as unknown as JobCard['activity'];
+  return { ...card, status: update.status ?? card.status, live, activity };
 }

@@ -1,48 +1,43 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { jobDisplayName } from '@/shared/lib/format.ts';
 import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
-import { ACTIVE_STATUSES, liveLabel, parseLive, type JobCard } from './model.ts';
-import { jobsListOptions } from './queries.ts';
+import { activityLabel, activityOptions, activityText } from './activity.ts';
+import { shownPercent } from './model.ts';
 import styles from './JobsTray.module.css';
 
-const TRAY_LIMIT = 10;
+/** "Job#1002" for numeric ids, the id itself otherwise. */
+const jobTitle = (jobId: string): string => (/^\d+$/.test(jobId) ? `Job#${jobId}` : jobId);
 
 /**
- * The jobs working in the background, from any page: a small count in the top bar that opens a
- * list with each job's progress and a link back to it. It reads the jobs that are in progress and
- * is kept current by the same live stream as the job cards, so it needs no timer of its own.
+ * The work running in the background, from any page: a small count in the top bar that opens a list with each piece
+ * of work (tracking, training, the quality check, ...), its job and its progress, and a link back to the job. It reads
+ * the server's list of what is running and is kept current by the same live stream as the job cards.
  */
 export function JobsTray() {
   const api = useApi();
   const [open, setOpen] = useState(false);
-  // The same kind of list as the pages show, so the live stream patches it like any other.
-  const running = useInfiniteQuery(jobsListOptions(api, { status: 'progress', search: '' }, TRAY_LIMIT));
-  // Cards the stream has since finished drop out at once, without waiting for a refetch.
-  const jobs = (running.data?.pages.flatMap((page) => page.items) ?? []).filter((card: JobCard) => ACTIVE_STATUSES.has(card.status.toUpperCase()) && !card.draft);
+  const activity = useQuery(activityOptions(api));
+  const items = activity.data ?? [];
 
-  if (jobs.length === 0) return null;
+  if (items.length === 0) return null;
   return (
     <div className={styles.tray}>
       <button type="button" className={styles.trigger} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span className={styles.dot} aria-hidden="true" />
-        {jobs.length} running
+        {items.length} running
       </button>
       {open ? (
-        <ul className={styles.list} aria-label="Jobs running now">
-          {jobs.map((card: JobCard) => {
-            const live = parseLive(card.live);
-            return (
-              <li key={card.jobId}>
-                <Link to="/jobs/$jobId/annotate" params={{ jobId: card.jobId }} onClick={() => setOpen(false)}>
-                  {jobDisplayName(card)}
-                </Link>
-                <ProgressBar percent={live?.percent ?? 0} label={live ? liveLabel(live) : 'Queued'} />
-              </li>
-            );
-          })}
+        <ul className={styles.list} aria-label="Running in the background">
+          {items.map((item) => (
+            <li key={`${item.jobId}:${item.kind}`}>
+              <Link to="/jobs/$jobId" params={{ jobId: item.jobId }} onClick={() => setOpen(false)}>
+                {jobTitle(item.jobId)} · {activityLabel(item.kind)}
+              </Link>
+              <ProgressBar percent={shownPercent(item.percent, false)} label={activityText(item)} />
+            </li>
+          ))}
         </ul>
       ) : null}
     </div>

@@ -53,6 +53,9 @@ export function mockApi() {
   on('GET', '/api/v1/jobs/:id/events', () => json({ code: 'http.503', detail: 'Live updates are not enabled.' }, 503));
   on('GET', '/api/v1/me/job-updates', () => json({ code: 'http.503' }, 503));
 
+  // Nothing runs in the background unless a test says so.
+  on('GET', '/api/v1/me/activity', () => ({ items: [] }));
+
   // The API answers its readiness probe (the top bar shows it).
   on('GET', '/health/ready', () => ({ status: 'ready' }));
 

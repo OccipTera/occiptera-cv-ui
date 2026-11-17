@@ -2,6 +2,7 @@ import { fetchEventSource, EventStreamContentType } from '@microsoft/fetch-event
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import type { AuthProvider } from '@/shared/api/auth.ts';
 import { applyUpdateToCard, cardUpdateSchema, type CardUpdate, type JobCard } from '@/features/jobs/model.ts';
+import { patchActivity } from '@/features/jobs/activity.ts';
 import { jobKeys } from '@/features/jobs/queries.ts';
 import type { components } from '@/shared/api/schema';
 
@@ -108,6 +109,7 @@ export async function followJobUpdates({
         const update = parseCardUpdate(event.data);
         if (!update) return;
         const found = patchJobLists(queryClient, update);
+        patchActivity(queryClient, update);
         const status = update.status?.toUpperCase();
         if (status && TERMINAL.has(status)) {
           unseen.delete(update.jobId);

@@ -5611,3 +5611,42 @@ input[type='color'] {
 .annotate-view svg[tabindex]:focus-visible {
   outline: none;
 }
+
+/* ---------- Background work on a job card ---------- */
+.job-activity {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.job-activity-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 12px;
+}
+
+.job-activity-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .job-activity-dot {
+    animation: job-activity-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes job-activity-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}

@@ -1,6 +1,7 @@
 {
   "items": [
     {
+      "activity": [],
       "createdAt": "2026-11-14T00:00:00+00:00",
       "draft": false,
       "jobId": "1001",
@@ -10,6 +11,7 @@
       "videoFile": "clip-1001.mp4"
     },
     {
+      "activity": [],
       "createdAt": "2026-11-14T00:00:00+00:00",
       "draft": false,
       "jobId": "1002",
@@ -25,6 +27,7 @@
       "videoFile": "clip-1002.mp4"
     },
     {
+      "activity": [],
       "createdAt": "2026-11-14T00:00:00+00:00",
       "draft": true,
       "jobId": "1003",

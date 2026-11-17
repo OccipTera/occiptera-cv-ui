@@ -5,6 +5,7 @@ import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ExportDatasetButton } from '@/features/dataset/ExportDatasetModal.tsx';
 import { DeleteJobButton } from './DeleteJobButton.tsx';
+import { activityText, parseActivities } from './activity.ts';
 import { ACTIVE_STATUSES, liveLabel, shownPercent, parseLive, statusInfo, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
 
 /** "Nov 14, 2026", or "Date unknown". */
@@ -34,6 +35,8 @@ export const JobCard = memo(function JobCard({ card }: { card: Card }) {
   const running = !card.draft && ACTIVE_STATUSES.has(status);
   const finishedLive = live?.status && TERMINAL_STATUSES.has(live.status.toUpperCase()) ? live.status.toUpperCase() : null;
   const [thumbFailed, setThumbFailed] = useState(false);
+  // Work running on the job besides what the progress bar above already shows (tracking is that bar while the job tracks).
+  const background = parseActivities(card.activity).filter((entry) => !(running && entry.kind === 'tracking'));
   const badge = finishedLive === 'FAILED' ? 'danger' : info.tone;
 
   const open = () => void navigate({ to: '/jobs/$jobId', params: { jobId: card.jobId } });
@@ -84,6 +87,16 @@ export const JobCard = memo(function JobCard({ card }: { card: Card }) {
             <span className="job-progress-label">{finishedLive ? statusInfo(finishedLive).label : live ? liveLabel(live) : 'Queued'}</span>
             {live?.etaSeconds != null ? <span className="job-progress-label">{formatEta(live.etaSeconds)}</span> : null}
           </div>
+        ) : null}
+        {background.length > 0 ? (
+          <ul className="job-activity" aria-label="Running in the background">
+            {background.map((entry) => (
+              <li key={entry.kind} className="job-activity-item">
+                <span className="job-activity-dot" aria-hidden="true" />
+                {activityText(entry)}
+              </li>
+            ))}
+          </ul>
         ) : null}
         <div className="job-card-actions">
           <Button variant="primary" size="sm" className="job-card-open" onClick={stop(open)}>
