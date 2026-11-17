@@ -144,8 +144,9 @@ export async function uploadInBlocks(
     const blockSize = ticket.blockSizeBytes;
     const blockCount = Math.max(1, Math.ceil(total / blockSize));
 
-    // Resume: whatever the server already holds is not sent again.
-    const stored = new Set(await deps.listStoredBlocks(ticket.blobUrl).catch(() => [] as number[]));
+    // Resume: whatever the server already holds is not sent again. A new upload has nothing stored yet (asking storage about a
+    // blob that does not exist answers 404, which only shows up as an error in the browser), so only a resumed one is asked.
+    const stored = new Set(ticket.resumed ? await deps.listStoredBlocks(ticket.blobUrl).catch(() => [] as number[]) : []);
     const pending: number[] = [];
     for (let i = 0; i < blockCount; i += 1) if (!stored.has(i)) pending.push(i);
 
