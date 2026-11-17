@@ -50,6 +50,25 @@ function PauseIcon() {
   );
 }
 
+/** One frame back or forward: a triangle against a bar, so it does not look like Play (a lone triangle). */
+function StepIcon({ direction }: { direction: 'back' | 'forward' }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+      {direction === 'back' ? (
+        <>
+          <rect x="5" y="5" width="2.5" height="14" rx="1" />
+          <path d="M19 5v14L9 12z" />
+        </>
+      ) : (
+        <>
+          <rect x="16.5" y="5" width="2.5" height="14" rx="1" />
+          <path d="M5 5v14l10-7z" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 interface VideoFacts {
   width: number;
   height: number;
@@ -258,7 +277,11 @@ export function AnnotatePage() {
   }
 
   function zoomBy(factor: number) {
-    setView((v) => ({ ...v, scale: Math.min(8, Math.max(0.1, v.scale * factor)) }));
+    // Never smaller than the picture's own size: zooming out only undoes a zoom in.
+    setView((v) => {
+      const scale = Math.min(8, Math.max(1, v.scale * factor));
+      return scale === 1 ? { scale, x: 0, y: 0 } : { ...v, scale };
+    });
   }
 
   function setRate(next: number) {
@@ -271,29 +294,6 @@ export function AnnotatePage() {
       <div className="visually-hidden" role="status">
         {saver.saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'All changes saved'}
       </div>
-      {dirty ? (
-        <div className="unsaved-changes-banner" aria-hidden="true">
-          <span className="unsaved-changes-banner-icon">&#9888;</span>
-          <span>You have unsaved annotation changes. Click Save to persist them.</span>
-        </div>
-      ) : null}
-      {trackingOutOfDate && !bannerDismissed ? (
-        <div className="tracked-job-banner">
-          <div className="tracked-job-banner-body">
-            <span className="tracked-job-banner-icon">&#9888; </span>
-            <span>
-              This job (<strong>{jobLabel(jobId)}</strong>) has annotation changes since it was tracked. Re-run SAM2 tracking to regenerate the dataset from your latest boxes.
-            </span>
-          </div>
-          <button type="button" className="tracked-job-banner-link" disabled={!hasVideo || !hasObjects || dirty} title="Continue to Tracking" onClick={goToTracking}>
-            Go to Tracking
-          </button>
-          <button type="button" className="tracked-job-banner-dismiss" title="Dismiss" aria-label="Dismiss warning" onClick={() => setBannerDismissed(true)}>
-            &times;
-          </button>
-        </div>
-      ) : null}
-
       <div className="annotate-main">
         <div className="canvas-column">
           <div className="panel annotate-canvas-card">
@@ -321,7 +321,7 @@ export function AnnotatePage() {
                 </Button>
               </div>
               <div className="btn-group annotate-zoom-group">
-                <Button className="btn-icon" title="Zoom out" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.15)}>
+                <Button className="btn-icon" title="Zoom out" aria-label="Zoom out" disabled={view.scale <= 1} onClick={() => zoomBy(1 / 1.15)}>
                   &minus;
                 </Button>
                 <span className="annotate-zoom-level">{Math.round(view.scale * 100)}%</span>
@@ -335,6 +335,29 @@ export function AnnotatePage() {
             </div>
 
             <div className="canvas-wrapper">
+              {/* Messages float over the picture, so showing or hiding one never resizes the video or its neighbours. */}
+              {dirty ? (
+                <div className="unsaved-changes-banner" aria-hidden="true">
+                  <span className="unsaved-changes-banner-icon">&#9888;</span>
+                  <span>Unsaved changes. Click Save to keep them.</span>
+                </div>
+              ) : null}
+              {trackingOutOfDate && !bannerDismissed ? (
+                <div className="tracked-job-banner">
+                  <div className="tracked-job-banner-body">
+                    <span className="tracked-job-banner-icon">&#9888; </span>
+                    <span>
+                      This job (<strong>{jobLabel(jobId)}</strong>) has annotation changes since it was tracked. Re-run SAM2 tracking to regenerate the dataset from your latest boxes.
+                    </span>
+                  </div>
+                  <button type="button" className="tracked-job-banner-link" disabled={!hasVideo || !hasObjects || dirty} title="Continue to Tracking" onClick={goToTracking}>
+                    Go to Tracking
+                  </button>
+                  <button type="button" className="tracked-job-banner-dismiss" title="Dismiss" aria-label="Dismiss warning" onClick={() => setBannerDismissed(true)}>
+                    &times;
+                  </button>
+                </div>
+              ) : null}
               <div
                 className="canvas-host"
                 style={{ containerType: 'size', display: 'grid', placeItems: 'center', cursor: pan ? 'grab' : undefined, overflow: 'hidden' }}
@@ -388,13 +411,13 @@ export function AnnotatePage() {
 
           <div className={`video-controls${player.playing ? ' playing' : ''}`}>
             <Button className="btn-icon" title="Previous frame" aria-label="Previous frame" disabled={!facts} onClick={() => player.seekToFrame(frame - 1)}>
-              &#9664;
+              <StepIcon direction="back" />
             </Button>
             <Button className="btn-icon play-button" title={player.playing ? 'Pause video' : 'Play video'} aria-label={player.playing ? 'Pause' : 'Play'} disabled={!facts} onClick={player.toggle}>
               {player.playing ? <PauseIcon /> : <PlayIcon />}
             </Button>
             <Button className="btn-icon" title="Next frame" aria-label="Next frame" disabled={!facts} onClick={() => player.seekToFrame(frame + 1)}>
-              &#9654;
+              <StepIcon direction="forward" />
             </Button>
             <ScrubTimeline
               video={workspace?.video}
@@ -561,7 +584,7 @@ function LabelListbox({
     onMove: setActiveOption,
   });
   useEffect(() => {
-    const id = setTimeout(() => menuRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[selectedOption]?.focus(), 0);
+    const id = setTimeout(() => menuRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[selectedOption]?.focus({ preventScroll: true }), 0);
     return () => clearTimeout(id);
   }, [selectedOption]);
 

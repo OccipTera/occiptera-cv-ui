@@ -44,9 +44,18 @@ export function parseLive(raw: unknown): Live | null {
   return result.success ? result.data : null;
 }
 
+/**
+ * The percent to show for work that is still running: never 100 until it has actually finished (the last steps,
+ * saving results and the quality check, run after the counter reaches its end). Every progress bar uses this one rule.
+ */
+export function shownPercent(percent: number, finished: boolean): number {
+  const clamped = Math.max(0, Math.min(100, percent));
+  return finished ? clamped : Math.min(99, clamped);
+}
+
 /** "Tracking 42%", "Queued", ... */
 export function liveLabel(live: Live): string {
-  const percent = `${Math.round(live.percent)}%`;
+  const percent = `${Math.round(shownPercent(live.percent, false))}%`;
   switch (live.stage) {
     case 'queued':
       return 'Queued';

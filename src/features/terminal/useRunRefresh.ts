@@ -5,7 +5,7 @@ import { jobKeys } from '@/features/jobs/queries.ts';
 import { trackingKeys } from '@/features/track/runs.ts';
 import type { LogEvent } from './logStore.ts';
 
-const THROTTLE_MS = 1000;
+const THROTTLE_MS = 3000;
 
 /**
  * Turns the job's live events into fresh data: a status or progress event means the run list (and

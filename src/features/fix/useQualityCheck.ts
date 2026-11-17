@@ -8,7 +8,7 @@ import { toast } from '@/shared/ui/toast.ts';
 import { qualityKeys, type IssueAction } from './issues.ts';
 
 const CHECK_DONE = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
-export const checkPolling = { ms: 1500 };
+export const checkPolling = { ms: 3000 };
 
 /**
  * Run the quality check and follow it until it ends, and reset it. The button that started it stays busy

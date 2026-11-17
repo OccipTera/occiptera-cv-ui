@@ -45,7 +45,7 @@ export function currentRun(runs: TrackingRun[]): TrackingRun | null {
 }
 
 /** Safety-net poll for a run in progress; the live events (useRunRefresh) normally update it first. */
-const RUN_POLL_MS = 5000;
+const RUN_POLL_MS = 15000;
 
 /** The interval in use (tests shorten it). */
 export const polling = { ms: RUN_POLL_MS };

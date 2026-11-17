@@ -92,11 +92,10 @@ describe('the fix step', () => {
     expect(s.mock.callsTo('/api/v1/jobs/1001/dataset-links')).toHaveLength(1);
   });
 
-  it('says so when the check has not been run, and when nothing is flagged', async () => {
+  it('goes back to Track & fix, where the check is run and shown, when nothing is flagged', async () => {
     const empty = { items: [], summary: null, total: 0, nextCursor: null };
-    await renderApp('/jobs/1001/fix', server(empty).mock);
-    expect(await screen.findByText(/The quality check has not been run for this job\./)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Run the quality check' })).toBeEnabled();
+    const { router } = await renderApp('/jobs/1001/fix', server(empty).mock);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/track'));
   });
 
   it('the mouse wheel scrolls the strip sideways', async () => {
@@ -183,19 +182,6 @@ describe('the fix step', () => {
     expect(objectsNamedIn([issue(['object 2 is odd'])])).toEqual([]);
   });
 
-  it('resets the whole check after a confirmation, and not before', async () => {
-    const s = server();
-    await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Reset the check' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Reset the quality check?' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(s.patches).toEqual([]);
-    await userEvent.click(screen.getByRole('button', { name: 'Reset the check' }));
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Reset the check' }));
-    await waitFor(() => expect(s.patches).toEqual([{ action: 'reset', frameIds: [] }]));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-
   it('sends the status filter to the server', async () => {
     const s = server();
     await open(s);
@@ -204,22 +190,6 @@ describe('the fix step', () => {
     await waitFor(() => expect(s.issueRequests.some((q) => q.get('status') === 'ignored')).toBe(true));
   });
 
-  it('runs the quality check, follows it to the end and refreshes the list', async () => {
-    const s = server();
-    let polls = 0;
-    s.mock.on('POST', '/api/v1/jobs/:id/quality-checks', () => json({ runId: 'chk-1', state: 'QUEUED', progress: 0 }, 202));
-    s.mock.on('GET', '/api/v1/jobs/:id/quality-checks/:check', () => {
-      polls += 1;
-      return polls < 3 ? { runId: 'chk-1', state: 'RUNNING', progress: 50 } : { runId: 'chk-1', state: 'COMPLETED', progress: 100 };
-    });
-    await open(s);
-    const before = s.issueRequests.length;
-    await userEvent.click(screen.getByRole('button', { name: 'Run the check again' }));
-    expect(await screen.findByText('Running the quality check…')).toBeInTheDocument();
-    expect(await screen.findByText('Quality check finished.')).toBeInTheDocument();
-    await waitFor(() => expect(s.issueRequests.length).toBeGreaterThan(before));
-    expect(screen.queryByText('Running the quality check…')).toBeNull();
-  });
 });
 
 describe('re-anchoring from a flagged frame', () => {

@@ -1,15 +1,14 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { Button } from '@/shared/ui/Button.tsx';
-import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { FrameEditor } from './FrameEditor.tsx';
 import { FrameStrip } from './FrameStrip.tsx';
-import { ACTION_LABELS, frameNumber, issuesOptions, nextSelection, type IssueAction, type IssueStatus } from './issues.ts';
+import { ACTION_LABELS, frameNumber, issuesOptions, nextSelection, type IssueStatus } from './issues.ts';
 import { useQualityCheck } from './useQualityCheck.ts';
 
 export { checkPolling } from './useQualityCheck.ts';
@@ -41,7 +40,6 @@ export function FixPage() {
   const [selected, setSelected] = useState<string[]>([]);
   // The frame last clicked: it is the one in view, and where a Shift-click range starts.
   const [anchor, setAnchor] = useState<string | null>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
   const quality = useQualityCheck(jobId);
 
   const issues = useInfiniteQuery(issuesOptions(api, jobId, filter));
@@ -81,7 +79,12 @@ export function FixPage() {
     );
   }
 
-  const noCheckYet = !issues.isPending && !summary && list.length === 0 && filter === 'pending';
+  // Nothing to fix (no check yet, or every flagged frame dealt with): that is Track & fix's own page, where the check is
+  // run and its result shown, so go back there instead of showing an empty page of this one.
+  const nothingToFix = !issues.isPending && !quality.checking && filter === 'pending' && list.length === 0;
+  useEffect(() => {
+    if (nothingToFix) void navigate({ to: '/jobs/$jobId/track', params: { jobId }, replace: true });
+  }, [nothingToFix, navigate, jobId]);
   const reviewOpen = isUnlocked(workflow, 'review');
   const acting = quality.act.isPending;
   const pendingCount = list.filter((i) => i.status === 'pending').length;
@@ -113,14 +116,6 @@ export function FixPage() {
                 ))}
               </select>
             </label>
-            <Button size="sm" busy={quality.checking} onClick={() => quality.run.mutate()}>
-              {summary ? 'Run the check again' : 'Run the quality check'}
-            </Button>
-            {summary ? (
-              <Button size="sm" onClick={() => setConfirmReset(true)} disabled={quality.checking}>
-                Reset the check
-              </Button>
-            ) : null}
             {acting ? (
               <span className="qc-spinner trackfix-action-spinner" aria-hidden="true" />
             ) : null}
@@ -147,8 +142,7 @@ export function FixPage() {
 
           <div className="trackfix-flagged-body">
             {issues.isPending ? <div className="empty-hint">Loading…</div> : null}
-            {noCheckYet ? <div className="empty-hint">The quality check has not been run for this job. Run a manual quality check to load flagged frames for this dataset.</div> : null}
-            {!noCheckYet && !issues.isPending && list.length === 0 ? (
+            {!issues.isPending && list.length === 0 ? (
               <div className="reannotate-clean">
                 {filter === 'pending' && (summary?.flaggedFrames ?? 0) === 0 ? 'All frames passed the quality check — no re-annotation needed.' : filter === 'pending' ? 'No frames need a look.' : 'No frames in this list.'}
               </div>
@@ -203,18 +197,6 @@ export function FixPage() {
         </Button>
       </div>
 
-      {confirmReset ? (
-        <ConfirmDialog
-          title="Reset the quality check?"
-          confirmLabel="Reset the check"
-          danger
-          busy={acting}
-          onConfirm={() => quality.act.mutate({ action: 'reset' as IssueAction, frameIds: [] }, { onSuccess: () => setConfirmReset(false) })}
-          onCancel={() => setConfirmReset(false)}
-        >
-          <p>Every frame goes back to &ldquo;To check&rdquo;, and frames you left out are put back in. Your box corrections are kept.</p>
-        </ConfirmDialog>
-      ) : null}
     </section>
   );
 }

@@ -5526,3 +5526,75 @@ input[type='color'] {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ---------- Annotate layout fixes ---------- */
+/* The page fills the slot; the picture takes whatever the tools and rail leave, and nothing that appears or disappears
+   (messages, the label list) changes any size. */
+.annotate-view {
+  height: 100%;
+  min-height: 0;
+}
+
+/* Tools down the left edge of the picture instead of a row above it. */
+.annotate-canvas-card {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.annotate-canvas-toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  width: 92px;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.annotate-canvas-toolbar .btn-group {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.annotate-canvas-toolbar .btn-group > * {
+  width: 100%;
+}
+
+.annotate-canvas-toolbar .annotate-zoom-group {
+  margin: auto 0 0;
+}
+
+.annotate-canvas-card .canvas-wrapper {
+  min-width: 0;
+}
+
+/* Messages float over the top of the picture. */
+.canvas-wrapper > .unsaved-changes-banner,
+.canvas-wrapper > .tracked-job-banner {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 5;
+  background: var(--bg-elevated);
+}
+
+.canvas-wrapper > .unsaved-changes-banner {
+  right: auto;
+  pointer-events: none;
+}
+
+/* The label list opens over the cards below it and takes no room of its own. */
+.annotate-rail .class-select {
+  display: block;
+  height: 0;
+}
+
+.annotate-rail .class-select-menu {
+  max-height: 180px;
+}
+
+/* The ring is for the boxes and the controls; the picture itself and the editor frame get none. */
+.annotate-view:focus-visible,
+.annotate-view svg[tabindex]:focus-visible {
+  outline: none;
+}

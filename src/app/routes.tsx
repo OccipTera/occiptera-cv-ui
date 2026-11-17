@@ -22,6 +22,7 @@ import { DatasetOptionPage } from '@/features/dataset/DatasetOptionPage.tsx';
 import { UseDatasetPage } from '@/features/dataset/UseDatasetPage.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
 import { JobLayout } from '@/features/workspace/JobLayout.tsx';
+import { readLastStep } from '@/features/workspace/lastStep.ts';
 import { furthestUnlocked, isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { isApiError } from '@/shared/api/problem.ts';
 import type { Api } from '@/shared/api/client.ts';
@@ -92,8 +93,19 @@ function JobError({ error }: { error: unknown }) {
 const jobIndexRoute = createRoute({
   getParentRoute: () => jobRoute,
   path: '/',
-  beforeLoad: ({ params }) => {
-    throw redirect({ to: '/jobs/$jobId/annotate', params: { jobId: params.jobId } });
+  // Opening a job carries on from the step it was last on (when that is still open), else the furthest open one.
+  beforeLoad: async ({ context, params }) => {
+    const last = readLastStep(params.jobId);
+    let target: Step = 'annotate';
+    if (last) {
+      try {
+        const workspace = await context.queryClient.ensureQueryData(workspaceOptions(context.api, params.jobId));
+        if (isUnlocked(parseWorkflow(workspace.workflow), last)) target = last;
+      } catch {
+        // The step's own page reports a job that cannot be opened.
+      }
+    }
+    throw redirect({ to: `/jobs/$jobId/${target}` as const, params: { jobId: params.jobId } });
   },
 });
 

@@ -4,7 +4,7 @@ import { jobDisplayName, relativeTime, formatEta } from '@/shared/lib/format.ts'
 import { Button } from '@/shared/ui/Button.tsx';
 import { ExportDatasetButton } from '@/features/dataset/ExportDatasetModal.tsx';
 import { DeleteJobButton } from './DeleteJobButton.tsx';
-import { ACTIVE_STATUSES, liveLabel, parseLive, statusInfo, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
+import { ACTIVE_STATUSES, liveLabel, shownPercent, parseLive, statusInfo, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
 
 /** "Nov 14, 2026", or "Date unknown". */
 function formatJobDate(createdAt?: string | null): string {
@@ -35,7 +35,7 @@ export const JobCard = memo(function JobCard({ card }: { card: Card }) {
   const [thumbFailed, setThumbFailed] = useState(false);
   const badge = finishedLive === 'FAILED' ? 'danger' : info.tone;
 
-  const open = () => void navigate({ to: '/jobs/$jobId/annotate', params: { jobId: card.jobId } });
+  const open = () => void navigate({ to: '/jobs/$jobId', params: { jobId: card.jobId } });
   const stop = (handler: () => void) => (event: MouseEvent) => {
     event.stopPropagation();
     handler();
@@ -74,11 +74,11 @@ export const JobCard = memo(function JobCard({ card }: { card: Card }) {
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={Math.round(live?.percent ?? 0)}
+            aria-valuenow={Math.round(shownPercent(live?.percent ?? 0, false))}
             aria-label={live ? liveLabel(live) : 'Queued'}
           >
             <div className="job-progress-track">
-              <div className="job-progress-fill" style={{ width: `${Math.max(0, Math.min(100, live?.percent ?? 0))}%` }} />
+              <div className="job-progress-fill" style={{ width: `${shownPercent(live?.percent ?? 0, Boolean(finishedLive))}%` }} />
             </div>
             <span className="job-progress-label">{finishedLive ? statusInfo(finishedLive).label : live ? liveLabel(live) : 'Queued'}</span>
             {live?.etaSeconds != null ? <span className="job-progress-label">{formatEta(live.etaSeconds)}</span> : null}

@@ -37,6 +37,7 @@ function server(initialRuns: Array<Record<string, unknown>> = [], ws: unknown = 
   mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/jobs/:id', () => ws);
   mock.on('GET', '/api/v1/catalog/tracking-models', () => models);
+  mock.on('GET', '/api/v1/jobs/:id/quality-issues', () => ({ items: [{ errors: ['obj1: empty mask'], fileName: '000000.jpg', frameId: '000000', status: 'pending', warnings: [] }], nextCursor: null, summary: { flaggedFrames: 1, goodFrames: 39, totalFrames: 40 }, total: 1 }));
   mock.on('GET', '/api/v1/jobs/:id/tracking-runs', () => s.runs);
   mock.on('POST', '/api/v1/jobs/:id/tracking-runs', async (request) => {
     s.starts.push({ key: request.headers.get('idempotency-key'), body: await request.json() });
@@ -53,6 +54,7 @@ function server(initialRuns: Array<Record<string, unknown>> = [], ws: unknown = 
 }
 
 beforeEach(() => {
+  window.localStorage.clear();
   polling.ms = 20;
 });
 afterEach(() => {

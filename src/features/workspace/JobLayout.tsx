@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Outlet, useMatches, useParams } from '@tanstack/react-router';
 import { useApi } from '@/app/services.tsx';
@@ -8,6 +9,7 @@ import { STEPS } from '@/features/jobs/paths.ts';
 import { TerminalDock } from '@/features/terminal/TerminalDock.tsx';
 import { type Place } from './displaySteps.ts';
 import { StepStrip } from './StepStrip.tsx';
+import { writeLastStep } from './lastStep.ts';
 import { parseWorkflow } from './workflow.ts';
 
 /** Which page of the job is in view, from the route. */
@@ -23,6 +25,10 @@ function Strip({ jobId, workflow }: { jobId: string; workflow: ReturnType<typeof
   const last = matches[matches.length - 1];
   const routeId = last?.routeId ?? '';
   const place = placeOf(routeId);
+  useEffect(() => {
+    const step = STEPS.find((s) => s === place);
+    if (step) writeLastStep(jobId, step);
+  }, [jobId, place]);
   const unsaved = useEditor((s) => s.isDirty());
   const pathId = (last?.params as { pathId?: string } | undefined)?.pathId;
   const activePath: DatasetPathId | null = place === 'train' ? 'train' : place === 'option' ? ((pathId as DatasetPathId | undefined) ?? null) : null;

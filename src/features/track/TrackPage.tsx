@@ -7,6 +7,7 @@ import { useSaveAnnotations } from '@/features/annotate/useSaveAnnotations.ts';
 import { useDatasetImage } from '@/features/dataset/useDatasetImage.ts';
 import { parseIssues, parseSummary, type Issue } from '@/features/fix/issues.ts';
 import { useQualityCheck } from '@/features/fix/useQualityCheck.ts';
+import { shownPercent } from '@/features/jobs/model.ts';
 import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { formatEta, relativeTime } from '@/shared/lib/format.ts';
@@ -23,6 +24,22 @@ const MODEL_BASE_FRAMES_PER_SEC: Array<[string, number]> = [
   ['base_plus', 12],
   ['large', 5],
 ];
+
+const modelKey = (jobId: string) => `cvf.trackModel.${jobId}`;
+function readModel(jobId: string): string | null {
+  try {
+    return window.localStorage.getItem(modelKey(jobId));
+  } catch {
+    return null;
+  }
+}
+function writeModel(jobId: string, id: string): void {
+  try {
+    window.localStorage.setItem(modelKey(jobId), id);
+  } catch {
+    /* the choice just is not remembered */
+  }
+}
 
 function CheckCircleIcon() {
   return (
@@ -74,7 +91,12 @@ export function TrackPage() {
   const waiting = state === 'QUEUED' || state === 'STARTING' || state === 'RETRYING';
   const waitingNow = useNow(waiting);
 
-  const [modelId, setModelId] = useState<string | null>(null);
+  // The model picked for this job is remembered, so coming back to the step shows it rather than the first one.
+  const [modelId, pickModel] = useState<string | null>(() => readModel(jobId));
+  const setModelId = (id: string) => {
+    pickModel(id);
+    writeModel(jobId, id);
+  };
   const chosen = modelId ?? models.data?.find((m) => m.default)?.id ?? models.data?.[0]?.id ?? '-1';
 
   // Radio pattern: one tab stop on the checked card; the arrows move the checked state.
@@ -104,6 +126,8 @@ export function TrackPage() {
     },
     onSuccess: () => {
       attemptKey.current = null;
+      // The old results belong to the old tracking; they are not shown while the new run replaces them.
+      void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
       void queryClient.invalidateQueries({ queryKey: trackingKeys.runs(jobId) });
       void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
     },
@@ -137,8 +161,9 @@ export function TrackPage() {
 
   // The quality result the job already carries.
   const result = (workspace?.quality ?? {}) as { summary?: unknown; issues?: unknown };
-  const summary = parseSummary(result.summary);
-  const issues = parseIssues(result.issues);
+  // While a run is in progress it is replacing the dataset these results describe, so they are not shown.
+  const summary = active ? null : parseSummary(result.summary);
+  const issues = active ? [] : parseIssues(result.issues);
   const reviewed = issues.filter((i) => i.status !== 'pending').length;
   // Frames still waiting for a decision (re-annotated, accepted, ignored ones are dealt with).
   const attention = issues.filter((i) => i.status === 'pending').length;
@@ -146,7 +171,8 @@ export function TrackPage() {
   const [resetting, setResetting] = useState(false);
   const estimateBase = MODEL_BASE_FRAMES_PER_SEC.find(([key]) => chosen.includes(key))?.[1];
   const estimate = estimateBase && frames && objectCount ? `Est. ~${formatEta((frames / (estimateBase / objectCount)))} — ${frames} frames, ${objectCount} object${objectCount === 1 ? '' : 's'} (${chosen})` : '';
-  const percent = Math.round(run?.progress ?? 0);
+  // Only a run that is going, or finished, has progress to show; a stopped or failed one starts again from 0.
+  const percent = Math.round(state === 'COMPLETED' ? 100 : active ? shownPercent(run?.progress ?? 0, false) : 0);
   const title = run && (active || state === 'COMPLETED' || state === 'FAILED') ? runSummary(run) : `Tracking ${frames} frames from ${objectCount} seed box(es)`;
   const reviewOpen = isUnlocked(workflow, 'review');
   const goFix = () => void navigate({ to: '/jobs/$jobId/fix', params: { jobId } });
@@ -229,6 +255,8 @@ export function TrackPage() {
                       </div>
                       <div className="trackfix-state-note">Scanning every frame for segmentation issues — flagged frames will appear here.</div>
                     </div>
+                  ) : active ? (
+                    <div className="trackfix-state trackfix-state-muted">Tracking is running — the quality check starts when it finishes and flagged frames appear here.</div>
                   ) : !summary ? (
                     <div className="trackfix-state trackfix-state-muted">Run tracking to generate the dataset — a quality check runs automatically afterwards.</div>
                   ) : attention > 0 ? (

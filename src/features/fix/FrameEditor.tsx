@@ -11,7 +11,7 @@ import { toast } from '@/shared/ui/toast.ts';
 import { qualityKeys, type Issue } from './issues.ts';
 
 /** How often the re-anchor is asked whether it has finished (tests shorten it). */
-export const operationPolling = { ms: 1500 };
+export const operationPolling = { ms: 3000 };
 const TERMINAL = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
 
 type ServerBox = { objectId: number; bbox: [number, number, number, number] };
