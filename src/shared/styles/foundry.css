@@ -5532,7 +5532,20 @@ input[type='color'] {
    (messages, the label list) changes any size. */
 .annotate-view {
   height: 100%;
-  min-height: 0;
+  min-height: 520px;
+}
+
+/* Review and Track & fix fill the slot too, so the picture takes all the room the output dock leaves (and gets it back when
+   the dock is hidden). Below a minimum height the slot scrolls instead of squeezing the picture over its controls. */
+.review-view,
+.trackfix-view {
+  height: 100%;
+  min-height: 520px;
+}
+
+.review-view-body,
+.trackfix-flagged-layout {
+  flex: 1;
 }
 
 /* Tools down the left edge of the picture instead of a row above it. */
