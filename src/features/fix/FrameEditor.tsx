@@ -8,6 +8,7 @@ import type { Box } from '@/features/annotate/editorModel.ts';
 import { jobKeys } from '@/features/jobs/queries.ts';
 import { pollUntil } from '@/shared/lib/poll.ts';
 import { Button } from '@/shared/ui/Button.tsx';
+import { isApiError } from '@/shared/api/problem.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { qualityKeys, type Issue } from './issues.ts';
 
@@ -70,7 +71,10 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
       (await api.GET('/api/v1/jobs/{job_id}/review/frames/{frame_index}', { params: { path: { job_id: jobId, frame_index: frame } }, signal })).data!,
   });
 
-  const originals = new Map<number, Box>(((data.data?.boxes ?? []) as unknown as ServerBox[]).map((b) => [b.objectId, toBox(b)]));
+  // Only objects the job still has can be re-annotated: the dataset keeps the boxes of an object deleted after tracking.
+  const originals = new Map<number, Box>(
+    ((data.data?.boxes ?? []) as unknown as ServerBox[]).filter((b) => String(b.objectId) in objects).map((b) => [b.objectId, toBox(b)]),
+  );
   const current = (id: number): Box => edits[id] ?? originals.get(id)!;
   const changed = [...originals.keys()].filter((id) => edits[id] && !same(edits[id]!, originals.get(id)!));
   const ids = [...originals.keys()];
@@ -117,6 +121,8 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
       }
       return finished;
     },
+    // A refused start (404, 409, ...) says why; the app-wide handler stays quiet about 404s.
+    onError: (error) => toast.error(isApiError(error) ? error.message : 'The re-anchor could not be started. Try again.', 'reanchor-start-failed'),
     onSuccess: (op) => {
       // The masks changed on the server, so everything derived from them is stale.
       setEdits({});
