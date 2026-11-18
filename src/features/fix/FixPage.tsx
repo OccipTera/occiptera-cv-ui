@@ -5,6 +5,7 @@ import { useApi } from '@/app/services.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { Button } from '@/shared/ui/Button.tsx';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { FrameEditor } from './FrameEditor.tsx';
 import { FrameStrip } from './FrameStrip.tsx';
@@ -36,10 +37,12 @@ export function FixPage() {
   const video = (workspace?.video ?? {}) as { width?: number | null; height?: number | null };
   const workflow = parseWorkflow(workspace?.workflow);
 
-  const [filter, setFilter] = useState<IssueStatus | 'all'>('pending');
+  // Every flagged frame stays in the list, with its mark, until the check is run again: a frame is not taken away when it is marked.
+  const [filter, setFilter] = useState<IssueStatus | 'all'>('all');
   const [selected, setSelected] = useState<string[]>([]);
   // The frame last clicked: it is the one in view, and where a Shift-click range starts.
   const [anchor, setAnchor] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
   const quality = useQualityCheck(jobId);
 
   const issues = useInfiniteQuery(issuesOptions(api, jobId, filter));
@@ -54,7 +57,8 @@ export function FixPage() {
   const position = focus ? order.indexOf(focus.frameId) : -1;
 
   function pick(frameId: string, mode: 'single' | 'toggle' | 'range') {
-    setSelected(nextSelection(picked, frameId, order, anchor, mode));
+    // A Shift-click range starts from the frame in view when nothing was clicked yet.
+    setSelected(nextSelection(picked, frameId, order, anchor ?? activeId, mode));
     if (mode !== 'range') setAnchor(frameId);
   }
 
@@ -81,7 +85,7 @@ export function FixPage() {
 
   // Nothing to fix (no check yet, or every flagged frame dealt with): that is Track & fix's own page, where the check is
   // run and its result shown, so go back there instead of showing an empty page of this one.
-  const nothingToFix = !issues.isPending && !quality.checking && filter === 'pending' && list.length === 0;
+  const nothingToFix = !issues.isPending && !quality.checking && list.length === 0 && (filter === 'all' || !summary);
   useEffect(() => {
     if (nothingToFix) void navigate({ to: '/jobs/$jobId/track', params: { jobId }, replace: true });
   }, [nothingToFix, navigate, jobId]);
@@ -116,6 +120,12 @@ export function FixPage() {
                 ))}
               </select>
             </label>
+            <Button size="sm" busy={quality.checking} onClick={() => quality.run.mutate()}>
+              Run the check again
+            </Button>
+            <Button size="sm" onClick={() => setConfirmReset(true)} disabled={quality.checking}>
+              Reset the check
+            </Button>
             {acting ? (
               <span className="qc-spinner trackfix-action-spinner" aria-hidden="true" />
             ) : null}
@@ -197,6 +207,18 @@ export function FixPage() {
         </Button>
       </div>
 
+      {confirmReset ? (
+        <ConfirmDialog
+          title="Reset the quality check?"
+          confirmLabel="Reset the check"
+          danger
+          busy={acting}
+          onConfirm={() => quality.act.mutate({ action: 'reset', frameIds: [] }, { onSuccess: () => setConfirmReset(false) })}
+          onCancel={() => setConfirmReset(false)}
+        >
+          <p>Every frame goes back to &ldquo;To check&rdquo;, and frames you left out are put back in. Your box corrections are kept.</p>
+        </ConfirmDialog>
+      ) : null}
     </section>
   );
 }

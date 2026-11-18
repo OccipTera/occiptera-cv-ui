@@ -25,6 +25,14 @@ function displayIssueMessage(message: string): string {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : message;
 }
 
+/** What a frame that has been dealt with says on its picture. */
+const MARKS: Record<string, string> = {
+  accepted: '✓ Accepted',
+  ignored: '⊘ Ignored',
+  not_visible: '◌ Object not visible',
+  reannotated: '✓ Re-annotated',
+};
+
 interface Props {
   jobId: string;
   issue: Issue;
@@ -141,6 +149,11 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
               transform: `scale(${zoom})`,
             }}
           >
+            {MARKS[issue.status] ? (
+              <span className={`frame-mark frame-mark-${issue.status}`} role="status">
+                {MARKS[issue.status]}
+              </span>
+            ) : null}
             {data.data?.imageUrl ? (
               <AuthedImage className="issue-preview" src={data.data.imageUrl} alt={`Frame ${frame}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
             ) : (

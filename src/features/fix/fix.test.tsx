@@ -104,6 +104,16 @@ describe('the fix step', () => {
     expect(row.scrollLeft).toBe(120);
   });
 
+  it('a plain Shift+click picks a range from the frame in view, with no Ctrl needed', async () => {
+    const many = {
+      ...issuesFixture,
+      items: ['000001', '000002', '000003', '000004'].map((frameId) => ({ frameId, fileName: `${frameId}.jpg`, errors: ['x'], warnings: [], status: 'pending' })),
+    };
+    await open(server(many));
+    fireEvent.click(screen.getByRole('button', { name: 'Frame 3' }), { shiftKey: true });
+    expect(screen.getByText('3 frames selected')).toBeInTheDocument(); // frames 1 to 3: the first was in view
+  });
+
   it('click picks one frame, Ctrl+click adds, Shift+click picks a range', async () => {
     const many = {
       ...issuesFixture,
@@ -183,7 +193,7 @@ describe('the fix step', () => {
   it('sends the status filter to the server', async () => {
     const s = server();
     await open(s);
-    expect(s.issueRequests[0]!.get('status')).toBe('pending');
+    expect(s.issueRequests[0]!.get('status')).toBeNull(); // every flagged frame is listed until the check is run again
     await userEvent.selectOptions(screen.getByLabelText('Show'), 'ignored');
     await waitFor(() => expect(s.issueRequests.some((q) => q.get('status') === 'ignored')).toBe(true));
   });

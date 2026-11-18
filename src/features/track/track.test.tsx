@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
@@ -204,6 +204,18 @@ describe('the page as the first client laid it out', () => {
     expect(screen.getByText('Reviewed')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Review flagged frames' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/fix'));
+  });
+
+  it('warns before tracking again that what was done after tracking is reset, and does nothing until confirmed', async () => {
+    const s = server([run({ state: 'COMPLETED', progress: 100 })]);
+    await renderApp('/jobs/1001/track', s.mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Track again' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Track this job again?' });
+    expect(within(dialog).getByText(/will be reset/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/new job is/)).toBeInTheDocument();
+    expect(s.starts).toHaveLength(0);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Track again' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
   });
 
   it('says when every frame passed', async () => {

@@ -32,7 +32,10 @@ export const activityLabel = (kind: string): string => ACTIVITY_LABELS[kind] ?? 
 /** "Training 42%", or "Tracking: waiting" for work not started yet. */
 export function activityText(activity: Activity): string {
   const label = activityLabel(activity.kind);
-  if (activity.state?.toUpperCase() === 'QUEUED') return `${label}: waiting`;
+  const state = activity.state?.toUpperCase();
+  if (state === 'QUEUED' || state === 'RETRYING') return `${label}: waiting`;
+  if (state === 'CANCELLING') return `${label}: stopping`;
+  if (state === 'STARTING') return `${label}: starting`;
   return `${label} ${Math.round(shownPercent(activity.percent, false))}%`;
 }
 

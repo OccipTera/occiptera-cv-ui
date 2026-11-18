@@ -56,7 +56,12 @@ export function trackingRunsOptions(api: Api, jobId: string) {
     queryFn: async ({ signal }) =>
       parseRuns((await api.GET('/api/v1/jobs/{job_id}/tracking-runs', { params: { path: { job_id: jobId } }, signal })).data),
     // Poll only while a run is in progress; a finished or idle job costs no requests.
-    refetchInterval: (query) => (query.state.data?.some(isActive) ? polling.ms : false),
+    // Slow while a run just goes on; quicker while it is stopping or starting, so a stop is shown as soon as it lands.
+    refetchInterval: (query) => {
+      const runs = query.state.data ?? [];
+      if (runs.some((r) => ['CANCELLING', 'STARTING', 'FINALIZING'].includes(r.state.toUpperCase()))) return Math.min(polling.ms, 3000);
+      return runs.some(isActive) ? polling.ms : false;
+    },
   });
 }
 

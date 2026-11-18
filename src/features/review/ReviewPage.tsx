@@ -220,7 +220,11 @@ export function ReviewPage() {
       <div className="review-view-body">
         <div className="review-main-column">
           <section className="panel review-image-panel">
-            <div className="review-image-stage" style={{ containerType: 'size', overflow: 'hidden' }}>
+            <div
+              className="review-image-stage"
+              style={{ containerType: 'size', overflow: 'hidden' }}
+              onWheel={(event) => setZoom((z) => Math.min(6, Math.max(1, event.deltaY < 0 ? z * 1.2 : z / 1.2)))}
+            >
               <div
                 className="review-image-box"
                 style={{
@@ -265,7 +269,7 @@ export function ReviewPage() {
               </div>
             </div>
             <div className="review-zoom-controls">
-              <Button className="btn-icon" title="Zoom out" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, z / 1.2))}>
+              <Button className="btn-icon" title="Zoom out" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 1.2))}>
                 &minus;
               </Button>
               <span className="review-zoom-level" aria-label="Zoom level">

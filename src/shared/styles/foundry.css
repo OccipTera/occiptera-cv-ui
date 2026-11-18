@@ -5650,3 +5650,32 @@ input[type='color'] {
     opacity: 0.35;
   }
 }
+
+/* ---------- Flagged-frame strip and marks ---------- */
+.issue-strip {
+  user-select: none;
+}
+
+.frame-mark {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  pointer-events: none;
+}
+
+.frame-mark-accepted,
+.frame-mark-reannotated {
+  color: var(--success, #15803d);
+}
+
+.frame-mark-ignored,
+.frame-mark-not_visible {
+  color: var(--warn, #b45309);
+}

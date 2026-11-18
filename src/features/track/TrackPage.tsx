@@ -15,6 +15,7 @@ import { formatEta, relativeTime } from '@/shared/lib/format.ts';
 import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
+import { useDatasetPaths } from '@/features/dataset/datasetPaths.ts';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { currentRun, isActive, runSummary, trackingKeys, trackingModelsOptions, trackingRunsOptions } from './runs.ts';
@@ -169,6 +170,11 @@ export function TrackPage() {
   const attention = issues.filter((i) => i.status === 'pending').length;
 
   const [resetting, setResetting] = useState(false);
+  const [confirmRetrack, setConfirmRetrack] = useState(false);
+  const lockedPaths = useDatasetPaths((s) => s.locked[jobId]) ?? [];
+  const unlockPath = useDatasetPaths((s) => s.unlock);
+  // Tracking again replaces the dataset, so everything built on the old one (the check, the review, Use dataset paths) starts over.
+  const hasResults = state === 'COMPLETED' || isUnlocked(workflow, 'fix');
   const estimateBase = MODEL_BASE_FRAMES_PER_SEC.find(([key]) => chosen.includes(key))?.[1];
   const estimate = estimateBase && frames && objectCount ? `Est. ~${formatEta((frames / (estimateBase / objectCount)))} — ${frames} frames, ${objectCount} object${objectCount === 1 ? '' : 's'} (${chosen})` : '';
   // Only a run that is going, or finished, has progress to show; a stopped or failed one starts again from 0.
@@ -231,7 +237,7 @@ export function TrackPage() {
                   {!active ? estimate : (waitingHint({ waiting, since: run?.queuedAt, nowMs: waitingNow, place: run?.queuePosition }) ?? '')}
                 </div>
                 <div className="trackfix-run-actions">
-                  <Button variant="primary" busy={start.isPending} disabled={Boolean(blocker)} title={blocker ?? undefined} onClick={() => start.mutate()}>
+                  <Button variant="primary" busy={start.isPending} disabled={Boolean(blocker)} title={blocker ?? undefined} onClick={() => (hasResults ? setConfirmRetrack(true) : start.mutate())}>
                     {state === 'COMPLETED' || state === 'FAILED' || state === 'CANCELLED' ? 'Track again' : 'Start tracking'}
                   </Button>
                   <Button disabled={!active || state === 'CANCELLING' || !run} busy={cancel.isPending} onClick={() => run && cancel.mutate(run.runId)}>
@@ -344,6 +350,25 @@ export function TrackPage() {
           Continue to Review
         </Button>
       </div>
+
+      {confirmRetrack ? (
+        <ConfirmDialog
+          title="Track this job again?"
+          confirmLabel="Track again"
+          danger
+          busy={start.isPending}
+          onConfirm={() => {
+            lockedPaths.forEach((id) => unlockPath(jobId, id));
+            start.mutate(undefined, { onSettled: () => setConfirmRetrack(false) });
+          }}
+          onCancel={() => setConfirmRetrack(false)}
+        >
+          <p>
+            Everything already done after tracking will be reset: the quality check, your fixes and review marks, and the Use dataset steps. A new job is
+            usually the better choice than changing one that is already complete.
+          </p>
+        </ConfirmDialog>
+      ) : null}
 
       {resetting ? (
         <ConfirmDialog
