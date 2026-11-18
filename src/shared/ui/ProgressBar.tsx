@@ -2,10 +2,12 @@ interface Props {
   /** 0-100. */
   percent: number;
   label?: string;
+  /** A secondary line under the label, e.g. an ETA ("2 min left"). */
+  detail?: string;
   done?: boolean;
 }
 
-export function ProgressBar({ percent, label, done = false }: Props) {
+export function ProgressBar({ percent, label, detail, done = false }: Props) {
   const value = Math.max(0, Math.min(100, Number.isFinite(percent) ? percent : 0));
   return (
     <div
@@ -20,6 +22,7 @@ export function ProgressBar({ percent, label, done = false }: Props) {
         <div className="job-progress-fill" style={{ width: `${value}%` }} />
       </div>
       {label ? <span className="job-progress-label">{label}</span> : null}
+      {detail ? <span className="job-progress-label">{detail}</span> : null}
     </div>
   );
 }

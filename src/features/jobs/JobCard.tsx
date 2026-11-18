@@ -4,6 +4,7 @@ import { jobDisplayName, relativeTime, formatEta } from '@/shared/lib/format.ts'
 import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ExportDatasetButton } from '@/features/dataset/ExportDatasetModal.tsx';
+import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
 import { DeleteJobButton } from './DeleteJobButton.tsx';
 import { activityText, parseActivities } from './activity.ts';
 import { ACTIVE_STATUSES, liveLabel, shownPercent, parseLive, statusInfo, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
@@ -73,20 +74,12 @@ export const JobCard = memo(function JobCard({ card }: { card: Card }) {
           {card.lastAccessedAt ? <span className="visually-hidden"> opened {relativeTime(card.lastAccessedAt)}</span> : null}
         </div>
         {running ? (
-          <div
-            className={`job-progress${finishedLive ? ' job-progress--done' : ''}`}
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(shownPercent(live?.percent ?? 0, false))}
-            aria-label={live ? liveLabel(live) : 'Queued'}
-          >
-            <div className="job-progress-track">
-              <div className="job-progress-fill" style={{ width: `${shownPercent(live?.percent ?? 0, Boolean(finishedLive))}%` }} />
-            </div>
-            <span className="job-progress-label">{finishedLive ? statusInfo(finishedLive).label : live ? liveLabel(live) : 'Queued'}</span>
-            {live?.etaSeconds != null ? <span className="job-progress-label">{formatEta(live.etaSeconds)}</span> : null}
-          </div>
+          <ProgressBar
+            percent={shownPercent(live?.percent ?? 0, Boolean(finishedLive))}
+            label={finishedLive ? statusInfo(finishedLive).label : live ? liveLabel(live) : 'Queued'}
+            detail={live?.etaSeconds != null ? formatEta(live.etaSeconds) : undefined}
+            done={Boolean(finishedLive)}
+          />
         ) : null}
         {background.length > 0 ? (
           <ul className="job-activity" aria-label="Running in the background">

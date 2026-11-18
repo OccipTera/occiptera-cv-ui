@@ -46,6 +46,18 @@ describe('ProgressBar', () => {
     expect(container.querySelector('.job-progress-label')).toBeNull();
   });
 
+  it('shows a detail line (e.g. an ETA) under the label', () => {
+    render(<ProgressBar percent={40} label="Tracking" detail="2 min left" />);
+    expect(screen.getByText('Tracking')).toBeInTheDocument();
+    expect(screen.getByText('2 min left')).toBeInTheDocument();
+  });
+
+  it('omits the detail line when there is none', () => {
+    const { container } = render(<ProgressBar percent={40} label="Tracking" />);
+    // Only the label, no second line.
+    expect(container.querySelectorAll('.job-progress-label')).toHaveLength(1);
+  });
+
   it('marks a finished bar with the done class', () => {
     render(<ProgressBar percent={100} done />);
     expect(screen.getByRole('progressbar')).toHaveClass('job-progress', 'job-progress--done');
