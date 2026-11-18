@@ -52,7 +52,8 @@ export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: str
         if (!alive || !link.url) return;
         setMinted({ url, src: link.url });
         swapVideoSource(video, link.url);
-        keeper.start(link);
+        // No timer: the ticket outlasts a normal session, and when it does run out the player reports an error and is renewed then
+        // (a proactive swap would reload the video, and flash, for nothing).
       })
       .catch((): void => undefined);
     const onError = () => keeper.playerFailed();

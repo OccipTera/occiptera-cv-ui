@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { useServices } from '@/app/services.tsx';
 import { fetchBlob } from '@/shared/api/blob.ts';
 import { parseScrub, previewLeft, secondsAtPointer, tileAt, type ScrubLayout } from './scrub.ts';
@@ -28,7 +28,7 @@ interface Hover {
 function useScrubSprite(scrubUrl: string | undefined): string | undefined {
   const { config, auth, streamFetch } = useServices();
   const picture = useQuery({
-    queryKey: ['scrub-sprite', scrubUrl ?? ''],
+    queryKey: ['image', 'scrub', scrubUrl ?? ''], // 'image': the cache frees the object URL when it drops the entry (see createQueryClient)
     enabled: Boolean(scrubUrl),
     staleTime: 30 * 60_000,
     gcTime: 30 * 60_000,
@@ -38,9 +38,6 @@ function useScrubSprite(scrubUrl: string | undefined): string | undefined {
       return typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : '';
     },
   });
-  useEffect(() => {
-    if (picture.data) return () => URL.revokeObjectURL(picture.data);
-  }, [picture.data]);
   return picture.data || undefined;
 }
 
