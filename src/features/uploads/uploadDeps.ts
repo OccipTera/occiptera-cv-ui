@@ -46,6 +46,8 @@ function putBlockXhr(
 
 export interface DepsOptions {
   putBlock?: UploadDeps['putBlock'];
+  /** The API's address: blocks are sent to it directly (the web app may be served from another address). */
+  baseUrl?: string;
 }
 
 /**
@@ -57,7 +59,7 @@ export interface DepsOptions {
 export function createUploadDeps(api: Api, jobId: string, auth: AuthProvider, options: DepsOptions = {}): UploadDeps {
   const path = { job_id: jobId };
   const blockUrl = (uploadId: string, index: number) =>
-    `/api/v1/jobs/${encodeURIComponent(jobId)}/video-uploads/${encodeURIComponent(uploadId)}/blocks/${index}`;
+    `${(options.baseUrl ?? '').replace(/\/$/, '')}/api/v1/jobs/${encodeURIComponent(jobId)}/video-uploads/${encodeURIComponent(uploadId)}/blocks/${index}`;
   return {
     createUpload: async ({ name, size }) =>
       (await api.POST('/api/v1/jobs/{job_id}/video-uploads', { params: { path }, body: { fileName: name, sizeBytes: size } })).data!,

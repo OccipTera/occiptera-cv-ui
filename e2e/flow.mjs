@@ -112,7 +112,7 @@ await reannotate.click();
 await page.waitForTimeout(2500);
 check(state.reanchors === 1, 'one re-anchor request was sent');
 check(state.patches.some((p) => p.action === 'mark-reannotated' && p.frameIds[0] === '000010'), 'the frame was marked re-annotated');
-check((await page.locator('.issue-thumb').count()) === 1, 'the re-annotated frame left the to-check list (' + (await page.locator('.issue-thumb').count()) + ' left)');
+check((await page.locator('.issue-thumb').count()) === 2 && (await page.locator('.issue-thumb.reviewed').count()) === 1, 'the re-annotated frame stays in the list, marked as dealt with (' + (await page.locator('.issue-thumb.reviewed').count()) + ' marked)');
 
 // 3. back on Track: the count follows
 await page.getByRole('button', { name: 'Back', exact: true }).click();

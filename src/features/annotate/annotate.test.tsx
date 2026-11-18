@@ -416,10 +416,10 @@ describe('the video link', () => {
     ticketApi(s.mock);
     await open(s);
     const video = screen.getByLabelText('Video') as HTMLVideoElement;
-    await waitFor(() => expect(video.getAttribute('src')).toBe('/api/v1/jobs/1001/video?ticket=t1'));
+    await waitFor(() => expect(video.getAttribute('src')).toBe('http://api.test/api/v1/jobs/1001/video?ticket=t1'));
     video.currentTime = 4;
     fireEvent(video, new Event('error'));
-    await waitFor(() => expect(video.getAttribute('src')).toBe('/api/v1/jobs/1001/video?ticket=t2'));
+    await waitFor(() => expect(video.getAttribute('src')).toBe('http://api.test/api/v1/jobs/1001/video?ticket=t2'));
   });
 
   it('does not restart the video when the workspace is read again', async () => {
@@ -427,12 +427,12 @@ describe('the video link', () => {
     ticketApi(s.mock);
     const { queryClient } = await open(s);
     const video = screen.getByLabelText('Video') as HTMLVideoElement;
-    await waitFor(() => expect(video.getAttribute('src')).toBe('/api/v1/jobs/1001/video?ticket=t1'));
+    await waitFor(() => expect(video.getAttribute('src')).toBe('http://api.test/api/v1/jobs/1001/video?ticket=t1'));
     await act(async () => {
       await queryClient.invalidateQueries();
     });
     // The same job keeps its ticketed link; a workspace refetch never restarts playback.
-    expect(video.getAttribute('src')).toBe('/api/v1/jobs/1001/video?ticket=t1');
+    expect(video.getAttribute('src')).toBe('http://api.test/api/v1/jobs/1001/video?ticket=t1');
   });
 });
 

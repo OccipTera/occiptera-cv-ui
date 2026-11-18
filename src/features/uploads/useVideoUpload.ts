@@ -28,7 +28,7 @@ function describeUploadError(error: unknown): { message: string; code?: string }
  * leaving the page (unmount) cancels the upload and removes it on the server.
  */
 export function useVideoUpload() {
-  const { api, auth, uploads } = useServices();
+  const { api, auth, uploads, config } = useServices();
   const deps = uploads;
   const [state, setState] = useState<UploadState>({ phase: 'idle' });
   const controller = useRef<AbortController | null>(null);
@@ -42,7 +42,7 @@ export function useVideoUpload() {
       controller.current = abort;
       setState({ phase: 'uploading', sent: 0, total: file.size });
       try {
-        await uploadInBlocks(file, createUploadDeps(api, jobId, auth, deps ?? {}), {
+        await uploadInBlocks(file, createUploadDeps(api, jobId, auth, { ...(deps ?? {}), baseUrl: config.apiBaseUrl }), {
           signal: abort.signal,
           onProgress: (sent, total) =>
             setState(sent >= total ? { phase: 'verifying', total } : { phase: 'uploading', sent, total }),
@@ -56,7 +56,7 @@ export function useVideoUpload() {
         controller.current = null;
       }
     },
-    [api, auth, deps],
+    [api, auth, deps, config.apiBaseUrl],
   );
 
   const cancel = useCallback(() => controller.current?.abort(), []);

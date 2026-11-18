@@ -1,5 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { useApi } from '@/app/services.tsx';
+import { useServices } from '@/app/services.tsx';
 import { MediaLinkKeeper, swapVideoSource } from '@/shared/lib/mediaLink.ts';
 
 /**
@@ -15,7 +15,7 @@ import { MediaLinkKeeper, swapVideoSource } from '@/shared/lib/mediaLink.ts';
  * the first ticket is minted, so the element never requests the bare path.
  */
 export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: string, current: string | undefined): string | undefined {
-  const api = useApi();
+  const { api, config } = useServices();
   // The first video path seen for this job; a refetch of the workspace (which
   // may bring a new path) never restarts playback of the same job.
   // (Set during render, as React allows for derived state.)
@@ -35,7 +35,9 @@ export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: str
     const mint = async () => {
       const { data } = await api.POST('/api/v1/jobs/{job_id}/video-ticket', { params: { path: { job_id: jobId } } });
       if (!data?.ticket) return { url: '', expiresAt: null };
-      return { url: `${url}?ticket=${encodeURIComponent(data.ticket)}`, expiresAt: Date.now() + (data.expiresIn ?? 30) * 1000 };
+      // The player asks the API directly, so the link is absolute (the web app may be served from another address).
+      const absolute = /^https?:\/\//.test(url) ? url : `${config.apiBaseUrl.replace(/\/$/, '')}${url}`;
+      return { url: `${absolute}?ticket=${encodeURIComponent(data.ticket)}`, expiresAt: Date.now() + (data.expiresIn ?? 30) * 1000 };
     };
     const keeper = new MediaLinkKeeper({
       mint,
@@ -60,7 +62,7 @@ export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: str
       video.removeEventListener('error', onError);
       keeper.stop();
     };
-  }, [api, jobId, ref, url]);
+  }, [api, config.apiBaseUrl, jobId, ref, url]);
 
   return src;
 }
