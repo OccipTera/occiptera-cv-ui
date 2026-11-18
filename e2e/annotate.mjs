@@ -42,7 +42,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/jobs/1001' && m === 'GET') return json(route, workspace, 200, { etag: '"x"' });
-  if (p === '/api/v1/jobs/1001/video-ticket' && m === 'POST') return json(route, { ticket: 't', expiresIn: 30 });
+  if (p === '/api/v1/jobs/1001/video-ticket' && m === 'POST') return json(route, { ticket: 't', expiresIn: 1800 });
   if (p === '/api/v1/jobs/1001/video' && m === 'GET') {
     // The video route: HTTP Range, like the real API.
     const range = route.request().headers()['range'];
