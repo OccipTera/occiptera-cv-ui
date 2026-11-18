@@ -22,7 +22,7 @@
     "video_file": "clip-1001.mp4"
   },
   "media": {
-    "videoUrl": "fake://blob/source-videos/1001/clip-1001.mp4"
+    "videoUrl": "/api/v1/jobs/1001/video"
   },
   "objects": [],
   "quality": {

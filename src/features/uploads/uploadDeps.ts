@@ -1,10 +1,8 @@
+import type { AuthProvider } from '@/shared/api/auth.ts';
 import type { Api } from '@/shared/api/client.ts';
 import {
   UploadCancelled,
   UploadHttpError,
-  blockId,
-  blockListXml,
-  parseStoredBlocks,
   type UploadDeps,
 } from './blockUploader.ts';
 
@@ -15,13 +13,11 @@ function toStatus(data: ServerStatus) {
   return { uploadId: data.uploadId, status: data.status ?? 'unknown', reasonCode: data.reasonCode ?? null, reason: data.reason ?? null };
 }
 
-function withQuery(url: string, query: string): string {
-  return `${url}${url.includes('?') ? '&' : '?'}${query}`;
-}
-
 /**
- * One block straight to storage. `XMLHttpRequest` is used (not `fetch`) because it reports
+ * One block to the API. `XMLHttpRequest` is used (not `fetch`) because it reports
  * how many bytes of the block have left the browser, which drives the progress bar.
+ * The bearer token is attached like the typed client does; a 401 is reported as an
+ * expired link so the uploader renews and retries.
  */
 function putBlockXhr(
   url: string,
@@ -29,10 +25,12 @@ function putBlockXhr(
   body: Blob,
   onBytes: (sent: number) => void,
   signal: AbortSignal,
+  token: string | null,
 ): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('PUT', withQuery(url, `comp=block&blockid=${encodeURIComponent(blockId(index))}`));
+    xhr.open('PUT', url);
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.upload.onprogress = (event) => onBytes(event.loaded);
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) resolve();
@@ -47,39 +45,34 @@ function putBlockXhr(
 }
 
 export interface DepsOptions {
-  fetch?: typeof fetch;
   putBlock?: UploadDeps['putBlock'];
 }
 
 /**
- * The block uploader's outside world for one job: the API calls go through the typed
- * client (so auth, retries and error handling are shared), the block traffic goes
- * straight to Blob Storage with the short-lived link the API handed out.
+ * The block uploader's outside world for one job: every call goes through the API
+ * (blocks included), so no storage address or signature ever reaches the browser.
+ * The API calls use the typed client (auth, token refresh, problem+json errors);
+ * the block traffic uses XHR so the progress bar can follow the bytes in flight.
  */
-export function createUploadDeps(api: Api, jobId: string, options: DepsOptions = {}): UploadDeps {
-  const fetchFn = options.fetch ?? fetch;
+export function createUploadDeps(api: Api, jobId: string, auth: AuthProvider, options: DepsOptions = {}): UploadDeps {
   const path = { job_id: jobId };
+  const blockUrl = (uploadId: string, index: number) =>
+    `/api/v1/jobs/${encodeURIComponent(jobId)}/video-uploads/${encodeURIComponent(uploadId)}/blocks/${index}`;
   return {
     createUpload: async ({ name, size }) =>
       (await api.POST('/api/v1/jobs/{job_id}/video-uploads', { params: { path }, body: { fileName: name, sizeBytes: size } })).data!,
     renewLink: async (id) =>
       (await api.POST('/api/v1/jobs/{job_id}/video-uploads/{upload_id}/sas', { params: { path: { ...path, upload_id: id } } })).data!,
-    listStoredBlocks: async (blobUrl) => {
-      const response = await fetchFn(withQuery(blobUrl, 'comp=blocklist&blocklisttype=uncommitted'));
-      return response.ok ? parseStoredBlocks(await response.text()) : [];
+    listStoredBlocks: async (id) => {
+      const { data } = await api.GET('/api/v1/jobs/{job_id}/video-uploads/{upload_id}', { params: { path: { ...path, upload_id: id } } });
+      return (data as { storedBlocks?: number[] | null } | null | undefined)?.storedBlocks ?? [];
     },
-    putBlock: options.putBlock ?? putBlockXhr,
-    putBlockList: async (blobUrl, indexes, contentType, signal) => {
-      const response = await fetchFn(withQuery(blobUrl, 'comp=blocklist'), {
-        method: 'PUT',
-        body: blockListXml(indexes),
-        headers: { 'Content-Type': 'application/xml', 'x-ms-blob-content-type': contentType },
-        signal,
-      });
-      if (!response.ok) throw new UploadHttpError(response.status, `Could not finish the upload (${response.status})`);
-    },
-    complete: async (id) =>
-      toStatus((await api.POST('/api/v1/jobs/{job_id}/video-uploads/{upload_id}/complete', { params: { path: { ...path, upload_id: id } } })).data!),
+    putBlock: options.putBlock ?? (async (id, index, body, onBytes, signal) => {
+      const token = await auth.getToken();
+      await putBlockXhr(blockUrl(id, index), index, body, onBytes, signal, token);
+    }),
+    complete: async (id, contentType) =>
+      toStatus((await api.POST('/api/v1/jobs/{job_id}/video-uploads/{upload_id}/complete', { params: { path: { ...path, upload_id: id } }, body: { contentType } })).data!),
     status: async (id) =>
       toStatus((await api.GET('/api/v1/jobs/{job_id}/video-uploads/{upload_id}', { params: { path: { ...path, upload_id: id } } })).data!),
     cancel: async (id) => {

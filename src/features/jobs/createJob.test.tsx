@@ -7,24 +7,15 @@ import { card, renderApp } from '@/test/renderApp.tsx';
 import { validateNewJob } from './CreateJobDialog.tsx';
 
 const TICKET = {
-  uploadId: 'u1', blobUrl: 'https://blob.test/c/u1?sas=1', expiresAt: '', blockSizeBytes: 4, maxConcurrency: 2,
+  uploadId: 'u1', expiresAt: '', blockSizeBytes: 4, maxConcurrency: 2,
   sizeBytes: 8, resumed: false,
 };
 
-/** A fake Blob Storage: the block PUTs and the block-list commit succeed or fail as the test says. */
-function storage(over: { failBlocks?: number; commits?: string[] } = {}) {
+/** A fake API for the block traffic: the block PUTs succeed or fail as the test says. */
+function storage(over: { failBlocks?: number } = {}) {
   let failures = over.failBlocks ?? 0;
   const putBlocks: number[] = [];
-  const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
-    const text = String(url);
-    if (text.includes('blocklisttype=uncommitted')) return new Response('<BlockList/>', { status: 200 });
-    if (init?.method === 'PUT') {
-      over.commits?.push(String(init.body));
-      return new Response(null, { status: 201 });
-    }
-    return new Response(null, { status: 404 });
-  }) as typeof fetch;
-  const putBlock: UploadDeps['putBlock'] = async (_url, index, _body, onBytes) => {
+  const putBlock: UploadDeps['putBlock'] = async (_uploadId, index, _body, onBytes) => {
     if (failures > 0) {
       failures -= 1;
       throw new Error('network');
@@ -32,7 +23,7 @@ function storage(over: { failBlocks?: number; commits?: string[] } = {}) {
     onBytes(4);
     putBlocks.push(index);
   };
-  return { options: { fetch: fetchFn, putBlock }, putBlocks };
+  return { options: { putBlock }, putBlocks };
 }
 
 function uploadApi(mock: MockApi, verdicts: Array<Record<string, unknown>> = [{ uploadId: 'u1', status: 'ready' }]) {
@@ -69,7 +60,7 @@ describe('creating a job', () => {
   it('creates the job, uploads the video in blocks and opens the job', async () => {
     const mock = mockApi();
     uploadApi(mock);
-    const store = storage({ commits: [] });
+    const store = storage();
     const { router } = await openDialog(mock, store.options);
 
     await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));

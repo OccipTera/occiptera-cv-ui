@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  UploadCancelled, UploadHttpError, UploadRejected, blockId, blockListXml, parseStoredBlocks, uploadInBlocks,
+  UploadCancelled, UploadHttpError, UploadRejected, uploadInBlocks,
   type UploadDeps, type UploadStatus, type UploadTicket,
 } from './blockUploader.ts';
 
@@ -8,7 +8,7 @@ const BLOCK = 100;
 
 function ticket(overrides: Partial<UploadTicket> = {}): UploadTicket {
   return {
-    uploadId: 'u1.mp4', blobUrl: 'https://blob/u1?sas=1', expiresAt: '', blockSizeBytes: BLOCK,
+    uploadId: 'u1.mp4', expiresAt: '', blockSizeBytes: BLOCK,
     maxConcurrency: 4, sizeBytes: 0, resumed: false, ...overrides,
   };
 }
@@ -17,11 +17,11 @@ interface Harness {
   deps: UploadDeps;
   sent: number[];
   maxInFlight: () => number;
-  committed: number[][];
+  completed: Array<{ uploadId: string; contentType: string }>;
   renewals: () => number;
 }
 
-/** A fake storage + API. `plan` can make a block's first attempts fail. */
+/** A fake API. `plan` can make a block's first attempts fail. */
 function harness(opts: {
   stored?: number[];
   failures?: Record<number, (UploadHttpError | Error)[]>;
@@ -29,7 +29,7 @@ function harness(opts: {
   concurrency?: number;
 } = {}): Harness {
   const sent: number[] = [];
-  const committed: number[][] = [];
+  const completed: Array<{ uploadId: string; contentType: string }> = [];
   let inFlight = 0;
   let peak = 0;
   let renewals = 0;
@@ -39,9 +39,9 @@ function harness(opts: {
 
   const deps: UploadDeps = {
     createUpload: async () => ticket({ maxConcurrency: opts.concurrency ?? 4, resumed: !!opts.stored?.length }),
-    renewLink: async () => { renewals += 1; return ticket({ blobUrl: `https://blob/u1?sas=${renewals + 1}` }); },
+    renewLink: async () => { renewals += 1; return ticket(); },
     listStoredBlocks: async () => opts.stored ?? [],
-    putBlock: async (_url, index, body, onBytes) => {
+    putBlock: async (_uploadId, index, body, onBytes) => {
       inFlight += 1;
       peak = Math.max(peak, inFlight);
       try {
@@ -55,44 +55,30 @@ function harness(opts: {
         inFlight -= 1;
       }
     },
-    putBlockList: async (_url, indexes) => { committed.push(indexes); },
-    complete: async () => ({ uploadId: 'u1.mp4', status: 'probing' }),
+    complete: async (uploadId, contentType) => { completed.push({ uploadId, contentType }); return { uploadId: 'u1.mp4', status: 'probing' }; },
     status: async () => verdicts.shift() ?? { uploadId: 'u1.mp4', status: 'ready' },
     sleep: async () => { clock += 1000; },
     now: () => clock,
   };
-  return { deps, sent, maxInFlight: () => peak, committed, renewals: () => renewals };
+  return { deps, sent, maxInFlight: () => peak, completed, renewals: () => renewals };
 }
 
 const fileOf = (size: number) => new File([new Uint8Array(size)], 'clip.mp4', { type: 'video/mp4' });
 
-describe('block ids and lists', () => {
-  it('encodes fixed-width ids and round-trips the stored-block listing', () => {
-    expect(atob(blockId(7))).toBe('000007');
-    const xml = `<BlockList><UncommittedBlocks><Block><Name>${blockId(0)}</Name><Size>1</Size></Block><Block><Name>${blockId(12)}</Name></Block></UncommittedBlocks></BlockList>`;
-    expect(parseStoredBlocks(xml)).toEqual([0, 12]);
-    expect(parseStoredBlocks('<BlockList/>')).toEqual([]);
-  });
-
-  it('commits blocks in order', () => {
-    expect(blockListXml([0, 1])).toContain(`<Latest>${blockId(0)}</Latest><Latest>${blockId(1)}</Latest>`);
-  });
-});
-
 describe('uploadInBlocks', () => {
-  it('sends every block once, bounded by the allowed parallelism, and commits them in order', async () => {
+  it('sends every block once, bounded by the allowed parallelism, and completes with the content type', async () => {
     const h = harness({ concurrency: 3 });
     await uploadInBlocks(fileOf(1050), h.deps); // 11 blocks (the last one is 50 bytes)
     expect([...h.sent].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(h.maxInFlight()).toBeLessThanOrEqual(3);
-    expect(h.committed).toEqual([[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]]);
+    expect(h.completed).toEqual([{ uploadId: 'u1.mp4', contentType: 'video/mp4' }]);
   });
 
-  it('resumes: blocks the server already holds are not sent again', async () => {
+  it('resumes: blocks the API already holds are not sent again', async () => {
     const h = harness({ stored: [0, 1, 2, 5] });
     await uploadInBlocks(fileOf(800), h.deps); // 8 blocks
     expect([...h.sent].sort((a, b) => a - b)).toEqual([3, 4, 6, 7]);
-    expect(h.committed[0]).toEqual([0, 1, 2, 3, 4, 5, 6, 7]); // the commit still lists all of them
+    expect(h.completed).toHaveLength(1); // the API commits the whole file itself
   });
 
   it('reports monotonic progress that ends at the full size', async () => {
@@ -115,7 +101,7 @@ describe('uploadInBlocks', () => {
     const h = harness({ failures: { 1: [new Error('network'), new Error('network')] } });
     await uploadInBlocks(fileOf(300), h.deps);
     expect(h.sent.filter((i) => i === 1)).toHaveLength(1);
-    expect(h.committed).toHaveLength(1);
+    expect(h.completed).toHaveLength(1);
   });
 
   it('renews an expired link and carries on', async () => {
@@ -134,7 +120,7 @@ describe('uploadInBlocks', () => {
   it('fails when a block keeps failing', async () => {
     const h = harness({ failures: { 1: Array.from({ length: 10 }, () => new Error('down')) } });
     await expect(uploadInBlocks(fileOf(300), h.deps, { maxAttempts: 3 })).rejects.toThrow('down');
-    expect(h.committed).toHaveLength(0); // never commits a partial file
+    expect(h.completed).toHaveLength(0); // never completes a partial file
   });
 
   it('does not retry a request the server rejected for good', async () => {
@@ -155,7 +141,7 @@ describe('uploadInBlocks', () => {
     const cancel = vi.fn(async () => undefined);
     h.deps.cancel = cancel;
     const controller = new AbortController();
-    h.deps.putBlock = (_url, _index, _body, _onBytes, signal) =>
+    h.deps.putBlock = (_uploadId, _index, _body, _onBytes, signal) =>
       new Promise<void>((_resolve, reject) => {
         controller.abort(); // the user presses Cancel while a block is in flight
         signal.addEventListener('abort', () => reject(new UploadCancelled()));

@@ -5,7 +5,6 @@ import path from 'node:path';
 
 const FIX = new URL('../src/test/fixtures/', import.meta.url);
 const fx = (name) => JSON.parse(fs.readFileSync(new URL(name, FIX), 'utf8'));
-const frame = fs.readFileSync(new URL('./media/frame.png', import.meta.url));
 
 const issues = [
   { frameId: '000010', fileName: '000010.jpg', errors: ['obj1: large center jump'], warnings: [], status: 'pending' },
@@ -17,7 +16,7 @@ const summary = () => ({ totalFrames: 90, goodFrames: 88, flaggedFrames: 2 });
 const workspace = () => {
   const w = fx('job-workspace-annotated.json');
   w.video = { fileName: 'clip.webm', width: 640, height: 360, fps: 30, frameCount: 90 };
-  w.media = { videoUrl: 'http://media.test/clip.webm', thumbnailUrl: null };
+  w.media = { videoUrl: '/api/v1/jobs/1001/video', thumbnailUrl: null };
   w.workflow = { steps: { annotate: 'done', track: 'done', fix: 'done', review: 'done', train: 'available' }, unlockedUpTo: 'train', trackingOutOfDate: false };
   w.quality = { summary: summary(), issues: state.issues };
   return w;
@@ -33,7 +32,6 @@ const problems = [];
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 
 await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
-await page.route('http://media.test/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: frame }));
 await page.route('http://api.test/**', async (route) => {
   const url = new URL(route.request().url());
   const p = url.pathname;

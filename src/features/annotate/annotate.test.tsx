@@ -16,7 +16,7 @@ function workspace(over: Record<string, unknown> = {}) {
     ...annotated,
     workflow: { steps: { annotate: 'available', track: 'locked', fix: 'locked', review: 'locked', train: 'locked' }, unlockedUpTo: 'annotate' },
     video: VIDEO,
-    media: { videoUrl: 'https://blob.test/video.mp4', thumbnailUrl: 'https://blob.test/t.jpg' },
+    media: { videoUrl: '/api/v1/jobs/1001/video', thumbnailUrl: '/api/v1/jobs/1001/thumbnail' },
     ...over,
   };
 }
@@ -405,40 +405,34 @@ describe('saving by itself', () => {
 });
 
 describe('the video link', () => {
-  const fresh = 'https://blob.test/video.mp4?se=2099-01-01T00:00:00Z&sig=fresh';
+  /** The page mints a playback ticket before the player can load anything. */
+  function ticketApi(mock: MockApi, tickets: string[] = ['t1', 't2', 't3']) {
+    let n = 0;
+    mock.on('POST', '/api/v1/jobs/:id/video-ticket', () => ({ ticket: tickets[Math.min(n++, tickets.length - 1)]!, expiresIn: 30 }));
+  }
 
-  it('fetches a new link when the player fails, and keeps playing from the same place', async () => {
-    const ws = workspace({ media: { videoUrl: 'https://blob.test/video.mp4?se=2020-01-01T00:00:00Z&sig=old', thumbnailUrl: null } });
-    const s = server(ws);
-    let asked = 0;
-    s.mock.on('GET', '/api/v1/jobs/:id', (request) => {
-      if (new URL(request.url).searchParams.get('include') === 'media') {
-        asked += 1;
-        return { media: { videoUrl: fresh } };
-      }
-      return ws;
-    });
+  it('mints a ticket before the player loads, and refreshes it when the player fails', async () => {
+    const s = server();
+    ticketApi(s.mock);
     await open(s);
     const video = screen.getByLabelText('Video') as HTMLVideoElement;
-    expect(video.getAttribute('src')).toContain('sig=old');
+    await waitFor(() => expect(video.getAttribute('src')).toBe('/api/v1/jobs/1001/video?ticket=t1'));
     video.currentTime = 4;
     fireEvent(video, new Event('error'));
-    await waitFor(() => expect(video.getAttribute('src')).toBe(fresh));
-    expect(asked).toBe(1);
+    await waitFor(() => expect(video.getAttribute('src')).toBe('/api/v1/jobs/1001/video?ticket=t2'));
   });
 
-  it('does not restart the video when the workspace is read again with another link', async () => {
+  it('does not restart the video when the workspace is read again', async () => {
     const s = server();
-    let n = 0;
-    s.mock.on('GET', '/api/v1/jobs/:id', () => workspace({ media: { videoUrl: `https://blob.test/video.mp4?sig=${++n}`, thumbnailUrl: null } }));
+    ticketApi(s.mock);
     const { queryClient } = await open(s);
     const video = screen.getByLabelText('Video') as HTMLVideoElement;
-    const first = video.getAttribute('src');
+    await waitFor(() => expect(video.getAttribute('src')).toBe('/api/v1/jobs/1001/video?ticket=t1'));
     await act(async () => {
       await queryClient.invalidateQueries();
     });
-    expect(n).toBeGreaterThan(1);
-    expect(video.getAttribute('src')).toBe(first);
+    // The same job keeps its ticketed link; a workspace refetch never restarts playback.
+    expect(video.getAttribute('src')).toBe('/api/v1/jobs/1001/video?ticket=t1');
   });
 });
 
@@ -492,7 +486,7 @@ describe('the draft kept for the sign-in screen', () => {
 });
 
 describe('a job whose video never arrived', () => {
-  const ticket = { uploadId: 'u1', blobUrl: 'https://blob.test/c/u1?sas=1', expiresAt: '', blockSizeBytes: 4, maxConcurrency: 2, sizeBytes: 8, resumed: true };
+  const ticket = { uploadId: 'u1', expiresAt: '', blockSizeBytes: 4, maxConcurrency: 2, sizeBytes: 8, resumed: true };
 
   it('offers to continue the upload, sending only what is missing, then opens the video', async () => {
     let hasVideo = false;
@@ -502,20 +496,13 @@ describe('a job whose video never arrived', () => {
     s.mock.on('POST', '/api/v1/jobs/:id/video-uploads/:upload/complete', () => ({ uploadId: 'u1', status: 'probing' }));
     s.mock.on('GET', '/api/v1/jobs/:id/video-uploads/:upload', () => {
       hasVideo = true;
-      return { uploadId: 'u1', status: 'ready' };
+      // Block 0 had already arrived before the page was closed.
+      return { uploadId: 'u1', status: 'ready', storedBlocks: [0] };
     });
     const sent: number[] = [];
-    const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
-      // Block 0 had already arrived before the page was closed.
-      if (String(url).includes('blocklisttype=uncommitted')) {
-        return new Response('<BlockList><UncommittedBlocks><Block><Name>MDAwMDAw</Name></Block></UncommittedBlocks></BlockList>', { status: 200 });
-      }
-      return new Response(null, { status: init?.method === 'PUT' ? 201 : 404 });
-    }) as typeof fetch;
     await renderApp('/jobs/1001/annotate', s.mock, {
       uploads: {
-        fetch: fetchFn,
-        putBlock: async (_url: string, index: number, _body: Blob, onBytes: (n: number) => void) => {
+        putBlock: async (_uploadId: string, index: number, _body: Blob, onBytes: (n: number) => void) => {
           onBytes(4);
           sent.push(index);
         },
@@ -526,6 +513,7 @@ describe('a job whose video never arrived', () => {
     await userEvent.upload(screen.getByTestId('continue-picker'), new File(['12345678'], 'clip.mp4', { type: 'video/mp4' }));
     expect(await screen.findByLabelText('Video')).toBeInTheDocument();
     expect(sent.length).toBeGreaterThan(0);
+    expect(sent).not.toContain(0); // the block the API already holds is not sent again
   });
 
   it('says why when the upload cannot be finished', async () => {

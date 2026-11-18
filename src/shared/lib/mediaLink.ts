@@ -1,27 +1,20 @@
 /**
- * Keeps a short-lived video link working during playback (plan 07 §4.4).
+ * Keeps a short-lived video link working during playback (Q26).
  *
- * Read links from storage carry their expiry in the `se` query parameter. A
- * long session outlives them, so the link is renewed shortly before it runs
- * out and swapped into the player without losing the position or the paused
- * state. If the player reports an error anyway (a link that expired while the
- * tab slept), one immediate renewal is attempted.
+ * The video plays from the API with a short-lived ticket in the query string
+ * (the `<video>` element cannot send a bearer token). A long session outlives
+ * the ticket, so a fresh one is asked for shortly before it runs out and the
+ * new link is swapped into the player without losing the position or the
+ * paused state. If the player reports an error anyway (a ticket that expired
+ * while the tab slept), one immediate renewal is attempted.
  */
 
-const DEFAULT_LEAD_MS = 2 * 60_000;
-const MIN_DELAY_MS = 5_000;
+const DEFAULT_LEAD_MS = 10_000;
+const MIN_DELAY_MS = 2_000;
 const RETRY_DELAY_MS = 15_000;
 const ERROR_COOLDOWN_MS = 30_000;
 /** Timers longer than about 24 days overflow and fire at once; wait in shorter steps instead. */
 const MAX_TIMER_MS = 2_000_000_000;
-
-/** When a signed link stops working (ms since the epoch), or null if it does not expire. */
-export function sasExpiresAt(url: string): number | null {
-  const match = /[?&]se=([^&#]+)/.exec(url);
-  if (!match) return null;
-  const parsed = Date.parse(decodeURIComponent(match[1] ?? ''));
-  return Number.isFinite(parsed) ? parsed : null;
-}
 
 /** The slice of an HTMLVideoElement the swap needs. */
 export interface SwappableVideo {
@@ -52,9 +45,15 @@ export function swapVideoSource(video: SwappableVideo, url: string): void {
   video.src = url;
 }
 
+interface MintedLink {
+  url: string;
+  /** When the link stops working (ms since the epoch), or null if it does not expire. */
+  expiresAt: number | null;
+}
+
 interface MediaLinkOptions {
-  /** Ask the server for a fresh link. */
-  mint(): Promise<string>;
+  /** Ask the server for a fresh link (and when it expires). */
+  mint(): Promise<MintedLink>;
   /** Called with each fresh link (swap it into the player). */
   onFresh(url: string): void;
   leadMs?: number;
@@ -83,9 +82,9 @@ export class MediaLinkKeeper {
   }
 
   /** Start watching a link. Links that never expire are left alone. */
-  start(url: string): void {
+  start(link: MintedLink): void {
     this.stop();
-    const expiry = sasExpiresAt(url);
+    const expiry = link.expiresAt;
     if (expiry === null) return;
     const generation = this.generation;
     const wait = () => {
@@ -117,10 +116,10 @@ export class MediaLinkKeeper {
   private async refresh(generation: number): Promise<void> {
     if (generation !== this.generation) return;
     try {
-      const url = await this.options.mint();
-      if (generation !== this.generation || !url) return;
-      this.options.onFresh(url);
-      this.start(url);
+      const link = await this.options.mint();
+      if (generation !== this.generation || !link.url) return;
+      this.options.onFresh(link.url);
+      this.start(link);
     } catch {
       if (generation !== this.generation) return;
       this.timer = this.setTimer(() => { void this.refresh(generation); }, RETRY_DELAY_MS);

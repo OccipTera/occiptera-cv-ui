@@ -1,18 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { MediaLinkKeeper, sasExpiresAt, swapVideoSource, type SwappableVideo } from './mediaLink.ts';
+import { MediaLinkKeeper, swapVideoSource, type SwappableVideo } from './mediaLink.ts';
 
-const link = (expiresIso: string) => `https://blob/x.mp4?sv=1&se=${encodeURIComponent(expiresIso)}&sig=abc`;
 const T0 = Date.parse('2026-11-14T10:00:00Z');
-
-describe('sasExpiresAt', () => {
-  it('reads the expiry of a signed link', () => {
-    expect(sasExpiresAt(link('2026-11-14T10:15:00Z'))).toBe(Date.parse('2026-11-14T10:15:00Z'));
-  });
-  it('is null for links that do not expire or cannot be read', () => {
-    expect(sasExpiresAt('http://localhost:8000/uploads/1/clip.mp4')).toBeNull();
-    expect(sasExpiresAt('https://blob/x.mp4?se=not-a-date')).toBeNull();
-  });
-});
+/** A ticketed API link that expires 15 minutes from T0. */
+const link = (minutesFromT0 = 15) => ({ url: `/api/v1/jobs/1001/video?ticket=t${minutesFromT0}`, expiresAt: T0 + minutesFromT0 * 60_000 });
 
 function fakeVideo(over: Partial<SwappableVideo> = {}) {
   const listeners: Array<() => void> = [];
@@ -47,7 +38,7 @@ describe('swapVideoSource', () => {
   });
 });
 
-function keeperHarness(mint: () => Promise<string>) {
+function keeperHarness(mint: () => Promise<{ url: string; expiresAt: number | null }>) {
   let now = T0;
   const timers: Array<{ fn: () => void; ms: number; cleared: boolean }> = [];
   const fresh: string[] = [];
@@ -68,44 +59,44 @@ function keeperHarness(mint: () => Promise<string>) {
 }
 
 describe('MediaLinkKeeper', () => {
-  it('renews two minutes before the link expires, swaps in the new one and keeps watching it', async () => {
-    const next = link('2026-11-14T10:30:00Z');
-    const h = keeperHarness(async () => next);
-    h.keeper.start(link('2026-11-14T10:15:00Z'));
-    expect(h.timers[0]!.ms).toBe(13 * 60_000);
+  it('renews shortly before the ticket expires, swaps in the new one and keeps watching it', async () => {
+    const h = keeperHarness(async () => link(30));
+    h.keeper.start(link(15));
+    // 15 minutes minus the 10 s lead.
+    expect(h.timers[0]!.ms).toBe(14 * 60_000 + 50_000);
     await h.fire();
-    expect(h.fresh).toEqual([next]);
+    expect(h.fresh).toEqual(['/api/v1/jobs/1001/video?ticket=t30']);
     const upcoming = h.timers.filter((t) => !t.cleared);
     expect(upcoming).toHaveLength(1);
-    expect(upcoming[0]!.ms).toBe(28 * 60_000);
+    expect(upcoming[0]!.ms).toBe(29 * 60_000 + 50_000);
   });
 
-  it('renews almost at once when the link is already about to expire', () => {
-    const h = keeperHarness(async () => 'x');
-    h.keeper.start(link('2026-11-14T10:01:00Z'));
-    expect(h.timers[0]!.ms).toBe(5_000);
+  it('renews almost at once when the ticket is already about to expire', () => {
+    const h = keeperHarness(async () => link(30));
+    h.keeper.start({ url: 'x', expiresAt: T0 + 12_000 });
+    expect(h.timers[0]!.ms).toBe(2_000); // the minimum delay
+  });
+
+  it('does nothing for links that never expire', () => {
+    const h = keeperHarness(async () => ({ url: 'x', expiresAt: null }));
+    h.keeper.start({ url: 'x', expiresAt: null });
+    expect(h.timers).toHaveLength(0);
   });
 
   it('waits in shorter steps for a link that expires years from now, instead of renewing at once', async () => {
-    const mint = vi.fn(async () => 'x');
+    const mint = vi.fn(async () => ({ url: 'x', expiresAt: null }));
     const h = keeperHarness(mint);
-    h.keeper.start(link('2099-01-01T00:00:00Z'));
+    h.keeper.start({ url: 'x', expiresAt: T0 + 365 * 24 * 3600_000 });
     expect(h.timers[0]!.ms).toBeLessThanOrEqual(2_000_000_000);
     await h.fire(); // the long wait ends; it only waits again
     expect(mint).not.toHaveBeenCalled();
     expect(h.timers.filter((t) => !t.cleared)).toHaveLength(1);
   });
 
-  it('does nothing for links that never expire', () => {
-    const h = keeperHarness(async () => 'x');
-    h.keeper.start('http://localhost:8000/uploads/1/clip.mp4');
-    expect(h.timers).toHaveLength(0);
-  });
-
   it('retries after a failed renewal', async () => {
     let calls = 0;
-    const h = keeperHarness(async () => { calls += 1; if (calls === 1) throw new Error('offline'); return link('2026-11-14T10:40:00Z'); });
-    h.keeper.start(link('2026-11-14T10:15:00Z'));
+    const h = keeperHarness(async () => { calls += 1; if (calls === 1) throw new Error('offline'); return link(40); });
+    h.keeper.start(link(15));
     await h.fire();
     expect(h.fresh).toEqual([]);
     expect(h.timers.filter((t) => !t.cleared).at(-1)!.ms).toBe(15_000);
@@ -114,19 +105,19 @@ describe('MediaLinkKeeper', () => {
   });
 
   it('ignores a renewal that finishes after it was stopped', async () => {
-    let release!: (url: string) => void;
-    const h = keeperHarness(() => new Promise<string>((resolve) => { release = resolve; }));
-    h.keeper.start(link('2026-11-14T10:15:00Z'));
+    let release!: (link: { url: string; expiresAt: number | null }) => void;
+    const h = keeperHarness(() => new Promise((resolve) => { release = resolve; }));
+    h.keeper.start(link(15));
     const pending = h.fire();
     h.keeper.stop();
-    release(link('2026-11-14T10:30:00Z'));
+    release(link(30));
     await pending;
     expect(h.fresh).toEqual([]);
   });
 
   it('renews right away when the player fails, but not more than once in a short time', async () => {
-    const h = keeperHarness(async () => link('2026-11-14T10:30:00Z'));
-    h.keeper.start(link('2026-11-14T10:15:00Z'));
+    const h = keeperHarness(async () => link(30));
+    h.keeper.start(link(15));
     h.keeper.playerFailed();
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
     expect(h.fresh).toHaveLength(1);

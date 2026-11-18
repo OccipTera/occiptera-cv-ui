@@ -13,7 +13,7 @@ workspace.objects[0].reanchors = [];
 workspace.objects[0].initial_bbox = { x1: 100, y1: 80, x2: 300, y2: 220 };
 workspace.job.video_file = 'clip.webm';
 workspace.video = { fileName: 'clip.webm', width: 640, height: 360, fps: 30, frameCount: 90 };
-workspace.media = { videoUrl: 'http://media.test/clip.webm', thumbnailUrl: null };
+workspace.media = { videoUrl: '/api/v1/jobs/1001/video', thumbnailUrl: null };
 workspace.workflow = { steps: { annotate: 'available', track: 'locked', fix: 'locked', review: 'locked', train: 'locked' }, unlockedUpTo: 'annotate', trackingOutOfDate: false };
 
 const json = (route, body, status = 200, headers = {}) =>
@@ -30,15 +30,6 @@ page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 page.on('console', (m) => m.type() === 'error' && problems.push('console: ' + m.text()));
 
 await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
-await page.route('http://media.test/**', (route) => {
-  const range = route.request().headers()['range'];
-  const headers = { 'access-control-allow-origin': '*', 'accept-ranges': 'bytes', 'content-type': 'video/webm' };
-  if (!range) return route.fulfill({ status: 200, headers: { ...headers, 'content-length': String(clip.length) }, body: clip });
-  const [a, b] = range.replace('bytes=', '').split('-');
-  const start = Number(a);
-  const end = b ? Number(b) : clip.length - 1;
-  return route.fulfill({ status: 206, headers: { ...headers, 'content-range': `bytes ${start}-${end}/${clip.length}`, 'content-length': String(end - start + 1) }, body: clip.subarray(start, end + 1) });
-});
 const puts = [];
 await page.route('http://api.test/**', async (route) => {
   const url = new URL(route.request().url());
@@ -51,6 +42,17 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/jobs/1001' && m === 'GET') return json(route, workspace, 200, { etag: '"x"' });
+  if (p === '/api/v1/jobs/1001/video-ticket' && m === 'POST') return json(route, { ticket: 't', expiresIn: 30 });
+  if (p === '/api/v1/jobs/1001/video' && m === 'GET') {
+    // The video route: HTTP Range, like the real API.
+    const range = route.request().headers()['range'];
+    const headers = { 'access-control-allow-origin': '*', 'accept-ranges': 'bytes', 'content-type': 'video/webm' };
+    if (!range) return route.fulfill({ status: 200, headers: { ...headers, 'content-length': String(clip.length) }, body: clip });
+    const [a, b] = range.replace('bytes=', '').split('-');
+    const start = Number(a);
+    const end = b ? Number(b) : clip.length - 1;
+    return route.fulfill({ status: 206, headers: { ...headers, 'content-range': `bytes ${start}-${end}/${clip.length}`, 'content-length': String(end - start + 1) }, body: clip.subarray(start, end + 1) });
+  }
   if (p === '/api/v1/jobs/1001/annotations' && m === 'PUT') { puts.push(route.request().postDataJSON()); return json(route, fx('annotations-saved.json'), 200, { etag: 'W/"n"' }); }
   if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
   if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);

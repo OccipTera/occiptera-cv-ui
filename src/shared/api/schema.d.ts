@@ -436,6 +436,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/scrub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The job's timeline preview sprite
+         * @description The sprite's bytes, for the owner only (fetched with the sign-in, like
+         *     the thumbnail). It is not a storage link.
+         */
+        get: operations["jobs_getScrub"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/thumbnail": {
         parameters: {
             query?: never;
@@ -545,7 +566,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The job's video (HTTP Range supported)
+         * @description The video's bytes, for the owner only. The ``<video>`` element cannot
+         *     send a bearer token, so it presents the short-lived ticket instead; the
+         *     ownership check runs either way, so a ticket for a foreign job is a 404.
+         *
+         *     Streams in chunks (200 for the whole file, 206 for a range) — the file is
+         *     never read into memory at once.
+         */
+        get: operations["jobs_getVideo"];
         put?: never;
         post?: never;
         /**
@@ -554,6 +584,27 @@ export interface paths {
          *     job. Refused while the job is queued or running.
          */
         delete: operations["video_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/video-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A short-lived ticket for the video route
+         * @description A ticket that lets the ``<video>`` element (which cannot send a bearer
+         *     token) read this job's video for a few seconds.
+         */
+        post: operations["jobs_createVideoTicket"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -570,10 +621,10 @@ export interface paths {
         put?: never;
         /**
          * Start (or resume) a video upload
-         * @description Returns a short-lived link that can create and write one staging blob, the
-         *     block size and the parallelism to use. Asking again for the same file while
-         *     an upload is in progress returns the existing upload, so a reload or another
-         *     tab can resume it.
+         * @description Returns the block size, the parallelism to use and how long the upload
+         *     can be resumed. Asking again for the same file while an upload is in
+         *     progress returns the existing upload, so a reload or another tab can
+         *     resume it.
          */
         post: operations["videoUploads_create"];
         delete?: never;
@@ -600,6 +651,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/video-uploads/{upload_id}/blocks/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Store one block of the upload
+         * @description The body is the block's bytes (at most the ticket's block size). The
+         *     same block may be sent again; staging a block is idempotent.
+         *
+         *     The body is read in chunks into a spooled buffer (memory up to the block
+         *     size, then disk) so a 16 MiB block never sits fully in RAM; the blob SDK
+         *     then reads it back in its own chunks.
+         */
+        put: operations["videoUploads_putBlock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/video-uploads/{upload_id}/complete": {
         parameters: {
             query?: never;
@@ -611,9 +687,9 @@ export interface paths {
         put?: never;
         /**
          * Finish an upload and queue its check
-         * @description Verifies the committed size, copies the file out of the upload container
-         *     and queues the media check. Poll the status or watch the job stream for
-         *     `upload.ready` / `upload.rejected`.
+         * @description Commits the staged blocks, verifies the committed size, copies the file
+         *     out of the upload container and queues the media check. Poll the status or
+         *     watch the job stream for `upload.ready` / `upload.rejected`.
          */
         post: operations["videoUploads_complete"];
         delete?: never;
@@ -631,7 +707,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Renew the upload link */
+        /** Renew the upload (its expiry and limits) */
         post: operations["videoUploads_renew"];
         delete?: never;
         options?: never;
@@ -966,6 +1042,11 @@ export interface components {
             id?: string | null;
             /** Name */
             name: string;
+        };
+        /** CompleteUpload */
+        CompleteUpload: {
+            /** Contenttype */
+            contentType?: string | null;
         };
         /** CreateJob */
         CreateJob: {
@@ -1468,13 +1549,13 @@ export interface components {
             sizeBytes?: number | null;
             /** Status */
             status?: string | null;
+            /** Storedblocks */
+            storedBlocks?: number[] | null;
             /** Uploadid */
             uploadId: string;
         };
         /** UploadTicket */
         UploadTicket: {
-            /** Bloburl */
-            blobUrl: string;
             /** Blocksizebytes */
             blockSizeBytes: number;
             /** Expiresat */
@@ -1500,6 +1581,13 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VideoTicket */
+        VideoTicket: {
+            /** Expiresin */
+            expiresIn: number;
+            /** Ticket */
+            ticket: string;
         };
     };
     responses: never;
@@ -2393,6 +2481,44 @@ export interface operations {
             };
         };
     };
+    jobs_getScrub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description No sprite for this job. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     jobs_getThumbnail: {
         parameters: {
             query?: never;
@@ -2600,6 +2726,61 @@ export interface operations {
             };
         };
     };
+    jobs_getVideo: {
+        parameters: {
+            query?: {
+                /** @description A playback ticket from POST /video-ticket */
+                ticket?: string | null;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": unknown;
+                };
+            };
+            /** @description A byte range of the video. */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No video for this job, or the ticket is invalid. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The requested range is unsatisfiable. */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     video_delete: {
         parameters: {
             query?: never;
@@ -2624,6 +2805,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jobs_createVideoTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoTicket"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -2733,6 +2945,44 @@ export interface operations {
             };
         };
     };
+    videoUploads_putBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                upload_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The block is larger than the ticket's block size. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     videoUploads_complete: {
         parameters: {
             query?: never;
@@ -2743,7 +2993,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CompleteUpload"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

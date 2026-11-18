@@ -1,10 +1,13 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useServices } from '@/app/services.tsx';
+import { fetchBlob } from '@/shared/api/blob.ts';
 import { parseScrub, previewLeft, secondsAtPointer, tileAt, type ScrubLayout } from './scrub.ts';
 
 interface Props {
   /** The `video` part of the workspace (carries `scrub` when the sprite exists). */
   video: unknown;
-  /** Signed link to the sprite picture. */
+  /** API path of the sprite picture (read with the sign-in; no storage link). */
   scrubUrl: string | undefined;
   value: number;
   max: number;
@@ -19,10 +22,34 @@ interface Hover {
 }
 
 /**
+ * The sprite's object URL, read from the API with the user's sign-in (Q26). Cached per path; the URL is freed when the
+ * query client drops it. `undefined` until it arrives (or when there is no sprite).
+ */
+function useScrubSprite(scrubUrl: string | undefined): string | undefined {
+  const { config, auth, streamFetch } = useServices();
+  const picture = useQuery({
+    queryKey: ['scrub-sprite', scrubUrl ?? ''],
+    enabled: Boolean(scrubUrl),
+    staleTime: 30 * 60_000,
+    gcTime: 30 * 60_000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const blob = await fetchBlob(scrubUrl!, { baseUrl: config.apiBaseUrl, auth, signal, ...(streamFetch ? { fetch: streamFetch } : {}) });
+      return typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : '';
+    },
+  });
+  useEffect(() => {
+    if (picture.data) return () => URL.revokeObjectURL(picture.data);
+  }, [picture.data]);
+  return picture.data || undefined;
+}
+
+/**
  * The video timeline slider. Looks and behaves like the plain range input; when the video has a preview sprite it also shows a
  * picture of the moment under the pointer, above the slider, while you hover or drag.
  */
 export function ScrubTimeline({ video, scrubUrl, value, max, disabled, onChange, clock }: Props) {
+  const spriteUrl = useScrubSprite(scrubUrl);
   const layout: ScrubLayout | null = scrubUrl ? parseScrub(video) : null;
   const wrap = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<Hover | null>(null);
@@ -33,7 +60,7 @@ export function ScrubTimeline({ video, scrubUrl, value, max, disabled, onChange,
     setHover({ seconds: secondsAtPointer(clientX, box, max), left: previewLeft(clientX, box, layout.tileWidth) });
   }
 
-  const tile = layout && hover ? tileAt(layout, hover.seconds) : null;
+  const tile = layout && hover && spriteUrl ? tileAt(layout, hover.seconds) : null;
   return (
     <div
       ref={wrap}
@@ -52,14 +79,14 @@ export function ScrubTimeline({ video, scrubUrl, value, max, disabled, onChange,
         aria-label="Video timeline"
         onChange={onChange}
       />
-      {layout && hover && tile ? (
+      {layout && hover && tile && spriteUrl ? (
         <div className="video-timeline-preview" style={{ left: hover.left, width: layout.tileWidth }} aria-hidden="true" data-testid="timeline-preview">
           <div
             className="video-timeline-preview-picture"
             style={{
               width: layout.tileWidth,
               height: layout.tileHeight,
-              backgroundImage: `url("${scrubUrl}")`,
+              backgroundImage: `url("${spriteUrl}")`,
               backgroundSize: `${layout.cols * layout.tileWidth}px ${layout.rows * layout.tileHeight}px`,
               backgroundPosition: `-${tile.x}px -${tile.y}px`,
             }}

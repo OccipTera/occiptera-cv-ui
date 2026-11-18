@@ -1,16 +1,16 @@
 /**
- * Resumable block upload to Azure Blob Storage (plan 07).
+ * Resumable block upload through the API (plan 07, Q26).
  *
- * The file is cut into blocks that go straight to storage in parallel, so a
- * 20 GB video uploads at the user's line speed, a dropped connection costs only
- * the blocks in flight, and memory stays at a few blocks (slices read from disk
- * on demand). Every outside effect is injected through `UploadDeps`, so the
- * engine is tested without a network.
+ * The file is cut into blocks that go to the API in parallel, so a 20 GB video
+ * uploads at the user's line speed, a dropped connection costs only the blocks
+ * in flight, and memory stays at a few blocks (slices read from disk on demand).
+ * No storage address ever reaches the browser: the API stages each block and
+ * commits the file itself when the upload completes. Every outside effect is
+ * injected through `UploadDeps`, so the engine is tested without a network.
  */
 
 export interface UploadTicket {
   uploadId: string;
-  blobUrl: string;
   expiresAt: string;
   blockSizeBytes: number;
   maxConcurrency: number;
@@ -51,11 +51,11 @@ export class UploadRejected extends Error {
 export interface UploadDeps {
   createUpload(file: { name: string; size: number }): Promise<UploadTicket>;
   renewLink(uploadId: string): Promise<UploadTicket>;
-  /** Indexes of blocks already stored (uncommitted) for this upload. */
-  listStoredBlocks(blobUrl: string): Promise<number[]>;
-  putBlock(blobUrl: string, index: number, body: Blob, onBytes: (sent: number) => void, signal: AbortSignal): Promise<void>;
-  putBlockList(blobUrl: string, indexes: number[], contentType: string, signal: AbortSignal): Promise<void>;
-  complete(uploadId: string): Promise<UploadStatus>;
+  /** Indexes of blocks the API already holds (uncommitted) for this upload. */
+  listStoredBlocks(uploadId: string): Promise<number[]>;
+  putBlock(uploadId: string, index: number, body: Blob, onBytes: (sent: number) => void, signal: AbortSignal): Promise<void>;
+  /** Finish the upload: the API commits the staged blocks, then checks the video. */
+  complete(uploadId: string, contentType: string): Promise<UploadStatus>;
   status(uploadId: string): Promise<UploadStatus>;
   /** Remove the upload on the server (best effort; called when the user cancels). */
   cancel?(uploadId: string): Promise<void>;
@@ -76,31 +76,6 @@ interface UploadOptions {
 
 interface UploadResult {
   uploadId: string;
-}
-
-export function blockId(index: number): string {
-  // Fixed width, so ids sort and match across resumes. Base64 of ASCII digits.
-  return btoa(String(index).padStart(6, '0'));
-}
-
-export function parseStoredBlocks(xml: string): number[] {
-  const indexes: number[] = [];
-  for (const match of xml.matchAll(/<Name>([^<]+)<\/Name>/g)) {
-    try {
-      const value = Number.parseInt(atob(match[1] ?? ''), 10);
-      if (Number.isInteger(value) && value >= 0) indexes.push(value);
-    } catch {
-      // not one of our block ids: skip it
-      continue;
-    }
-  }
-  return indexes;
-}
-
-export function blockListXml(indexes: number[]): string {
-  return `<?xml version="1.0" encoding="utf-8"?><BlockList>${indexes
-    .map((i) => `<Latest>${blockId(i)}</Latest>`)
-    .join('')}</BlockList>`;
 }
 
 function throwIfCancelled(signal: AbortSignal): void {
@@ -144,9 +119,8 @@ export async function uploadInBlocks(
     const blockSize = ticket.blockSizeBytes;
     const blockCount = Math.max(1, Math.ceil(total / blockSize));
 
-    // Resume: whatever the server already holds is not sent again. A new upload has nothing stored yet (asking storage about a
-    // blob that does not exist answers 404, which only shows up as an error in the browser), so only a resumed one is asked.
-    const stored = new Set(ticket.resumed ? await deps.listStoredBlocks(ticket.blobUrl).catch(() => [] as number[]) : []);
+    // Resume: whatever the API already holds is not sent again. A new upload has nothing stored yet, so only a resumed one is asked.
+    const stored = new Set(ticket.resumed ? await deps.listStoredBlocks(ticket.uploadId).catch(() => [] as number[]) : []);
     const pending: number[] = [];
     for (let i = 0; i < blockCount; i += 1) if (!stored.has(i)) pending.push(i);
 
@@ -188,7 +162,7 @@ export async function uploadInBlocks(
         throwIfCancelled(signal);
         try {
           inFlight.set(index, 0);
-          await deps.putBlock(ticket.blobUrl, index, body, (sent) => { inFlight.set(index, sent); report(); }, signal);
+          await deps.putBlock(ticket.uploadId, index, body, (sent) => { inFlight.set(index, sent); report(); }, signal);
           inFlight.delete(index);
           acknowledged.add(index);
           calm += 1;
@@ -238,8 +212,8 @@ export async function uploadInBlocks(
     });
     report(true);
 
-    await deps.putBlockList(ticket.blobUrl, Array.from({ length: blockCount }, (_, i) => i), file.type || 'video/mp4', signal);
-    const started = await deps.complete(ticket.uploadId);
+    // The API commits the staged blocks itself (the browser never sees the block list), then checks the video.
+    const started = await deps.complete(ticket.uploadId, file.type || 'video/mp4');
     return await waitForVerdict(ticket.uploadId, started, deps, signal, options.verifyTimeoutMs ?? 10 * 60_000);
   } catch (error) {
     // The user cancelled: ask the server to drop the upload and its stored
