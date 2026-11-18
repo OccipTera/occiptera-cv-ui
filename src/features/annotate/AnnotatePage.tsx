@@ -362,6 +362,8 @@ export function AnnotatePage() {
                 className="canvas-host"
                 style={{ containerType: 'size', display: 'grid', placeItems: 'center', cursor: pan ? 'grab' : undefined, overflow: 'hidden' }}
                 onWheel={(event) => zoomBy(event.deltaY < 0 ? 1.15 : 1 / 1.15)}
+                // A click keeps the keyboard shortcuts (frame stepping, undo) working by focusing the page itself, not the picture.
+                onMouseDown={() => region.current?.focus({ preventScroll: true })}
                 onPointerDown={(event) => {
                   if (!pan) return;
                   panStart.current = { x: event.clientX - view.x, y: event.clientY - view.y };

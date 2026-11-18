@@ -111,6 +111,7 @@ await page.waitForTimeout(500);
 const stage = page.locator('svg[aria-label="Boxes on the current frame"]');
 const stageBox = await stage.boundingBox();
 await page.mouse.click(stageBox.x + stageBox.width * 0.9, stageBox.y + stageBox.height * 0.9);
+check(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle === 'none'), 'clicking the video leaves no focus ring around it');
 const beforeKey = await frameText();
 await page.keyboard.press('ArrowRight');
 await page.waitForTimeout(500);

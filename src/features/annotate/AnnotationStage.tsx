@@ -297,6 +297,9 @@ export function AnnotationStage({
       tabIndex={0}
       aria-label="Boxes on the current frame"
       aria-describedby="stage-keyboard-help"
+      // A mouse click draws or selects but does not move keyboard focus onto the stage (the browser would draw its focus ring around the
+      // whole picture); Tab still reaches it.
+      onMouseDown={(event) => event.preventDefault()}
       onPointerDown={onBackgroundDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
