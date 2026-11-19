@@ -110,6 +110,8 @@ export async function followJobUpdates({
         if (!update) return;
         const found = patchJobLists(queryClient, update);
         patchActivity(queryClient, update);
+        // A run that just ended: the lists (badge, progress bar) are re-read, so what the server says wins over what the stream last said.
+        if (update.ended) void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
         const status = update.status?.toUpperCase();
         if (status && TERMINAL.has(status)) {
           unseen.delete(update.jobId);

@@ -218,6 +218,13 @@ describe('the page as the first client laid it out', () => {
     await waitFor(() => expect(s.starts).toHaveLength(1));
   });
 
+  it('asks for the quality check to be run when a finished dataset has none (for example after a reset)', async () => {
+    const s = server([run({ state: 'COMPLETED', progress: 100 })]);
+    await renderApp('/jobs/1001/track', s.mock);
+    expect(await screen.findByText(/The quality check has not been run on this dataset/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Run the quality check' }).length).toBeGreaterThan(0);
+  });
+
   it('says when every frame passed', async () => {
     await renderApp('/jobs/1001/track', server([], quality({ totalFrames: 40, goodFrames: 40, flaggedFrames: 0 })).mock);
     expect(await screen.findByText('All 40 frames passed the quality check')).toBeInTheDocument();

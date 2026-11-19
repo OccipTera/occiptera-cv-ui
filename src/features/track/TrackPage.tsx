@@ -263,6 +263,13 @@ export function TrackPage() {
                     </div>
                   ) : active ? (
                     <div className="trackfix-state trackfix-state-muted">Tracking is running — the quality check starts when it finishes and flagged frames appear here.</div>
+                  ) : !summary && state === 'COMPLETED' ? (
+                    <div className="trackfix-state trackfix-state-muted">
+                      <div>The quality check has not been run on this dataset. Run it before reviewing.</div>
+                      <Button size="sm" variant="primary" busy={quality.checking} disabled={!video.fileName} onClick={() => quality.run.mutate()}>
+                        Run the quality check
+                      </Button>
+                    </div>
                   ) : !summary ? (
                     <div className="trackfix-state trackfix-state-muted">Run tracking to generate the dataset — a quality check runs automatically afterwards.</div>
                   ) : attention > 0 ? (
@@ -326,7 +333,7 @@ export function TrackPage() {
                 ) : null}
                 <div className="qc-actions">
                   <Button size="sm" busy={quality.checking} disabled={!video.fileName || active} onClick={() => quality.run.mutate()}>
-                    Run check again
+                    {summary ? 'Run check again' : 'Run the quality check'}
                   </Button>
                   <Button size="sm" disabled={quality.checking || !summary} onClick={() => setResetting(true)}>
                     Reset
