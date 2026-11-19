@@ -1,0 +1,184 @@
+// Real-browser check of the Review zoom limits and the Fix selection and marks.
+// Mocks the API with the app's own contract fixtures (no backend, no sign-in), like flow.mjs.
+import { launch } from './browser.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const FIX = new URL('../src/test/fixtures/', import.meta.url);
+const fx = (name) => JSON.parse(fs.readFileSync(new URL(name, FIX), 'utf8'));
+
+// Four pending flagged frames (the shapes flow.mjs uses for the Fix step).
+const issues = [
+  { frameId: '000010', fileName: '000010.jpg', errors: ['obj1: large center jump'], warnings: [], status: 'pending' },
+  { frameId: '000020', fileName: '000020.jpg', errors: ['obj1: empty mask'], warnings: [], status: 'pending' },
+  { frameId: '000030', fileName: '000030.jpg', errors: ['obj1: large center jump'], warnings: [], status: 'pending' },
+  { frameId: '000040', fileName: '000040.jpg', errors: ['obj1: empty mask'], warnings: [], status: 'pending' },
+];
+const state = { issues, patches: [] };
+const summary = () => ({ totalFrames: 90, goodFrames: 86, flaggedFrames: 4 });
+
+// A workspace whose workflow opens the step under test. `step` is 'review' or 'fix'.
+const workspace = (step) => {
+  const w = fx('job-workspace-annotated.json');
+  w.video = { fileName: 'clip.webm', width: 1280, height: 720, fps: 30, frameCount: 90 };
+  w.media = { videoUrl: '/api/v1/jobs/1001/video', thumbnailUrl: null };
+  const steps = { annotate: 'done', track: 'done', fix: 'locked', review: 'locked', train: 'locked' };
+  steps[step] = 'available';
+  w.workflow = { steps, unlockedUpTo: step, trackingOutOfDate: false };
+  w.quality = { summary: summary(), issues: state.issues };
+  return w;
+};
+
+const json = (route, body, status = 200, headers = {}) =>
+  route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
+
+const browser = await launch();
+const page = await browser.newPage({ viewport: { width: 1800, height: 1150 } });
+await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
+const problems = [];
+page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+
+let openStep = 'review';
+await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
+await page.route('http://api.test/**', async (route) => {
+  const url = new URL(route.request().url());
+  const p = url.pathname;
+  const m = route.request().method();
+  if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+  if (p === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
+  if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
+  if (p === '/api/v1/me/preferences') return json(route, {});
+  if (p === '/health/ready') return json(route, { status: 'ready' });
+  if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
+  if (p === '/api/v1/jobs/1001' && m === 'GET') return json(route, workspace(openStep), 200, { etag: '"x"' });
+  // The pictures (review frame, Fix thumbnails and preview) all read through the signed-in content route.
+  if (p === '/api/v1/jobs/1001/dataset/files/content') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' }, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') });
+  // Review: one request per frame (picture, tracked boxes, saved edits).
+  if (p.startsWith('/api/v1/jobs/1001/review/frames/')) return json(route, { frame: Number(p.split('/').pop()), imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg', boxes: [{ objectId: 1, bbox: [100, 80, 200, 140] }], overrides: {} });
+  // Fix: the flagged list. The PATCH handler updates the mock state so the next GET shows the new status.
+  if (p === '/api/v1/jobs/1001/quality-issues' && m === 'GET') {
+    const status = url.searchParams.get('status');
+    const items = status && status !== 'all' ? state.issues.filter((i) => i.status === status) : state.issues;
+    return json(route, { items, summary: summary(), total: items.length, nextCursor: null });
+  }
+  if (p === '/api/v1/jobs/1001/quality-issues' && m === 'PATCH') {
+    const body = route.request().postDataJSON();
+    state.patches.push(body);
+    const target = { 'mark-reannotated': 'reannotated', accept: 'accepted', ignore: 'ignored', 'mark-not-visible': 'not_visible', restore: 'pending' }[body.action];
+    for (const i of state.issues) if (body.frameIds?.includes(i.frameId) && target) i.status = target;
+    return json(route, { action: body.action, applied: body.frameIds ?? [], skipped: [] });
+  }
+  if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
+  if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);
+  return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
+});
+
+const fail = [];
+const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
+const zoomLabel = () => page.locator('.review-zoom-level').innerText();
+const zoomOutDisabled = () => page.getByRole('button', { name: 'Zoom out' }).isDisabled();
+
+// ---------------------------------------------------------------------------
+// A. The Review step: zoom starts at 100%, the wheel raises it, and it floors at 100%.
+// ---------------------------------------------------------------------------
+openStep = 'review';
+await page.goto('http://localhost:5173/jobs/1001/review');
+await page.waitForSelector('.review-image-stage', { timeout: 15000 });
+await page.waitForFunction(() => document.querySelector('.review-preview')?.getAttribute('data-source') !== null, null, { timeout: 10000 });
+await page.waitForTimeout(300);
+await page.screenshot({ path: 'e2e/out/review.png' });
+
+check((await zoomLabel()) === '100%', 'the zoom label starts at 100% (' + (await zoomLabel()) + ')');
+check(await zoomOutDisabled(), 'the Zoom out button is disabled at 100%');
+
+// One wheel step up over the picture raises the zoom above 100%.
+const stage = page.locator('.review-image-stage');
+const sb = await stage.boundingBox();
+await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
+await page.mouse.wheel(0, -120);
+await page.waitForTimeout(200);
+check(Number((await zoomLabel()).replace('%', '')) > 100, 'one wheel step up raises the zoom above 100% (' + (await zoomLabel()) + ')');
+
+// Wheel steps down bring it back to exactly 100% and never below; Zoom out is disabled again.
+for (let i = 0; i < 8; i += 1) {
+  await page.mouse.wheel(0, 120);
+  await page.waitForTimeout(60);
+}
+check((await zoomLabel()) === '100%', 'wheel steps down bring the zoom back to exactly 100% (' + (await zoomLabel()) + ')');
+check(await zoomOutDisabled(), 'the Zoom out button is disabled again at 100%');
+await page.screenshot({ path: 'e2e/out/review-zoom.png' });
+
+// ---------------------------------------------------------------------------
+// B. The Fix step: selection ranges and the accept / ignore / not-visible marks.
+// ---------------------------------------------------------------------------
+openStep = 'fix';
+await page.goto('http://localhost:5173/jobs/1001/fix');
+await page.waitForSelector('.trackfix-flagged-layout', { timeout: 15000 });
+await page.waitForFunction(() => document.querySelectorAll('.issue-thumb').length === 4, null, { timeout: 10000 });
+await page.waitForTimeout(400);
+await page.screenshot({ path: 'e2e/out/fix.png' });
+check((await page.locator('.issue-thumb').count()) === 4, 'Fix lists 4 flagged frames');
+
+const thumb = (n) => page.locator('.issue-thumb').nth(n - 1);
+
+// B1. A plain Shift+click on the 3rd thumbnail (nothing clicked before) selects frames 1 to 3.
+await thumb(3).click({ modifiers: ['Shift'] });
+await page.waitForTimeout(200);
+check((await page.getByText('3 frames selected').count()) === 1, 'Shift+click on the 3rd thumbnail selects frames 1 to 3 ("3 frames selected")');
+
+// B2. Click frame 2, then Shift+click frame 4 selects 2 to 4 (no Ctrl needed).
+await thumb(2).click();
+await page.waitForTimeout(150);
+await thumb(4).click({ modifiers: ['Shift'] });
+await page.waitForTimeout(200);
+check((await page.getByText('3 frames selected').count()) === 1, 'click frame 2 then Shift+click frame 4 selects 2 to 4');
+check((await thumb(2).getAttribute('aria-pressed')) === 'true' && (await thumb(3).getAttribute('aria-pressed')) === 'true' && (await thumb(4).getAttribute('aria-pressed')) === 'true', 'frames 2, 3 and 4 are marked selected');
+check((await thumb(1).getAttribute('aria-pressed')) === 'false', 'frame 1 is not in the selection');
+
+// B3. With one frame in view, each of accept / ignore / not-visible keeps the picture and the strip,
+// and shows a matching .frame-mark badge on the picture.
+// (B2 left three frames selected; a plain click on frame 1 puts a single frame in view.)
+await thumb(1).click();
+await page.waitForTimeout(200);
+check((await page.getByText('3 frames selected').count()) === 0, 'a plain click on frame 1 leaves a single frame in view');
+const markText = () => page.locator('.frame-mark').innerText();
+const previewVisible = async () => {
+  const el = await page.locator('.issue-preview').first();
+  if ((await el.count()) === 0) return false;
+  const box = await el.boundingBox();
+  return box !== null && box.width > 0 && box.height > 0;
+};
+const stripCount = () => page.locator('.issue-thumb').count();
+
+// Accept frame (frame 1 is in view).
+await page.getByRole('button', { name: 'Accept frame' }).click();
+await page.waitForFunction(() => document.querySelector('.frame-mark')?.textContent?.includes('Accepted'), null, { timeout: 5000 });
+await page.waitForTimeout(300);
+check(await previewVisible(), 'after Accept, the frame picture (.issue-preview) is still on screen');
+check((await stripCount()) === 4, 'after Accept, the strip still lists all 4 frames');
+check((await markText()) === '✓ Accepted', 'after Accept, a "✓ Accepted" mark is shown on the picture (' + (await markText()) + ')');
+
+// Ignore frame (frame 1 is now in view as "ignored").
+await page.getByRole('button', { name: 'Ignore frame' }).click();
+await page.waitForFunction(() => document.querySelector('.frame-mark')?.textContent?.includes('Ignored'), null, { timeout: 5000 });
+await page.waitForTimeout(300);
+check(await previewVisible(), 'after Ignore, the frame picture (.issue-preview) is still on screen');
+check((await stripCount()) === 4, 'after Ignore, the strip still lists all 4 frames');
+check((await markText()) === '⊘ Ignored', 'after Ignore, a "⊘ Ignored" mark is shown on the picture (' + (await markText()) + ')');
+
+// Mark the object not visible (frame 1 is now in view as "not visible").
+await page.getByRole('button', { name: 'Object not visible' }).click();
+await page.waitForFunction(() => document.querySelector('.frame-mark')?.textContent?.includes('not visible'), null, { timeout: 5000 });
+await page.waitForTimeout(300);
+check(await previewVisible(), 'after Not visible, the frame picture (.issue-preview) is still on screen');
+check((await stripCount()) === 4, 'after Not visible, the strip still lists all 4 frames');
+check((await markText()) === '◌ Object not visible', 'after Not visible, an "Object not visible" mark is shown on the picture (' + (await markText()) + ')');
+await page.screenshot({ path: 'e2e/out/fix-marks.png' });
+
+// B4. The toolbar has a "Run the check again" button that is enabled.
+check((await page.getByRole('button', { name: 'Run the check again' }).count()) === 1, 'the toolbar has a "Run the check again" button');
+check(await page.getByRole('button', { name: 'Run the check again' }).isEnabled(), 'the "Run the check again" button is enabled');
+
+console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
+await browser.close();
+process.exit(fail.length ? 1 : 0);
