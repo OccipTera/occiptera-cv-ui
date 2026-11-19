@@ -7,7 +7,7 @@ const FIX = new URL('../src/test/fixtures/', import.meta.url);
 const fx = (name) => JSON.parse(fs.readFileSync(new URL(name, FIX), 'utf8'));
 
 const run = (over = {}) => ({ runId: 'r1', jobId: '1001', state: 'COMPLETED', progress: 100, stage: null, currentFrame: 90, totalFrames: 90, queuePosition: null, queuedAt: null, startedAt: null, finishedAt: null, error: null, ...over });
-const state = { runs: [run()], starts: 0, cancels: 0, cancelPolls: 0, results: true };
+const state = { runs: [run()], starts: 0, cancels: 0, cancelPolls: 0, results: true, checked: true, checks: 0 };
 
 const workspace = () => {
   const w = fx('job-workspace-annotated.json');
@@ -18,7 +18,7 @@ const workspace = () => {
   w.workflow = state.results && !active
     ? { steps: { annotate: 'done', track: 'done', fix: 'done', review: 'done', train: 'available' }, unlockedUpTo: 'train', trackingOutOfDate: false }
     : { steps: { annotate: 'done', track: active ? 'running' : 'available', fix: 'locked', review: 'locked', train: 'locked' }, unlockedUpTo: 'track', trackingOutOfDate: false };
-  w.quality = state.results && !active ? { summary: { totalFrames: 90, goodFrames: 90, flaggedFrames: 0 }, issues: [] } : {};
+  w.quality = state.results && state.checked && !active ? { summary: { totalFrames: 90, goodFrames: 90, flaggedFrames: 0 }, issues: [] } : {};
   return w;
 };
 
@@ -63,6 +63,8 @@ await page.route('http://api.test/**', async (route) => {
     state.runs = [{ ...state.runs[0], state: 'CANCELLING' }];
     return json(route, state.runs[0]);
   }
+  if (p === '/api/v1/jobs/1001/quality-checks' && m === 'POST') { state.checks += 1; return json(route, { runId: 'q1', state: 'QUEUED', progress: 0 }, 202); }
+  if (p.startsWith('/api/v1/jobs/1001/quality-checks/')) return json(route, { runId: 'q1', state: 'RUNNING', progress: 10 });
   if (p === '/api/v1/jobs/1001/quality-issues') return json(route, { items: [], summary: null, total: 0, nextCursor: null });
   if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
   if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);
@@ -120,6 +122,17 @@ check(state.cancels === 1, 'one cancel request was sent');
 check((await percent()) === '0%', 'after the stop the progress is back to 0% (' + (await percent()) + ')');
 check(await page.getByRole('button', { name: /Track again|Start tracking/ }).isEnabled(), 'the run can be started again');
 check(await page.getByRole('button', { name: 'Stop' }).isDisabled(), 'Stop is disabled once the run has ended');
+
+// D. A finished dataset whose quality check is gone (after a reset): the page asks for the check instead of showing a green result.
+state.runs = [run()];
+state.results = true;
+state.checked = false;
+await open();
+check((await page.getByText(/The quality check has not been run on this dataset/).count()) === 1, 'a reset check shows "quality check required", not the green result');
+check((await page.getByText(/passed the quality check/).count()) === 0, 'no "all frames passed" message while there is no check');
+await page.getByRole('button', { name: 'Run the quality check' }).first().click();
+await page.waitForTimeout(500);
+check(state.checks === 1, 'the button starts exactly one quality check');
 
 console.log(problems.length ? 'problems: ' + problems.join(' | ') : 'problems: none');
 await browser.close();
