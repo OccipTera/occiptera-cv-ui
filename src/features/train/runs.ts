@@ -51,7 +51,7 @@ export function currentRun(runs: TrainingRun[]): TrainingRun | null {
   return sorted.find(isActiveRun) ?? sorted[0] ?? null;
 }
 
-export const polling = { ms: 15000 };
+export const polling = { ms: 5000 };
 
 /**
  * The one training run from the job's run list (`features/runs`), in the shape this page's

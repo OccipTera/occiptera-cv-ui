@@ -340,7 +340,7 @@ describe('live events refresh the data they change', () => {
     expect(seen).toHaveLength(0); // plain log lines change nothing
 
     result.current(ev('2-0', { type: 'status' }));
-    expect(seen.map((k) => k[0])).toEqual(['tracking-runs', 'jobs']);
+    expect(seen.map((k) => k[0])).toEqual(['runs', 'jobs']);
 
     // Progress arrives many times a second; within a second of the last refresh it is skipped.
     seen.length = 0;
