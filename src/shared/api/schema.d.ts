@@ -436,6 +436,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List every background run of the job, newest first
+         * @description Every user-visible run of the job — tracking, training, quality checks,
+         *     re-anchors — newest first. ``?kind=tracking`` narrows to one kind and
+         *     ``?active=true`` to the runs that are still running. The percent and the
+         *     ETA are the same numbers the job card and the Track page show.
+         */
+        get: operations["jobRuns_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/scrub": {
         parameters: {
             query?: never;
@@ -929,8 +952,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** Activity */
+        /**
+         * Activity
+         * @description One background run, in the same shape ``GET /jobs/{id}/runs`` sends
+         *     (``activity.run_view`` is the single definition of a run on the wire).
+         */
         Activity: {
+            /**
+             * Cancellable
+             * @default false
+             */
+            cancellable: boolean;
+            /** Currentframe */
+            currentFrame?: number | null;
+            /**
+             * Ended
+             * @default false
+             */
+            ended: boolean;
+            /** Error */
+            error?: string | null;
+            /** Finishedat */
+            finishedAt?: string | null;
             /** Jobid */
             jobId: string;
             /** Kind */
@@ -940,10 +983,18 @@ export interface components {
              * @default 0
              */
             percent: number;
+            /** Queueposition */
+            queuePosition?: number | null;
+            /** Queuedat */
+            queuedAt?: string | null;
             /** Stage */
             stage?: string | null;
+            /** Startedat */
+            startedAt?: string | null;
             /** State */
             state: string;
+            /** Totalframes */
+            totalFrames?: number | null;
         };
         /** ActivityList */
         ActivityList: {
@@ -1156,6 +1207,49 @@ export interface components {
             } | null;
             /** Total */
             total: number;
+        };
+        /**
+         * JobRun
+         * @description One background run of the job, in the shape ``activity.run_view`` sends.
+         */
+        JobRun: {
+            /** Cancellable */
+            cancellable: boolean;
+            /** Currentframe */
+            currentFrame?: number | null;
+            /** Ended */
+            ended: boolean;
+            /** Error */
+            error?: string | null;
+            /** Etaseconds */
+            etaSeconds?: number | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /** Jobid */
+            jobId: string;
+            /** Kind */
+            kind: string;
+            /** Percent */
+            percent: number;
+            /** Queueposition */
+            queuePosition?: number | null;
+            /** Queuedat */
+            queuedAt?: string | null;
+            /** Runid */
+            runId: string;
+            /** Stage */
+            stage?: string | null;
+            /** Startedat */
+            startedAt?: string | null;
+            /** State */
+            state: string;
+            /** Totalframes */
+            totalFrames?: number | null;
+        };
+        /** JobRunList */
+        JobRunList: {
+            /** Items */
+            items: components["schemas"]["JobRun"][];
         };
         /**
          * JobWorkspace
@@ -2468,6 +2562,42 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jobRuns_list: {
+        parameters: {
+            query?: {
+                /** @description Only this kind of work: tracking, training, quality or reanchor. */
+                kind?: string | null;
+                /** @description Only runs that are not finished yet. */
+                active?: boolean;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRunList"];
                 };
             };
             /** @description Validation Error */
