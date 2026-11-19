@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { isActiveRun, parseRuns, polling, runPollIntervalMs } from './jobRuns.ts';
+import { CHECK_GRACE_MS, checkIsStarting, isActiveRun, parseRuns, polling, runPollIntervalMs } from './jobRuns.ts';
 
 const run = (over: Record<string, unknown> = {}) => ({
   runId: 'run-1',
@@ -110,5 +110,29 @@ describe('the polling interval', () => {
     polling.ms = 20;
     expect(runPollIntervalMs([run({ state: 'RUNNING' })])).toBe(20);
     expect(runPollIntervalMs([run({ state: 'CANCELLING' })])).toBe(20); // never slower than the test set it
+  });
+});
+
+describe('the quality check that follows tracking', () => {
+  const NOW = Date.parse('2026-01-01T10:00:30Z');
+  const tracked = (over: Record<string, unknown> = {}) => parseRuns([run({ runId: 'a-2', state: 'COMPLETED', ended: true, finishedAt: '2026-01-01T10:00:00Z', ...over })]);
+
+  it('is "starting" in the moment after tracking finished and before the check is in the list', () => {
+    expect(checkIsStarting(tracked(), NOW)).toBe(true);
+    expect(runPollIntervalMs(tracked(), NOW)).toBe(3000); // keeps looking, so the check appears as soon as it exists
+  });
+
+  it('is not starting once the check is listed, or the window has passed, or tracking did not complete', () => {
+    const check = run({ runId: 'a-3', kind: 'quality', state: 'RUNNING' });
+    expect(checkIsStarting(parseRuns([...tracked(), check]), NOW)).toBe(false);
+    expect(checkIsStarting(tracked(), NOW + CHECK_GRACE_MS)).toBe(false);
+    expect(runPollIntervalMs(tracked(), NOW + CHECK_GRACE_MS)).toBe(false);
+    expect(checkIsStarting(tracked({ state: 'FAILED' }), NOW)).toBe(false);
+    expect(checkIsStarting(tracked({ finishedAt: null }), NOW)).toBe(false);
+  });
+
+  it('an older check does not count as the one this tracking run started', () => {
+    const old = run({ runId: 'a-1', kind: 'quality', state: 'COMPLETED', ended: true });
+    expect(checkIsStarting(parseRuns([...tracked(), old]), NOW)).toBe(true);
   });
 });

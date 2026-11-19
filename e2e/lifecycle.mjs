@@ -145,6 +145,15 @@ await page.getByRole('button', { name: 'Run the quality check' }).first().click(
 await page.waitForTimeout(500);
 check(state.checks === 1, 'the button starts exactly one quality check');
 
+// E. Tracking has just finished and the automatic check has not shown up in the run list yet: the page says it is starting, with no button to start a second one.
+state.runs = [run({ finishedAt: new Date().toISOString() })];
+state.results = true;
+state.checked = false;
+await open();
+check((await page.getByText('Running the quality check…').count()) === 1, 'right after tracking the page says the quality check is running');
+check((await page.getByText(/The quality check has not been run on this dataset/).count()) === 0, 'no "not been run" message while the automatic check is about to start');
+check((await page.getByRole('button', { name: 'Run the quality check' }).first().isDisabled()), 'the manual button is not usable meanwhile');
+
 console.log(problems.length ? 'problems: ' + problems.join(' | ') : 'problems: none');
 await browser.close();
 process.exit(fail.length ? 1 : 0);

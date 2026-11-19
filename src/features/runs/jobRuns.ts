@@ -45,12 +45,35 @@ export function isActiveRun(run: Pick<JobRun, 'state'> | null | undefined): bool
 /** The interval in use (tests shorten it). */
 export const polling = { ms: 5000 };
 
+/** How long after a tracking run ends the automatic quality check is still expected to appear. */
+export const CHECK_GRACE_MS = 90_000;
+
+const newestOf = (runs: readonly JobRun[], kind: string): JobRun | undefined =>
+  runs.filter((r) => r.kind === kind).sort((a, b) => b.runId.localeCompare(a.runId))[0]; // run ids sort by creation time
+
+/**
+ * A tracking run finished a moment ago and the quality check that follows it has not shown up in the
+ * list yet. The check is started by the server right after tracking ends, a beat after the run list
+ * last said "finished": in that gap the page must say the check is starting, not offer a button to start one.
+ */
+export function checkIsStarting(runs: readonly JobRun[], now: number = Date.now()): boolean {
+  const tracking = newestOf(runs, 'tracking');
+  if (!tracking || tracking.state.toUpperCase() !== 'COMPLETED' || !tracking.finishedAt) return false;
+  const since = now - Date.parse(tracking.finishedAt);
+  if (Number.isNaN(since) || since < -60_000 || since > CHECK_GRACE_MS) return false;
+  const check = newestOf(runs, 'quality');
+  return !check || check.runId.localeCompare(tracking.runId) < 0;
+}
+
 /**
  * How often the run list re-reads itself: every 5 s while any run is active, every 3 s while one
- * is starting, finishing or stopping (so a stop is shown as soon as it lands), never when idle.
+ * is starting, finishing or stopping (so a stop is shown as soon as it lands) or while the quality
+ * check that follows tracking is about to start, never when idle.
  */
-export function runPollIntervalMs(runs: readonly JobRun[]): number | false {
-  if (runs.some((r) => ['STARTING', 'FINALIZING', 'CANCELLING'].includes(r.state.toUpperCase()))) return Math.min(polling.ms, 3000);
+export function runPollIntervalMs(runs: readonly JobRun[], now: number = Date.now()): number | false {
+  if (runs.some((r) => ['STARTING', 'FINALIZING', 'CANCELLING'].includes(r.state.toUpperCase())) || checkIsStarting(runs, now)) {
+    return Math.min(polling.ms, 3000);
+  }
   return runs.some(isActiveRun) ? polling.ms : false;
 }
 

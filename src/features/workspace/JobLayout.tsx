@@ -25,12 +25,15 @@ function Strip({ jobId, workflow }: { jobId: string; workflow: ReturnType<typeof
   const last = matches[matches.length - 1];
   const routeId = last?.routeId ?? '';
   const place = placeOf(routeId);
+  const pathId = (last?.params as { pathId?: string } | undefined)?.pathId;
+  // The page in view is remembered, the Use dataset pages included, so coming back to the job lands on the same page.
   useEffect(() => {
     const step = STEPS.find((s) => s === place);
     if (step) writeLastStep(jobId, step);
-  }, [jobId, place]);
+    else if (place === 'dataset') writeLastStep(jobId, 'dataset');
+    else if (place === 'option' && pathId) writeLastStep(jobId, `option/${pathId}`);
+  }, [jobId, place, pathId]);
   const unsaved = useEditor((s) => s.isDirty());
-  const pathId = (last?.params as { pathId?: string } | undefined)?.pathId;
   const activePath: DatasetPathId | null = place === 'train' ? 'train' : place === 'option' ? ((pathId as DatasetPathId | undefined) ?? null) : null;
   return <StepStrip jobId={jobId} workflow={workflow} place={place} activePath={activePath} unsaved={unsaved && place === 'annotate'} />;
 }

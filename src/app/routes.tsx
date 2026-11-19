@@ -97,14 +97,21 @@ const jobIndexRoute = createRoute({
   beforeLoad: async ({ context, params }) => {
     const last = readLastStep(params.jobId);
     let target: Step = 'annotate';
+    let useDataset: string | null = null;
     if (last) {
       try {
         const workspace = await context.queryClient.ensureQueryData(workspaceOptions(context.api, params.jobId));
-        if (isUnlocked(parseWorkflow(workspace.workflow), last)) target = last;
+        const workflow = parseWorkflow(workspace.workflow);
+        // The Use dataset pages are open once Train is.
+        if (last === 'dataset' || last.startsWith('option/')) {
+          if (isUnlocked(workflow, 'train')) useDataset = last;
+        } else if (isUnlocked(workflow, last as Step)) target = last as Step;
       } catch {
         // The step's own page reports a job that cannot be opened.
       }
     }
+    if (useDataset === 'dataset') throw redirect({ to: '/jobs/$jobId/dataset', params: { jobId: params.jobId } });
+    if (useDataset) throw redirect({ to: '/jobs/$jobId/option/$pathId', params: (prev) => ({ ...prev, jobId: params.jobId, pathId: useDataset.slice('option/'.length) }) });
     throw redirect({ to: `/jobs/$jobId/${target}` as const, params: { jobId: params.jobId } });
   },
 });

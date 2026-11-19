@@ -20,13 +20,14 @@ const STATUS: Record<Connection, string> = {
 
 const LEVEL_RANK: Record<string, number> = { debug: 0, info: 1, warning: 2, error: 3 };
 
-/** The lines the terminal shows: progress ticks belong to progress bars, not to the log. */
+/** The lines the terminal shows: progress ticks belong to progress bars, and an event with no text (a run-ended marker) is not a line. */
 export function visibleLines(entries: readonly LogEvent[], minLevel: Level, search: string, scope: string | null = null): LogEvent[] {
   const floor = LEVEL_RANK[minLevel] ?? 1;
   const needle = search.trim().toLowerCase();
   return entries.filter(
     (e) =>
       e.type !== 'progress' &&
+      e.message.trim() !== '' &&
       (!scope || e.scope === scope) &&
       (LEVEL_RANK[e.level] ?? 1) >= floor &&
       (!needle || e.message.toLowerCase().includes(needle) || e.scope.toLowerCase().includes(needle)),

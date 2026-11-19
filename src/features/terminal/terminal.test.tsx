@@ -75,6 +75,11 @@ describe('what the terminal shows', () => {
     expect(visibleLines(lines, 'error', '').map((l) => l.message)).toEqual(['boom']);
   });
 
+  it('does not draw an event that has no text (a run-ended marker) as an empty line', () => {
+    const withMarkers = [...lines, ev('6-0', { message: '', type: 'status', scope: 'quality' }), ev('7-0', { message: '   ', scope: 'tracking' })];
+    expect(visibleLines(withMarkers, 'info', '').map((l) => l.message)).toEqual(['hello world', 'careful', 'boom']);
+  });
+
   it('shows only one kind of output when asked', () => {
     expect(visibleLines(lines, 'info', '', 'training').map((l) => l.message)).toEqual(['boom']);
     expect(visibleLines(lines, 'info', '', 'quality')).toEqual([]);

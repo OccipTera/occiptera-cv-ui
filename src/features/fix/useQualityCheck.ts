@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { jobKeys } from '@/features/jobs/queries.ts';
-import { refreshRuns, useJobRuns } from '@/features/runs/jobRuns.ts';
+import { checkIsStarting, refreshRuns, useJobRuns } from '@/features/runs/jobRuns.ts';
 import { reviewKeys } from '@/features/review/queries.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { qualityKeys, type IssueAction } from './issues.ts';
@@ -15,7 +15,16 @@ import { qualityKeys, type IssueAction } from './issues.ts';
 export function useQualityCheck(jobId: string) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const { activeOf, latestOf } = useJobRuns(jobId);
+  const { runs, activeOf, latestOf } = useJobRuns(jobId);
+
+  // The "check is about to start" window ends by the clock, not by data: look again every few seconds while it is open.
+  const starting = checkIsStarting(runs);
+  const [beat, recheck] = useState(0);
+  useEffect(() => {
+    if (!starting) return;
+    const timer = window.setTimeout(() => recheck((n) => n + 1), 4000);
+    return () => window.clearTimeout(timer);
+  }, [starting, beat]);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: qualityKeys.all(jobId) });
@@ -60,7 +69,8 @@ export function useQualityCheck(jobId: string) {
   return {
     run,
     act,
-    checking: run.isPending || Boolean(active),
+    // Also "checking" in the moment between tracking ending and the check it triggers appearing: no button to start a second one.
+    checking: run.isPending || Boolean(active) || checkIsStarting(runs),
     progress: active?.percent ?? 0,
     refresh,
   };

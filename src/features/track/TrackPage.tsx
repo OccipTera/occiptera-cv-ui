@@ -367,7 +367,9 @@ export function TrackPage() {
           busy={start.isPending}
           onConfirm={() => {
             lockedPaths.forEach((id) => unlockPath(jobId, id));
-            start.mutate(undefined, { onSettled: () => setConfirmRetrack(false) });
+            // The message goes away as the answer is given; the run it asked about starts behind it, not under it.
+            setConfirmRetrack(false);
+            start.mutate();
           }}
           onCancel={() => setConfirmRetrack(false)}
         >
