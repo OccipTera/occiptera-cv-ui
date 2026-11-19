@@ -73,7 +73,7 @@ const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
 
 
-await page.goto('http://localhost:5173/jobs/1001/train');
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/train');
 await page.waitForSelector('.train-view-body', { timeout: 15000 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: 'e2e/out/train.png' });

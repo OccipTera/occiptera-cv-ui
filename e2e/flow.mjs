@@ -74,7 +74,7 @@ const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) 
 // 1. the loading animation
 state.delay = 1200;
 const noScroll = async (what) => check(!(await page.evaluate(() => { const s = document.querySelector('.view-slot'); return s ? s.scrollHeight > s.clientHeight + 1 : false; })), 'no scrollbar on ' + what);
-await page.goto('http://localhost:5173/jobs/1001/track');
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/track');
 let loader = false;
 try { await page.waitForSelector('.page-loader', { timeout: 3000 }); loader = true; } catch { /* not shown */ }
 check(loader, 'the loading animation shows while the job loads');

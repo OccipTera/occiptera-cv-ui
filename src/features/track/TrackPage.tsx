@@ -179,7 +179,7 @@ export function TrackPage() {
   const estimate = estimateBase && frames && objectCount ? `Est. ~${formatEta((frames / (estimateBase / objectCount)))} — ${frames} frames, ${objectCount} object${objectCount === 1 ? '' : 's'} (${chosen})` : '';
   // Only a run that is going, or finished, has progress to show; a stopped or failed one starts again from 0.
   const percent = Math.round(state === 'COMPLETED' ? 100 : active ? shownPercent(run?.progress ?? 0, false) : 0);
-  const title = run && (active || state === 'COMPLETED' || state === 'FAILED') ? runSummary(run) : `Tracking ${frames} frames from ${objectCount} seed box(es)`;
+  const title = run && (active || state === 'COMPLETED' || state === 'FAILED' || state === 'CANCELLED') ? runSummary(run) : `Tracking ${frames} frames from ${objectCount} seed box(es)`;
   const reviewOpen = isUnlocked(workflow, 'review');
   const goFix = () => void navigate({ to: '/jobs/$jobId/fix', params: { jobId } });
 

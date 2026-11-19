@@ -64,7 +64,7 @@ const boxes = () => page.locator('svg[aria-label="Boxes on the current frame"] r
 const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
 
-await page.goto('http://localhost:5173/jobs/1001/annotate');
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/annotate');
 await page.waitForSelector('video[aria-label="Video"]', { timeout: 15000 });
 await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2, null, { timeout: 15000 });
 await page.waitForTimeout(500);
@@ -105,7 +105,7 @@ await page.screenshot({ path: 'e2e/out/annotate-selected.png' });
 
 // Keyboard: clicking the video must not stop the arrow keys from stepping frames, and a box moves with the arrows only while it has
 // keyboard focus (reached with [ and ]).
-await page.goto('http://localhost:5173/jobs/1001/annotate');
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/annotate');
 await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2, null, { timeout: 15000 });
 await page.waitForTimeout(500);
 const stage = page.locator('svg[aria-label="Boxes on the current frame"]');
