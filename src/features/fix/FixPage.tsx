@@ -12,8 +12,6 @@ import { FrameStrip } from './FrameStrip.tsx';
 import { ACTION_LABELS, frameNumber, issuesOptions, nextSelection, type IssueStatus } from './issues.ts';
 import { useQualityCheck } from './useQualityCheck.ts';
 
-export { checkPolling } from './useQualityCheck.ts';
-
 const FILTERS: Array<[IssueStatus | 'all', string]> = [
   ['pending', 'To check'],
   ['all', 'All'],

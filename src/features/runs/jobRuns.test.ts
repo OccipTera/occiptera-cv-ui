@@ -1,0 +1,114 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { isActiveRun, parseRuns, polling, runPollIntervalMs } from './jobRuns.ts';
+
+const run = (over: Record<string, unknown> = {}) => ({
+  runId: 'run-1',
+  jobId: '1001',
+  kind: 'tracking',
+  state: 'RUNNING',
+  percent: 40,
+  stage: null,
+  currentFrame: null,
+  totalFrames: null,
+  etaSeconds: null,
+  queuePosition: null,
+  queuedAt: null,
+  startedAt: null,
+  finishedAt: null,
+  error: null,
+  ended: false,
+  cancellable: true,
+  ...over,
+});
+
+beforeEach(() => {
+  polling.ms = 5000;
+});
+afterEach(() => {
+  polling.ms = 5000;
+});
+
+describe('parsing the run list', () => {
+  it('reads the server answer and keeps entries it does not know', () => {
+    const runs = parseRuns({
+      items: [
+        run({ kind: 'tracking' }),
+        { ...run({ runId: 'run-2', kind: 'something-new', state: 'WORKING' }), extraField: 'kept' },
+        { runId: 'nope' },
+        null,
+        42,
+      ],
+    });
+    expect(runs.map((r) => r.runId)).toEqual(['run-1', 'run-2']);
+    expect(runs[1]!.kind).toBe('something-new'); // an unknown kind is not dropped
+    expect(runs[1]!.state).toBe('WORKING'); // and an unknown state
+  });
+
+  it('answers empty for an answer it cannot read', () => {
+    expect(parseRuns(null)).toEqual([]);
+    expect(parseRuns('nope')).toEqual([]);
+    expect(parseRuns({ items: 'nope' })).toEqual([]);
+    expect(parseRuns({})).toEqual([]);
+  });
+
+  it('keeps a bare list as well, in case the server shape changes', () => {
+    expect(parseRuns([run()]).map((r) => r.runId)).toEqual(['run-1']);
+  });
+
+  it('fills the missing optional fields with the schema defaults, not with guesses', () => {
+    const [minimal] = parseRuns({ items: [{ runId: 'run-1', jobId: '1001', kind: 'quality', state: 'RUNNING' }] });
+    expect(minimal).toEqual({
+      runId: 'run-1',
+      jobId: '1001',
+      kind: 'quality',
+      state: 'RUNNING',
+      percent: 0,
+      ended: false,
+      cancellable: false,
+    }); // the optional fields are not invented
+    expect(minimal?.stage).toBeUndefined();
+    expect(minimal?.currentFrame).toBeUndefined();
+  });
+});
+
+describe('which runs are still moving', () => {
+  it('tells the active states from the ended ones', () => {
+    for (const state of ['QUEUED', 'RETRYING', 'STARTING', 'RUNNING', 'FINALIZING', 'CANCELLING', 'PREPARING', 'TRAINING']) expect(isActiveRun(run({ state }))).toBe(true);
+    for (const state of ['COMPLETED', 'FAILED', 'CANCELLED']) expect(isActiveRun(run({ state }))).toBe(false);
+    expect(isActiveRun(null)).toBe(false);
+    expect(isActiveRun(undefined)).toBe(false);
+  });
+
+  it('treats a state this build does not know as still moving, like the server does', () => {
+    expect(isActiveRun(run({ state: 'SOMETHING-NEW' }))).toBe(true);
+  });
+});
+
+describe('the polling interval', () => {
+  it('never polls while nothing is running', () => {
+    expect(runPollIntervalMs([])).toBe(false);
+    expect(runPollIntervalMs([run({ state: 'COMPLETED' })])).toBe(false);
+    expect(runPollIntervalMs([run({ state: 'FAILED' }), run({ state: 'CANCELLED' })])).toBe(false);
+  });
+
+  it('polls every 5 s while a run is going or waiting', () => {
+    expect(runPollIntervalMs([run({ state: 'RUNNING' })])).toBe(5000);
+    expect(runPollIntervalMs([run({ state: 'QUEUED' })])).toBe(5000);
+    expect(runPollIntervalMs([run({ state: 'RETRYING' })])).toBe(5000);
+  });
+
+  it('polls every 3 s while a run is starting, finishing or stopping', () => {
+    for (const state of ['STARTING', 'FINALIZING', 'CANCELLING']) expect(runPollIntervalMs([run({ state })])).toBe(3000);
+  });
+
+  it('follows the fastest run when several are listed', () => {
+    expect(runPollIntervalMs([run({ state: 'RUNNING' }), run({ state: 'CANCELLING' })])).toBe(3000);
+    expect(runPollIntervalMs([run({ state: 'COMPLETED' }), run({ state: 'RUNNING' })])).toBe(5000);
+  });
+
+  it('follows the interval set for tests', () => {
+    polling.ms = 20;
+    expect(runPollIntervalMs([run({ state: 'RUNNING' })])).toBe(20);
+    expect(runPollIntervalMs([run({ state: 'CANCELLING' })])).toBe(20); // never slower than the test set it
+  });
+});

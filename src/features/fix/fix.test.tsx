@@ -9,8 +9,8 @@ import reviewFrame from '@/test/fixtures/review-frame.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { objectsNamedIn } from './issues.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+import { polling as runsPolling } from '@/features/runs/jobRuns.ts';
 import { operationPolling } from './FrameEditor.tsx';
-import { checkPolling } from './FixPage.tsx';
 
 function workspace() {
   return {
@@ -56,11 +56,11 @@ function server(page: unknown = issuesFixture): Server {
 }
 
 beforeEach(() => {
-  checkPolling.ms = 20;
+  runsPolling.ms = 20;
   operationPolling.ms = 20;
 });
 afterEach(() => {
-  checkPolling.ms = 1500;
+  runsPolling.ms = 5000;
   operationPolling.ms = 1500;
 });
 
@@ -94,6 +94,36 @@ describe('the fix step', () => {
     const empty = { items: [], summary: null, total: 0, nextCursor: null };
     const { router } = await renderApp('/jobs/1001/fix', server(empty).mock);
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/track'));
+  });
+
+  it('shows a check that is running, with its percent, after a reload', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id/runs', () => ({
+      items: [
+        {
+          runId: 'chk-9',
+          jobId: '1001',
+          kind: 'quality',
+          state: 'RUNNING',
+          percent: 60,
+          stage: null,
+          currentFrame: null,
+          totalFrames: null,
+          etaSeconds: null,
+          queuePosition: null,
+          queuedAt: null,
+          startedAt: null,
+          finishedAt: null,
+          error: null,
+          ended: false,
+          cancellable: true,
+        },
+      ],
+    }));
+    await open(s);
+    expect(await screen.findByText('Running the quality check…')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Quality check progress' })).toHaveAttribute('aria-valuenow', '60');
+    expect(s.mock.callsTo('/api/v1/jobs/1001/quality-checks')).toHaveLength(0); // a reload does not start a new check
   });
 
   it('the mouse wheel scrolls the strip sideways', async () => {

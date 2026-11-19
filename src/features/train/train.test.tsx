@@ -7,13 +7,23 @@ import filesTop from '@/test/fixtures/dataset-files-top.json';
 import datasetSummary from '@/test/fixtures/dataset-summary.json';
 import detailFixture from '@/test/fixtures/training-run-detail.json';
 import listFixture from '@/test/fixtures/training-runs-list.json';
-import startedFixture from '@/test/fixtures/training-run-started.json';
 import trainingModels from '@/test/fixtures/training-models.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+import { polling as runsPolling } from '@/features/runs/jobRuns.ts';
 import { polling, validateForm } from './runs.ts';
 
-const run = (over: Record<string, unknown> = {}) => ({ ...listFixture[0], ...over });
+// The job's run list serves the training runs in the shared run shape (the server's run_view);
+// the tests write the old `status` field, which the server now sends as `state`.
+const run = (over: Record<string, unknown> = {}) => ({
+  ...listFixture[0],
+  kind: 'training',
+  etaSeconds: null,
+  ended: false,
+  cancellable: true,
+  ...over,
+  state: over.state ?? over.status ?? listFixture[0]!.status,
+});
 
 const workspace = {
   ...annotated,
@@ -41,20 +51,20 @@ function server(initial: Array<Record<string, unknown>> = [], prefs: Record<stri
   mock.on('GET', '/api/v1/jobs/:id', () => workspace);
   mock.on('GET', '/api/v1/me/preferences', () => prefs);
   mock.on('GET', '/api/v1/catalog/training-models', () => trainingModels);
-  mock.on('GET', '/api/v1/training-runs', () => s.runs);
+  mock.on('GET', '/api/v1/jobs/:id/runs', () => ({ items: s.runs }));
   mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => ({
     ...(s.runs.find((r) => r.runId === params.id) ?? {}),
     metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs },
   }));
   mock.on('POST', '/api/v1/jobs/:id/training-runs', async (request) => {
     s.starts.push({ key: request.headers.get('Idempotency-Key'), body: (await request.json()) as Record<string, unknown> });
-    const started = { ...startedFixture, runId: 'run-2' };
+    const started = run({ runId: 'run-2', status: 'QUEUED', percent: 0, startedAt: null });
     s.runs = [started, ...s.runs];
     return json(started, 202);
   });
   mock.on('POST', '/api/v1/training-runs/:id/cancel', (_request, params) => {
     s.cancels.push(params.id!);
-    s.runs = s.runs.map((r) => (r.runId === params.id ? { ...r, status: 'CANCELLING' } : r));
+    s.runs = s.runs.map((r) => (r.runId === params.id ? { ...r, state: 'CANCELLING' } : r));
     return json(s.runs.find((r) => r.runId === params.id), 202);
   });
   mock.on('GET', '/api/v1/jobs/:id/quality-issues', () => ({
@@ -86,10 +96,12 @@ async function open(s: Server) {
 }
 
 beforeEach(() => {
-  polling.ms = 40;
+  polling.ms = 40; // the per-epoch metrics
+  runsPolling.ms = 40; // the job's run list
 });
 afterEach(() => {
-  polling.ms = 5000;
+  polling.ms = 15000;
+  runsPolling.ms = 5000;
   vi.restoreAllMocks();
 });
 
@@ -170,15 +182,22 @@ describe('the train step', () => {
     expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Stop training' }));
     await waitFor(() => expect(s.cancels).toEqual(['run-1']));
-    await waitFor(() => expect(within(panel).getByRole('progressbar')).toHaveAccessibleName(/Stopping/));
+    await waitFor(() => expect(within(panel).getByRole('progressbar')).toHaveAccessibleName(/Stopping/), { timeout: 3000 });
     expect(within(panel).getByText('Stopping')).toBeInTheDocument();
   });
 
   it('follows a run to its end by itself, then offers the weights', async () => {
     const s = server([run()]);
+    // The weights' path is only known once the run has finished.
+    const detail = (_request: Request, params: Record<string, string>) => ({
+      ...(s.runs.find((r) => r.runId === params.id) ?? {}),
+      modelPath: s.runs.some((r) => r.runId === params.id && r.state === 'COMPLETED') ? 'blob://training/run-1/models/best.pt' : null,
+      metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs },
+    });
+    s.mock.on('GET', '/api/v1/training-runs/:id', detail);
     await open(s);
     await screen.findByLabelText('Training run');
-    s.runs = [run({ status: 'COMPLETED', percent: 100, modelPath: 'blob://training/run-1/models/best.pt' })];
+    s.runs = [run({ status: 'COMPLETED', percent: 100 })];
     await waitFor(() => expect(screen.getByRole('button', { name: 'Download model' })).toBeEnabled(), { timeout: 3000 });
     expect(screen.getByText('Training complete.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled();
@@ -186,7 +205,12 @@ describe('the train step', () => {
   });
 
   it('downloads the weights through a short-lived link', async () => {
-    const s = server([run({ status: 'COMPLETED', percent: 100, modelPath: 'blob://training/run-1/models/best.pt' })]);
+    const s = server([run({ status: 'COMPLETED', percent: 100 })]);
+    s.mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => ({
+      ...(s.runs.find((r) => r.runId === params.id) ?? {}),
+      modelPath: 'blob://training/run-1/models/best.pt',
+      metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs },
+    }));
     const link = 'https://blob.test/training/best.pt?sig=abc';
     let asked = '';
     s.mock.on('GET', '/api/v1/training-runs/:id/artifacts/model', (request) => {
@@ -202,18 +226,15 @@ describe('the train step', () => {
     expect(asked).toBe('?redirect=false');
   });
 
-  it('keeps earlier runs one click away', async () => {
+  it('shows the latest training run, not an older one', async () => {
     const s = server([
       run({ runId: 'run-2', status: 'COMPLETED', percent: 100, startedAt: '2026-11-14T02:00:00+00:00' }),
       run({ runId: 'run-1', status: 'FAILED', error: 'Out of memory', startedAt: '2026-11-14T01:00:00+00:00' }),
     ]);
     await open(s);
-    const history = await screen.findByRole('list', { name: 'Recent runs' });
-    const buttons = within(history).getAllByRole('button');
-    expect(buttons[0]).toHaveAttribute('aria-pressed', 'true'); // newest first
-    await userEvent.click(buttons[1]!);
-    expect((await screen.findAllByText('Out of memory')).length).toBeGreaterThan(0);
-    expect(screen.getByText('Training failed.')).toBeInTheDocument();
+    // The newer run is the one on the page: its result, not the older failure.
+    expect(await screen.findByText('Training complete.')).toBeInTheDocument();
+    expect(screen.queryByText('Out of memory')).toBeNull();
   });
 
   it('shows no run panel for a job that was never trained', async () => {

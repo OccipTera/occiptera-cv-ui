@@ -1,28 +1,21 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { jobKeys } from '@/features/jobs/queries.ts';
+import { refreshRuns, useJobRuns } from '@/features/runs/jobRuns.ts';
 import { reviewKeys } from '@/features/review/queries.ts';
-import { pollUntil } from '@/shared/lib/poll.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { qualityKeys, type IssueAction } from './issues.ts';
 
-const CHECK_DONE = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
-export const checkPolling = { ms: 3000 };
-
 /**
- * Run the quality check and follow it until it ends, and reset it. The button that started it stays busy
- * and `progress` moves meanwhile; leaving the page stops the following (the check itself carries on).
+ * Start the quality check and follow it until it ends, and reset it. The check's state and progress
+ * come from the job's run list, so a reload in the middle of a check shows it running with its
+ * percent; when it ends, the issues and workspace are re-read and the outcome told.
  */
 export function useQualityCheck(jobId: string) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const [progress, setProgress] = useState(0);
-  const leaving = useRef(new AbortController());
-  useEffect(() => {
-    const controller = leaving.current;
-    return () => controller.abort();
-  }, []);
+  const { activeOf, latestOf } = useJobRuns(jobId);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: qualityKeys.all(jobId) });
@@ -31,21 +24,32 @@ export function useQualityCheck(jobId: string) {
   };
 
   const run = useMutation({
-    mutationFn: async () => {
-      const { data: started } = await api.POST('/api/v1/jobs/{job_id}/quality-checks', { params: { path: { job_id: jobId } } });
-      setProgress(0);
-      return pollUntil(
-        async () => (await api.GET('/api/v1/jobs/{job_id}/quality-checks/{check_id}', { params: { path: { job_id: jobId, check_id: started!.runId } } })).data!,
-        (check) => CHECK_DONE.has(check.state.toUpperCase()),
-        { intervalMs: checkPolling.ms, signal: leaving.current.signal, onUpdate: (check) => setProgress(check.progress ?? 0) },
-      );
-    },
-    onSuccess: (check) => {
-      refresh();
-      if (check.state.toUpperCase() === 'COMPLETED') toast.success('Quality check finished.', `check-${check.runId}`);
-      else toast.error('The quality check did not finish. Try again.', `check-failed-${check.runId}`);
+    mutationFn: async () =>
+      (await api.POST('/api/v1/jobs/{job_id}/quality-checks', { params: { path: { job_id: jobId } } })).data!,
+    onSuccess: () => {
+      refreshRuns(queryClient, jobId);
     },
   });
+
+  // The check that ended while this page was open: the result is re-read and the outcome told.
+  // A check that was already over when the page opened (a reload after the end) is not toasted.
+  const active = activeOf('quality');
+  const latest = latestOf('quality');
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!latest) return;
+    if (active) {
+      seen.current = latest.runId; // the check that is going
+      return;
+    }
+    if (seen.current === latest.runId) {
+      seen.current = null;
+      refresh();
+      if (latest.state.toUpperCase() === 'COMPLETED') toast.success('Quality check finished.', `check-${latest.runId}`);
+      else toast.error('The quality check did not finish. Try again.', `check-failed-${latest.runId}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- react to the check ending, not to every render
+  }, [latest?.runId, Boolean(active)]);
 
   const act = useMutation({
     mutationFn: async (input: { action: IssueAction; frameIds: string[]; objectId?: number }) =>
@@ -53,5 +57,11 @@ export function useQualityCheck(jobId: string) {
     onSuccess: refresh,
   });
 
-  return { run, act, checking: run.isPending, progress, refresh };
+  return {
+    run,
+    act,
+    checking: run.isPending || Boolean(active),
+    progress: active?.percent ?? 0,
+    refresh,
+  };
 }

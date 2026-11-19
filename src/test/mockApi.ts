@@ -55,6 +55,7 @@ export function mockApi() {
 
   // Nothing runs in the background unless a test says so.
   on('GET', '/api/v1/me/activity', () => ({ items: [] }));
+  on('GET', '/api/v1/jobs/:id/runs', () => ({ items: [] }));
 
   // The API answers its readiness probe (the top bar shows it).
   on('GET', '/health/ready', () => ({ status: 'ready' }));

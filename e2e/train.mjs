@@ -59,10 +59,9 @@ await page.route('http://api.test/**', async (route) => {
   if (p.startsWith('/api/v1/jobs/1001/review/frames/')) return json(route, { frame: Number(p.split('/').pop()), imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg', boxes: [{ objectId: 1, bbox: [100, 80, 200, 140] }], overrides: {} });
   if (p === '/api/v1/jobs/1001/reanchors' && m === 'POST') { state.reanchors += 1; return json(route, { operationId: 'op1', status: 'QUEUED' }, 202); }
   if (p === '/api/v1/jobs/1001/reanchors/op1') return json(route, { operationId: 'op1', status: 'COMPLETED' });
-  if (p === '/api/v1/jobs/1001/tracking-runs') return json(route, [{ runId: 'r1', jobId: '1001', state: 'COMPLETED', progress: 100 }]);
+  if (p === '/api/v1/jobs/1001/runs') return json(route, { items: [{ runId: 'run-1', jobId: '1001', kind: 'training', state: 'COMPLETED', percent: 100, modelId: 'yolo26n', modelPath: 'blob://training-artifacts/train-ed4/models/best.pt', startedAt: '2026-11-14T10:00:00+00:00', ended: true, cancellable: false }] });
   if (p === '/api/v1/catalog/tracking-models') return json(route, fx('tracking-models.json'));
   if (p === '/api/v1/catalog/training-models') return json(route, fx('training-models.json'));
-  if (p === '/api/v1/training-runs') return json(route, [{ runId: 'run-1', status: 'COMPLETED', percent: 100, jobId: '1001', modelId: 'yolo26n', modelPath: 'blob://training-artifacts/train-ed4/models/best.pt', startedAt: '2026-11-14T10:00:00+00:00' }]);
   if (p === '/api/v1/training-runs/run-1') return json(route, { runId: 'run-1', status: 'COMPLETED', metrics: { epochs: Array.from({ length: 10 }, (_, i) => ({ epoch: i + 1, boxLoss: 1.2 - i * 0.08, map5095: 0.1 + i * 0.07 })) } });
   if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
   if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);

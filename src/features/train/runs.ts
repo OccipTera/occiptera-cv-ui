@@ -26,7 +26,7 @@ const runSchema = z.object({
   startedAt: z.string().nullish().catch(null),
   finishedAt: z.string().nullish().catch(null),
 });
-type TrainingRun = z.infer<typeof runSchema>;
+export type TrainingRun = z.infer<typeof runSchema>;
 
 const ACTIVE = new Set(['PREPARING', 'QUEUED', 'STARTING', 'TRAINING', 'CANCELLING']);
 
@@ -53,13 +53,23 @@ export function currentRun(runs: TrainingRun[]): TrainingRun | null {
 
 export const polling = { ms: 15000 };
 
-export function trainingRunsOptions(api: Api, jobId: string) {
-  return queryOptions({
-    queryKey: trainingKeys.runs(jobId),
-    queryFn: async ({ signal }) =>
-      parseRuns((await api.GET('/api/v1/training-runs', { params: { query: { jobId } }, signal })).data),
-    refetchInterval: (query) => (query.state.data?.some(isActiveRun) ? polling.ms : false),
-  });
+/**
+ * The one training run from the job's run list (`features/runs`), in the shape this page's
+ * helpers read: the run's percent is the overall percent the server sends.
+ */
+export function trainingRunFrom(jobRun: { runId: string; jobId?: string | null; state: string; percent: number; stage?: string | null; modelId?: string | null; modelPath?: string | null; error?: string | null; startedAt?: string | null; finishedAt?: string | null } | null | undefined): TrainingRun | null {
+  if (!jobRun) return null;
+  return {
+    runId: jobRun.runId,
+    status: jobRun.state,
+    percent: jobRun.percent,
+    jobId: jobRun.jobId ?? null,
+    modelId: jobRun.modelId ?? null,
+    modelPath: jobRun.modelPath ?? null,
+    error: jobRun.error ?? null,
+    startedAt: jobRun.startedAt ?? null,
+    finishedAt: jobRun.finishedAt ?? null,
+  };
 }
 
 const epochSchema = z.object({
@@ -91,7 +101,7 @@ export function parseMetrics(raw: unknown): RunMetrics {
   };
 }
 
-/** One run with its per-epoch series (for the chart). Re-read while the run is going. */
+/** One run with its per-epoch series (for the chart) and the weights' path. Re-read while the run is going. */
 export function trainingRunOptions(api: Api, runId: string, active: boolean) {
   return queryOptions({
     queryKey: trainingKeys.run(runId),
@@ -101,7 +111,8 @@ export function trainingRunOptions(api: Api, runId: string, active: boolean) {
         params: { path: { run_id: runId }, query: { include: 'metrics' } },
         signal,
       });
-      return parseMetrics((data as { metrics?: unknown } | undefined)?.metrics);
+      const run = data as { metrics?: unknown; modelPath?: string | null } | undefined;
+      return { ...parseMetrics(run?.metrics), modelPath: run?.modelPath ?? null };
     },
   });
 }

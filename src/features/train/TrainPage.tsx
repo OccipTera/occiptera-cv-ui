@@ -13,23 +13,17 @@ import { toast } from '@/shared/ui/toast.ts';
 import { LOSS_COLOR, MAP_COLOR, TrainingChart, formatTick, seriesFrom, windowSeries } from './TrainingChart.tsx';
 import {
   LIMITS,
-  currentRun,
   isActiveRun,
-  newestFirst,
   runLabel,
   trainingKeys,
   trainingModelsOptions,
   trainingRunOptions,
-  trainingRunsOptions,
+  trainingRunFrom,
   validateForm,
   type FormValues,
 } from './runs.ts';
+import { refreshRuns, useJobRuns } from '@/features/runs/jobRuns.ts';
 
-const HISTORY_CLASS: Record<string, string> = {
-  COMPLETED: 'train-history-status-done',
-  FAILED: 'train-history-status-failed',
-  CANCELLED: 'train-history-status-cancelled',
-};
 const ZOOMS: Array<[string, number | null]> = [
   ['All', null],
   ['Last 25', 25],
@@ -49,8 +43,8 @@ function openLink(url: string) {
 
 /**
  * The Train step: check what will be trained on, choose a base model and settings, start a run,
- * watch it, stop it, and download the weights. The page shows the server's run list, so a refresh in
- * the middle of a run shows the same run, and past runs stay one click away.
+ * watch it, stop it, and download the weights. The page shows the latest training run from the
+ * job's run list, so a refresh in the middle of a run shows the same run.
  */
 export function TrainPage() {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
@@ -58,16 +52,13 @@ export function TrainPage() {
   const queryClient = useQueryClient();
   const workspace = useQuery(workspaceOptions(api, jobId)).data;
   const models = useQuery(trainingModelsOptions(api));
-  const runs = useQuery(trainingRunsOptions(api, jobId));
+  const { latestOf } = useJobRuns(jobId);
   const excluded = useQuery(excludedFramesOptions(api, jobId)).data;
   const defaults = usePreferences().trainingDefaults;
 
-  const list = newestFirst(runs.data ?? []);
-  const live = currentRun(list);
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const shown = list.find((r) => r.runId === pickedId) ?? live;
-  const active = list.some(isActiveRun);
-  const waitingForWorker = list.some((r) => ['QUEUED', 'STARTING'].includes(r.status.toUpperCase()));
+  const shown = trainingRunFrom(latestOf('training'));
+  const active = isActiveRun(shown);
+  const waitingForWorker = shown ? ['QUEUED', 'STARTING'].includes(shown.status.toUpperCase()) : false;
   const waitingNow = useNow(waitingForWorker);
   const metrics = useQuery({ ...trainingRunOptions(api, shown?.runId ?? '', isActiveRun(shown)), enabled: Boolean(shown) });
 
@@ -105,15 +96,14 @@ export function TrainPage() {
     },
     onSuccess: (run) => {
       attemptKey.current = null;
-      setPickedId(null);
-      void queryClient.invalidateQueries({ queryKey: trainingKeys.runs(jobId) });
+      refreshRuns(queryClient, jobId);
       toast.info('Training started.', `training-${run.runId}`);
     },
   });
 
   const cancel = useMutation({
     mutationFn: async (runId: string) => (await api.POST('/api/v1/training-runs/{run_id}/cancel', { params: { path: { run_id: runId } } })).data,
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: trainingKeys.runs(jobId) }),
+    onSuccess: () => refreshRuns(queryClient, jobId),
   });
 
   const download = useMutation({
@@ -129,16 +119,19 @@ export function TrainPage() {
     onSuccess: openLink,
   });
 
-  // When a run ends, the job's cards and steps may have changed.
+  // When a run ends, the job's cards and steps may have changed, and the run's detail (the final
+  // metrics, the weights' path) is only complete now.
   const lastStatus = useRef<string | null>(null);
+  const endedRunId = shown && !isActiveRun(shown) ? shown.runId : null;
   useEffect(() => {
-    const status = live?.status.toUpperCase() ?? null;
-    if (lastStatus.current && lastStatus.current !== status && !isActiveRun({ status: status ?? '' })) {
+    const status = shown?.status.toUpperCase() ?? null;
+    if (lastStatus.current && lastStatus.current !== status && endedRunId) {
       void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
-      if (status === 'COMPLETED') toast.success('Training finished.', `trained-${live?.runId}`);
+      void queryClient.invalidateQueries({ queryKey: trainingKeys.run(endedRunId) });
+      if (status === 'COMPLETED') toast.success('Training finished.', `trained-${endedRunId}`);
     }
     lastStatus.current = status;
-  }, [live?.status, live?.runId, queryClient]);
+  }, [shown?.status, endedRunId, queryClient]);
 
   const blocker = active
     ? 'A training run is already in progress.'
@@ -159,7 +152,7 @@ export function TrainPage() {
   const statusText =
     shownStatus === 'COMPLETED' ? 'Done' : shownStatus === 'FAILED' ? 'Failed' : shownStatus === 'CANCELLED' ? 'Stopped' : shownStatus === 'CANCELLING' ? 'Stopping' : shown ? (shownStatus === 'PREPARING' ? 'Preparing' : 'Running') : 'Not started';
   const preparing = shownStatus === 'PREPARING';
-  const finished = list.some((r) => r.status.toUpperCase() === 'COMPLETED');
+  const finished = shownStatus === 'COMPLETED';
   const modelName = models.data?.find((m) => m.id === chosen)?.name ?? chosen;
 
   function field(key: keyof FormValues, label: string) {
@@ -330,7 +323,7 @@ export function TrainPage() {
               {shownStatus === 'COMPLETED' ? (
                 <div className="train-result-success">
                   <strong>Training complete.</strong>
-                  <p className="muted train-result-path">Model: {shown?.modelPath ?? 'see server logs'}</p>
+                  <p className="muted train-result-path">Model: {metrics.data?.modelPath ?? 'see server logs'}</p>
                 </div>
               ) : shownStatus === 'CANCELLED' ? (
                 <div className="train-result-error">
@@ -347,33 +340,10 @@ export function TrainPage() {
               )}
             </div>
             <div className="train-result-actions">
-              <Button size="sm" disabled={shownStatus !== 'COMPLETED' || !shown?.modelPath} busy={download.isPending} onClick={() => shown && download.mutate(shown.runId)}>
+              <Button size="sm" disabled={shownStatus !== 'COMPLETED' || !metrics.data?.modelPath} busy={download.isPending} onClick={() => shown && download.mutate(shown.runId)}>
                 Download model
               </Button>
             </div>
-            {list.length > 0 ? (
-              <div className="train-history">
-                <div className="train-history-title">Recent runs</div>
-                <ul aria-label="Recent runs" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                  {list.slice(0, 5).map((run) => (
-                    <li key={run.runId}>
-                      <button
-                        type="button"
-                        className="train-history-row"
-                        aria-pressed={run.runId === shown?.runId}
-                        style={{ all: 'unset', cursor: 'pointer', display: 'flex', gap: 8, width: '100%' }}
-                        onClick={() => setPickedId(run.runId)}
-                      >
-                        <span className={`train-history-status ${HISTORY_CLASS[run.status.toUpperCase()] ?? 'train-history-status-running'}`}>{run.status}</span>
-                        <span className="train-history-meta">
-                          {[run.modelId ?? '—', run.jobId ? `Job#${run.jobId}` : null, run.startedAt ? new Date(run.startedAt).toLocaleString() : null].filter(Boolean).join(' · ')}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
           </div>
         </div>
       </div>

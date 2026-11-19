@@ -8,7 +8,8 @@ import { noAuth } from '@/shared/api/auth.ts';
 import { createApi } from '@/shared/api/client.ts';
 import { mockApi, json } from '@/test/mockApi.ts';
 import { useToasts } from '@/shared/ui/toast.ts';
-import { checkPolling, useQualityCheck } from './useQualityCheck.ts';
+import { polling } from '@/features/runs/jobRuns.ts';
+import { useQualityCheck } from './useQualityCheck.ts';
 
 function mount() {
   const mock = mockApi();
@@ -23,40 +24,59 @@ function mount() {
   return { mock, queryClient, wrapper };
 }
 
+/** The job's run list, in the shared run shape; tests write the old `progress` field, now `percent`. */
+const checkRun = (over: Record<string, unknown> = {}) => ({
+  runId: 'chk-1',
+  jobId: '1001',
+  kind: 'quality',
+  state: 'QUEUED',
+  stage: null,
+  currentFrame: null,
+  totalFrames: null,
+  etaSeconds: null,
+  queuePosition: null,
+  queuedAt: null,
+  startedAt: null,
+  finishedAt: null,
+  error: null,
+  ended: false,
+  cancellable: true,
+  ...over,
+  percent: over.percent ?? over.progress ?? 0,
+});
+
 beforeEach(() => {
-  checkPolling.ms = 10;
+  polling.ms = 20;
 });
 afterEach(() => {
-  checkPolling.ms = 1500;
+  polling.ms = 5000;
   useToasts.setState({ toasts: [] });
 });
 
 describe('the quality check hook', () => {
-  it('starts the check once, follows it to the end and reports the progress along the way', async () => {
+  it('starts the check once, follows it to the end from the run list and reports the progress along the way', async () => {
     const { mock, wrapper } = mount();
-    let polls = 0;
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
+    const runs: Array<Record<string, unknown>> = [];
+    mock.on('POST', '/api/v1/jobs/:id/quality-checks', () => {
+      runs.push(checkRun({ state: 'QUEUED' }));
+      return json({ runId: 'chk-1', state: 'QUEUED', progress: 0 }, 202);
     });
-    mock.on('POST', '/api/v1/jobs/:id/quality-checks', () => json({ runId: 'chk-1', state: 'QUEUED', progress: 0 }, 202));
-    mock.on('GET', '/api/v1/jobs/:id/quality-checks/:check', async () => {
-      polls += 1;
-      if (polls === 1) await gate; // hold the first answer, so the busy state is observable
-      return polls < 3 ? { runId: 'chk-1', state: 'RUNNING', progress: polls === 1 ? 20 : 60 } : { runId: 'chk-1', state: 'COMPLETED', progress: 100 };
-    });
+    mock.on('GET', '/api/v1/jobs/:id/runs', () => ({ items: runs }));
     const { result } = renderHook(() => useQualityCheck('1001'), { wrapper });
     expect(result.current.checking).toBe(false);
     act(() => {
       result.current.run.mutate();
     });
     await waitFor(() => expect(result.current.checking).toBe(true));
-    expect(result.current.progress).toBe(0); // nothing answered yet
-    release();
+    expect(result.current.progress).toBe(0); // the run just queued
+
+    runs[0] = checkRun({ state: 'RUNNING', progress: 60 });
+    await waitFor(() => expect(result.current.progress).toBe(60)); // the run list carries the progress
+    expect(result.current.checking).toBe(true);
+
+    runs[0] = checkRun({ state: 'COMPLETED', progress: 100, ended: true });
     await waitFor(() => expect(result.current.checking).toBe(false));
-    expect(result.current.progress).toBe(100);
-    expect(mock.callsTo('/api/v1/jobs/1001/quality-checks')).toHaveLength(1); // one start, then only polls of the run
-    expect(polls).toBe(3);
+    expect(mock.callsTo('/api/v1/jobs/1001/quality-checks')).toHaveLength(1); // one start; the run list is followed, not polled per check
     expect(useToasts.getState().toasts).toEqual([
       expect.objectContaining({ tone: 'success', message: 'Quality check finished.' }),
     ]);
@@ -64,26 +84,27 @@ describe('the quality check hook', () => {
 
   it('a check that ends in failure is reported as an error, not a success', async () => {
     const { mock, wrapper } = mount();
-    mock.on('POST', '/api/v1/jobs/:id/quality-checks', () => json({ runId: 'chk-2', state: 'QUEUED', progress: 0 }, 202));
-    mock.on('GET', '/api/v1/jobs/:id/quality-checks/:check', () => ({ runId: 'chk-2', state: 'FAILED', progress: 40 }));
+    const runs: Array<Record<string, unknown>> = [];
+    mock.on('POST', '/api/v1/jobs/:id/quality-checks', () => {
+      runs.push(checkRun({ runId: 'chk-2', state: 'QUEUED' }));
+      return json({ runId: 'chk-2', state: 'QUEUED', progress: 0 }, 202);
+    });
+    mock.on('GET', '/api/v1/jobs/:id/runs', () => ({ items: runs }));
     const { result } = renderHook(() => useQualityCheck('1001'), { wrapper });
     act(() => {
       result.current.run.mutate();
     });
+    await waitFor(() => expect(result.current.checking).toBe(true));
+    runs[0] = checkRun({ runId: 'chk-2', state: 'FAILED', progress: 40, ended: true });
     await waitFor(() => expect(result.current.checking).toBe(false));
     expect(useToasts.getState().toasts).toEqual([
       expect.objectContaining({ tone: 'error', message: 'The quality check did not finish. Try again.' }),
     ]);
   });
 
-  it('a failed start reports the server message and does not start polling', async () => {
+  it('a failed start reports the server message and does not follow anything', async () => {
     const { mock, wrapper } = mount();
     mock.on('POST', '/api/v1/jobs/:id/quality-checks', () => json({ code: 'http.503', detail: 'The GPU worker is not available.' }, 503));
-    let polls = 0;
-    mock.on('GET', '/api/v1/jobs/:id/quality-checks/:check', () => {
-      polls += 1;
-      return { runId: 'chk-3', state: 'RUNNING', progress: 10 };
-    });
     const { result } = renderHook(() => useQualityCheck('1001'), { wrapper });
     act(() => {
       result.current.run.mutate();
@@ -91,36 +112,26 @@ describe('the quality check hook', () => {
     await waitFor(() => expect(result.current.run.error).not.toBeNull());
     expect(result.current.run.error).toBeInstanceOf(Error);
     expect((result.current.run.error as Error).message).toBe('The GPU worker is not available.');
-    expect(polls).toBe(0);
+    expect(result.current.checking).toBe(false);
     expect(useToasts.getState().toasts).toEqual([
       expect.objectContaining({ tone: 'error', message: 'The GPU worker is not available.' }),
     ]);
   });
 
-  it('leaving the page stops the following, and the check can be started again', async () => {
+  it('a check that is running when the page opens shows as checking with its percent, no start needed', async () => {
     const { mock, wrapper } = mount();
-    let polls = 0;
-    mock.on('POST', '/api/v1/jobs/:id/quality-checks', () => json({ runId: 'chk-4', state: 'QUEUED', progress: 0 }, 202));
-    mock.on('GET', '/api/v1/jobs/:id/quality-checks/:check', () => {
-      polls += 1;
-      return { runId: 'chk-4', state: 'RUNNING', progress: 10 };
-    });
-    const first = renderHook(() => useQualityCheck('1001'), { wrapper });
-    act(() => {
-      first.result.current.run.mutate();
-    });
-    await waitFor(() => expect(first.result.current.checking).toBe(true));
-    first.unmount(); // leaving the page
-    const atUnmount = polls;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(polls).toBe(atUnmount); // no more polls after the unmount
+    mock.on('GET', '/api/v1/jobs/:id/runs', () => ({ items: [checkRun({ state: 'RUNNING', progress: 60 })] }));
+    const { result } = renderHook(() => useQualityCheck('1001'), { wrapper });
+    await waitFor(() => expect(result.current.checking).toBe(true));
+    expect(result.current.progress).toBe(60);
+    expect(mock.callsTo('/api/v1/jobs/1001/quality-checks')).toHaveLength(0); // a reload does not start a new check
+  });
 
-    const second = renderHook(() => useQualityCheck('1001'), { wrapper });
-    act(() => {
-      second.result.current.run.mutate();
-    });
-    await waitFor(() => expect(second.result.current.checking).toBe(true));
-    expect(mock.callsTo('/api/v1/jobs/1001/quality-checks')).toHaveLength(2); // a fresh start, not a resume
-    second.unmount();
+  it('a check that already ended before the page opened is not toasted again', async () => {
+    const { mock, wrapper } = mount();
+    mock.on('GET', '/api/v1/jobs/:id/runs', () => ({ items: [checkRun({ state: 'COMPLETED', progress: 100, ended: true })] }));
+    const { result } = renderHook(() => useQualityCheck('1001'), { wrapper });
+    await waitFor(() => expect(result.current.checking).toBe(false));
+    expect(useToasts.getState().toasts).toEqual([]);
   });
 });

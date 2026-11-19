@@ -10,6 +10,7 @@ import { parseIssues, parseSummary, type Issue } from '@/features/fix/issues.ts'
 import { useQualityCheck } from '@/features/fix/useQualityCheck.ts';
 import { shownPercent } from '@/features/jobs/model.ts';
 import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
+import { refreshRuns, useJobRuns } from '@/features/runs/jobRuns.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { formatEta, relativeTime } from '@/shared/lib/format.ts';
 import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
@@ -18,7 +19,7 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { useDatasetPaths } from '@/features/dataset/datasetPaths.ts';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
-import { currentRun, isActive, runSummary, trackingKeys, trackingModelsOptions, trackingRunsOptions } from './runs.ts';
+import { isActive, runSummary, trackingModelsOptions, trackingRunFrom } from './runs.ts';
 
 /** Rough frames per second for one object on a mid-range GPU, by model size; replaced by real numbers once a run reports them. */
 const MODEL_BASE_FRAMES_PER_SEC: Array<[string, number]> = [
@@ -74,14 +75,14 @@ export function TrackPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const workspace = useQuery(workspaceOptions(api, jobId)).data;
-  const runs = useQuery(trackingRunsOptions(api, jobId));
+  const { latestOf } = useJobRuns(jobId);
   const models = useQuery(trackingModelsOptions(api));
   const objects = useEditor((s) => s.objects);
   const dirty = useEditor((s) => s.isDirty());
   const saver = useSaveAnnotations(jobId);
   const quality = useQualityCheck(jobId);
 
-  const run = currentRun(runs.data ?? []);
+  const run = trackingRunFrom(latestOf('tracking'));
   const active = isActive(run);
   const video = (workspace?.video ?? {}) as { frameCount?: number | null; fileName?: string };
   const objectCount = Object.keys(objects).length;
@@ -129,7 +130,7 @@ export function TrackPage() {
       attemptKey.current = null;
       // The old results belong to the old tracking; they are not shown while the new run replaces them.
       void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
-      void queryClient.invalidateQueries({ queryKey: trackingKeys.runs(jobId) });
+      refreshRuns(queryClient, jobId);
       void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
     },
   });
@@ -137,7 +138,7 @@ export function TrackPage() {
   const cancel = useMutation({
     mutationFn: async (runId: string) =>
       (await api.POST('/api/v1/jobs/{job_id}/tracking-runs/{run_id}/cancel', { params: { path: { job_id: jobId, run_id: runId } } })).data,
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: trackingKeys.runs(jobId) }),
+    onSuccess: () => refreshRuns(queryClient, jobId),
   });
 
   // When a run reaches an end state, what the job offers next has changed (steps unlock, cards update).

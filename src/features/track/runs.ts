@@ -44,25 +44,29 @@ export function currentRun(runs: TrackingRun[]): TrackingRun | null {
   return sorted.filter(isActive).pop() ?? sorted.pop() ?? null;
 }
 
-/** Safety-net poll for a run in progress; the live events (useRunRefresh) normally update it first. */
-const RUN_POLL_MS = 15000;
-
 /** The interval in use (tests shorten it). */
-export const polling = { ms: RUN_POLL_MS };
+export const polling = { ms: 15000 };
 
-export function trackingRunsOptions(api: Api, jobId: string) {
-  return queryOptions({
-    queryKey: trackingKeys.runs(jobId),
-    queryFn: async ({ signal }) =>
-      parseRuns((await api.GET('/api/v1/jobs/{job_id}/tracking-runs', { params: { path: { job_id: jobId } }, signal })).data),
-    // Poll only while a run is in progress; a finished or idle job costs no requests.
-    // Slow while a run just goes on; quicker while it is stopping or starting, so a stop is shown as soon as it lands.
-    refetchInterval: (query) => {
-      const runs = query.state.data ?? [];
-      if (runs.some((r) => ['CANCELLING', 'STARTING', 'FINALIZING'].includes(r.state.toUpperCase()))) return Math.min(polling.ms, 3000);
-      return runs.some(isActive) ? polling.ms : false;
-    },
-  });
+/**
+ * The one tracking run from the job's run list (`features/runs`), in the shape this page's
+ * helpers read: the run's percent is the overall percent the server sends.
+ */
+export function trackingRunFrom(jobRun: { runId: string; jobId: string; state: string; percent: number; stage?: string | null; currentFrame?: number | null; totalFrames?: number | null; queuePosition?: number | null; queuedAt?: string | null; startedAt?: string | null; finishedAt?: string | null; error?: string | null } | null | undefined): TrackingRun | null {
+  if (!jobRun) return null;
+  return {
+    runId: jobRun.runId,
+    jobId: jobRun.jobId,
+    state: jobRun.state,
+    progress: jobRun.percent,
+    stage: jobRun.stage ?? null,
+    currentFrame: jobRun.currentFrame ?? null,
+    totalFrames: jobRun.totalFrames ?? null,
+    queuePosition: jobRun.queuePosition ?? null,
+    queuedAt: jobRun.queuedAt ?? null,
+    startedAt: jobRun.startedAt ?? null,
+    finishedAt: jobRun.finishedAt ?? null,
+    error: jobRun.error ?? null,
+  };
 }
 
 const modelSchema = z.object({ id: z.string(), name: z.string(), description: z.string().optional(), default: z.boolean().optional() });

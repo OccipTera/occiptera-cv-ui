@@ -6,7 +6,15 @@ import fs from 'node:fs';
 const FIX = new URL('../src/test/fixtures/', import.meta.url);
 const fx = (name) => JSON.parse(fs.readFileSync(new URL(name, FIX), 'utf8'));
 
-const run = (over = {}) => ({ runId: 'r1', jobId: '1001', state: 'COMPLETED', progress: 100, stage: null, currentFrame: 90, totalFrames: 90, queuePosition: null, queuedAt: null, startedAt: null, finishedAt: null, error: null, ...over });
+// The job's run list, in the shared run shape (the server's run_view); the script writes the old
+// `progress` field, which the server now sends as `percent`.
+const run = (over = {}) => ({
+  runId: 'r1', jobId: '1001', kind: 'tracking', state: 'COMPLETED', percent: 100, stage: null, currentFrame: 90, totalFrames: 90,
+  queuePosition: null, queuedAt: null, startedAt: null, finishedAt: null, error: null, ended: true, cancellable: false,
+  ...over,
+  percent: over.percent ?? over.progress ?? 100,
+  ended: over.state ? !['COMPLETED', 'FAILED', 'CANCELLED'].includes(over.state) : true,
+});
 const state = { runs: [run()], starts: 0, cancels: 0, cancelPolls: 0, results: true, checked: true, checks: 0 };
 
 const workspace = () => {
@@ -47,10 +55,10 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/jobs/1001' && m === 'GET') return json(route, workspace());
   if (p === '/api/v1/catalog/tracking-models') return json(route, fx('tracking-models.json'));
-  if (p === '/api/v1/jobs/1001/tracking-runs' && m === 'GET') {
+  if (p === '/api/v1/jobs/1001/runs' && m === 'GET') {
     // A stop takes a few polls to land, like a worker that acknowledges at its next checkpoint.
     if (state.runs[0]?.state === 'CANCELLING' && (state.cancelPolls += 1) >= 2) state.runs = [run({ state: 'CANCELLED', progress: 40 })];
-    return json(route, state.runs);
+    return json(route, { items: state.runs });
   }
   if (p === '/api/v1/jobs/1001/tracking-runs' && m === 'POST') {
     state.starts += 1;
@@ -63,8 +71,11 @@ await page.route('http://api.test/**', async (route) => {
     state.runs = [{ ...state.runs[0], state: 'CANCELLING' }];
     return json(route, state.runs[0]);
   }
-  if (p === '/api/v1/jobs/1001/quality-checks' && m === 'POST') { state.checks += 1; return json(route, { runId: 'q1', state: 'QUEUED', progress: 0 }, 202); }
-  if (p.startsWith('/api/v1/jobs/1001/quality-checks/')) return json(route, { runId: 'q1', state: 'RUNNING', progress: 10 });
+  if (p === '/api/v1/jobs/1001/quality-checks' && m === 'POST') {
+    state.checks += 1;
+    state.runs = [{ runId: 'q1', jobId: '1001', kind: 'quality', state: 'QUEUED', percent: 0, stage: null, currentFrame: null, totalFrames: null, etaSeconds: null, queuePosition: null, queuedAt: null, startedAt: null, finishedAt: null, error: null, ended: false, cancellable: true }, ...state.runs];
+    return json(route, { runId: 'q1', state: 'QUEUED', progress: 0 }, 202);
+  }
   if (p === '/api/v1/jobs/1001/quality-issues') return json(route, { items: [], summary: null, total: 0, nextCursor: null });
   if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
   if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);

@@ -7,9 +7,20 @@ import alreadyRunning from '@/test/fixtures/problem-already-running.json';
 import models from '@/test/fixtures/tracking-models.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
-import { polling } from './runs.ts';
+import { polling } from '@/features/runs/jobRuns.ts';
 
-const run = (over: Record<string, unknown> = {}) => ({ ...startedFixture, runId: '01RUN', ...over });
+// The job's run list serves the tracking runs in the shared run shape (the server's run_view);
+// the tests write the old `progress` field, which the server now sends as `percent`.
+const run = (over: Record<string, unknown> = {}) => ({
+  ...startedFixture,
+  runId: '01RUN',
+  kind: 'tracking',
+  etaSeconds: null,
+  ended: false,
+  cancellable: true,
+  ...over,
+  percent: over.percent ?? over.progress ?? 0,
+});
 
 function workspace(over: Record<string, unknown> = {}) {
   return {
@@ -38,7 +49,7 @@ function server(initialRuns: Array<Record<string, unknown>> = [], ws: unknown = 
   mock.on('GET', '/api/v1/jobs/:id', () => ws);
   mock.on('GET', '/api/v1/catalog/tracking-models', () => models);
   mock.on('GET', '/api/v1/jobs/:id/quality-issues', () => ({ items: [{ errors: ['obj1: empty mask'], fileName: '000000.jpg', frameId: '000000', status: 'pending', warnings: [] }], nextCursor: null, summary: { flaggedFrames: 1, goodFrames: 39, totalFrames: 40 }, total: 1 }));
-  mock.on('GET', '/api/v1/jobs/:id/tracking-runs', () => s.runs);
+  mock.on('GET', '/api/v1/jobs/:id/runs', () => ({ items: s.runs }));
   mock.on('POST', '/api/v1/jobs/:id/tracking-runs', async (request) => {
     s.starts.push({ key: request.headers.get('idempotency-key'), body: await request.json() });
     const created = run();
@@ -58,7 +69,7 @@ beforeEach(() => {
   polling.ms = 20;
 });
 afterEach(() => {
-  polling.ms = 2000;
+  polling.ms = 5000;
 });
 
 describe('the track step', () => {
@@ -120,6 +131,15 @@ describe('the track step', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
     await waitFor(() => expect(s.cancels).toEqual(['01RUN']));
     expect(await screen.findByText('Stopping…')).toBeInTheDocument();
+  });
+
+  it('shows a run that is already running at its percent, with Stop enabled', async () => {
+    const s = server([run({ state: 'RUNNING', progress: 40, stage: 'tracking', currentFrame: 120, totalFrames: 300 })]);
+    await renderApp('/jobs/1001/track', s.mock);
+    expect(await screen.findByText('Tracking frame 120 of 300')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Start tracking' })).toBeDisabled();
   });
 
   it('says where the run is in line', async () => {
