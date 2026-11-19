@@ -82,7 +82,7 @@ const zoomOutDisabled = () => page.getByRole('button', { name: 'Zoom out' }).isD
 // A. The Review step: zoom starts at 100%, the wheel raises it, and it floors at 100%.
 // ---------------------------------------------------------------------------
 openStep = 'review';
-await page.goto('http://localhost:5173/jobs/1001/review');
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/review');
 await page.waitForSelector('.review-image-stage', { timeout: 15000 });
 await page.waitForFunction(() => document.querySelector('.review-preview')?.getAttribute('data-source') !== null, null, { timeout: 10000 });
 await page.waitForTimeout(300);
@@ -112,7 +112,7 @@ await page.screenshot({ path: 'e2e/out/review-zoom.png' });
 // B. The Fix step: selection ranges and the accept / ignore / not-visible marks.
 // ---------------------------------------------------------------------------
 openStep = 'fix';
-await page.goto('http://localhost:5173/jobs/1001/fix');
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/fix');
 await page.waitForSelector('.trackfix-flagged-layout', { timeout: 15000 });
 await page.waitForFunction(() => document.querySelectorAll('.issue-thumb').length === 4, null, { timeout: 10000 });
 await page.waitForTimeout(400);
