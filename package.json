@@ -10,7 +10,7 @@
     "test": "vitest run",
     "lint": "eslint src",
     "gen:api": "npx --yes openapi-typescript@7.9.1 ../docs/openapi.v1.json -o src/shared/api/schema.d.ts",
-    "e2e": "node e2e/annotate.mjs && node e2e/annotate.mjs 1500x950 && node e2e/flow.mjs && node e2e/lifecycle.mjs && node e2e/review-fix.mjs && node e2e/train.mjs && node e2e/terminal.mjs && node e2e/cards.mjs"
+    "e2e": "node e2e/annotate.mjs && node e2e/annotate.mjs 1500x950 && node e2e/flow.mjs && node e2e/lifecycle.mjs && node e2e/review-fix.mjs && node e2e/train.mjs && node e2e/terminal.mjs && node e2e/cards.mjs && node e2e/core-flow.mjs"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.29.1",

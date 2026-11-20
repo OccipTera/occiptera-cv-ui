@@ -1,4 +1,4 @@
-// Real-browser check of the Review zoom limits and the Fix selection and marks.
+// Real-browser check of the Review step's two views: the zoom limits on All frames, and the selection and marks on Flagged.
 // Mocks the API with the app's own contract fixtures (no backend, no sign-in), like flow.mjs.
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
@@ -17,14 +17,15 @@ const issues = [
 const state = { issues, patches: [] };
 const summary = () => ({ totalFrames: 90, goodFrames: 86, flaggedFrames: 4 });
 
-// A workspace whose workflow opens the step under test. `step` is 'review' or 'fix'.
-const workspace = (step) => {
+// A workspace whose workflow opens Review with four frames waiting for a decision.
+const workspace = () => {
   const w = fx('job-workspace-annotated.json');
   w.video = { fileName: 'clip.webm', width: 1280, height: 720, fps: 30, frameCount: 90 };
   w.media = { videoUrl: '/api/v1/jobs/1001/video', thumbnailUrl: null };
-  const steps = { annotate: 'done', track: 'done', fix: 'locked', review: 'locked', train: 'locked' };
-  steps[step] = 'available';
-  w.workflow = { steps, unlockedUpTo: step, trackingOutOfDate: false };
+  w.workflow = {
+    steps: { annotate: 'done', track: 'done', review: 'attention', publish: 'attention', dataset: 'locked' }, unlockedUpTo: 'publish', trackingOutOfDate: false,
+    objectsTotal: 1, objectsTracked: 1, objectsToTrack: 0, flaggedPending: 4, versions: 0, publishBlockers: [],
+  };
   w.quality = { summary: summary(), issues: state.issues };
   return w;
 };
@@ -38,7 +39,6 @@ await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
 const problems = [];
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 
-let openStep = 'review';
 await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
 await page.route('http://api.test/**', async (route) => {
   const url = new URL(route.request().url());
@@ -48,9 +48,10 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
   if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
   if (p === '/api/v1/me/preferences') return json(route, {});
+  if (p === '/api/v1/me/activity') return json(route, { items: [], recent: [], activitySeenAt: null });
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
-  if (p === '/api/v1/jobs/1001' && m === 'GET') return json(route, workspace(openStep), 200, { etag: '"x"' });
+  if (p === '/api/v1/jobs/1001' && m === 'GET') return json(route, workspace(), 200, { etag: '"x"' });
   // The pictures (review frame, Fix thumbnails and preview) all read through the signed-in content route.
   if (p === '/api/v1/jobs/1001/dataset/files/content') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' }, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') });
   // Review: one request per frame (picture, tracked boxes, saved edits).
@@ -79,10 +80,9 @@ const zoomLabel = () => page.locator('.review-zoom-level').innerText();
 const zoomOutDisabled = () => page.getByRole('button', { name: 'Zoom out' }).isDisabled();
 
 // ---------------------------------------------------------------------------
-// A. The Review step: zoom starts at 100%, the wheel raises it, and it floors at 100%.
+// A. Review, All frames: zoom starts at 100%, the wheel raises it, and it floors at 100%.
 // ---------------------------------------------------------------------------
-openStep = 'review';
-await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/review');
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/review?filter=all');
 await page.waitForSelector('.review-image-stage', { timeout: 15000 });
 await page.waitForFunction(() => document.querySelector('.review-preview')?.getAttribute('data-source') !== null, null, { timeout: 10000 });
 await page.waitForTimeout(300);
@@ -109,15 +109,14 @@ check(await zoomOutDisabled(), 'the Zoom out button is disabled again at 100%');
 await page.screenshot({ path: 'e2e/out/review-zoom.png' });
 
 // ---------------------------------------------------------------------------
-// B. The Fix step: selection ranges and the accept / ignore / not-visible marks.
+// B. Review, Flagged: selection ranges and the accept / ignore / not-visible marks.
 // ---------------------------------------------------------------------------
-openStep = 'fix';
-await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/fix');
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/review?filter=flagged');
 await page.waitForSelector('.trackfix-flagged-layout', { timeout: 15000 });
 await page.waitForFunction(() => document.querySelectorAll('.issue-thumb').length === 4, null, { timeout: 10000 });
 await page.waitForTimeout(400);
 await page.screenshot({ path: 'e2e/out/fix.png' });
-check((await page.locator('.issue-thumb').count()) === 4, 'Fix lists 4 flagged frames');
+check((await page.locator('.issue-thumb').count()) === 4, 'Flagged lists 4 frames');
 
 const thumb = (n) => page.locator('.issue-thumb').nth(n - 1);
 

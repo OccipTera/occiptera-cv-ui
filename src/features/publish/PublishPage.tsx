@@ -71,10 +71,11 @@ export function PublishPage() {
         })
       ).data!;
     },
-    onSuccess: (version) => {
+    onSuccess: async (version) => {
       attemptKey.current = null;
       void queryClient.invalidateQueries({ queryKey: versionsKey(jobId) });
-      void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
+      // The Dataset step opens only once the server's workflow says so: wait for the fresh one, or the route guard still sees it locked.
+      await queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
       toast.success(`Published ${version.name}.`, `published-${version.versionId}`);
       void navigate({ to: '/jobs/$jobId/dataset', params: { jobId } });
     },

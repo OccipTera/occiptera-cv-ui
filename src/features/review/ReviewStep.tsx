@@ -25,7 +25,7 @@ export function ReviewPage() {
   const show = (next: ReviewFilter) => void navigate({ to: '/jobs/$jobId/review', params: { jobId }, search: { filter: next }, replace: true });
 
   return (
-    <section aria-label="Review step">
+    <section className="view review-step" aria-label="Review step">
       <div className="btn-group" role="group" aria-label="Frames to review">
         <Button className="btn-toggle" aria-pressed={filter === 'flagged'} onClick={() => show('flagged')}>
           Flagged{workflow.flaggedPending > 0 ? ` (${workflow.flaggedPending})` : ''}
@@ -34,7 +34,7 @@ export function ReviewPage() {
           All frames
         </Button>
       </div>
-      {filter === 'flagged' ? <FixPage embedded /> : <FrameReview />}
+      <div className="review-step-body">{filter === 'flagged' ? <FixPage embedded /> : <FrameReview />}</div>
       {filter === 'flagged' ? (
         <div className="step-nav">
           <Button className="next-button-back" onClick={() => void navigate({ to: '/jobs/$jobId/track', params: { jobId } })}>

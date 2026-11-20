@@ -307,7 +307,7 @@ export function TrackPage() {
           title="Re-track everything?"
           confirmLabel="Re-track everything"
           danger
-          busy={start.isPending}
+          busy={start.isPending || preview.isPending}
           onConfirm={() => {
             // The message goes away as the answer is given; the run it asked about starts behind it, not under it.
             setConfirmRetrack(false);
@@ -315,10 +315,16 @@ export function TrackPage() {
           }}
           onCancel={() => setConfirmRetrack(false)}
         >
-          <p>
-            All {preview.data?.objectIds ?? objects.length} objects track again. {preview.data?.droppedCorrections ?? 0} corrections will be dropped.
-            Published versions are not affected.
-          </p>
+          {preview.data ? (
+            <p>
+              All {preview.data.objectIds} objects track again. {preview.data.droppedCorrections} corrections will be dropped. Published versions are not
+              affected.
+            </p>
+          ) : (
+            <p className="muted" role="status">
+              Checking what would be dropped…
+            </p>
+          )}
         </ConfirmDialog>
       ) : null}
     </section>

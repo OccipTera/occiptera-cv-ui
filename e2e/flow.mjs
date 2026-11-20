@@ -1,4 +1,4 @@
-// Real-browser check of: the loading animation, Track & fix (re-anchor clears the frame), Train layout.
+// Real-browser check of: a job opens without the logo cover, Track and the Flagged view of Review (re-anchor clears the frame).
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +17,7 @@ const workspace = () => {
   const w = fx('job-workspace-annotated.json');
   w.video = { fileName: 'clip.webm', width: 640, height: 360, fps: 30, frameCount: 90 };
   w.media = { videoUrl: '/api/v1/jobs/1001/video', thumbnailUrl: null };
-  w.workflow = { steps: { annotate: 'done', track: 'done', fix: 'available', review: 'locked', train: 'locked' }, unlockedUpTo: 'fix', trackingOutOfDate: false };
+  w.workflow = { steps: { annotate: 'done', track: 'done', review: 'attention', publish: 'attention', dataset: 'locked' }, unlockedUpTo: 'publish', trackingOutOfDate: false, objectsTotal: 1, objectsTracked: 1, objectsToTrack: 0, flaggedPending: 2, versions: 0, publishBlockers: [] };
   w.quality = { summary: summary(), issues: state.issues };
   return w;
 };
@@ -40,6 +40,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
   if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
   if (p === '/api/v1/me/preferences') return json(route, {});
+  if (p === '/api/v1/me/activity') return json(route, { items: [], recent: [], activitySeenAt: null });
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/jobs/1001' && m === 'GET') { if (state.delay) await new Promise((r) => setTimeout(r, state.delay)); return json(route, workspace(), 200, { etag: '"x"' }); }
@@ -70,24 +71,18 @@ await page.route('http://api.test/**', async (route) => {
 const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
 
-// 1. the loading animation
+// 1. a job opens without covering the page with the logo: the step strip is there while the job loads, and only the area shows a placeholder
 state.delay = 1200;
 const noScroll = async (what) => check(!(await page.evaluate(() => { const s = document.querySelector('.view-slot'); return s ? s.scrollHeight > s.clientHeight + 1 : false; })), 'no scrollbar on ' + what);
 await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/track');
-let loader = false;
-try { await page.waitForSelector('.page-loader', { timeout: 3000 }); loader = true; } catch { /* not shown */ }
-check(loader, 'the loading animation shows while the job loads');
-if (loader) {
-  const loaded = await page.locator('.page-loader-logo').evaluate((img) => img.complete && img.naturalWidth > 0);
-  check(loaded, 'the animated logo file loads');
-  await page.screenshot({ path: 'e2e/out/loader.png' });
-}
+await page.waitForTimeout(700);
+check((await page.locator('.page-loader').count()) === 0, 'no logo cover while the job loads');
 state.delay = 0;
-await page.waitForSelector('.trackfix-layout', { timeout: 15000 });
+await page.waitForSelector('.trackfix-view', { timeout: 15000 });
 await page.waitForTimeout(500);
 await page.screenshot({ path: 'e2e/out/track.png' });
-check((await page.getByText('2 of 90 frames need attention').count()) === 1, 'Track shows 2 frames needing attention');
-await noScroll('Track & fix');
+check((await page.getByRole('navigation', { name: 'Workflow steps' }).getByText('2 flagged').count()) === 1, 'the step strip says 2 frames are flagged');
+await noScroll('Track');
 
 // 2. the fix page: re-anchor frame 10, it leaves the to-check list
 await page.getByRole('button', { name: 'Review flagged frames' }).click();
@@ -113,11 +108,11 @@ check(state.reanchors === 1, 'one re-anchor request was sent');
 check(state.patches.some((p) => p.action === 'mark-reannotated' && p.frameIds[0] === '000010'), 'the frame was marked re-annotated');
 check((await page.locator('.issue-thumb').count()) === 2 && (await page.locator('.issue-thumb.reviewed').count()) === 1, 'the re-annotated frame stays in the list, marked as dealt with (' + (await page.locator('.issue-thumb.reviewed').count()) + ' marked)');
 
-// 3. back on Track: the count follows
+// 3. back on Track
 await page.getByRole('button', { name: 'Back', exact: true }).click();
-await page.waitForSelector('.trackfix-layout');
+await page.waitForSelector('.trackfix-view');
 await page.waitForTimeout(800);
-check((await page.getByText('1 of 90 frames need attention').count()) === 1, 'Track now says 1 frame needs attention');
+check((await page.getByRole('button', { name: 'Review flagged frames' }).count()) === 1, 'back on Track, with the way back to the flagged frames');
 await page.screenshot({ path: 'e2e/out/track2.png' });
 
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');

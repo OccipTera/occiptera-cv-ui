@@ -1,4 +1,4 @@
-// Real-browser check of: the loading animation, Track & fix (re-anchor clears the frame), Train layout.
+// Real-browser check of the Train page layout.
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +17,7 @@ const workspace = () => {
   const w = fx('job-workspace-annotated.json');
   w.video = { fileName: 'clip.webm', width: 640, height: 360, fps: 30, frameCount: 90 };
   w.media = { videoUrl: '/api/v1/jobs/1001/video', thumbnailUrl: null };
-  w.workflow = { steps: { annotate: 'done', track: 'done', fix: 'done', review: 'done', train: 'available' }, unlockedUpTo: 'train', trackingOutOfDate: false };
+  w.workflow = { steps: { annotate: 'done', track: 'done', review: 'done', publish: 'done', dataset: 'available' }, unlockedUpTo: 'dataset', trackingOutOfDate: false, objectsTotal: 1, objectsTracked: 1, objectsToTrack: 0, flaggedPending: 0, versions: 1, publishBlockers: [] };
   w.quality = { summary: summary(), issues: state.issues };
   return w;
 };
@@ -40,6 +40,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
   if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
   if (p === '/api/v1/me/preferences') return json(route, {});
+  if (p === '/api/v1/me/activity') return json(route, { items: [], recent: [], activitySeenAt: null });
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/jobs/1001' && m === 'GET') { if (state.delay) await new Promise((r) => setTimeout(r, state.delay)); return json(route, workspace(), 200, { etag: '"x"' }); }

@@ -4,7 +4,7 @@ Real-browser checks of the flows that unit tests cannot see (video frames, layou
 the system Chrome through `playwright-core` and mock the API with the app's own contract fixtures, so they need no
 backend and no sign-in.
 
-    npm run dev            # in one terminal (http://localhost:5173)
+    npm run dev            # in one terminal (http://localhost:5173); on Windows start it from a path with an UPPERCASE drive letter (D:\...)
     npm run e2e            # in another; screenshots land in e2e/out/
 
 `CHROME` points at a different browser, `APP` at a different address. `e2e/media/clip.webm` and `frame.png` are a
@@ -13,10 +13,15 @@ backend and no sign-in.
 What each script covers:
 
 - `annotate.mjs`: frame stepping, boxes on the right frame, selecting an object from the list.
-- `flow.mjs`: the loading animation, Track & fix (a re-anchored frame leaves the list), counts on Track.
-- `review-fix.mjs`: the Review zoom (starts at 100%, the wheel raises it, and it floors at 100%) and the Fix
-  selection (Shift+click ranges) and the accept / ignore / not-visible marks that stay on the picture and the strip.
+- `flow.mjs`: a job opens without the logo cover, Track, and the Flagged view of Review (a re-anchored frame leaves the list).
+- `lifecycle.mjs`: a tracking run's life on Track: only what changed, re-tracking everything with its warning, progress that never
+  shows 100% while running, a reload mid-run, stopping, and one bar through the quality check.
+- `review-fix.mjs`: the All frames view of Review (zoom starts at 100%, the wheel raises it, floors at 100%) and the Flagged view
+  (Shift+click ranges, the accept / ignore / not-visible marks that stay on the picture and the strip).
 - `train.mjs`: the Train page layout (no file tree, chart does not overlap the buttons).
+- `core-flow.mjs`: Publish (blocked, then ready, then publishing), the Dataset workspace (versions, tools by intent, what was made
+  from a version, a tool page under its breadcrumb) and the Activity center (running, while you were away, earlier, the seen dot).
+  It also saves screenshots in both themes.
 - `terminal.mjs`: the per-job terminal. Only the open job's lines show; lines missed while on another job appear in
   order and once; a refresh restores them; 50,000 live lines keep the DOM under 200 rows and scrolling at one frame
   per refresh (about 16.7 ms, headless).

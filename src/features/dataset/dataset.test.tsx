@@ -38,7 +38,7 @@ describe('the Dataset workspace', () => {
   it('opens on the newest ready version, with its facts and the tools grouped by what you want to do', async () => {
     await renderApp('/jobs/1001/dataset', server());
     expect(await screen.findByRole('heading', { name: 'v2' })).toBeInTheDocument();
-    expect(screen.getByText('240 frames · 1 classes · 96 train / 24 validation')).toBeInTheDocument();
+    expect(screen.getByText('240 frames · 1 class · 96 train / 24 validation')).toBeInTheDocument();
     expect(screen.getByText('Build a model')).toBeInTheDocument();
     expect(screen.getByText('Take it out')).toBeInTheDocument();
     expect(screen.queryByText('Check a model')).toBeNull(); // no tool in the group, so no empty group

@@ -130,7 +130,7 @@ export function DatasetPage() {
             <h2 className="panel-heading">{selected.name}</h2>
             <span className="muted">
               {selected.state === 'ready'
-                ? `${selected.frameCount} frames · ${Object.keys(selected.classCounts ?? {}).length} classes · ${splitText(selected.split ?? {})}`
+                ? `${selected.frameCount} frames · ${classCount(selected.classCounts ?? {})} · ${splitText(selected.split ?? {})}`
                 : selected.state === 'publishing'
                   ? 'Publishing…'
                   : (selected.error ?? 'This version could not be built.')}
@@ -213,4 +213,9 @@ function splitText(split: Record<string, unknown>): string {
   const train = Number(split.train ?? 0);
   const val = Number(split.val ?? 0);
   return train + val > 0 ? `${train} train / ${val} validation` : 'split fixed';
+}
+
+function classCount(counts: Record<string, number>): string {
+  const n = Object.keys(counts).length;
+  return `${n} ${n === 1 ? 'class' : 'classes'}`;
 }
