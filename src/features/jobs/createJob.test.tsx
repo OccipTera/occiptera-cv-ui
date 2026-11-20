@@ -165,6 +165,42 @@ describe('deleting a job', () => {
     expect(await screen.findByText('Deleted old.')).toBeInTheDocument();
   });
 
+  it('says that what was published from the job stays, and keeps it unless the box is ticked', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', () => ({ items: [card({ jobId: '7', videoFile: 'old.mp4' })], total: 1, nextCursor: null }));
+    mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: [{ versionId: 'dsv_1', datasetId: 'ds_1', datasetName: 'Street', number: 1, name: 'v1', state: 'ready' }], draftChangedSince: false }));
+    mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
+    await renderApp('/jobs', mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete old' }));
+    expect(await screen.findByText(/The dataset Street and the models trained on it stay/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete job' }));
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(true));
+    expect(mock.calls.find((c) => c.method === 'DELETE')!.url.searchParams.get('keepPublished')).toBe('true');
+  });
+
+  it('also deletes the published datasets and models when asked to', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', () => ({ items: [card({ jobId: '7', videoFile: 'old.mp4' })], total: 1, nextCursor: null }));
+    mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: [{ versionId: 'dsv_1', datasetId: 'ds_1', datasetName: 'Street', number: 1, name: 'v1', state: 'ready' }], draftChangedSince: false }));
+    mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
+    await renderApp('/jobs', mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete old' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Also delete its published datasets and models/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete job' }));
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(true));
+    expect(mock.calls.find((c) => c.method === 'DELETE')!.url.searchParams.get('keepPublished')).toBe('false');
+  });
+
+  it('offers no choice for a job that published nothing', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', () => ({ items: [card({ jobId: '7', videoFile: 'old.mp4' })], total: 1, nextCursor: null }));
+    mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: [], draftChangedSince: true }));
+    await renderApp('/jobs', mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete old' }));
+    await screen.findByRole('button', { name: 'Delete job' });
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
   it('leaves the job alone when the delete is cancelled, and reports a refusal', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs', () => ({ items: [card({ jobId: '7', videoFile: 'busy.mp4' })], total: 1, nextCursor: null }));
