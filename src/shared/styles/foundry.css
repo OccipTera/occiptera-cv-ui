@@ -5778,3 +5778,12 @@ input[type='color'] {
 .pd-balance-count { text-align: right; }
 .publish-target { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; grid-column: 1 / -1; }
 .publish-target legend { padding: 0; margin-bottom: 4px; }
+
+/* Options page ("Use this dataset"): one card per option, and the preview of an option that is not built yet. */
+.opt-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.opt-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-sunken); color: var(--text); text-decoration: none; }
+.opt-card:hover { border-color: var(--accent); }
+.opt-card-title { font-weight: 600; }
+.opt-card-description { font-size: 13px; }
+.opt-preview { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+.opt-needs { margin: 0; padding-left: 20px; font-size: 13px; }
