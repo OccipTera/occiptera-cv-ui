@@ -253,6 +253,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/exports/{export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a finished export
+         * @description Redirects to a short-lived read-only link for the export's zip.
+         */
+        get: operations["exports_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/logs": {
         parameters: {
             query?: never;
@@ -662,6 +682,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/versions/{version_id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a version as a zip
+         * @description Queues an export of the version in the chosen format. With an ``Idempotency-Key`` a retry returns the export it started.
+         */
+        post: operations["exports_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/versions/{version_id}/outputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything made from a version, newest first */
+        get: operations["outputs_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/video": {
         parameters: {
             query?: never;
@@ -911,6 +968,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every trained model of your jobs
+         * @description The Models library: finished training runs across your jobs, each with the version it was trained on.
+         */
+        get: operations["models_library"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/training-runs": {
         parameters: {
             query?: never;
@@ -980,6 +1057,26 @@ export interface paths {
         put?: never;
         /** Cancel a training run */
         post: operations["trainingRuns_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every version of your jobs
+         * @description The Datasets library: the published versions across all your jobs, newest first.
+         */
+        get: operations["versions_library"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1226,6 +1323,37 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** DatasetOutput */
+        DatasetOutput: {
+            /** Createdat */
+            createdAt?: string | null;
+            /** Endedat */
+            endedAt?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Jobid */
+            jobId: string;
+            /** Kind */
+            kind: string;
+            /** Outputid */
+            outputId: string;
+            /**
+             * Percent
+             * @default 0
+             */
+            percent: number;
+            result?: components["schemas"]["OutputResult"];
+            /** Settings */
+            settings?: {
+                [key: string]: unknown;
+            };
+            /** State */
+            state: string;
+            /** Tool */
+            tool: string;
+            /** Versionid */
+            versionId: string;
+        };
         /** DatasetSummary */
         DatasetSummary: {
             /** Entries */
@@ -1416,6 +1544,60 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** LibraryModel */
+        LibraryModel: {
+            /** Finalmetrics */
+            finalMetrics?: {
+                [key: string]: unknown;
+            } | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /** Jobid */
+            jobId: string;
+            /** Modelid */
+            modelId?: string | null;
+            /** Runid */
+            runId: string;
+            /** Startedat */
+            startedAt?: string | null;
+            /** Versionid */
+            versionId?: string | null;
+            /** Versionname */
+            versionName?: string | null;
+            /** Videofile */
+            videoFile?: string | null;
+        };
+        /** LibraryVersion */
+        LibraryVersion: {
+            /** Classcounts */
+            classCounts?: {
+                [key: string]: number;
+            };
+            /** Createdat */
+            createdAt: string;
+            /**
+             * Framecount
+             * @default 0
+             */
+            frameCount: number;
+            /** Jobid */
+            jobId: string;
+            /** Name */
+            name: string;
+            /** Number */
+            number: number;
+            /**
+             * Outputscount
+             * @default 0
+             */
+            outputsCount: number;
+            /** State */
+            state: string;
+            /** Versionid */
+            versionId: string;
+            /** Videofile */
+            videoFile?: string | null;
+        };
         /** LogPage */
         LogPage: {
             /**
@@ -1471,6 +1653,18 @@ export interface components {
             startFrame: number;
             /** Starttime */
             startTime?: number | null;
+        };
+        /** OutputList */
+        OutputList: {
+            /** Items */
+            items: components["schemas"]["DatasetOutput"][];
+        };
+        /** OutputResult */
+        OutputResult: {
+            /** Downloadpath */
+            downloadPath?: string | null;
+            /** Modelrunid */
+            modelRunId?: string | null;
         };
         /**
          * PatchJob
@@ -1648,6 +1842,19 @@ export interface components {
              */
             val: number;
         };
+        /** StartExport */
+        StartExport: {
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "yolo" | "coco" | "voc" | "masks";
+            /**
+             * Includeframes
+             * @default false
+             */
+            includeFrames: boolean;
+        };
         /**
          * StartReanchor
          * @description One or more objects to restart from a corrected box, as one operation.
@@ -1774,6 +1981,10 @@ export interface components {
             percent: number;
             /** Runid */
             runId: string;
+            /** Settings */
+            settings?: {
+                [key: string]: unknown;
+            };
             /** Startedat */
             startedAt?: string | null;
             /** Status */
@@ -1800,6 +2011,10 @@ export interface components {
             percent: number;
             /** Runid */
             runId: string;
+            /** Settings */
+            settings?: {
+                [key: string]: unknown;
+            };
             /** Startedat */
             startedAt?: string | null;
             /** Status */
@@ -2370,6 +2585,38 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exports_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            302: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3254,6 +3501,76 @@ export interface operations {
             };
         };
     };
+    exports_start: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                job_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartExport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetOutput"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    outputs_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutputList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     jobs_getVideo: {
         parameters: {
             query?: {
@@ -3765,6 +4082,26 @@ export interface operations {
             };
         };
     };
+    models_library: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryModel"][];
+                };
+            };
+        };
+    };
     trainingRuns_list: {
         parameters: {
             query?: {
@@ -3891,6 +4228,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    versions_library: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryVersion"][];
                 };
             };
         };
