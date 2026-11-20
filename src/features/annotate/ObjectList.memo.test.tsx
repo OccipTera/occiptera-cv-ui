@@ -64,3 +64,23 @@ describe('the object list', () => {
     expect(count()).toBe(before + 1); // objects change re-sorts exactly once
   });
 });
+
+describe('the object list tracking state', () => {
+  it('shows each object\'s state, and will not delete one that is being tracked', async () => {
+    const { render, screen } = await import('@testing-library/react');
+    const { EditorProvider } = await import('./EditorProvider.tsx');
+    const { ObjectList } = await import('./ObjectList.tsx');
+    const objects = [1, 2].map((id) => ({
+      object_id: id, class_id: 0, class_name: 'car', start_frame: 0, initial_bbox: { x1: 1, y1: 1, x2: 10, y2: 10 }, reanchors: [],
+    }));
+    render(
+      <EditorProvider objects={objects} classes={[{ id: '0', name: 'car', color: '#f00' }]}>
+        <ObjectList onGoToFrame={() => undefined} trackStates={{ 1: 'tracking', 2: 'stale' }} />
+      </EditorProvider>,
+    );
+    expect(screen.getByText('Tracking')).toBeInTheDocument();
+    expect(screen.getByText('Stale')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete object 1' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Delete object 2' })).toBeEnabled();
+  });
+});

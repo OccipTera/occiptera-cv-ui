@@ -1,18 +1,29 @@
 import { useMemo } from 'react';
+import { Badge, type Tone } from '@/shared/ui/Badge.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { useEditor, useEditorApi } from './EditorProvider.tsx';
 import { removeObjects, setObjectsClass, startFrameOf } from './editorModel.ts';
 
 interface Props {
   onGoToFrame: (frame: number) => void;
+  /** Object id to tracking state (new, tracking, tracked, stale), as the server reports it. */
+  trackStates?: Readonly<Record<number, string>>;
 }
+
+/** Where an object is in tracking, as the server reports it: its label and the badge tone. */
+const TRACK_STATES: Record<string, { label: string; tone: Tone; title: string }> = {
+  new: { label: 'New', tone: 'neutral', title: 'Not tracked yet' },
+  tracking: { label: 'Tracking', tone: 'info', title: 'Being tracked now: it cannot be changed until the run ends' },
+  tracked: { label: 'Tracked', tone: 'success', title: 'Tracked' },
+  stale: { label: 'Stale', tone: 'warn', title: 'Its box changed since it was tracked: track it again' },
+};
 
 /**
  * Every object of the job, one row each as in the first client: its colour, "label #id" and the frame it
  * starts at. Pick one to select it and jump to its first frame; × removes it. The selected row also offers
  * a menu to change its label.
  */
-export function ObjectList({ onGoToFrame }: Props) {
+export function ObjectList({ onGoToFrame, trackStates = {} }: Props) {
   const store = useEditorApi();
   const objects = useEditor((s) => s.objects);
   const classes = useEditor((s) => s.classes);
@@ -27,6 +38,8 @@ export function ObjectList({ onGoToFrame }: Props) {
       {list.map((object) => {
         const klass = classes.find((c) => Number(c.id) === object.classId);
         const selected = selection.includes(object.objectId);
+        const trackState = TRACK_STATES[trackStates[object.objectId] ?? ''];
+        const inRun = trackStates[object.objectId] === 'tracking';
         const pick = (additive: boolean) => {
           store.getState().select([object.objectId], additive);
           onGoToFrame(startFrameOf(object));
@@ -54,6 +67,11 @@ export function ObjectList({ onGoToFrame }: Props) {
                 </strong>
                 <small>starts at frame {startFrameOf(object)}</small>
               </button>
+              {trackState ? (
+                <span title={trackState.title}>
+                  <Badge tone={trackState.tone}>{trackState.label}</Badge>
+                </span>
+              ) : null}
               {selected ? (
                 <>
                   <label className="visually-hidden" htmlFor={`class-${object.objectId}`}>
@@ -78,8 +96,9 @@ export function ObjectList({ onGoToFrame }: Props) {
             <Button
               variant="ghost"
               size="xs"
-              title="Remove object"
+              title={inRun ? 'This object is being tracked' : 'Remove object'}
               aria-label={`Delete object ${object.objectId}`}
+              disabled={inRun}
               onClick={(event) => {
                 event.stopPropagation();
                 store.getState().apply((o) => removeObjects(o, [object.objectId]));

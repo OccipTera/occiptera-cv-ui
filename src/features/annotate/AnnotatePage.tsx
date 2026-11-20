@@ -4,8 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
-import { jobLabel } from '@/app/Topbar.tsx';
-import { parseWorkflow } from '@/features/workspace/workflow.ts';
 import { usePreferences } from '@/features/settings/preferences.ts';
 import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
@@ -115,7 +113,6 @@ export function AnnotatePage() {
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
   const panStart = useRef<{ x: number; y: number } | null>(null);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
-  const [bannerDismissed, setBannerDismissed] = useState(false);
   const navigate = useNavigate();
   const onFrame = useCallback((f: number) => store.getState().setFrame(f), [store]);
   const player = useVideoFrame(video, facts?.fps ?? 0, onFrame);
@@ -263,10 +260,13 @@ export function AnnotatePage() {
 
   if (!workspace) return null;
 
+  const trackStates: Record<number, string> = {};
+  for (const item of (workspace.objects ?? []) as { object_id?: number; track_state?: string }[]) {
+    if (typeof item.object_id === 'number' && item.track_state) trackStates[item.object_id] = item.track_state;
+  }
   const hasVideo = Boolean(workspace?.video);
   const hasObjects = Object.keys(objects).length > 0;
   const activeLabel = classes.find((c) => Number(c.id) === drawClass);
-  const trackingOutOfDate = parseWorkflow(workspace.workflow).trackingOutOfDate;
   const seconds = facts ? frame / facts.fps : 0;
   const mode: 'draw' | 'select' | 'pan' = pan ? 'pan' : tool;
   const goToTracking = () => void navigate({ to: '/jobs/$jobId/track', params: { jobId } });
@@ -340,22 +340,6 @@ export function AnnotatePage() {
                 <div className="unsaved-changes-banner" aria-hidden="true">
                   <span className="unsaved-changes-banner-icon">&#9888;</span>
                   <span>Unsaved changes. Click Save to keep them.</span>
-                </div>
-              ) : null}
-              {trackingOutOfDate && !bannerDismissed ? (
-                <div className="tracked-job-banner">
-                  <div className="tracked-job-banner-body">
-                    <span className="tracked-job-banner-icon">&#9888; </span>
-                    <span>
-                      This job (<strong>{jobLabel(jobId)}</strong>) has annotation changes since it was tracked. Re-run SAM2 tracking to regenerate the dataset from your latest boxes.
-                    </span>
-                  </div>
-                  <button type="button" className="tracked-job-banner-link" disabled={!hasVideo || !hasObjects || dirty} title="Continue to Tracking" onClick={goToTracking}>
-                    Go to Tracking
-                  </button>
-                  <button type="button" className="tracked-job-banner-dismiss" title="Dismiss" aria-label="Dismiss warning" onClick={() => setBannerDismissed(true)}>
-                    &times;
-                  </button>
                 </div>
               ) : null}
               <div
@@ -483,7 +467,7 @@ export function AnnotatePage() {
 
           <div className="objects-panel panel">
             <div className="panel-heading">{hasObjects ? `Objects (${Object.keys(objects).length})` : 'Objects'}</div>
-            <ObjectList onGoToFrame={player.seekToFrame} />
+            <ObjectList onGoToFrame={player.seekToFrame} trackStates={trackStates} />
             {hasObjects ? (
               <Button size="sm" onClick={() => store.getState().apply((o) => removeObjects(o, Object.keys(o).map(Number)))}>
                 Clear all objects
