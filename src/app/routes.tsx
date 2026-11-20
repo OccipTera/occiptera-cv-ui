@@ -19,6 +19,7 @@ import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
 import { TrainPage } from '@/features/train/TrainPage.tsx';
 import { ReviewPage } from '@/features/review/ReviewStep.tsx';
 import { DatasetPage } from '@/features/dataset/DatasetPage.tsx';
+import { ToolRoutePage } from '@/features/dataset/toolRoutes.tsx';
 import { PublishPage } from '@/features/publish/PublishPage.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
 import { JobLayout } from '@/features/workspace/JobLayout.tsx';
@@ -129,19 +130,35 @@ const STEP_PAGES: Record<Step, RouteComponent> = {
   dataset: DatasetPage,
 };
 
-/** Step routes. */
-const stepRoutes = STEPS.map((step) =>
+/** Step routes. Review and Dataset have a search parameter each, so they are written out. */
+const stepRoutes = STEPS.filter((step) => step !== 'review' && step !== 'dataset').map((step) =>
   createRoute({
     getParentRoute: () => jobRoute,
     path: step,
     beforeLoad: unlockGuard(step, STEP_LABELS[step]),
     component: STEP_PAGES[step],
-    // Review opens on its Flagged or All frames view.
-    ...(step === 'review'
-      ? { validateSearch: (search: Record<string, unknown>): { filter?: 'flagged' | 'all' } => (search.filter === 'flagged' || search.filter === 'all' ? { filter: search.filter } : {}) }
-      : {}),
   }),
 );
+
+/** Review opens on its Flagged or All frames view. */
+const reviewRoute = createRoute({
+  getParentRoute: () => jobRoute,
+  path: 'review',
+  beforeLoad: unlockGuard('review', STEP_LABELS.review),
+  validateSearch: (search: Record<string, unknown>): { filter?: 'flagged' | 'all' } =>
+    search.filter === 'flagged' || search.filter === 'all' ? { filter: search.filter } : {},
+  component: ReviewPage,
+});
+
+/** Dataset opens on the version in ?version=. */
+const datasetRoute = createRoute({
+  getParentRoute: () => jobRoute,
+  path: 'dataset',
+  beforeLoad: unlockGuard('dataset', STEP_LABELS.dataset),
+  validateSearch: (search: Record<string, unknown>): { version?: string } =>
+    typeof search.version === 'string' && search.version ? { version: search.version } : {},
+  component: DatasetPage,
+});
 
 /** Fix is part of Review now (its Flagged view); the old address still works. */
 const fixRoute = createRoute({
@@ -150,6 +167,17 @@ const fixRoute = createRoute({
   beforeLoad: ({ params }) => {
     throw redirect({ to: '/jobs/$jobId/review', params: { jobId: params.jobId }, search: { filter: 'flagged' } });
   },
+});
+
+/** A tool run on a published version: /dataset/<version>/<tool>. Opens once there is a version. */
+const toolRoute = createRoute({
+  getParentRoute: () => jobRoute,
+  path: 'dataset/$versionId/$toolId',
+  beforeLoad: unlockGuard('dataset', STEP_LABELS.dataset),
+  // ?from=<output id> opens the tool with the settings of an earlier output (Run again).
+  validateSearch: (search: Record<string, unknown>): { from?: string } =>
+    typeof search.from === 'string' && search.from ? { from: search.from } : {},
+  component: ToolRoutePage,
 });
 
 /** Train is a tool on a published version; it opens once there is one. */
@@ -185,7 +213,7 @@ const settingsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   homeRoute,
   jobsRoute,
-  jobRoute.addChildren([jobIndexRoute, ...stepRoutes, fixRoute, trainRoute]),
+  jobRoute.addChildren([jobIndexRoute, ...stepRoutes, reviewRoute, datasetRoute, toolRoute, fixRoute, trainRoute]),
   settingsRoute,
   callbackRoute,
 ]);
