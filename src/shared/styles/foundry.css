@@ -5836,3 +5836,80 @@ input[type='color'] {
 .library-table tbody tr:last-child > * { border-bottom: 0; }
 .library-table a { color: var(--accent-text); text-decoration: none; }
 .library-actions { display: flex; align-items: center; gap: 12px; }
+
+/* ---------- Export tool page ---------- */
+.export-tool-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.export-tool-formats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.export-tool-format {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+.export-tool-format:hover {
+  border-color: var(--accent);
+}
+
+.export-tool-format.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.export-tool-format-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.export-tool-frames {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.export-tool-frames input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.export-tool-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.export-tool-result-actions {
+  flex-shrink: 0;
+}
+
+.export-tool-error {
+  margin: 0;
+  color: var(--danger);
+}
+
+@media (max-width: 640px) {
+  .export-tool-formats { grid-template-columns: 1fr; }
+}
