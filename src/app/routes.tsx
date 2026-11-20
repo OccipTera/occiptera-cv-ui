@@ -19,6 +19,8 @@ import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
 import { TrainPage } from '@/features/train/TrainPage.tsx';
 import { ReviewPage } from '@/features/review/ReviewStep.tsx';
 import { DatasetPage } from '@/features/dataset/DatasetPage.tsx';
+import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
+import { ModelsPage } from '@/features/library/ModelsPage.tsx';
 import { ToolRoutePage } from '@/features/dataset/toolRoutes.tsx';
 import { PublishPage } from '@/features/publish/PublishPage.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
@@ -188,6 +190,9 @@ const trainRoute = createRoute({
   component: TrainPage,
 });
 
+const datasetsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'datasets', component: () => <ViewSlot><DatasetsPage /></ViewSlot> });
+const modelsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'models', component: () => <ViewSlot><ModelsPage /></ViewSlot> });
+
 /** MSAL finishes the sign-in on this address and then returns the user to the page they asked for. */
 const callbackRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -214,6 +219,8 @@ const routeTree = rootRoute.addChildren([
   homeRoute,
   jobsRoute,
   jobRoute.addChildren([jobIndexRoute, ...stepRoutes, reviewRoute, datasetRoute, toolRoute, fixRoute, trainRoute]),
+  datasetsRoute,
+  modelsRoute,
   settingsRoute,
   callbackRoute,
 ]);
