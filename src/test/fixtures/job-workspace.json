@@ -34,15 +34,30 @@
   },
   "workflow": {
     "completedSteps": [],
+    "draftChangedSinceVersion": false,
+    "flaggedPending": 0,
     "next": "annotate",
+    "objectsToTrack": 0,
+    "objectsTotal": 0,
+    "objectsTracked": 0,
+    "publishBlockers": [
+      {
+        "code": "no_objects",
+        "message": "Add at least one object to the video.",
+        "step": "annotate"
+      }
+    ],
     "steps": {
       "annotate": "available",
-      "fix": "available",
-      "review": "available",
+      "dataset": "locked",
+      "fix": "locked",
+      "publish": "locked",
+      "review": "locked",
       "track": "locked",
       "train": "locked"
     },
     "trackingOutOfDate": false,
-    "unlockedUpTo": "review"
+    "unlockedUpTo": "annotate",
+    "versions": 0
   }
 }

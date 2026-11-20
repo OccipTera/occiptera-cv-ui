@@ -1,5 +1,5 @@
 {
-  "annotationsEtag": "W/\"a-4bce620e067000781eb6\"",
+  "annotationsEtag": "W/\"a-967382d28b9949cab825\"",
   "classes": [
     {
       "color": "#ef4444",
@@ -51,23 +51,39 @@
         }
       ],
       "start_frame": 12,
-      "start_time": null
+      "start_time": null,
+      "track_state": "new",
+      "tracked_at": null
     }
   ],
   "workflow": {
     "completedSteps": [
-      "annotate",
-      "track"
+      "annotate"
     ],
-    "next": "fix",
+    "draftChangedSinceVersion": false,
+    "flaggedPending": 0,
+    "next": "track",
+    "objectsToTrack": 1,
+    "objectsTotal": 1,
+    "objectsTracked": 0,
+    "publishBlockers": [
+      {
+        "code": "objects_not_tracked",
+        "message": "1 object needs tracking.",
+        "step": "track"
+      }
+    ],
     "steps": {
       "annotate": "done",
-      "fix": "available",
-      "review": "available",
-      "track": "done",
+      "dataset": "locked",
+      "fix": "locked",
+      "publish": "locked",
+      "review": "locked",
+      "track": "available",
       "train": "locked"
     },
     "trackingOutOfDate": false,
-    "unlockedUpTo": "review"
+    "unlockedUpTo": "track",
+    "versions": 0
   }
 }
