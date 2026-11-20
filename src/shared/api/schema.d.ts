@@ -523,6 +523,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/tracking-runs/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a tracking run would track, and what it would drop
+         * @description The objects a run of this scope would track and how many corrections would be dropped. Changes nothing.
+         */
+        get: operations["trackingRuns_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/tracking-runs/{run_id}": {
         parameters: {
             query?: never;
@@ -1441,6 +1461,11 @@ export interface components {
             detail?: {
                 [key: string]: unknown;
             };
+            /**
+             * Droppedcorrections
+             * @default 0
+             */
+            droppedCorrections: number;
             /** Jobid */
             jobId: string;
             /** Operationid */
@@ -1501,6 +1526,12 @@ export interface components {
              * @default -1
              */
             modelId: string;
+            /**
+             * Scope
+             * @default changed
+             * @enum {string}
+             */
+            scope: "changed" | "all";
         };
         /** StartTrainingRun */
         StartTrainingRun: {
@@ -1535,6 +1566,15 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** TrackingPreview */
+        TrackingPreview: {
+            /** Droppedcorrections */
+            droppedCorrections: number;
+            /** Objectids */
+            objectIds: number[];
+            /** Scope */
+            scope: string;
         };
         /** TrackingRun */
         TrackingRun: {
@@ -2742,6 +2782,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackingRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trackingRuns_preview: {
+        parameters: {
+            query?: {
+                scope?: "changed" | "all";
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackingPreview"];
                 };
             };
             /** @description Validation Error */

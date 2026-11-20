@@ -2,6 +2,7 @@
   "detail": {
     "status": "queued"
   },
+  "droppedCorrections": 0,
   "jobId": "1001",
   "operationId": "<operationId>",
   "status": "QUEUED"
