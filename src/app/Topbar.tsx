@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useServices } from '@/app/services.tsx';
-import { JobsTray } from '@/features/jobs/JobsTray.tsx';
+import { ActivityCenter } from '@/features/activity/ActivityCenter.tsx';
 import { UserMenu } from '@/features/auth/UserMenu.tsx';
 import { useThemeState } from '@/features/settings/themeState.ts';
 
@@ -47,7 +47,7 @@ export function Topbar() {
           <span className={`status-dot status-${state}`} />
           <span className="backend-pill-label">{state === 'unknown' ? 'Checking backend…' : state === 'online' ? 'Backend connected' : 'Backend offline'}</span>
         </span>
-        <JobsTray />
+        <ActivityCenter />
         <UserMenu />
       </div>
     </header>

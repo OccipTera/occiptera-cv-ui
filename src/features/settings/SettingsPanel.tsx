@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
+import { readNotifyPreference, writeNotifyPreference } from '@/features/activity/notifyPreference.ts';
 import { LIMITS, validateForm, type FormValues } from '@/features/train/runs.ts';
 import { DEFAULT_PALETTE } from '@/shared/lib/color.ts';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -47,6 +48,7 @@ function Editor({ saved, onClose }: { saved: Preferences; onClose: () => void })
   const save = useUpdatePreferences();
   const [tab, setTab] = useState<Tab>('general');
   const [draft, setDraft] = useState<Draft>(() => fromSaved(saved));
+  const [notify, setNotify] = useState(() => readNotifyPreference());
   const errors = validateForm(draft.training);
   const invalid = Object.keys(errors).length > 0;
   const patch = changes(draft, saved);
@@ -92,6 +94,23 @@ function Editor({ saved, onClose }: { saved: Preferences; onClose: () => void })
             <label className="settings-field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'start' }}>
               <input type="checkbox" checked={draft.terminalDockCollapsed} onChange={(event) => setDraft({ ...draft, terminalDockCollapsed: event.target.checked })} />
               <span>Keep the output panel under a job collapsed</span>
+            </label>
+            <label className="settings-field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'start' }}>
+              <input
+                type="checkbox"
+                checked={notify}
+                disabled={typeof Notification === 'undefined'}
+                onChange={(event) => {
+                  const wanted = event.target.checked;
+                  setNotify(wanted);
+                  // The browser asks for permission once; if it is refused the switch goes back off.
+                  void writeNotifyPreference(wanted).then((inEffect) => {
+                    setNotify(inEffect);
+                    if (wanted && !inEffect) toast.info('Notifications are blocked for this site in your browser.', 'notify-blocked');
+                  });
+                }}
+              />
+              <span>Tell me when a run ends while this tab is hidden</span>
             </label>
             <div className="settings-field" style={{ gridColumn: '1 / -1' }}>
               <span>Label colours</span>

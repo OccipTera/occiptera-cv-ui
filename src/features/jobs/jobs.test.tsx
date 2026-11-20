@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { card, renderApp } from '@/test/renderApp.tsx';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { patchJobLists } from '@/features/realtime/jobUpdates.ts';
-import { patchActivity } from './activity.ts';
 import { applyUpdateToCard, liveLabel, parseLive, statusInfo } from './model.ts';
 
 function withJobs(items: unknown[]) {
@@ -166,48 +165,6 @@ describe('live updates', () => {
     expect(liveLabel({ percent: 0, stage: 'queued' })).toBe('Queued');
     expect(liveLabel({ percent: 0 })).toBe('Starting…');
     expect(liveLabel({ percent: 61.6, stage: 'training' })).toBe('Training 62%');
-  });
-});
-
-describe('the jobs tray', () => {
-  const running = [
-    { jobId: '1', kind: 'tracking', state: 'RUNNING', percent: 30, stage: 'tracking' },
-    { jobId: '2', kind: 'training', state: 'QUEUED', percent: 0, stage: null },
-  ];
-
-  function trayApi(items: unknown[]) {
-    const mock = mockApi();
-    mock.on('GET', '/api/v1/me/activity', () => ({ items }));
-    return mock;
-  }
-
-  it('counts the work running in the background, whatever its kind, and lists it with its progress', async () => {
-    await renderApp('/jobs', trayApi(running));
-    await userEvent.click(await screen.findByRole('button', { name: /2 running/ }));
-    const list = screen.getByRole('list', { name: 'Running in the background' });
-    expect(within(list).getByRole('link', { name: 'Job#1 · Tracking' })).toHaveAttribute('href', '/jobs/1');
-    expect(within(list).getByRole('link', { name: 'Job#2 · Training' })).toBeInTheDocument();
-    expect(within(list).getAllByRole('progressbar')).toHaveLength(2);
-    expect(within(list).getByText('Training: waiting')).toBeInTheDocument();
-  });
-
-  it('is not there when nothing is running', async () => {
-    await renderApp('/jobs', trayApi([]));
-    await screen.findByRole('navigation', { name: 'Main' });
-    expect(screen.queryByRole('button', { name: /running/ })).toBeNull();
-  });
-
-  it('follows the live stream: new work appears, finished work goes', async () => {
-    const { queryClient } = await renderApp('/jobs', trayApi(running));
-    await screen.findByRole('button', { name: /2 running/ });
-    await act(async () => {
-      patchActivity(queryClient, { jobId: '3', scope: 'quality', percent: 10 });
-    });
-    expect(await screen.findByRole('button', { name: /3 running/ })).toBeInTheDocument();
-    await act(async () => {
-      patchActivity(queryClient, { jobId: '3', scope: 'quality', ended: true });
-    });
-    await waitFor(() => expect(screen.getByRole('button', { name: /2 running/ })).toBeInTheDocument());
   });
 });
 
