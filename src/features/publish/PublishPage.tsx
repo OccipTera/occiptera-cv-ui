@@ -36,6 +36,8 @@ export function PublishPage() {
   const check = useQuery({
     queryKey: ['publish-check', jobId],
     queryFn: async ({ signal }) => (await api.GET('/api/v1/jobs/{job_id}/publish-check', { params: { path: { job_id: jobId } }, signal })).data!,
+    // What blocks a publish changes on other pages: read it again whenever this page opens.
+    refetchOnMount: 'always',
   });
 
   const items = versions.data?.items ?? [];
