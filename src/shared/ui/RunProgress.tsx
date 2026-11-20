@@ -1,0 +1,107 @@
+import { formatEta } from '@/shared/lib/format.ts';
+
+/** The part of a run this component reads. A run from `useJobRuns` fits, and so does the joined tracking session. */
+export interface RunProgressRun {
+  state: string;
+  stage?: string | null | undefined;
+  percent: number;
+  etaSeconds?: number | null | undefined;
+  queuePosition?: number | null | undefined;
+  startedAt?: string | null | undefined;
+  ended?: boolean | undefined;
+  error?: string | null | undefined;
+}
+
+interface Props {
+  run: RunProgressRun;
+  /** `full` on the page that owns the run; `compact` on cards and lists. */
+  variant?: 'full' | 'compact';
+  /** What the run is, e.g. "Tracking". Shown in the full variant above the bar. */
+  title?: string;
+  /** When the time left may first be shown: after this percent or this many seconds of running. */
+  now?: number;
+}
+
+const STAGES: Record<string, string> = {
+  queued: 'Queued',
+  starting: 'Starting',
+  downloading: 'Downloading the video',
+  staging: 'Preparing frames',
+  extracting: 'Preparing frames',
+  preparing: 'Preparing',
+  tracking: 'Tracking',
+  training: 'Training',
+  quality: 'Checking quality',
+  publishing: 'Saving results',
+  finalizing: 'Finishing',
+};
+
+const ORDINALS = ['1st', '2nd', '3rd'];
+const ordinal = (n: number) => ORDINALS[n - 1] ?? `${n}th`;
+
+/** After this much running time, or this percent, a time left is steady enough to show. */
+const ETA_AFTER_PERCENT = 10;
+const ETA_AFTER_SECONDS = 30;
+
+const ENDED_LABEL: Record<string, string> = { COMPLETED: 'Done', FAILED: 'Failed', CANCELLED: 'Stopped' };
+
+/** The one sentence about where a run is: "Queued · 2nd in line", "Tracking · 34%", "Done". */
+export function runStatusText(run: RunProgressRun): string {
+  const state = run.state.toUpperCase();
+  const ended = run.ended ?? ['COMPLETED', 'FAILED', 'CANCELLED'].includes(state);
+  if (ended) return ENDED_LABEL[state] ?? state.toLowerCase();
+  if (state === 'CANCELLING') return 'Stopping…';
+  const stage = (run.stage ?? '').toLowerCase();
+  const percent = Math.round(Math.max(0, Math.min(99, run.percent)));
+  const waiting = state === 'QUEUED' || state === 'RETRYING' || stage === 'queued';
+  if (waiting) return run.queuePosition && run.queuePosition > 0 ? `Queued · ${ordinal(run.queuePosition)} in line` : 'Queued';
+  const label = STAGES[stage] ?? (state === 'STARTING' ? 'Starting' : 'Working');
+  return run.percent > 0 ? `${label} · ${percent}%` : `${label}…`;
+}
+
+/** The time left, only once it can be trusted. */
+export function runTimeLeft(run: RunProgressRun, now: number = Date.now()): string | null {
+  if (run.etaSeconds == null || run.ended) return null;
+  const started = Date.parse(run.startedAt ?? '');
+  const running = Number.isFinite(started) ? (now - started) / 1000 : 0;
+  if (run.percent < ETA_AFTER_PERCENT && running < ETA_AFTER_SECONDS) return null;
+  return formatEta(run.etaSeconds);
+}
+
+/**
+ * The one way a background run is shown: stage, percent, time left and place in the queue, on one bar.
+ * A run with nothing reported yet shows its stage with no number (never a spinner next to the bar).
+ */
+export function RunProgress({ run, variant = 'full', title, now }: Props) {
+  const state = run.state.toUpperCase();
+  const ended = run.ended ?? ['COMPLETED', 'FAILED', 'CANCELLED'].includes(state);
+  const failed = state === 'FAILED';
+  const value = ended ? (state === 'COMPLETED' ? 100 : Math.max(0, Math.min(100, run.percent))) : Math.max(0, Math.min(99, run.percent));
+  const status = runStatusText(run);
+  const left = runTimeLeft(run, now);
+  const label = title ? `${title}: ${status}` : status;
+  const modifiers = `${ended && state === 'COMPLETED' ? ' job-progress--done' : ''}${failed ? ' run-progress--failed' : ''}`;
+
+  return (
+    <div className={`job-progress run-progress run-progress--${variant}${modifiers}`}>
+      {variant === 'full' ? (
+        <div className="run-progress-head">
+          {title ? <span className="run-progress-title">{title}</span> : null}
+          <span className="run-progress-status">{status}</span>
+        </div>
+      ) : null}
+      <div
+        className="job-progress-track"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(value)}
+        aria-label={label}
+      >
+        <div className="job-progress-fill" style={{ width: `${value}%` }} />
+      </div>
+      {variant === 'compact' ? <span className="job-progress-label">{status}</span> : null}
+      {left ? <span className="job-progress-label">{left}</span> : null}
+    </div>
+  );
+}

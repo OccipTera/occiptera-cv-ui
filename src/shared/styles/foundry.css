@@ -5436,6 +5436,24 @@ input[type='color'] {
 .job-progress-fill { height: 100%; width: 0; border-radius: 3px; background: var(--primary, #2563eb); transition: width 0.4s ease; }
 .job-progress-label { font-size: 12px; color: var(--muted, #64748b); }
 .job-progress--done .job-progress-fill { background: var(--success, #16a34a); }
+
+/* Run progress: the one way a background run is shown. It reuses the bar above; the full variant adds a head line. */
+.run-progress { margin: 0; }
+.run-progress-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.run-progress-title { font-weight: 600; }
+.run-progress-status { font-size: 13px; color: var(--muted, #64748b); }
+.run-progress--failed .job-progress-fill { background: var(--danger, #dc2626); }
+.run-progress--compact { margin: 4px 0 0; gap: 2px; }
+.run-progress--compact .job-progress-track { height: 4px; }
+
+/* Skeleton: a grey placeholder for content that is loading into an area. */
+.skeleton-region { display: grid; gap: 8px; min-height: 1px; }
+.skeleton-region--grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.skeleton { min-height: 16px; border-radius: 6px; background: var(--border, #e2e8f0); opacity: 0.6; animation: skeleton-pulse 1.4s ease-in-out infinite; }
+.skeleton-line { height: 14px; }
+.skeleton-card { height: 120px; border-radius: 10px; }
+@keyframes skeleton-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.8; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
 .terminal-job { margin-left: 8px; font-size: 12px; }
 
 .home-upload-cancel {
