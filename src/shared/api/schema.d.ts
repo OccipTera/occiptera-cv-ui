@@ -1552,6 +1552,8 @@ export interface components {
             imageSize: number;
             /** Modelid */
             modelId: string;
+            /** Versionid */
+            versionId?: string | null;
         };
         /** TrackingModelOption */
         TrackingModelOption: {
@@ -1639,6 +1641,8 @@ export interface components {
             startedAt?: string | null;
             /** Status */
             status: string;
+            /** Versionid */
+            versionId?: string | null;
         };
         /** TrainingRunSummary */
         TrainingRunSummary: {
@@ -1663,6 +1667,8 @@ export interface components {
             startedAt?: string | null;
             /** Status */
             status: string;
+            /** Versionid */
+            versionId?: string | null;
         };
         /** UpdateMe */
         UpdateMe: {

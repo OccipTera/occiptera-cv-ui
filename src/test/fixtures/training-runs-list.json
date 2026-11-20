@@ -8,6 +8,7 @@
     "percent": 40.0,
     "runId": "run-1",
     "startedAt": "2026-11-14T00:00:00+00:00",
-    "status": "TRAINING"
+    "status": "TRAINING",
+    "versionId": null
   }
 ]
