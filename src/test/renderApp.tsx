@@ -48,7 +48,7 @@ export function workspace(over: { workflow?: Record<string, unknown>; job?: Reco
   return {
     job: { jobId: '1001', videoFile: 'street.mp4', ...over.job },
     workflow: {
-      steps: { annotate: 'done', track: 'available', fix: 'locked', review: 'locked', train: 'locked' },
+      steps: { annotate: 'done', track: 'available', review: 'locked', publish: 'locked', dataset: 'locked' },
       unlockedUpTo: 'track',
       next: 'track',
       trackingOutOfDate: false,

@@ -30,12 +30,12 @@ describe('the last step of a job', () => {
     expect(readLastStep('1003')).toBeNull();
   });
 
-  it('remembers the Use dataset pages too, and rejects a malformed one', () => {
+  it('remembers the Dataset step too, and rejects a value that is not a step', () => {
     writeLastStep('1001', 'dataset');
     expect(readLastStep('1001')).toBe('dataset');
-    writeLastStep('1001', 'option/colab');
-    expect(readLastStep('1001')).toBe('option/colab');
     window.localStorage.setItem('cvf.lastStep.1001', 'option/../x');
+    expect(readLastStep('1001')).toBeNull();
+    window.localStorage.setItem('cvf.lastStep.1001', 'fix');
     expect(readLastStep('1001')).toBeNull();
   });
 });

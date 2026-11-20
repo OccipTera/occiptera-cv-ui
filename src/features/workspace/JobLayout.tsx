@@ -3,9 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Outlet, useMatches, useParams } from '@tanstack/react-router';
 import { useApi } from '@/app/services.tsx';
 import { EditorProvider, useEditor } from '@/features/annotate/EditorProvider.tsx';
-import type { DatasetPathId } from '@/features/dataset/datasetPaths.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
-import { STEPS } from '@/features/jobs/paths.ts';
+import { STEPS, type Step } from '@/features/jobs/paths.ts';
 import { TerminalDock } from '@/features/terminal/TerminalDock.tsx';
 import { type Place } from './displaySteps.ts';
 import { StepStrip } from './StepStrip.tsx';
@@ -14,28 +13,27 @@ import { parseWorkflow } from './workflow.ts';
 
 /** Which page of the job is in view, from the route. */
 function placeOf(routeId: string): Place | null {
-  if (routeId.endsWith('/dataset')) return 'dataset';
-  if (routeId.includes('/option/')) return 'option';
+  if (routeId.endsWith('/fix')) return 'fix';
+  if (routeId.endsWith('/train')) return 'train';
   return STEPS.find((step) => routeId.endsWith(`/${step}`)) ?? null;
 }
+
+/** The step a page belongs to, for remembering where the person was. */
+const STEP_OF_PLACE: Record<Place, Step> = {
+  annotate: 'annotate', track: 'track', review: 'review', publish: 'publish', dataset: 'dataset', fix: 'review', train: 'dataset',
+};
 
 /** The strip lives inside the editor so it can tell that the boxes have unsaved edits. */
 function Strip({ jobId, workflow }: { jobId: string; workflow: ReturnType<typeof parseWorkflow> }) {
   const matches = useMatches();
   const last = matches[matches.length - 1];
-  const routeId = last?.routeId ?? '';
-  const place = placeOf(routeId);
-  const pathId = (last?.params as { pathId?: string } | undefined)?.pathId;
-  // The page in view is remembered, the Use dataset pages included, so coming back to the job lands on the same page.
+  const place = placeOf(last?.routeId ?? '');
+  // The page in view is remembered, so coming back to the job lands on the same step.
   useEffect(() => {
-    const step = STEPS.find((s) => s === place);
-    if (step) writeLastStep(jobId, step);
-    else if (place === 'dataset') writeLastStep(jobId, 'dataset');
-    else if (place === 'option' && pathId) writeLastStep(jobId, `option/${pathId}`);
-  }, [jobId, place, pathId]);
+    if (place) writeLastStep(jobId, STEP_OF_PLACE[place]);
+  }, [jobId, place]);
   const unsaved = useEditor((s) => s.isDirty());
-  const activePath: DatasetPathId | null = place === 'train' ? 'train' : place === 'option' ? ((pathId as DatasetPathId | undefined) ?? null) : null;
-  return <StepStrip jobId={jobId} workflow={workflow} place={place} activePath={activePath} unsaved={unsaved && place === 'annotate'} />;
+  return <StepStrip jobId={jobId} workflow={workflow} place={place} unsaved={unsaved && place === 'annotate'} />;
 }
 
 /** What one job shows: the step strip, the step in view (scrolls), and the output dock. */
@@ -48,7 +46,7 @@ function JobFrame({ jobId, workflow }: { jobId: string; workflow: ReturnType<typ
       <div className="view-slot">
         <Outlet />
       </div>
-      {place === 'dataset' ? null : <TerminalDock key={jobId} jobId={jobId} />}
+      {place === 'dataset' || place === 'publish' ? null : <TerminalDock key={jobId} jobId={jobId} />}
     </>
   );
 }

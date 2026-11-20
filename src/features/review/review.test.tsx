@@ -13,7 +13,7 @@ function workspace(reviewDone = false) {
   return {
     ...annotated,
     workflow: {
-      steps: { annotate: 'done', track: 'done', fix: 'done', review: reviewDone ? 'done' : 'available', train: reviewDone ? 'available' : 'locked' },
+      steps: { annotate: 'done', track: 'done', review: reviewDone ? 'done' : 'available', publish: 'available', dataset: 'locked' },
       unlockedUpTo: reviewDone ? 'train' : 'review',
       trackingOutOfDate: false,
     },
@@ -271,7 +271,7 @@ describe('leaving frames out', () => {
 });
 
 describe('finishing', () => {
-  it('confirms, records how much was looked at, and opens Use dataset', async () => {
+  it('confirms, records how much was looked at, and opens Publish', async () => {
     const s = server();
     s.excluded = ['000005'];
     const { router } = await open(s);
@@ -281,7 +281,7 @@ describe('finishing', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Finish the review?' });
     expect(dialog).toHaveTextContent('You looked at 3 of 20 frames and left out 1');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Finish review' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/dataset'), { timeout: 4000 });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/publish'), { timeout: 4000 });
     expect(s.completions).toEqual([{ framesReviewed: 3, totalFrames: TOTAL }]);
   });
 

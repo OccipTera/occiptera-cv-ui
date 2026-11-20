@@ -1,11 +1,11 @@
-export type Step = 'annotate' | 'track' | 'fix' | 'review' | 'train';
+export type Step = 'annotate' | 'track' | 'review' | 'publish' | 'dataset';
 
-export const STEPS: readonly Step[] = ['annotate', 'track', 'fix', 'review', 'train'];
+export const STEPS: readonly Step[] = ['annotate', 'track', 'review', 'publish', 'dataset'];
 
 export const STEP_LABELS: Record<Step, string> = {
   annotate: 'Annotate',
   track: 'Track',
-  fix: 'Fix',
   review: 'Review',
-  train: 'Train',
+  publish: 'Publish',
+  dataset: 'Dataset',
 };

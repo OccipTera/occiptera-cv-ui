@@ -16,7 +16,7 @@ function workspace() {
   return {
     ...annotated,
     workflow: {
-      steps: { annotate: 'done', track: 'done', fix: 'available', review: 'locked', train: 'locked' },
+      steps: { annotate: 'done', track: 'done', review: 'attention', publish: 'attention', dataset: 'locked' },
       unlockedUpTo: 'fix',
       trackingOutOfDate: false,
     },

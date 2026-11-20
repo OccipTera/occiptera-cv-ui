@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { DatasetPathLockControl } from '@/features/dataset/DatasetOptionPage.tsx';
 import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
 import { excludedFramesOptions } from '@/features/review/queries.ts';
 import { usePreferences } from '@/features/settings/preferences.ts';
@@ -193,7 +192,6 @@ export function TrainPage() {
           <p className="dataset-path-eyebrow">USE DATASET</p>
           <h2 className="dataset-path-title">Train a model</h2>
         </div>
-        <DatasetPathLockControl jobId={jobId} pathId="train" />
       </div>
 
       <div className="train-view-body">

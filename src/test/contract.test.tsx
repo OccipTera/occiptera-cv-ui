@@ -40,7 +40,7 @@ describe('against real API responses', () => {
     expect(router.state.location.pathname).toBe('/jobs/1001/review');
     // The server says this job has a tracked object, so Track and Review are open.
     const strip = screen.getByRole('navigation', { name: 'Workflow steps' });
-    expect(within(strip).getByRole('button', { name: /Track & fix/ })).not.toHaveAttribute('aria-disabled');
+    expect(within(strip).getByRole('button', { name: /Track/ })).not.toHaveAttribute('aria-disabled');
     expect(within(strip).getByRole('button', { name: /Review/ })).not.toHaveAttribute('aria-disabled');
   });
 

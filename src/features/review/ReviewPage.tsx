@@ -176,7 +176,7 @@ export function ReviewPage() {
       await queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
       await queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
       setFinishing(false);
-      void navigate({ to: '/jobs/$jobId/dataset', params: { jobId } });
+      void navigate({ to: '/jobs/$jobId/publish', params: { jobId } });
     },
     onError: () => setFinishing(false),
   });
@@ -206,7 +206,7 @@ export function ReviewPage() {
   }
   const reviewedCount = visited.size;
   const includedCount = Math.max(0, total - excluded.size);
-  const reviewOpen = isUnlocked(parseWorkflow(workspace.workflow), 'train');
+  const reviewOpen = isUnlocked(parseWorkflow(workspace.workflow), 'publish');
   const rows = showing
     ? [...data.tracked.entries()].map(([id, tracked]) => {
         const shown = effectiveBox(tracked, data.saved.get(id), edits[frame]?.[id]);
@@ -421,7 +421,7 @@ export function ReviewPage() {
         <Button className="next-button-back" onClick={() => void navigate({ to: '/jobs/$jobId/track', params: { jobId } })}>
           Back
         </Button>
-        <Button variant="primary" className="next-button" title="Continue to Use dataset" disabled={!reviewOpen} onClick={() => void navigate({ to: '/jobs/$jobId/dataset', params: { jobId } })}>
+        <Button variant="primary" className="next-button" title="Continue to Publish" disabled={!reviewOpen} onClick={() => void navigate({ to: '/jobs/$jobId/publish', params: { jobId } })}>
           Continue to Use dataset
         </Button>
       </div>

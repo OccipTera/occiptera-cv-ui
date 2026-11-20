@@ -28,7 +28,7 @@ const run = (over: Record<string, unknown> = {}) => ({
 const workspace = {
   ...annotated,
   workflow: {
-    steps: { annotate: 'done', track: 'done', fix: 'done', review: 'done', train: 'available' },
+    steps: { annotate: 'done', track: 'done', review: 'done', publish: 'done', dataset: 'available' },
     unlockedUpTo: 'train',
     trackingOutOfDate: false,
   },
@@ -245,11 +245,10 @@ describe('the train step', () => {
     expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
   });
 
-  it('shows the dataset, the chips and the lock control as the first client did', async () => {
+  it('shows the dataset and the chips as the first client did', async () => {
     await open(server());
     expect(screen.getByText('Job#1001 · 300 frames')).toBeInTheDocument();
     expect(screen.getByText('50 epochs')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Lock Train a model' })).toBeInTheDocument();
   });
 
   it('zooms the chart to the latest epochs', async () => {

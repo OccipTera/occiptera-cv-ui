@@ -16,7 +16,6 @@ import { formatEta, relativeTime } from '@/shared/lib/format.ts';
 import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
-import { useDatasetPaths } from '@/features/dataset/datasetPaths.ts';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { isActive, runSummary, trackingModelsOptions, trackingRunFrom } from './runs.ts';
@@ -172,10 +171,8 @@ export function TrackPage() {
 
   const [resetting, setResetting] = useState(false);
   const [confirmRetrack, setConfirmRetrack] = useState(false);
-  const lockedPaths = useDatasetPaths((s) => s.locked[jobId]) ?? [];
-  const unlockPath = useDatasetPaths((s) => s.unlock);
-  // Tracking again replaces the dataset, so everything built on the old one (the check, the review, Use dataset paths) starts over.
-  const hasResults = state === 'COMPLETED' || isUnlocked(workflow, 'fix');
+  // Tracking again replaces the dataset, so everything built on the old one (the check and the review marks) starts over.
+  const hasResults = state === 'COMPLETED' || isUnlocked(workflow, 'review');
   const estimateBase = MODEL_BASE_FRAMES_PER_SEC.find(([key]) => chosen.includes(key))?.[1];
   const estimate = estimateBase && frames && objectCount ? `Est. ~${formatEta((frames / (estimateBase / objectCount)))} — ${frames} frames, ${objectCount} object${objectCount === 1 ? '' : 's'} (${chosen})` : '';
   // Only a run that is going, or finished, has progress to show; a stopped or failed one starts again from 0.
@@ -366,7 +363,6 @@ export function TrackPage() {
           danger
           busy={start.isPending}
           onConfirm={() => {
-            lockedPaths.forEach((id) => unlockPath(jobId, id));
             // The message goes away as the answer is given; the run it asked about starts behind it, not under it.
             setConfirmRetrack(false);
             start.mutate();

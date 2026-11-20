@@ -26,7 +26,7 @@ function workspace(over: Record<string, unknown> = {}) {
   return {
     ...annotated,
     workflow: {
-      steps: { annotate: 'done', track: 'available', fix: 'locked', review: 'locked', train: 'locked' },
+      steps: { annotate: 'done', track: 'available', review: 'locked', publish: 'locked', dataset: 'locked' },
       unlockedUpTo: 'track',
       trackingOutOfDate: false,
     },
@@ -217,7 +217,7 @@ describe('the page as the first client laid it out', () => {
       { frameId: '000000', fileName: '000000.jpg', errors: ['obj1: empty mask'], warnings: [], status: 'pending' },
       { frameId: '000020', fileName: '000020.jpg', errors: ['obj1: jump'], warnings: ['x'], status: 'accepted' },
     ]);
-    flagged.workflow = { steps: { annotate: 'done', track: 'done', fix: 'available', review: 'locked', train: 'locked' }, unlockedUpTo: 'fix', trackingOutOfDate: false };
+    flagged.workflow = { steps: { annotate: 'done', track: 'done', review: 'attention', publish: 'attention', dataset: 'locked' }, unlockedUpTo: 'publish', trackingOutOfDate: false };
     const { router } = await renderApp('/jobs/1001/track', server([], flagged).mock);
     expect(await screen.findByText('1 of 40 frames need attention (39 clean).')).toBeInTheDocument(); // the accepted frame is dealt with
     expect(screen.getByText('Reviewed 1 of 2 · Each frame shows why it was flagged.')).toBeInTheDocument();
@@ -252,7 +252,7 @@ describe('the page as the first client laid it out', () => {
   });
 
   it('continues to Review only when the server has opened it, and goes back to Annotate', async () => {
-    const open = workspace({ workflow: { steps: { annotate: 'done', track: 'done', fix: 'done', review: 'available', train: 'locked' }, unlockedUpTo: 'review', trackingOutOfDate: false } });
+    const open = workspace({ workflow: { steps: { annotate: 'done', track: 'done', review: 'available', publish: 'available', dataset: 'locked' }, unlockedUpTo: 'review', trackingOutOfDate: false } });
     const { router } = await renderApp('/jobs/1001/track', server([], open).mock);
     await userEvent.click(await screen.findByRole('button', { name: 'Continue to Review' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/review'));

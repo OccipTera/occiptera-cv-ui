@@ -6,6 +6,7 @@ import {
   useNavigate,
   Link,
   type RouterHistory,
+  type RouteComponent,
   redirect,
 } from '@tanstack/react-router';
 import { z } from 'zod';
@@ -18,8 +19,8 @@ import { FixPage } from '@/features/fix/FixPage.tsx';
 import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
 import { TrainPage } from '@/features/train/TrainPage.tsx';
 import { ReviewPage } from '@/features/review/ReviewPage.tsx';
-import { DatasetOptionPage } from '@/features/dataset/DatasetOptionPage.tsx';
-import { UseDatasetPage } from '@/features/dataset/UseDatasetPage.tsx';
+import { DatasetPage } from '@/features/dataset/DatasetPage.tsx';
+import { PublishPage } from '@/features/publish/PublishPage.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
 import { JobLayout } from '@/features/workspace/JobLayout.tsx';
 import { readLastStep } from '@/features/workspace/lastStep.ts';
@@ -27,7 +28,6 @@ import { furthestUnlocked, isUnlocked, parseWorkflow } from '@/features/workspac
 import { isApiError } from '@/shared/api/problem.ts';
 import type { Api } from '@/shared/api/client.ts';
 import { toast } from '@/shared/ui/toast.ts';
-import { PageLoader } from '@/shared/ui/PageLoader.tsx';
 import { ViewSlot } from '@/shared/ui/ViewSlot.tsx';
 import { AppShell } from './AppShell.tsx';
 
@@ -75,7 +75,6 @@ const jobRoute = createRoute({
   path: 'jobs/$jobId',
   loader: ({ context, params }) => context.queryClient.ensureQueryData(workspaceOptions(context.api, params.jobId)),
   errorComponent: JobError,
-  pendingComponent: PageLoader,
   component: JobLayout,
 });
 
@@ -93,37 +92,21 @@ function JobError({ error }: { error: unknown }) {
 const jobIndexRoute = createRoute({
   getParentRoute: () => jobRoute,
   path: '/',
-  // Opening a job carries on from the step it was last on (when that is still open), else the furthest open one.
+  // Opening a job carries on from the step it was last on (when that is still open), else the first one.
   beforeLoad: async ({ context, params }) => {
     const last = readLastStep(params.jobId);
     let target: Step = 'annotate';
-    let useDataset: string | null = null;
     if (last) {
       try {
         const workspace = await context.queryClient.ensureQueryData(workspaceOptions(context.api, params.jobId));
-        const workflow = parseWorkflow(workspace.workflow);
-        // The Use dataset pages are open once Train is.
-        if (last === 'dataset' || last.startsWith('option/')) {
-          if (isUnlocked(workflow, 'train')) useDataset = last;
-        } else if (isUnlocked(workflow, last as Step)) target = last as Step;
+        if (isUnlocked(parseWorkflow(workspace.workflow), last)) target = last;
       } catch {
         // The step's own page reports a job that cannot be opened.
       }
     }
-    if (useDataset === 'dataset') throw redirect({ to: '/jobs/$jobId/dataset', params: { jobId: params.jobId } });
-    if (useDataset) throw redirect({ to: '/jobs/$jobId/option/$pathId', params: (prev) => ({ ...prev, jobId: params.jobId, pathId: useDataset.slice('option/'.length) }) });
     throw redirect({ to: `/jobs/$jobId/${target}` as const, params: { jobId: params.jobId } });
   },
 });
-
-function StepPlaceholder({ step }: { step: Step }) {
-  return (
-    <section style={{ padding: '16px 0' }}>
-      <h2>{STEP_LABELS[step]}</h2>
-      <p>This step moves over from the old client next.</p>
-    </section>
-  );
-}
 
 /** Opening a locked page redirects to the furthest one the job has unlocked. */
 function unlockGuard(step: Step, label: string) {
@@ -139,30 +122,38 @@ function unlockGuard(step: Step, label: string) {
   };
 }
 
+const STEP_PAGES: Record<Step, RouteComponent> = {
+  annotate: AnnotatePage,
+  track: TrackPage,
+  review: ReviewPage,
+  publish: PublishPage,
+  dataset: DatasetPage,
+};
+
 /** Step routes. */
 const stepRoutes = STEPS.map((step) =>
   createRoute({
     getParentRoute: () => jobRoute,
     path: step,
     beforeLoad: unlockGuard(step, STEP_LABELS[step]),
-    component: step === 'annotate' ? AnnotatePage : step === 'track' ? TrackPage : step === 'fix' ? FixPage : step === 'review' ? ReviewPage : step === 'train' ? TrainPage : () => <StepPlaceholder step={step} />,
+    component: STEP_PAGES[step],
   }),
 );
 
-/** Use dataset: the hub after Review, and a page for each path that has no workspace yet. Open once Train is. */
-const datasetHubRoute = createRoute({
+/** Fix is part of Review now (its Flagged filter); the old address still works. */
+const fixRoute = createRoute({
   getParentRoute: () => jobRoute,
-  path: 'dataset',
-  beforeLoad: unlockGuard('train', 'Use dataset'),
-  component: UseDatasetPage,
+  path: 'fix',
+  beforeLoad: unlockGuard('review', STEP_LABELS.review),
+  component: FixPage,
 });
 
-const datasetOptionGroup = createRoute({ getParentRoute: () => jobRoute, path: 'option' });
-const datasetOptionRoute = createRoute({
-  getParentRoute: () => datasetOptionGroup,
-  path: '$pathId',
-  beforeLoad: unlockGuard('train', 'Use dataset'),
-  component: DatasetOptionPage,
+/** Train is a tool on a published version; it opens once there is one. */
+const trainRoute = createRoute({
+  getParentRoute: () => jobRoute,
+  path: 'train',
+  beforeLoad: unlockGuard('dataset', STEP_LABELS.dataset),
+  component: TrainPage,
 });
 
 /** MSAL finishes the sign-in on this address and then returns the user to the page they asked for. */
@@ -190,13 +181,13 @@ const settingsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   homeRoute,
   jobsRoute,
-  jobRoute.addChildren([jobIndexRoute, ...stepRoutes, datasetHubRoute, datasetOptionGroup.addChildren([datasetOptionRoute])]),
+  jobRoute.addChildren([jobIndexRoute, ...stepRoutes, fixRoute, trainRoute]),
   settingsRoute,
   callbackRoute,
 ]);
 
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {
-  return createRouter({ routeTree, context, ...(history ? { history } : {}), defaultPreload: 'intent', defaultPendingMs: 0, defaultPendingMinMs: 1500 });
+  return createRouter({ routeTree, context, ...(history ? { history } : {}), defaultPreload: 'intent', defaultPendingMs: 300, defaultPendingMinMs: 0 });
 }
 
 type AppRouter = ReturnType<typeof createAppRouter>;
