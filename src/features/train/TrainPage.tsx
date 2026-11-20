@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
+import { outputsKey, outputsOptions } from '@/features/dataset/outputs.ts';
 import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
 import { excludedFramesOptions } from '@/features/review/queries.ts';
 import { usePreferences } from '@/features/settings/preferences.ts';
@@ -46,7 +47,9 @@ function openLink(url: string) {
  * job's run list, so a refresh in the middle of a run shows the same run.
  */
 export function TrainPage() {
-  const { jobId } = useParams({ strict: false }) as { jobId: string };
+  // On a tool address (/dataset/<version>/train) the version is in the path and `from` names an earlier output to repeat.
+  const { jobId, versionId } = useParams({ strict: false }) as { jobId: string; versionId?: string };
+  const { from } = useSearch({ strict: false }) as { from?: string };
   const api = useApi();
   const queryClient = useQueryClient();
   const workspace = useQuery(workspaceOptions(api, jobId)).data;
@@ -54,6 +57,10 @@ export function TrainPage() {
   const { latestOf } = useJobRuns(jobId);
   const excluded = useQuery(excludedFramesOptions(api, jobId)).data;
   const defaults = usePreferences().trainingDefaults;
+  // The settings of the output to repeat (Run again), else of the version's newest training output.
+  const outputs = useQuery({ ...outputsOptions(api, jobId, versionId ?? ''), enabled: Boolean(versionId) }).data?.items;
+  const earlier = outputs?.find((o) => o.outputId === from) ?? outputs?.find((o) => o.tool === 'train');
+  const earlierSettings = (earlier?.settings ?? {}) as { modelId?: string; epochs?: number; batchSize?: number; imageSize?: number };
 
   const shown = trainingRunFrom(latestOf('training'));
   const active = isActiveRun(shown);
@@ -69,12 +76,13 @@ export function TrainPage() {
   const [zoomWindow, setZoomWindow] = useState<number | null>(null);
   const navigate = useNavigate();
   const values: FormValues = {
-    epochs: typed.epochs ?? String(defaults?.epochs ?? LIMITS.epochs.fallback),
-    batchSize: typed.batchSize ?? String(defaults?.batchSize ?? LIMITS.batchSize.fallback),
-    imageSize: typed.imageSize ?? String(defaults?.imageSize ?? LIMITS.imageSize.fallback),
+    epochs: typed.epochs ?? String(earlierSettings.epochs ?? defaults?.epochs ?? LIMITS.epochs.fallback),
+    batchSize: typed.batchSize ?? String(earlierSettings.batchSize ?? defaults?.batchSize ?? LIMITS.batchSize.fallback),
+    imageSize: typed.imageSize ?? String(earlierSettings.imageSize ?? defaults?.imageSize ?? LIMITS.imageSize.fallback),
   };
   const errors = validateForm(values);
-  const chosen = modelId ?? models.data?.[0]?.id ?? '';
+  const earlierModel = models.data?.find((m) => m.id === earlierSettings.modelId)?.id;
+  const chosen = modelId ?? earlierModel ?? models.data?.[0]?.id ?? '';
 
   // One key per attempt, so retrying a request that may have arrived cannot start a second run.
   const attemptKey = useRef<string | null>(null);
@@ -89,6 +97,7 @@ export function TrainPage() {
             epochs: Number(values.epochs),
             batchSize: Number(values.batchSize),
             imageSize: Number(values.imageSize),
+            ...(versionId ? { versionId } : {}),
           },
         })
       ).data!;
@@ -96,6 +105,7 @@ export function TrainPage() {
     onSuccess: (run) => {
       attemptKey.current = null;
       refreshRuns(queryClient, jobId);
+      if (versionId) void queryClient.invalidateQueries({ queryKey: outputsKey(jobId, versionId) });
       toast.info('Training started.', `training-${run.runId}`);
     },
   });

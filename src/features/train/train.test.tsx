@@ -132,6 +132,37 @@ describe('the train step', () => {
     expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
   });
 
+  it("on a version tool address: starts the run on that version and repeats an earlier output", async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id/versions', () => ({
+      items: [{ versionId: 'dsv_2', jobId: '1001', number: 2, name: 'v2', state: 'ready', createdAt: '2026-11-18T10:00:00+00:00', frameCount: 100 }],
+      draftChangedSince: false,
+    }));
+    s.mock.on('GET', '/api/v1/jobs/:id/versions/:vid/outputs', () => ({
+      items: [{
+        outputId: 'train-old', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', state: 'COMPLETED', percent: 100,
+        settings: { modelId: 'yolo26s', epochs: 30, batchSize: 8, imageSize: 512 },
+      }],
+    }));
+    await renderApp('/jobs/1001/dataset/dsv_2/train?from=train-old', s.mock);
+    await screen.findByRole('heading', { name: 'Train a model' });
+    expect(await screen.findByRole('navigation', { name: 'You are here' })).toHaveTextContent('Dataset › v2 › Train');
+    await waitFor(() => expect(screen.getByText('30 epochs')).toBeInTheDocument());
+    expect(screen.getByText('Batch 8')).toBeInTheDocument();
+    expect(screen.getByText('512 px')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual({ modelId: 'yolo26s', epochs: 30, batchSize: 8, imageSize: 512, versionId: 'dsv_2' });
+  });
+
+  it('with no version in the address it sends none, so the server uses the newest ready version', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).not.toHaveProperty('versionId');
+  });
+
   it('fills the form from the saved defaults', async () => {
     await open(server([], { trainingDefaults: { epochs: 120, batchSize: 8, imageSize: 512 } }));
     // Shown as chips, as in the first client; "Edit settings" opens the fields.

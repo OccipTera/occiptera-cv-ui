@@ -5820,3 +5820,8 @@ input[type='color'] {
   .dataset-ws { grid-template-columns: 1fr; }
   .dataset-ws-output { grid-template-columns: 1fr; gap: 4px; }
 }
+
+.tool-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 12px; font-size: 13px; color: var(--muted, #64748b); }
+.tool-breadcrumb a { color: var(--accent-text); text-decoration: none; }
+.tool-breadcrumb a:hover { text-decoration: underline; }
+.tool-breadcrumb [aria-current='page'] { color: inherit; font-weight: 600; }
