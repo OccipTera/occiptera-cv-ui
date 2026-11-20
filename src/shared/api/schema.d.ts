@@ -902,11 +902,34 @@ export interface paths {
         };
         /**
          * Everything of yours that is running in the background
-         * @description One entry per waiting or running piece of work (tracking, training, quality check, re-annotate), across all your jobs.
+         * @description One entry per waiting or running piece of work (tracking, training, quality check, re-anchor, export), across all your jobs.
+         *
+         *     ``?include=recent`` adds the work that ended in the last 7 days and ``activitySeenAt``, the time you last opened the
+         *     Activity center: what ended after it is what happened while you were away.
          */
         get: operations["me_activity"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/activity/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that you looked at your activity
+         * @description Sets ``activitySeenAt`` to now. Safe to repeat; the response is the (running only) activity list.
+         */
+        post: operations["me_activitySeen"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1164,6 +1187,11 @@ export interface components {
             queuePosition?: number | null;
             /** Queuedat */
             queuedAt?: string | null;
+            /**
+             * Runid
+             * @default
+             */
+            runId: string;
             /** Stage */
             stage?: string | null;
             /** Startedat */
@@ -1175,8 +1203,12 @@ export interface components {
         };
         /** ActivityList */
         ActivityList: {
+            /** Activityseenat */
+            activitySeenAt?: string | null;
             /** Items */
             items: components["schemas"]["Activity"][];
+            /** Recent */
+            recent?: components["schemas"]["Activity"][];
         };
         /**
          * AnnotationsReplace
@@ -1680,6 +1712,8 @@ export interface components {
          *     ``PATCH`` changes only the fields you send.
          */
         Preferences: {
+            /** Activityseenat */
+            activitySeenAt?: string | null;
             /** Classpalette */
             classPalette?: string[] | null;
             /** Terminaldockcollapsed */
@@ -3950,6 +3984,37 @@ export interface operations {
         };
     };
     me_activity: {
+        parameters: {
+            query?: {
+                include?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_activitySeen: {
         parameters: {
             query?: never;
             header?: never;
