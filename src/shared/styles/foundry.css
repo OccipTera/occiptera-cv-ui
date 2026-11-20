@@ -3934,6 +3934,39 @@ input[type='color'] {
   flex-wrap: wrap;
 }
 
+/* Track page object table: one row per object with its state and tracked frames. */
+.track-objects-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.track-objects-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--text-muted);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.track-objects-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.track-objects-table tr:last-child td {
+  border-bottom: none;
+}
+
+.track-objects-table .track-object-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* 3 · Fix flagged frames section (three states). */
 .trackfix-flagged {
   display: flex;
