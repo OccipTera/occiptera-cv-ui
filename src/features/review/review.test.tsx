@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import issuesFixture from '@/test/fixtures/quality-issues.json';
-import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
+import { mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 import { editsReducer, savePayload, type Edits } from './overrides.ts';
 
