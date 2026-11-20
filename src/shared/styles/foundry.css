@@ -5081,6 +5081,62 @@ input[type='color'] {
   font-size: 20px;
 }
 
+/* ---------- Publish page ---------- */
+.publish-banner {
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 13px;
+}
+
+.publish-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.publish-card {
+  padding: 16px;
+}
+
+.publish-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.publish-checklist-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-sunken);
+  font-size: 13px;
+}
+
+.publish-checklist-message {
+  min-width: 0;
+}
+
+.publish-checklist-link {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.publish-notes-field {
+  grid-column: 1 / -1;
+}
+
 .dataset-path-lock {
   display: flex;
   align-items: center;
