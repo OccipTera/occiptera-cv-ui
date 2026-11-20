@@ -53,7 +53,7 @@ describe('reduced motion', () => {
     expect(block).not.toBeNull();
     const body = block![0];
     // The block must target the element that carries each infinite animation.
-    for (const selector of ['.qc-spinner', '.tracking-status-dot.pulse', '.auth-spinner', '.qc-progress-fill']) {
+    for (const selector of ['.tracking-status-dot.pulse', '.auth-spinner']) {
       expect(body).toContain(selector);
     }
     // And it must stop the animation (the spinners stay visible as a static ring).

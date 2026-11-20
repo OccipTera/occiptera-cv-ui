@@ -2675,20 +2675,6 @@ input[type='color'] {
   pointer-events: none;
 }
 
-/* ---------- Quality-check progress (Track & fix) ---------- */
-/* Small inline spinner (reuses the `spin` keyframe). Used next to the
-   "Running the quality check…" title and beside the bulk-action status text. */
-.qc-spinner {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--border);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-  flex-shrink: 0;
-}
-
 .home-upload-status {
   display: flex;
   align-items: center;
@@ -2730,63 +2716,6 @@ input[type='color'] {
 .home-upload-progress::-moz-progress-bar {
   background: var(--accent);
   border-radius: 3px;
-}
-
-.trackfix-action-spinner {
-  width: 14px;
-  height: 14px;
-}
-
-/* Indeterminate progress bar: the quality check is a single backend call with
-   no percent stream, so a sweeping gradient conveys "working" without a fake
-   number. */
-.qc-progress {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--bg-sunken);
-  overflow: hidden;
-  position: relative;
-  margin: 10px 0 4px;
-}
-
-.qc-progress-fill {
-  position: absolute;
-  inset: 0;
-  width: 40%;
-  border-radius: 3px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  animation: qc-sweep 1.3s ease-in-out infinite;
-}
-
-@keyframes qc-sweep {
-  0% {
-    transform: translateX(-100%);
-  }
-
-  100% {
-    transform: translateX(250%);
-  }
-}
-
-.trackfix-state-running {
-  display: flex;
-  flex-direction: column;
-  padding: 14px 16px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--accent-bg);
-}
-
-.trackfix-running-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.trackfix-running-spinner {
-  width: 20px;
-  height: 20px;
-  border-width: 3px;
 }
 
 /* Add active state for play button */
@@ -3885,22 +3814,6 @@ input[type='color'] {
   font-variant-numeric: tabular-nums;
 }
 
-.trackfix-progress-track {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--bg-sunken);
-  overflow: hidden;
-  margin: 10px 0 12px;
-}
-
-.trackfix-progress-fill {
-  height: 100%;
-  width: 0%;
-  border-radius: 999px;
-  background: var(--success);
-  transition: width .3s ease;
-}
-
 /* Live speed + ETA line under the bar. Collapses entirely until the
    backend reports a smoothed frames/s, so the card layout never shifts. */
 .trackfix-run-eta {
@@ -3981,64 +3894,6 @@ input[type='color'] {
   flex-direction: column;
   gap: 8px;
   font-size: 13px;
-}
-
-.trackfix-state-muted {
-  background: var(--bg-sunken);
-  color: var(--text-muted);
-}
-
-.trackfix-state-flagged {
-  background: color-mix(in srgb, var(--warn) 10%, var(--bg-elevated));
-  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
-}
-
-.trackfix-state-clean {
-  background: color-mix(in srgb, var(--success) 10%, var(--bg-elevated));
-  border: 1px solid color-mix(in srgb, var(--success) 30%, transparent);
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-}
-
-.trackfix-state-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.trackfix-state-title {
-  font-weight: 600;
-}
-
-.trackfix-state-flagged .trackfix-state-title {
-  color: color-mix(in srgb, var(--warn) 80%, var(--text));
-}
-
-.trackfix-state-clean .trackfix-state-title {
-  color: var(--success);
-}
-
-.trackfix-state-sub {
-  font-size: 12.5px;
-  color: var(--text-muted);
-}
-
-.trackfix-state-icon {
-  flex-shrink: 0;
-  color: var(--success);
-}
-
-.trackfix-state-icon svg {
-  width: 28px;
-  height: 28px;
-}
-
-.trackfix-state-note {
-  font-size: 12px;
-  color: var(--text-muted);
 }
 
 .trackfix-flagged-strip {
@@ -4509,28 +4364,6 @@ input[type='color'] {
 
 .train-stage-badge[hidden] {
   display: none;
-}
-
-.train-progress-track {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--bg-sunken);
-  overflow: hidden;
-  margin-bottom: 8px;
-}
-
-.train-progress-fill {
-  height: 100%;
-  width: 0%;
-  border-radius: 999px;
-  background: var(--success);
-  transition: width .3s ease;
-}
-
-/* PREPARING phase: amber fill so the user can tell the data-preparation
-   progress apart from the green training progress. */
-.train-progress-fill.preparing {
-  background: #f59e0b;
 }
 
 .train-check-row {
@@ -5623,10 +5456,8 @@ input[type='color'] {
    Spinners stay visible as a static ring (the border-top colour already marks the "active" edge). */
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
-  .qc-spinner,
   .loader-spinner,
   .refresh-icon-btn.spinning svg,
-  .qc-progress-fill,
   .tracking-status-dot.pulse,
   .auth-spinner {
     animation: none;

@@ -1,13 +1,13 @@
 import { useNavigate } from '@tanstack/react-router';
 import { memo, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { jobDisplayName, relativeTime, formatEta } from '@/shared/lib/format.ts';
+import { jobDisplayName, relativeTime } from '@/shared/lib/format.ts';
 import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ExportDatasetButton } from '@/features/dataset/ExportDatasetModal.tsx';
-import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
+import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { DeleteJobButton } from './DeleteJobButton.tsx';
 import { activityText, parseActivities } from './activity.ts';
-import { ACTIVE_STATUSES, liveLabel, shownPercent, parseLive, statusInfo, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
+import { ACTIVE_STATUSES, parseLive, statusInfo, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
 
 /** "Nov 14, 2026", or "Date unknown". */
 function formatJobDate(createdAt?: string | null): string {
@@ -74,11 +74,14 @@ export const JobCard = memo(function JobCard({ card }: { card: Card }) {
           {card.lastAccessedAt ? <span className="visually-hidden"> opened {relativeTime(card.lastAccessedAt)}</span> : null}
         </div>
         {running ? (
-          <ProgressBar
-            percent={shownPercent(live?.percent ?? 0, Boolean(finishedLive))}
-            label={finishedLive ? statusInfo(finishedLive).label : live ? liveLabel(live) : 'Queued'}
-            detail={live?.etaSeconds != null ? formatEta(live.etaSeconds) : undefined}
-            done={Boolean(finishedLive)}
+          <RunProgress
+            variant="compact"
+            run={{
+              state: finishedLive ?? 'RUNNING',
+              stage: live?.stage,
+              percent: live?.percent ?? 0,
+              etaSeconds: live?.etaSeconds ?? null,
+            }}
           />
         ) : null}
         {background.length > 0 ? (

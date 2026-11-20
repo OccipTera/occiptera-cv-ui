@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '@/app/queryClient.ts';
 import { ServicesProvider, type Services } from '@/app/services.tsx';
 import { noAuth } from '@/shared/api/auth.ts';
@@ -176,10 +176,22 @@ describe('the terminal', () => {
   });
 
   it('says what it is waiting for', () => {
-    mountTerminal('empty');
-    expect(screen.getByText('Loading…')).toBeInTheDocument();
-    act(() => useLogStore.getState().setHistory('empty', [], false, 'newest'));
-    expect(screen.getByText('Nothing to show yet.')).toBeInTheDocument();
+    vi.useFakeTimers();
+    try {
+      mountTerminal('empty');
+      // The placeholder is a skeleton that appears only after its short delay, not a loose "Loading…" line.
+      expect(screen.queryByText('Loading…')).toBeNull();
+      expect(document.querySelector('.skeleton')).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(screen.getByRole('status', { name: 'Loading output' })).toBeInTheDocument();
+      expect(document.querySelector('.skeleton')).not.toBeNull();
+      act(() => useLogStore.getState().setHistory('empty', [], false, 'newest'));
+      expect(screen.getByText('Nothing to show yet.')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import changedFixture from '@/test/fixtures/quality-issues-changed.json';
 import issuesFixture from '@/test/fixtures/quality-issues.json';
@@ -108,7 +108,7 @@ describe('the fix step', () => {
           kind: 'quality',
           state: 'RUNNING',
           percent: 60,
-          stage: null,
+          stage: 'checking', // the stage name the worker reports
           currentFrame: null,
           totalFrames: null,
           etaSeconds: null,
@@ -123,9 +123,43 @@ describe('the fix step', () => {
       ],
     }));
     await open(s);
-    expect(await screen.findByText('Running the quality check…')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Quality check progress' })).toHaveAttribute('aria-valuenow', '60');
+    // The running check is the shared run progress (stage and percent on one bar), not a spinner and a bar.
+    expect(await screen.findByText('Quality check')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Quality check: Checking quality · 60%' })).toHaveAttribute('aria-valuenow', '60');
+    expect(document.querySelector('.qc-spinner')).toBeNull();
+    expect(document.querySelector('.qc-progress')).toBeNull();
     expect(s.mock.callsTo('/api/v1/jobs/1001/quality-checks')).toHaveLength(0); // a reload does not start a new check
+  });
+
+  it('shows a skeleton in the picture while the frame loads, after the short delay', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Hold the first frame's answer open (the newest route wins).
+    s.mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', async () => {
+      await gate;
+      return { ...reviewFrame, imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg' };
+    });
+    await open(s);
+    // No loose "Loading frame…" text while the picture is on its way.
+    expect(screen.queryByText('Loading frame…')).toBeNull();
+    vi.useFakeTimers();
+    try {
+      expect(document.querySelector('.skeleton')).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(screen.getByRole('status', { name: 'Loading frame' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+    release();
+    // The picture lands and takes the skeleton's place.
+    await waitFor(() => expect(document.querySelector('img.issue-preview')).not.toBeNull());
+    expect(document.querySelector('.skeleton-region')).toBeNull();
+    expect(screen.getByRole('img', { name: 'Frame 0' })).toHaveAttribute('data-source', '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg');
   });
 
   it('the mouse wheel scrolls the strip sideways', async () => {

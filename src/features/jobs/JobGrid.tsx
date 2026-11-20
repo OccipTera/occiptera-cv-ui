@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
+import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { JobCard } from './JobCard.tsx';
 import { jobsListOptions, type JobFilters } from './queries.ts';
 
@@ -43,11 +44,7 @@ export function JobGrid({ filters, limit, emptyText = 'No jobs yet.', leading, o
   }, [limit, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   if (query.isPending) {
-    return (
-      <p className="home-empty" role="status" aria-live="polite">
-        <span className="qc-spinner" aria-hidden="true" /> Loading jobs…
-      </p>
-    );
+    return <Skeleton shape="grid" count={4} label="Loading jobs" />;
   }
   if (query.isError) {
     return (

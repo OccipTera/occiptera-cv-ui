@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
+import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { datasetSummaryOptions, folderOptions, formatBytes, isImage, readFolder, type DatasetEntry } from './datasetQueries.ts';
 import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { datasetImagePath } from './datasetImage.ts';
@@ -29,7 +30,7 @@ function Preview({ jobId, file }: { jobId: string; file: DatasetEntry }) {
     return <AuthedImage className="export-preview-img" src={datasetImagePath(jobId, file.path)} alt={`Preview of ${file.path}`} />;
   }
   if (TEXT_FILE.test(file.path)) {
-    if (text.isPending) return <p className="export-preview-empty">Loading {file.name}…</p>;
+    if (text.isPending) return <Skeleton shape="lines" count={3} label={`Loading ${file.name}`} />;
     if (text.isError) return <p className="export-preview-empty">Could not load {file.name}.</p>;
     return <pre className="export-preview-text">{text.data}</pre>;
   }
@@ -57,7 +58,7 @@ function Level({ jobId, path, depth, onPick, picked }: { jobId: string; path: st
     }
   }
 
-  if (first.isPending) return <p className="export-preview-empty">Loading…</p>;
+  if (first.isPending) return <Skeleton shape="lines" count={4} label="Loading files" />;
   if (first.isError) return <p role="alert" className="export-preview-empty">This folder could not be read.</p>;
   return (
     <div role={depth === 0 ? 'tree' : 'group'} aria-label={depth === 0 ? 'Dataset' : `Files in ${path}`}>
@@ -108,7 +109,7 @@ export function DatasetBrowser({ jobId, name }: { jobId: string; name?: string }
   const summary = useQuery(datasetSummaryOptions(api, jobId));
   const [file, setFile] = useState<DatasetEntry | null>(null);
 
-  if (summary.isPending) return <p className="export-preview-empty">Loading dataset…</p>;
+  if (summary.isPending) return <Skeleton shape="lines" count={5} label="Loading dataset" />;
   if (summary.isError) return <p role="alert" className="export-preview-empty">The dataset could not be read.</p>;
   if (!summary.data) return <p className="export-preview-empty">The dataset is empty — run tracking first.</p>;
 

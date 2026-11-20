@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import issuesFixture from '@/test/fixtures/quality-issues.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
@@ -152,6 +152,45 @@ describe('the review step', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
     await screen.findByText(/Frame 2 of 20/);
     expect(s.frameRequests.filter((n) => n === 1)).toHaveLength(1); // frame 1 was already loaded
+  });
+});
+
+describe('loading a frame', () => {
+  it('shows skeletons in the picture and the boxes list while a frame loads, after the short delay', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Hold the answers for the first frames open (the newest route wins).
+    s.mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', async (_request, params) => {
+      if (Number(params.n) < 3) await gate;
+      return {
+        frame: Number(params.n),
+        imageUrl: `/api/v1/jobs/1001/dataset/files/content?path=previews/${String(params.n).padStart(6, '0')}.jpg`,
+        boxes: [{ objectId: 1, bbox: [100 + Number(params.n) * 10, 100, 200, 120] }],
+        overrides: {},
+      };
+    });
+    await renderApp('/jobs/1001/review', s.mock);
+    await screen.findByText(/Frame 1 of 20/);
+    // No loose "Loading frame…" / "Loading…" text while the frame is on its way.
+    expect(screen.queryByText('Loading frame…')).toBeNull();
+    expect(screen.queryByText('Loading…')).toBeNull();
+    vi.useFakeTimers();
+    try {
+      expect(document.querySelector('.skeleton')).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(screen.getByRole('status', { name: 'Loading frame' })).toBeInTheDocument();
+      expect(screen.getByRole('status', { name: 'Loading boxes' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+    release();
+    await waitFor(() => expect(document.querySelector('.skeleton')).toBeNull());
+    expect(screen.getByRole('img', { name: 'Frame 1' })).toBeInTheDocument();
   });
 });
 

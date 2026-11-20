@@ -8,13 +8,13 @@ import { excludedFramesOptions } from '@/features/review/queries.ts';
 import { usePreferences } from '@/features/settings/preferences.ts';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
+import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { LOSS_COLOR, MAP_COLOR, TrainingChart, formatTick, seriesFrom, windowSeries } from './TrainingChart.tsx';
 import {
   LIMITS,
   isActiveRun,
-  runLabel,
   trainingKeys,
   trainingModelsOptions,
   trainingRunOptions,
@@ -268,9 +268,7 @@ export function TrainPage() {
               </span>
               <span className="train-status">{statusText}</span>
             </div>
-            <div className="train-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(shown?.percent ?? 0)} aria-label={shown ? runLabel(shown, epochs) : 'Training progress'}>
-              <div className={`train-progress-fill${preparing ? ' preparing' : ''}`} style={{ width: `${Math.max(0, Math.min(100, shown?.percent ?? 0))}%` }} />
-            </div>
+            {shown ? <RunProgress run={{ state: shown.status, stage: preparing ? 'preparing' : 'training', percent: shown.percent ?? 0 }} title="Training" /> : null}
             {waitingHint({ waiting: shownStatus === 'QUEUED' || shownStatus === 'STARTING', since: shown?.startedAt, nowMs: waitingNow }) ? (
               <p className="muted" role="status" style={{ margin: 0 }}>
                 {waitingHint({ waiting: true, since: shown?.startedAt, nowMs: waitingNow })}

@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { card, renderApp } from '@/test/renderApp.tsx';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { patchJobLists } from '@/features/realtime/jobUpdates.ts';
@@ -47,8 +47,7 @@ describe('job cards', () => {
       ]),
     );
     const running = await screen.findByRole('article', { name: 'a' });
-    expect(within(running).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
-    expect(within(running).getByText('Tracking 42%')).toBeInTheDocument();
+    expect(within(running).getByRole('progressbar', { name: 'Tracking · 42%' })).toHaveAttribute('aria-valuenow', '42');
     expect(within(running).getByText('2 min left')).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: 'b' })).queryByRole('progressbar')).toBeNull();
   });
@@ -65,6 +64,34 @@ describe('job cards', () => {
   it('says so when there are no jobs', async () => {
     await renderApp('/jobs', withJobs([]));
     expect(await screen.findByText('No jobs match your search.')).toBeInTheDocument();
+  });
+
+  it('shows a skeleton of cards while the list loads, only after the short delay', async () => {
+    let release!: (response: Response) => void;
+    const gate = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const mock = mockApi();
+    // The page's own list request is held open; the top bar's tray request still answers.
+    mock.on('GET', '/api/v1/jobs', (request) => (isTrayRequest(request) ? { items: [], total: 0, nextCursor: null } : gate));
+    vi.useFakeTimers();
+    try {
+      await renderApp('/jobs', mock);
+      // No spinner line any more, and no skeleton before the delay.
+      expect(screen.queryByText(/Loading jobs/)).toBeNull();
+      expect(document.querySelector('.qc-spinner')).toBeNull();
+      expect(document.querySelector('.skeleton')).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(screen.getByRole('status', { name: 'Loading jobs' })).toBeInTheDocument();
+      expect(document.querySelectorAll('.skeleton-card')).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+    release(json({ items: [card({ jobId: '1001', videoFile: 'street.mp4' })], total: 1, nextCursor: null }));
+    expect(await screen.findByRole('article', { name: 'street' })).toBeInTheDocument();
+    expect(document.querySelector('.skeleton')).toBeNull();
   });
 
   it('offers a retry when loading fails', async () => {
@@ -132,8 +159,8 @@ describe('live updates', () => {
     const { queryClient } = await renderApp(
       '/jobs',
       withJobs([
-        card({ jobId: '1', status: 'TRACKING', videoFile: 'a.mp4', live: { percent: 10, stage: 'tracking' } }),
-        card({ jobId: '2', status: 'TRACKING', videoFile: 'b.mp4', live: { percent: 5, stage: 'tracking' } }),
+        card({ jobId: '1', status: 'TRACKING', videoFile: 'a.mp4', live: { percent: 42, stage: 'tracking' } }),
+        card({ jobId: '2', status: 'TRACKING', videoFile: 'b.mp4', live: { percent: 55, stage: 'tracking' } }),
       ]),
     );
     await screen.findByRole('article', { name: 'a' });
@@ -142,10 +169,10 @@ describe('live updates', () => {
     patchJobLists(queryClient, { jobId: '1', percent: 73, stage: 'tracking', etaSeconds: 30 });
 
     await waitFor(() =>
-      expect(within(screen.getByRole('article', { name: 'a' })).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '73'),
+      expect(within(screen.getByRole('article', { name: 'a' })).getByRole('progressbar', { name: 'Tracking · 73%' })).toHaveAttribute('aria-valuenow', '73'),
     );
     expect(screen.getByRole('article', { name: 'b' })).toBe(untouched); // the other card was not re-created
-    expect(within(untouched).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '5');
+    expect(within(untouched).getByRole('progressbar', { name: 'Tracking · 55%' })).toHaveAttribute('aria-valuenow', '55');
   });
 
   it('a status event updates the badge', () => {
