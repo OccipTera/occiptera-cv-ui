@@ -99,9 +99,8 @@ export function ModelPage() {
       <ul className="opt-cards" aria-label="Use this model">
         {['Evaluate on another dataset', 'Test on a video', 'Auto-label new videos'].map((title) => (
           <li key={title} className="panel opt-card">
-            <span className="opt-card-title">
-              {title} <Badge tone="neutral">Coming soon</Badge>
-            </span>
+            <span className="opt-card-title">{title}</span>
+            <Badge tone="neutral">Coming soon</Badge>
             <Button variant="primary" disabled title="Coming soon">
               Start
             </Button>

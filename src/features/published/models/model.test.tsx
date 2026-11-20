@@ -48,9 +48,9 @@ describe('the model page', () => {
     const cards = await screen.findByRole('list', { name: 'Use this model' });
     const items = within(cards).getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([
-      'Evaluate on another dataset Coming soonStart',
-      'Test on a video Coming soonStart',
-      'Auto-label new videos Coming soonStart',
+      'Evaluate on another datasetComing soonStart',
+      'Test on a videoComing soonStart',
+      'Auto-label new videosComing soonStart',
     ]);
     for (const item of items) {
       expect(within(item).queryByRole('link')).toBeNull();

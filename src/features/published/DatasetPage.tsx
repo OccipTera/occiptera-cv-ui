@@ -27,6 +27,10 @@ function settingsLine(tool: string, settings: Record<string, unknown>): string {
   return '';
 }
 
+function classWord(n: number): string {
+  return `${n} ${n === 1 ? 'class' : 'classes'}`;
+}
+
 function splitText(split: Record<string, unknown>): string {
   const train = Number(split.train ?? 0);
   const val = Number(split.val ?? 0);
@@ -130,7 +134,7 @@ export function DatasetPage() {
         <Breadcrumb datasetId={datasetId} />
         <div className="dataset-ws-head">
           {renaming === null ? (
-            <h2 className="panel-heading">
+            <h2 className="dataset-path-title">
               {d.name}{' '}
               <Button size="sm" variant="ghost" onClick={() => setRenaming(d.name)}>
                 Rename
@@ -166,7 +170,7 @@ export function DatasetPage() {
             {ready ? (
               <div className="panel pd-contents" aria-label={`Contents of ${selected.name}`}>
                 <p className="muted">
-                  {selected.frameCount} frames · {Object.keys(selected.classCounts ?? {}).length} classes · {splitText(selected.split ?? {})}
+                  {selected.frameCount} frames · {classWord(Object.keys(selected.classCounts ?? {}).length)} · {splitText(selected.split ?? {})}
                 </p>
                 <ClassBalance counts={selected.classCounts ?? {}} />
               </div>
