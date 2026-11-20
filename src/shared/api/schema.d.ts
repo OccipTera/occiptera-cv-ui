@@ -273,6 +273,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/publish-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What stops this job's dataset from being published */
+        get: operations["versions_publishCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/quality-checks": {
         parameters: {
             query?: never;
@@ -597,6 +614,49 @@ export interface paths {
          */
         post: operations["trainingRuns_start"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a job's versions, newest first */
+        get: operations["versions_list"];
+        put?: never;
+        /**
+         * Publish the draft as a new version
+         * @description Freezes the draft into the next version (``v1``, ``v2``, ...). With an ``Idempotency-Key`` a retry returns the
+         *     version it already started.
+         */
+        post: operations["versions_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a version */
+        get: operations["versions_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a version
+         * @description Removes the version and its files. Refused while a training run or another output uses it.
+         */
+        delete: operations["versions_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1084,6 +1144,15 @@ export interface components {
             /** Scopes */
             scopes?: string[];
         };
+        /** BlockerView */
+        BlockerView: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Step */
+            step: string;
+        };
         /** BoxIn */
         BoxIn: {
             /** X1 */
@@ -1167,6 +1236,46 @@ export interface components {
             jobId: string;
             /** Totalbytes */
             totalBytes: number;
+        };
+        /** DatasetVersion */
+        DatasetVersion: {
+            /** Classcounts */
+            classCounts?: {
+                [key: string]: number;
+            };
+            /** Createdat */
+            createdAt: string;
+            /** Error */
+            error?: string | null;
+            /**
+             * Framecount
+             * @default 0
+             */
+            frameCount: number;
+            /** Jobid */
+            jobId: string;
+            /** Name */
+            name: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Number */
+            number: number;
+            /**
+             * Source
+             * @default draft
+             */
+            source: string;
+            /** Split */
+            split?: {
+                [key: string]: unknown;
+            };
+            /** State */
+            state: string;
+            /** Versionid */
+            versionId: string;
         };
         /** DeleteResult */
         DeleteResult: {
@@ -1385,6 +1494,24 @@ export interface components {
             theme?: string | null;
             trainingDefaults?: components["schemas"]["TrainingDefaults"] | null;
         };
+        /** PublishCheck */
+        PublishCheck: {
+            /** Blockers */
+            blockers: components["schemas"]["BlockerView"][];
+            /** Ready */
+            ready: boolean;
+        };
+        /** PublishVersion */
+        PublishVersion: {
+            /** Name */
+            name?: string | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            split?: components["schemas"]["SplitIn"];
+        };
         /** QualityCheckRun */
         QualityCheckRun: {
             /** Error */
@@ -1510,6 +1637,16 @@ export interface components {
                     [key: string]: number[] | null;
                 };
             };
+        };
+        /** SplitIn */
+        SplitIn: {
+            /** Seed */
+            seed?: number | null;
+            /**
+             * Val
+             * @default 0.2
+             */
+            val: number;
         };
         /**
          * StartReanchor
@@ -1721,6 +1858,13 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VersionList */
+        VersionList: {
+            /** Draftchangedsince */
+            draftChangedSince: boolean;
+            /** Items */
+            items: components["schemas"]["DatasetVersion"][];
         };
         /** VideoTicket */
         VideoTicket: {
@@ -2268,6 +2412,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    versions_publishCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishCheck"];
                 };
             };
             /** @description Validation Error */
@@ -2923,6 +3098,150 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TrainingRunSummary"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    versions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    versions_publish: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetVersion"];
+                };
+            };
+            /** @description Publishing is blocked; the message says what to fix. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetVersion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    versions_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A model or run uses this version. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
