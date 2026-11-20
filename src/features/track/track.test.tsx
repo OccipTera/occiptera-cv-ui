@@ -82,7 +82,7 @@ describe('the track step', () => {
     expect(await screen.findByLabelText('Tracking run')).toBeInTheDocument();
     expect(screen.getByText('Waiting for a GPU worker')).toBeInTheDocument();
     expect(s.starts).toHaveLength(1);
-    expect(s.starts[0]!.body).toEqual({ modelId: 'tiny' });
+    expect(s.starts[0]!.body).toEqual({ modelId: 'tiny', scope: 'changed' });
     expect(s.starts[0]!.key).toMatch(/[0-9a-f-]{36}/);
     expect(screen.getByRole('button', { name: 'Start tracking' })).toBeDisabled();
   });

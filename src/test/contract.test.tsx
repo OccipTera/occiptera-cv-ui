@@ -11,7 +11,7 @@ import { json, mockApi } from './mockApi.ts';
 import { renderApp } from './renderApp.tsx';
 import jobsList from './fixtures/jobs-list.json';
 import notFound from './fixtures/problem-not-found.json';
-import workspaceFixture from './fixtures/job-workspace.json';
+import workspaceFixture from './fixtures/job-workspace-annotated.json';
 
 describe('against real API responses', () => {
   it('lists the jobs the server sends: finished, running with progress, and a draft', async () => {
@@ -38,9 +38,9 @@ describe('against real API responses', () => {
     // The job record has job_id / video_file; the heading still finds the file name.
     expect(await screen.findByText('Job#1001')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/jobs/1001/review');
-    // The server says Track and Train are locked for this job; Review is open.
+    // The server says this job has a tracked object, so Track and Review are open.
     const strip = screen.getByRole('navigation', { name: 'Workflow steps' });
-    expect(within(strip).getByRole('button', { name: /Track & fix/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(within(strip).getByRole('button', { name: /Track & fix/ })).not.toHaveAttribute('aria-disabled');
     expect(within(strip).getByRole('button', { name: /Review/ })).not.toHaveAttribute('aria-disabled');
   });
 

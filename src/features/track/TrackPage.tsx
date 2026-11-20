@@ -122,7 +122,7 @@ export function TrackPage() {
       return (
         await api.POST('/api/v1/jobs/{job_id}/tracking-runs', {
           params: { path: { job_id: jobId }, header: { 'Idempotency-Key': attemptKey.current } },
-          body: { modelId: chosen },
+          body: { modelId: chosen, scope: 'changed' },
         })
       ).data!;
     },
