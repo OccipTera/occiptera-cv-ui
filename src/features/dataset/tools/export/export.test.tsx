@@ -1,0 +1,109 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { json, mockApi } from '@/test/mockApi.ts';
+import { renderApp, workspace } from '@/test/renderApp.tsx';
+
+const OPEN = {
+  steps: { annotate: 'done', track: 'done', review: 'done', publish: 'done', dataset: 'available' },
+  unlockedUpTo: 'dataset',
+  versions: 2,
+};
+
+function version(number: number, over: Record<string, unknown> = {}) {
+  return {
+    versionId: `dsv_${number}`, jobId: '1001', number, name: `v${number}`, notes: '', createdAt: '2026-11-18T10:00:00+00:00', source: 'draft',
+    state: 'ready', error: null, frameCount: 120 * number, classCounts: { '0': 50 }, split: { train: 96, val: 24 }, ...over,
+  };
+}
+
+function exportOutput(id: string, over: Record<string, unknown> = {}) {
+  return {
+    outputId: id, tool: 'export', kind: 'export', jobId: '1001', versionId: 'dsv_2', settings: { format: 'yolo', includeFrames: false },
+    state: 'COMPLETED', percent: 100, createdAt: '2026-11-19T10:00:00+00:00', endedAt: '2026-11-19T10:05:00+00:00', error: null,
+    result: { downloadPath: `/api/v1/jobs/1001/exports/${id}/download` }, ...over,
+  };
+}
+
+/**
+ * The mock server for the export tool page: the job, its versions, the version's outputs, and the
+ * start call. The start call records the body and the Idempotency-Key it was sent with.
+ */
+function server(opts: { outputs?: Record<string, unknown[]> } = {}) {
+  const mock = mockApi();
+  const started: Array<{ body: { format: string; includeFrames: boolean } | null; idempotencyKey: string | null }> = [];
+  mock.on('GET', '/api/v1/jobs/:id', () => workspace({ workflow: OPEN }));
+  mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: [version(2), version(1)], draftChangedSince: false }));
+  mock.on('GET', '/api/v1/jobs/:id/versions/:vid/outputs', (_request, params) => ({ items: opts.outputs?.[params.vid!] ?? [] }));
+  mock.on('POST', '/api/v1/jobs/:id/versions/:vid/exports', async (request) => {
+    const body = ((await request.json()) as { format: string; includeFrames: boolean }) ?? null;
+    started.push({ body, idempotencyKey: request.headers.get('Idempotency-Key') });
+    const output = exportOutput('exp_started', { state: 'RUNNING', percent: 0, settings: body ?? { format: 'yolo', includeFrames: false }, endedAt: null, result: { downloadPath: null } });
+    return json(output, 202);
+  });
+  return { ...mock, started };
+}
+
+describe('the Export tool page', () => {
+  it('starts as YOLO without frames when nothing has been exported', async () => {
+    await renderApp('/jobs/1001/dataset/dsv_2/export', server({ outputs: { dsv_2: [] } }));
+    expect(await screen.findByRole('radio', { name: /YOLO/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Include the frames' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled();
+  });
+
+  it('pre-fills the format and frames from the output named by ?from=', async () => {
+    const items = [
+      exportOutput('exp_new', { settings: { format: 'voc', includeFrames: true } }),
+      exportOutput('exp_old', { settings: { format: 'coco', includeFrames: false } }),
+    ];
+    await renderApp('/jobs/1001/dataset/dsv_2/export?from=exp_old', server({ outputs: { dsv_2: items } }));
+    // The outputs load after mount; wait until the form adopts the ?from= output's settings.
+    await waitFor(() => expect(screen.getByRole('radio', { name: /COCO JSON/ })).toBeChecked());
+    expect(screen.getByRole('checkbox', { name: 'Include the frames' })).not.toBeChecked();
+  });
+
+  it('pre-fills from the newest export when there is no ?from=', async () => {
+    const items = [exportOutput('exp_new', { settings: { format: 'masks', includeFrames: true } })];
+    await renderApp('/jobs/1001/dataset/dsv_2/export', server({ outputs: { dsv_2: items } }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Mask PNGs/ })).toBeChecked());
+    expect(screen.getByRole('checkbox', { name: 'Include the frames' })).toBeChecked();
+  });
+
+  it('posts the chosen format and includeFrames with an Idempotency-Key', async () => {
+    const mock = server({ outputs: { dsv_2: [] } });
+    await renderApp('/jobs/1001/dataset/dsv_2/export', mock);
+    await screen.findByRole('radio', { name: /YOLO/ });
+    await userEvent.click(screen.getByRole('radio', { name: /Pascal VOC/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Include the frames' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    await waitFor(() => expect(mock.started).toHaveLength(1));
+    expect(mock.started[0]!.body).toEqual({ format: 'voc', includeFrames: true });
+    expect(mock.started[0]!.idempotencyKey).toBeTruthy();
+  });
+
+  it('shows one progress bar and a busy button while an export is running', async () => {
+    const items = [exportOutput('exp_run', { state: 'RUNNING', percent: 42, endedAt: null, result: { downloadPath: null } })];
+    await renderApp('/jobs/1001/dataset/dsv_2/export', server({ outputs: { dsv_2: items } }));
+    const bar = await screen.findByRole('progressbar');
+    expect(bar).toHaveAttribute('aria-valuenow', '42');
+    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
+  });
+
+  it('offers Download for a completed export, asked for without a redirect', async () => {
+    const items = [exportOutput('exp_done', { settings: { format: 'coco', includeFrames: true } })];
+    const mock = server({ outputs: { dsv_2: items } });
+    mock.on('GET', '/api/v1/jobs/:id/exports/:eid/download', () => json({ url: 'https://files.example/exp_done.zip' }));
+    await renderApp('/jobs/1001/dataset/dsv_2/export', mock);
+    const download = await screen.findByRole('button', { name: 'Download' });
+    expect(within(screen.getByRole('region', { name: 'Latest export' })).getByText(/COCO JSON, with frames/)).toBeInTheDocument();
+    await userEvent.click(download);
+    await waitFor(() => expect(mock.calls.some((c) => c.url.pathname.endsWith('/exports/exp_done/download') && c.url.searchParams.get('redirect') === 'false')).toBe(true));
+  });
+
+  it('shows the error of a failed export', async () => {
+    const items = [exportOutput('exp_fail', { state: 'FAILED', error: 'The export worker crashed.', endedAt: null, result: { downloadPath: null } })];
+    await renderApp('/jobs/1001/dataset/dsv_2/export', server({ outputs: { dsv_2: items } }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The export worker crashed.');
+  });
+});
