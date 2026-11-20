@@ -1,8 +1,9 @@
 # User guide
 
-How to go from signing in to a trained model. Each job moves through four steps, shown in the
-step strip at the top of the job: **Annotate**, **Track & fix**, **Review**, **Use dataset**.
-Locked steps light up as you finish the ones before them.
+How to go from signing in to a trained model. Each job moves through five steps, shown in the
+step strip at the top of the job: **Annotate**, **Track**, **Review**, **Publish**, **Dataset**.
+Locked steps light up as you finish the ones before them. The draft (your boxes and
+corrections) can be edited at any time; the versions you publish are frozen.
 
 ## Sign in and create a job
 
@@ -53,19 +54,35 @@ This screen is for drawing one box around each object, on the frame where it fir
   while the box itself has keyboard focus.
 - When every object on the frame is boxed, click **Continue to Tracking**.
 
-## Step 2 — Track & fix
+## Step 2 — Track
 
-This screen runs the tracking and shows what needs fixing.
+This screen tracks your objects and shows where each one stands.
 
-- **1 · TRACKING MODEL**: pick a model card. Bigger models are more accurate and slower.
-- **2 · RUN**: click **Start tracking**. A progress bar and the job's terminal show what is
-  happening. **Stop** cancels a running run. When a run has finished you can **Track again**.
-- When tracking finishes, a quality check runs automatically. **3 · FIX FLAGGED FRAMES** shows
-  how many frames need attention.
-  - If frames are flagged, click **Review flagged frames** (or click a flagged thumbnail).
-  - If everything passed, click **Continue to Review**.
+- The **OBJECTS** table lists every object with its class, its seed frame, its state and how
+  many frames it has been tracked on. The states are:
+  - **New** — never tracked yet.
+  - **Tracking** — in the run that is going now; it cannot be edited or deleted until the run
+    ends.
+  - **Tracked** — has results.
+  - **Stale** — has results, but its seed box or seed frame changed since; its old results stay
+    visible until you track it again.
+- **TRACKING MODEL**: pick a model card. Bigger models are more accurate and slower.
+- **RUN**: click **Track N objects** to track the ones that are new or stale. A progress bar
+  and the job's terminal show what is happening; **Stop** cancels a running run. **Re-track
+  everything…** tracks every object again and drops all of your corrections — it asks first and
+  shows how many corrections would go.
+- When tracking finishes, a quality check runs automatically. The **Review flagged frames**
+  button takes you to the frames that need a decision.
+- When you are done, click **Continue to Review**.
 
-### Fixing flagged frames
+## Step 3 — Review
+
+This is one page with two views over the same frames, switched at the top: **Flagged** and
+**All frames**. It opens on Flagged while any frame still needs a decision.
+
+### Flagged frames
+
+The frames the quality check wants a decision on.
 
 - A strip shows the flagged frames. Click one to open it; **Next →** and **← Previous** move
   through them. The **Show** list filters them: To check, All, Accepted, Re-anchored, Ignored,
@@ -81,12 +98,11 @@ This screen runs the tracking and shows what needs fixing.
   (**Select all to check** picks every frame still to check).
 - **Run the check again** repeats the quality check; **Reset the check** puts every frame back
   to "To check" (your box corrections are kept).
-- When the frames are dealt with, click **Continue to Review**.
 
-## Step 3 — Review
+### All frames
 
-This screen walks through the whole dataset, frame by frame, so you can correct anything the
-tracking still got wrong.
+A walk through the whole dataset, frame by frame, to correct anything the tracking still got
+wrong.
 
 - Move with the frame buttons (first, back 10, previous, next, forward 10, last), the slider,
   or by typing a frame number.
@@ -101,33 +117,77 @@ tracking still got wrong.
 - Edits save themselves after a moment, or click **Save**.
 - Keyboard shortcuts (while the review screen has focus): Left / Right arrow for one frame
   (Shift for ten), E to leave the frame out or put it back, Ctrl+S to save.
-- When you are done, click **Finish review** and confirm in the dialog. The Use dataset step
-  opens.
+- When you are done, click **Continue to Publish**.
 
-## Step 4 — Use dataset
+## Step 4 — Publish
 
-This screen shows what your dataset contains (frames, classes, excluded frames) and what you can
-do with it.
+This screen shows what a published version will contain and what still stands in the way.
+
+- **Checklist**: every blocker, with a link to the step that fixes it — objects that still
+  need tracking, a tracking run that is still going, flagged frames that need a decision, or
+  no frames left after exclusions. When nothing blocks, it says "Everything is ready to
+  publish."
+- **Version**: give the version a name (default `v1`, then `v2`, …), set the validation share
+  (5 to 45%) and add optional notes.
+- Click **Publish**. The version is built in the background; when it is ready, the Dataset
+  step opens on it. If the draft has not changed since the newest version, the page says so
+  and there is no need to publish again.
+- After a publish, the draft carries on: you can keep correcting and publish another version
+  when you want.
+
+## Step 5 — Dataset
+
+This screen shows the job's versions and what has been made from the one you selected.
+
+- **Versions** (left): pick a version. The list says when each was published and whether the
+  draft has changed since the newest one.
+- **Tools**: the tools that work on the selected version. Today there are two:
+  - **Train** — fine-tune a YOLO model on this version.
+  - **Export** — the version as a zip: YOLO, COCO JSON, Pascal VOC or mask PNGs.
+- **Made from this version**: every output, with its settings and its state. A finished
+  training run offers **Download model**; a finished export offers **Download**. **Run again**
+  opens the tool with the settings an earlier output used.
 
 ### Train a model
 
-- Click **Start** on the **Train a model** card (marked Recommended).
+- Open **Train** for a version.
 - In **Training setup** you can see the base model and click **Change** to pick another.
   **Edit settings** opens the epochs, batch size and image size fields; **Done** closes them.
 - Click **Start training**. The **Progress** panel shows the epoch, a progress bar, and a chart
   of box loss (lower is better) and mAP50-95 (higher is better). **Stop training** cancels a run.
 - When a run completes, the **Result** panel says "Training complete." and **Download model**
-  gives you the weights. **Recent runs** lists past runs; click one to see its chart again.
-- Click **Finish** when you are done.
+  gives you the weights. Past runs are listed under the version in the Dataset step.
 
-### Export dataset
+### Export a version
 
-- Click **Export** on the **Export dataset** card (or the **Export** button on a job card).
-- The **Export dataset** window shows the dataset as a file tree — YOLO, COCO JSON, Pascal VOC
-  or mask PNGs, with a train/validation split — and lets you preview and download files.
+- Open **Export** for a version.
+- Pick a format — **YOLO** (labels and data.yaml), **COCO JSON** (one JSON file), **Pascal
+  VOC** (XML per image) or **Mask PNGs** (one PNG per frame) — and optionally tick **Include
+  the frames** to cut the frames out of the video into images.
+- Click **Export**. When it is done, **Download** gives you the zip.
 
-### The other cards
+## Doing things out of order
 
-The hub also lists **Reinforcement learning**, **Auto-label more videos**, **Augment dataset**,
-**Dataset health check**, **Evaluate a model**, **Test on a new video**, **Version and share**
-and **Build a pipeline**. These open their own pages; most are not configured yet and say so.
+- **Add an object later.** The draft is always editable: go back to **Annotate**, draw the box
+  on the frame where the object first appears, and save. The object is **New**; track it from
+  the Track step. Objects that already have results are untouched.
+- **Fix a frame after tracking.** Go to **Review** and open the frame in **All frames**: drag
+  the box into place (it is saved as an override and applied when a version is built), or
+  exclude the frame entirely. If the object is wrong from a whole stretch, use **Re-annotate
+  from this frame** in the Flagged view instead.
+- **Change a class.** Pick the object's label in Annotate. The labels are rewritten and the
+  object keeps its results; nothing is re-tracked.
+- **Publish again after changes.** Correct anything, then go to **Publish**: the checklist
+  passes and a new version (`v2`, …) is frozen. Earlier versions and their models are
+  unchanged.
+- **Find something that finished while you were away.** The **Activity** button in the top bar
+  is always there. A dot means something ended since you last looked; the panel shows
+  **Running** (with progress and a Stop button for tracking and training), **While you were
+  away** (what ended after you last opened it) and **Earlier** (the rest of this week). Each
+  entry has an **Open** link to the page that owns the work.
+
+## The libraries
+
+- **Datasets** (in the sidebar): every version you have published, across all your jobs, with
+  the job it came from and how many outputs it has.
+- **Models** (in the sidebar): every trained model, with the version it was trained on.
