@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderApp, workspace } from '@/test/renderApp.tsx';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { useToasts } from '@/shared/ui/toast.ts';
@@ -17,23 +17,23 @@ function withWorkspace(body: unknown) {
 const strip = () => screen.findByRole('navigation', { name: 'Workflow steps' });
 
 const tracked = {
-  steps: { annotate: 'done', track: 'done', review: 'available', publish: 'available', dataset: 'locked' },
+  steps: { annotate: 'done', track: 'done', review: 'available', publish: 'available' },
   unlockedUpTo: 'publish',
   objectsTotal: 2,
   objectsTracked: 2,
 };
 
 describe('the job workspace', () => {
-  it('opens a job at the annotate step with the five-step strip from the server workflow', async () => {
+  it('opens a job at the annotate step with the four-step strip from the server workflow', async () => {
     const { router } = await renderApp('/jobs/1001', withWorkspace(workspace()));
     const nav = await strip();
     expect(router.state.location.pathname).toBe('/jobs/1001/annotate');
     expect(screen.getByText('Job#1001')).toBeInTheDocument(); // the top bar names the job
     expect(within(nav).getAllByRole('button').map((b) => b.querySelector('.step-strip-label')?.textContent)).toEqual([
-      'Annotate', 'Track', 'Review', 'Publish', 'Dataset',
+      'Annotate', 'Track', 'Review', 'Publish',
     ]);
     expect(within(nav).getByRole('button', { name: /Track/ })).not.toHaveAttribute('aria-disabled');
-    for (const name of [/Review/, /Publish/, /Dataset/]) {
+    for (const name of [/Review/, /Publish/]) {
       expect(within(nav).getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
     }
     expect(within(nav).getByRole('button', { name: /Annotate/ })).toHaveAttribute('aria-current', 'step');
@@ -42,8 +42,8 @@ describe('the job workspace', () => {
   it('shows the counts the server reports on the steps', async () => {
     const ws = workspace({
       workflow: {
-        steps: { annotate: 'done', track: 'available', review: 'attention', publish: 'attention', dataset: 'available' },
-        unlockedUpTo: 'dataset', objectsTotal: 5, objectsToTrack: 1, flaggedPending: 12, versions: 2,
+        steps: { annotate: 'done', track: 'available', review: 'attention', publish: 'attention' },
+        unlockedUpTo: 'publish', objectsTotal: 5, objectsToTrack: 1, flaggedPending: 12, versions: 2,
         publishBlockers: [{ code: 'a', message: 'm', step: 'track' }, { code: 'b', message: 'n', step: 'review' }],
       },
     });
@@ -53,7 +53,12 @@ describe('the job workspace', () => {
     expect(within(nav).getByText('1 to track')).toBeInTheDocument();
     expect(within(nav).getByText('12 flagged')).toBeInTheDocument();
     expect(within(nav).getByText('2 things left')).toBeInTheDocument();
-    expect(within(nav).getByText('2 versions')).toBeInTheDocument();
+  });
+
+  it('shows how many versions are published on Publish once nothing is left to do', async () => {
+    const ws = workspace({ workflow: { ...tracked, steps: { ...tracked.steps, publish: 'done' }, versions: 2, publishBlockers: [] } });
+    await renderApp('/jobs/1001/annotate', withWorkspace(ws));
+    expect(within(await strip()).getByText('2 versions')).toBeInTheDocument();
   });
 
   it('opens a step from the strip, and does nothing for a locked one', async () => {
@@ -73,18 +78,29 @@ describe('the job workspace', () => {
     expect(within(nav).getByRole('button', { name: /Annotate/ }).className).toContain('completed');
   });
 
-  it('keeps Dataset lit on the Train page', async () => {
-    const open = { ...tracked, steps: { ...tracked.steps, publish: 'done', dataset: 'available' }, unlockedUpTo: 'dataset', versions: 1 };
-    await renderApp('/jobs/1001/train', withWorkspace(workspace({ workflow: open })));
-    const nav = await strip();
-    expect(within(nav).getByRole('button', { name: /Dataset/ })).toHaveAttribute('aria-current', 'step');
+  it('sends the old Dataset and Train addresses to the job\'s dataset, or to Publish when it has none', async () => {
+    const mock = withWorkspace(workspace({ workflow: tracked }));
+    mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: [{ versionId: 'dsv_1', datasetId: 'ds_1' }], draftChangedSince: false }));
+    mock.on('GET', '/api/v1/datasets/:id', () => json({ code: 'dataset.not_found' }, 404));
+    mock.on('GET', '/api/v1/datasets/:id/versions', () => ({ items: [] }));
+    const first = await renderApp('/jobs/1001/train', mock);
+    await strip().catch(() => undefined);
+    await vi.waitFor(() => expect(first.router.state.location.pathname).toBe('/datasets/ds_1'));
+    await first.router.navigate({ to: '/jobs/$jobId/dataset', params: { jobId: '1001' }, search: { version: 'dsv_1' } });
+    expect(first.router.state.location.pathname).toBe('/datasets/ds_1');
+    expect(first.router.state.location.search).toEqual({ version: 'dsv_1' });
+
+    const none = withWorkspace(workspace({ workflow: tracked }));
+    none.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: [], draftChangedSince: true }));
+    const second = await renderApp('/jobs/1001/dataset', none);
+    expect(second.router.state.location.pathname).toBe('/jobs/1001/publish');
   });
 
   it('sends someone who opens a locked step to the furthest one they can use, and says why', async () => {
-    const { router } = await renderApp('/jobs/1001/dataset', withWorkspace(workspace()));
+    const { router } = await renderApp('/jobs/1001/publish', withWorkspace(workspace()));
     await strip();
     expect(router.state.location.pathname).toBe('/jobs/1001/track');
-    expect(await screen.findByText(/Dataset is locked/)).toBeInTheDocument();
+    expect(await screen.findByText(/Publish is locked/)).toBeInTheDocument();
   });
 
   it('lets an unlocked step open', async () => {

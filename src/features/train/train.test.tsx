@@ -10,11 +10,10 @@ import listFixture from '@/test/fixtures/training-runs-list.json';
 import trainingModels from '@/test/fixtures/training-models.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
-import { polling as runsPolling } from '@/features/runs/jobRuns.ts';
+import { outputsPolling } from '@/features/published/queries.ts';
 import { polling, validateForm } from './runs.ts';
 
-// The job's run list serves the training runs in the shared run shape (the server's run_view);
-// the tests write the old `status` field, which the server now sends as `state`.
+// The tests keep a list of training runs in the shared run shape; the page reads them as the outputs of the version.
 const run = (over: Record<string, unknown> = {}) => ({
   ...listFixture[0],
   kind: 'training',
@@ -28,8 +27,8 @@ const run = (over: Record<string, unknown> = {}) => ({
 const workspace = {
   ...annotated,
   workflow: {
-    steps: { annotate: 'done', track: 'done', review: 'done', publish: 'done', dataset: 'available' },
-    unlockedUpTo: 'train',
+    steps: { annotate: 'done', track: 'done', review: 'done', publish: 'done' },
+    unlockedUpTo: 'publish',
     trackingOutOfDate: false,
   },
   video: { fileName: 'clip.mp4', width: 1280, height: 720, fps: 30, frameCount: 300 },
@@ -42,21 +41,32 @@ interface Server {
   cancels: string[];
   epochs: Array<{ epoch: number; boxLoss: number | null; map5095: number | null }>;
   excluded: string[];
+  extraOutputs: Array<Record<string, unknown>>;
 }
+
+/** A training run as the version's output list shows it. */
+const outputOf = (r: Record<string, unknown>) => ({
+  outputId: r.runId, tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', settings: { modelId: r.modelId }, state: String(r.state), percent: r.percent ?? 0,
+  createdAt: r.startedAt ?? null, endedAt: r.finishedAt ?? null, error: r.error ?? null, result: { modelRunId: r.runId },
+});
 
 function server(initial: Array<Record<string, unknown>> = [], prefs: Record<string, unknown> = {}): Server {
   const mock = mockApi();
-  const s: Server = { mock, runs: [...initial], starts: [], cancels: [], epochs: [], excluded: [] };
+  const s: Server = { mock, runs: [...initial], starts: [], cancels: [], epochs: [], excluded: [], extraOutputs: [] };
   mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/jobs/:id', () => workspace);
   mock.on('GET', '/api/v1/me/preferences', () => prefs);
   mock.on('GET', '/api/v1/catalog/training-models', () => trainingModels);
-  mock.on('GET', '/api/v1/jobs/:id/runs', () => ({ items: s.runs }));
+  mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false }));
+  mock.on('GET', '/api/v1/datasets/:id/versions/:vid', () => ({
+    versionId: 'dsv_2', jobId: '1001', datasetId: 'ds_1', number: 2, name: 'v2', state: 'ready', frameCount: 300, classCounts: { car: 3, bus: 1 }, split: { train: 240, val: 60 },
+  }));
+  mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({ items: [...s.extraOutputs, ...s.runs.map(outputOf)] }));
   mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => ({
     ...(s.runs.find((r) => r.runId === params.id) ?? {}),
     metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs },
   }));
-  mock.on('POST', '/api/v1/jobs/:id/training-runs', async (request) => {
+  mock.on('POST', '/api/v1/datasets/:id/versions/:vid/training-runs', async (request) => {
     s.starts.push({ key: request.headers.get('Idempotency-Key'), body: (await request.json()) as Record<string, unknown> });
     const started = run({ runId: 'run-2', status: 'QUEUED', percent: 0, startedAt: null });
     s.runs = [started, ...s.runs];
@@ -89,7 +99,7 @@ async function openExport(s: Server) {
 }
 
 async function open(s: Server) {
-  const view = await renderApp('/jobs/1001/train', s.mock);
+  const view = await renderApp('/datasets/ds_1/dsv_2/train', s.mock);
   await screen.findByRole('heading', { name: 'Train a model' });
   await screen.findByText('yolo26n'); // the base models arrive separately; the first one is chosen
   return view;
@@ -97,22 +107,21 @@ async function open(s: Server) {
 
 beforeEach(() => {
   polling.ms = 40; // the per-epoch metrics
-  runsPolling.ms = 40; // the job's run list
+  outputsPolling.ms = 40; // the version's outputs
 });
 afterEach(() => {
   polling.ms = 15000;
-  runsPolling.ms = 5000;
+  outputsPolling.ms = 3000;
   vi.restoreAllMocks();
 });
 
-describe('the train step', () => {
+describe('the train page', () => {
   it('shows what will be trained on', async () => {
-    const s = server();
-    s.excluded = ['000003', '000004'];
-    await open(s);
+    await open(server());
     const check = screen.getByLabelText('Dataset check');
     expect(within(check).getByText('300')).toBeInTheDocument(); // frames
-    await waitFor(() => expect(within(check).getByText('2')).toBeInTheDocument()); // left out
+    expect(within(check).getByText('240 / 60')).toBeInTheDocument(); // training / validation
+    await waitFor(() => expect(within(check).getByText('2')).toBeInTheDocument()); // classes
   });
 
   it('starts a run with the chosen model and settings, once, with an idempotency key', async () => {
@@ -132,35 +141,23 @@ describe('the train step', () => {
     expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
   });
 
-  it("on a version tool address: starts the run on that version and repeats an earlier output", async () => {
+  it('on a version address: starts the run on that version and repeats an earlier output', async () => {
     const s = server();
-    s.mock.on('GET', '/api/v1/jobs/:id/versions', () => ({
-      items: [{ versionId: 'dsv_2', jobId: '1001', number: 2, name: 'v2', state: 'ready', createdAt: '2026-11-18T10:00:00+00:00', frameCount: 100 }],
-      draftChangedSince: false,
-    }));
-    s.mock.on('GET', '/api/v1/jobs/:id/versions/:vid/outputs', () => ({
-      items: [{
-        outputId: 'train-old', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', state: 'COMPLETED', percent: 100,
-        settings: { modelId: 'yolo26s', epochs: 30, batchSize: 8, imageSize: 512 },
-      }],
-    }));
-    await renderApp('/jobs/1001/dataset/dsv_2/train?from=train-old', s.mock);
+    s.extraOutputs = [{
+      outputId: 'train-old', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', state: 'COMPLETED', percent: 100, createdAt: '2026-11-10T00:00:00+00:00',
+      settings: { modelId: 'yolo26s', epochs: 30, batchSize: 8, imageSize: 512 },
+    }];
+    await renderApp('/datasets/ds_1/dsv_2/train?from=train-old', s.mock);
     await screen.findByRole('heading', { name: 'Train a model' });
-    expect(await screen.findByRole('navigation', { name: 'You are here' })).toHaveTextContent('Dataset › v2 › Train');
+    expect(await screen.findByRole('navigation', { name: 'You are here' })).toHaveTextContent('Datasets › Street › v2 › Train a model');
     await waitFor(() => expect(screen.getByText('30 epochs')).toBeInTheDocument());
     expect(screen.getByText('Batch 8')).toBeInTheDocument();
     expect(screen.getByText('512 px')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
-    expect(s.starts[0]!.body).toEqual({ modelId: 'yolo26s', epochs: 30, batchSize: 8, imageSize: 512, versionId: 'dsv_2' });
-  });
-
-  it('with no version in the address it sends none, so the server uses the newest ready version', async () => {
-    const s = server();
-    await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
-    await waitFor(() => expect(s.starts).toHaveLength(1));
-    expect(s.starts[0]!.body).not.toHaveProperty('versionId');
+    // The version is in the address, not in the body.
+    expect(s.starts[0]!.body).toEqual({ modelId: 'yolo26s', epochs: 30, batchSize: 8, imageSize: 512 });
+    expect(s.mock.calls.some((c) => c.method === 'POST' && c.url.pathname === '/api/v1/datasets/ds_1/versions/dsv_2/training-runs')).toBe(true);
   });
 
   it('fills the form from the saved defaults', async () => {
@@ -231,7 +228,7 @@ describe('the train step', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Download model' })).toBeEnabled(), { timeout: 3000 });
     expect(screen.getByText('Training complete.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Open the model' })).toBeEnabled();
   });
 
   it('downloads the weights through a short-lived link', async () => {
@@ -267,17 +264,17 @@ describe('the train step', () => {
     expect(screen.queryByText('Out of memory')).toBeNull();
   });
 
-  it('shows no run panel for a job that was never trained', async () => {
+  it('shows no run panel for a version that was never trained on', async () => {
     await open(server());
     expect(screen.queryByText('Dataset files')).toBeNull(); // there is no file tree on the Train page
     expect(screen.getByText('Not started')).toBeInTheDocument();
     expect(screen.getByText('The trained model appears here when a run finishes.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Open the model' })).toBeDisabled();
   });
 
   it('shows the dataset and the chips as the first client did', async () => {
     await open(server());
-    expect(screen.getByText('Job#1001 · 300 frames')).toBeInTheDocument();
+    expect(screen.getByText('Street v2 · 300 frames')).toBeInTheDocument();
     expect(screen.getByText('50 epochs')).toBeInTheDocument();
   });
 

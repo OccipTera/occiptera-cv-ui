@@ -2,9 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { outputsKey, outputsOptions } from '@/features/dataset/outputs.ts';
-import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
-import { excludedFramesOptions } from '@/features/review/queries.ts';
+import { libraryKeys } from '@/features/library/queries.ts';
+import { datasetOptions, datasetOutputsOptions, datasetVersionOptions, openLink, publishedKeys } from '@/features/published/queries.ts';
 import { usePreferences } from '@/features/settings/preferences.ts';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -22,7 +21,6 @@ import {
   validateForm,
   type FormValues,
 } from './runs.ts';
-import { refreshRuns, useJobRuns } from '@/features/runs/jobRuns.ts';
 
 const ZOOMS: Array<[string, number | null]> = [
   ['All', null],
@@ -30,39 +28,35 @@ const ZOOMS: Array<[string, number | null]> = [
   ['Last 10', 10],
 ];
 
-/** Opens a short-lived download link (a plain link cannot carry the sign-in token). */
-function openLink(url: string) {
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.rel = 'noopener';
-  anchor.download = '';
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-}
-
 /**
- * The Train step: check what will be trained on, choose a base model and settings, start a run,
- * watch it, stop it, and download the weights. The page shows the latest training run from the
- * job's run list, so a refresh in the middle of a run shows the same run.
+ * Train a model on a dataset version: check what will be trained on, choose a base model and settings, start a run,
+ * watch it, stop it, and download the weights. The page shows the latest training output of the version, so a refresh in
+ * the middle of a run shows the same run.
  */
 export function TrainPage() {
-  // On a tool address (/dataset/<version>/train) the version is in the path and `from` names an earlier output to repeat.
-  const { jobId, versionId } = useParams({ strict: false }) as { jobId: string; versionId?: string };
+  // On /datasets/<dataset>/<version>/train the dataset and version are in the path and `from` names an earlier output to repeat.
+  const { datasetId, versionId } = useParams({ strict: false }) as { datasetId: string; versionId: string };
   const { from } = useSearch({ strict: false }) as { from?: string };
   const api = useApi();
   const queryClient = useQueryClient();
-  const workspace = useQuery(workspaceOptions(api, jobId)).data;
+  const dataset = useQuery(datasetOptions(api, datasetId)).data;
+  const version = useQuery(datasetVersionOptions(api, datasetId, versionId)).data;
   const models = useQuery(trainingModelsOptions(api));
-  const { latestOf } = useJobRuns(jobId);
-  const excluded = useQuery(excludedFramesOptions(api, jobId)).data;
   const defaults = usePreferences().trainingDefaults;
   // The settings of the output to repeat (Run again), else of the version's newest training output.
-  const outputs = useQuery({ ...outputsOptions(api, jobId, versionId ?? ''), enabled: Boolean(versionId) }).data?.items;
+  const outputs = useQuery(datasetOutputsOptions(api, datasetId, versionId)).data?.items;
   const earlier = outputs?.find((o) => o.outputId === from) ?? outputs?.find((o) => o.tool === 'train');
   const earlierSettings = (earlier?.settings ?? {}) as { modelId?: string; epochs?: number; batchSize?: number; imageSize?: number };
 
-  const shown = trainingRunFrom(latestOf('training'));
+  // The run to show: the one in progress, else the newest (outputs are newest first).
+  const trainOutputs = (outputs ?? []).filter((o) => o.tool === 'train');
+  const latest = trainOutputs.find((o) => isActiveRun({ status: o.state })) ?? trainOutputs[0];
+  const shown = trainingRunFrom(
+    latest
+      ? { runId: latest.outputId, state: latest.state, percent: latest.percent ?? 0, modelId: (latest.settings as { modelId?: string }).modelId ?? null, error: latest.error ?? null, startedAt: latest.createdAt ?? null, finishedAt: latest.endedAt ?? null }
+      : null,
+  );
+  const refresh = () => queryClient.invalidateQueries({ queryKey: publishedKeys.outputs(datasetId, versionId) });
   const active = isActiveRun(shown);
   const waitingForWorker = shown ? ['QUEUED', 'STARTING'].includes(shown.status.toUpperCase()) : false;
   const waitingNow = useNow(waitingForWorker);
@@ -90,29 +84,27 @@ export function TrainPage() {
     mutationFn: async () => {
       attemptKey.current ??= crypto.randomUUID();
       return (
-        await api.POST('/api/v1/jobs/{job_id}/training-runs', {
-          params: { path: { job_id: jobId }, header: { 'Idempotency-Key': attemptKey.current } },
+        await api.POST('/api/v1/datasets/{dataset_id}/versions/{version_id}/training-runs', {
+          params: { path: { dataset_id: datasetId, version_id: versionId }, header: { 'Idempotency-Key': attemptKey.current } },
           body: {
             modelId: chosen,
             epochs: Number(values.epochs),
             batchSize: Number(values.batchSize),
             imageSize: Number(values.imageSize),
-            ...(versionId ? { versionId } : {}),
           },
         })
       ).data!;
     },
     onSuccess: (run) => {
       attemptKey.current = null;
-      refreshRuns(queryClient, jobId);
-      if (versionId) void queryClient.invalidateQueries({ queryKey: outputsKey(jobId, versionId) });
+      void refresh();
       toast.info('Training started.', `training-${run.runId}`);
     },
   });
 
   const cancel = useMutation({
     mutationFn: async (runId: string) => (await api.POST('/api/v1/training-runs/{run_id}/cancel', { params: { path: { run_id: runId } } })).data,
-    onSuccess: () => refreshRuns(queryClient, jobId),
+    onSuccess: () => void refresh(),
   });
 
   const download = useMutation({
@@ -128,14 +120,14 @@ export function TrainPage() {
     onSuccess: openLink,
   });
 
-  // When a run ends, the job's cards and steps may have changed, and the run's detail (the final
+  // When a run ends, the Models list has a new entry, and the run's detail (the final
   // metrics, the weights' path) is only complete now.
   const lastStatus = useRef<string | null>(null);
   const endedRunId = shown && !isActiveRun(shown) ? shown.runId : null;
   useEffect(() => {
     const status = shown?.status.toUpperCase() ?? null;
     if (lastStatus.current && lastStatus.current !== status && endedRunId) {
-      void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
+      void queryClient.invalidateQueries({ queryKey: libraryKeys.models });
       void queryClient.invalidateQueries({ queryKey: trainingKeys.run(endedRunId) });
       if (status === 'COMPLETED') toast.success('Training finished.', `trained-${endedRunId}`);
     }
@@ -151,8 +143,9 @@ export function TrainPage() {
         : null;
   const epochs = metrics.data?.epochs ?? [];
   const shownStatus = shown?.status.toUpperCase();
-  const frames = ((workspace?.video ?? {}) as { frameCount?: number | null }).frameCount ?? 0;
-  const classNames = new Set((Array.isArray(workspace?.objects) ? (workspace.objects as Array<{ class_name?: string; object_id?: number }>) : []).map((o) => o.class_name ?? `object ${o.object_id}`));
+  const frames = version?.frameCount ?? 0;
+  const classCount = Object.keys(version?.classCounts ?? {}).length;
+  const split = (version?.split ?? {}) as { train?: number; val?: number };
   const totalEpochs = Number(values.epochs) || LIMITS.epochs.fallback;
   const series = windowSeries(seriesFrom(epochs), zoomWindow);
   const finalLoss = [...epochs].reverse().find((e) => e.boxLoss != null)?.boxLoss;
@@ -212,7 +205,7 @@ export function TrainPage() {
               <span className="train-field-label">Dataset</span>
               <div className="train-pick-row">
                 <span className="train-pick-value">
-                  Job#{jobId} · {frames} frames
+                  {dataset?.name ?? 'Dataset'} {version?.name ?? ''} · {frames} frames
                 </span>
               </div>
             </div>
@@ -314,12 +307,12 @@ export function TrainPage() {
               <span className="train-check-value">{frames || '—'}</span>
             </div>
             <div className="train-check-row">
-              <span>Excluded</span>
-              <span className="train-check-value">{excluded ? excluded.size : '—'}</span>
+              <span>Training / validation</span>
+              <span className="train-check-value">{split.train != null && split.val != null ? `${split.train} / ${split.val}` : '—'}</span>
             </div>
             <div className="train-check-row">
               <span>Classes</span>
-              <span className="train-check-value">{classNames.size > 0 ? classNames.size : '—'}</span>
+              <span className="train-check-value">{classCount > 0 ? classCount : '—'}</span>
             </div>
           </div>
 
@@ -355,11 +348,11 @@ export function TrainPage() {
       </div>
 
       <div className="step-nav">
-        <Button className="next-button-back" onClick={() => void navigate({ to: '/jobs/$jobId/dataset', params: { jobId } })}>
+        <Button className="next-button-back" onClick={() => void navigate({ to: '/datasets/$datasetId/$versionId/use', params: { datasetId, versionId } })}>
           Back
         </Button>
-        <Button variant="primary" className="next-button" disabled={!finished} onClick={() => void navigate({ to: '/' })}>
-          Finish
+        <Button variant="primary" className="next-button" disabled={!finished} onClick={() => void navigate({ to: '/models/$runId', params: { runId: shown?.runId ?? '' } })}>
+          Open the model
         </Button>
       </div>
 

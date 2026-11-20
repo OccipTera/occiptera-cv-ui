@@ -16,12 +16,13 @@ import { STEPS, STEP_LABELS, type Step } from '@/features/jobs/paths.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { AnnotatePage } from '@/features/annotate/AnnotatePage.tsx';
 import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
-import { TrainPage } from '@/features/train/TrainPage.tsx';
 import { ReviewPage } from '@/features/review/ReviewStep.tsx';
-import { DatasetPage } from '@/features/dataset/DatasetPage.tsx';
+import { DatasetPage } from '@/features/published/DatasetPage.tsx';
+import { ModelPage } from '@/features/published/models/ModelPage.tsx';
+import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
+import { OptionsPage } from '@/features/published/options/OptionsPage.tsx';
 import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
 import { ModelsPage } from '@/features/library/ModelsPage.tsx';
-import { ToolRoutePage } from '@/features/dataset/toolRoutes.tsx';
 import { PublishPage } from '@/features/publish/PublishPage.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
 import { JobLayout } from '@/features/workspace/JobLayout.tsx';
@@ -129,11 +130,10 @@ const STEP_PAGES: Record<Step, RouteComponent> = {
   track: TrackPage,
   review: ReviewPage,
   publish: PublishPage,
-  dataset: DatasetPage,
 };
 
-/** Step routes. Review and Dataset have a search parameter each, so they are written out. */
-const stepRoutes = STEPS.filter((step) => step !== 'review' && step !== 'dataset').map((step) =>
+/** Step routes. Review has a search parameter, so it is written out. */
+const stepRoutes = STEPS.filter((step) => step !== 'review').map((step) =>
   createRoute({
     getParentRoute: () => jobRoute,
     path: step,
@@ -152,16 +152,6 @@ const reviewRoute = createRoute({
   component: ReviewPage,
 });
 
-/** Dataset opens on the version in ?version=. */
-const datasetRoute = createRoute({
-  getParentRoute: () => jobRoute,
-  path: 'dataset',
-  beforeLoad: unlockGuard('dataset', STEP_LABELS.dataset),
-  validateSearch: (search: Record<string, unknown>): { version?: string } =>
-    typeof search.version === 'string' && search.version ? { version: search.version } : {},
-  component: DatasetPage,
-});
-
 /** Fix is part of Review now (its Flagged view); the old address still works. */
 const fixRoute = createRoute({
   getParentRoute: () => jobRoute,
@@ -171,27 +161,77 @@ const fixRoute = createRoute({
   },
 });
 
-/** A tool run on a published version: /dataset/<version>/<tool>. Opens once there is a version. */
-const toolRoute = createRoute({
+/**
+ * A job ends at Publish. The addresses it used to have for the Dataset step and Train still work: they lead to the
+ * job's dataset (the version or option asked for, when there is one), or to Publish when the job has not published yet.
+ */
+async function toPublished(
+  context: RouterContext,
+  jobId: string,
+  where: (datasetId: string) => { to: string; params: Record<string, string>; search?: Record<string, string> },
+): Promise<never> {
+  const { data } = await context.api.GET('/api/v1/jobs/{job_id}/versions', { params: { path: { job_id: jobId } } });
+  const datasetId = data?.items.find((v) => v.datasetId)?.datasetId;
+  if (!datasetId) throw redirect({ to: '/jobs/$jobId/publish', params: { jobId } });
+  throw redirect(where(datasetId) as never);
+}
+
+const oldDatasetRoute = createRoute({
   getParentRoute: () => jobRoute,
-  path: 'dataset/$versionId/$toolId',
-  beforeLoad: unlockGuard('dataset', STEP_LABELS.dataset),
-  // ?from=<output id> opens the tool with the settings of an earlier output (Run again).
-  validateSearch: (search: Record<string, unknown>): { from?: string } =>
-    typeof search.from === 'string' && search.from ? { from: search.from } : {},
-  component: ToolRoutePage,
+  path: 'dataset',
+  validateSearch: (search: Record<string, unknown>): { version?: string } =>
+    typeof search.version === 'string' && search.version ? { version: search.version } : {},
+  beforeLoad: ({ context, params, search }) =>
+    toPublished(context, params.jobId, (datasetId) => ({ to: '/datasets/$datasetId', params: { datasetId }, ...(search.version ? { search: { version: search.version } } : {}) })),
 });
 
-/** Train is a tool on a published version; it opens once there is one. */
-const trainRoute = createRoute({
+const oldToolRoute = createRoute({
+  getParentRoute: () => jobRoute,
+  path: 'dataset/$versionId/$toolId',
+  beforeLoad: ({ context, params }) =>
+    toPublished(context, params.jobId, (datasetId) => ({ to: '/datasets/$datasetId/$versionId/$optionId', params: { datasetId, versionId: params.versionId, optionId: params.toolId } })),
+});
+
+const oldTrainRoute = createRoute({
   getParentRoute: () => jobRoute,
   path: 'train',
-  beforeLoad: unlockGuard('dataset', STEP_LABELS.dataset),
-  component: TrainPage,
+  beforeLoad: ({ context, params }) => toPublished(context, params.jobId, (datasetId) => ({ to: '/datasets/$datasetId', params: { datasetId } })),
 });
 
 const datasetsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'datasets', component: () => <ViewSlot><DatasetsPage /></ViewSlot> });
 const modelsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'models', component: () => <ViewSlot><ModelsPage /></ViewSlot> });
+
+/** One published dataset, opened on the version in ?version= (else its newest ready one). */
+const datasetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'datasets/$datasetId',
+  validateSearch: (search: Record<string, unknown>): { version?: string } =>
+    typeof search.version === 'string' && search.version ? { version: search.version } : {},
+  component: () => <ViewSlot><DatasetPage /></ViewSlot>,
+});
+
+/** What can be done with a version of the dataset. */
+const useRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'datasets/$datasetId/$versionId/use',
+  component: () => <ViewSlot><OptionsPage /></ViewSlot>,
+});
+
+/** One option on a version (Train, Export, or the preview of one that is not built yet). ?from=<output id> repeats an earlier run's settings. */
+const optionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'datasets/$datasetId/$versionId/$optionId',
+  validateSearch: (search: Record<string, unknown>): { from?: string } =>
+    typeof search.from === 'string' && search.from ? { from: search.from } : {},
+  component: () => <ViewSlot><OptionRoutePage /></ViewSlot>,
+});
+
+/** One trained model. */
+const modelRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'models/$runId',
+  component: () => <ViewSlot><ModelPage /></ViewSlot>,
+});
 
 /** MSAL finishes the sign-in on this address and then returns the user to the page they asked for. */
 const callbackRoute = createRoute({
@@ -218,9 +258,13 @@ const settingsRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   homeRoute,
   jobsRoute,
-  jobRoute.addChildren([jobIndexRoute, ...stepRoutes, reviewRoute, datasetRoute, toolRoute, fixRoute, trainRoute]),
+  jobRoute.addChildren([jobIndexRoute, ...stepRoutes, reviewRoute, fixRoute, oldDatasetRoute, oldToolRoute, oldTrainRoute]),
   datasetsRoute,
+  datasetRoute,
+  useRoute,
+  optionRoute,
   modelsRoute,
+  modelRoute,
   settingsRoute,
   callbackRoute,
 ]);

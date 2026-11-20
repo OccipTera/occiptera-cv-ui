@@ -83,7 +83,7 @@ describe('the Activity center', () => {
   it('groups what ended while away and what ended earlier, with the reason a run failed', async () => {
     const s = server({
       recent: [
-        entry({ runId: 'A', kind: 'training', state: 'FAILED', error: 'Out of memory.', finishedAt: '2026-11-19T10:00:00+00:00' }),
+        entry({ runId: 'A', kind: 'training', state: 'FAILED', datasetId: 'ds_1', versionId: 'dsv_1', error: 'Out of memory.', finishedAt: '2026-11-19T10:00:00+00:00' }),
         entry({ runId: 'B', finishedAt: '2026-11-18T10:00:00+00:00' }),
       ],
       activitySeenAt: SEEN,
@@ -94,7 +94,7 @@ describe('the Activity center', () => {
     expect(away).toHaveTextContent('Training');
     expect(away).toHaveTextContent('Failed');
     expect(away).toHaveTextContent('Out of memory.');
-    expect(within(away).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/jobs/1002/train');
+    expect(within(away).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/datasets/ds_1/dsv_1/train');
     expect(within(away).getByRole('link', { name: 'Show log' })).toHaveAttribute('href', '/jobs/1002/track');
     expect(within(screen.getByRole('region', { name: 'Earlier' })).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/jobs/1002/track');
   });

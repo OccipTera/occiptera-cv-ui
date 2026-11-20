@@ -23,13 +23,20 @@ const OUTCOME: Record<string, { label: string; tone: Tone }> = {
 /** A link to the page that owns this work. */
 function OpenLink({ entry, children }: { entry: ActivityEntry; children: string }) {
   const jobId = entry.jobId;
-  switch (openTarget(entry.kind)) {
+  const target = openTarget(entry);
+  switch (target.to) {
     case 'review':
       return <Link to="/jobs/$jobId/review" params={{ jobId }} search={{ filter: 'flagged' }}>{children}</Link>;
-    case 'train':
-      return <Link to="/jobs/$jobId/train" params={{ jobId }}>{children}</Link>;
-    case 'dataset':
-      return <Link to="/jobs/$jobId/dataset" params={{ jobId }}>{children}</Link>;
+    case 'model':
+      return <Link to="/models/$runId" params={{ runId: target.runId }}>{children}</Link>;
+    case 'option':
+      return (
+        <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: target.datasetId, versionId: target.versionId, optionId: target.optionId }}>
+          {children}
+        </Link>
+      );
+    case 'datasets':
+      return <Link to="/datasets">{children}</Link>;
     default:
       return <Link to="/jobs/$jobId/track" params={{ jobId }}>{children}</Link>;
   }

@@ -1,0 +1,137 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { json, mockApi } from '@/test/mockApi.ts';
+import { renderApp } from '@/test/renderApp.tsx';
+
+function version(number: number, over: Record<string, unknown> = {}) {
+  return {
+    versionId: `dsv_${number}`, jobId: '1001', datasetId: 'ds_1', number, name: `v${number}`, notes: '', createdAt: '2026-11-18T10:00:00+00:00', source: 'draft',
+    state: 'ready', error: null, frameCount: 120 * number, classCounts: { car: 50, bus: 10 }, split: { train: 96, val: 24 }, ...over,
+  };
+}
+
+function output(id: string, over: Record<string, unknown> = {}) {
+  return {
+    outputId: id, tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', settings: { modelId: 'yolov8n', epochs: 50, imageSize: 640 },
+    state: 'COMPLETED', percent: 100, createdAt: '2026-11-19T10:00:00+00:00', endedAt: '2026-11-19T11:00:00+00:00', error: null,
+    result: { modelRunId: id, downloadPath: null }, ...over,
+  };
+}
+
+function server(opts: { versions?: unknown[]; outputs?: Record<string, unknown[]>; dataset?: Record<string, unknown> } = {}) {
+  const mock = mockApi();
+  const versions = (opts.versions ?? [version(2), version(1)]) as Array<{ versionId: string; state: string }>;
+  const dataset = {
+    datasetId: 'ds_1', name: 'Street', createdAt: '2026-11-10T10:00:00+00:00', updatedAt: '2026-11-18T10:00:00+00:00', sourceJobIds: ['1001'],
+    sourceVideo: 'street.mp4', jobDeleted: false, versionCount: versions.length, newestVersion: versions[0], frameCount: 240, classCounts: { car: 50, bus: 10 }, outputsCount: 0,
+    ...opts.dataset,
+  };
+  mock.on('GET', '/api/v1/datasets/:id', () => dataset);
+  mock.on('GET', '/api/v1/datasets/:id/versions', () => ({ items: versions }));
+  mock.on('GET', '/api/v1/datasets/:id/versions/:vid', (_request, params) => versions.find((v) => v.versionId === params.vid) ?? json({ code: 'version.not_found' }, 404));
+  mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', (_request, params) => ({ items: opts.outputs?.[params.vid!] ?? [] }));
+  return mock;
+}
+
+describe('the dataset page', () => {
+  it('opens on the newest ready version with what is in it, and offers Use this dataset', async () => {
+    const { router } = await renderApp('/datasets/ds_1', server());
+    expect(await screen.findByRole('heading', { name: /Street/ })).toBeInTheDocument();
+    expect(screen.getByText('What is in v2')).toBeInTheDocument();
+    expect(screen.getByText('240 frames · 2 classes · 96 train / 24 validation')).toBeInTheDocument();
+    const balance = screen.getByRole('list', { name: 'Class balance' });
+    expect(within(balance).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['car50', 'bus10']);
+    await userEvent.click(screen.getByRole('button', { name: 'Use this dataset' }));
+    expect(router.state.location.pathname).toBe('/datasets/ds_1/dsv_2/use');
+  });
+
+  it('shows another version when it is picked, and remembers it in the address', async () => {
+    const { router } = await renderApp('/datasets/ds_1', server());
+    await screen.findByText('What is in v2');
+    await userEvent.click(within(screen.getByRole('complementary', { name: 'Versions' })).getByRole('button', { name: /v1/ }));
+    expect(await screen.findByText('What is in v1')).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ version: 'dsv_1' });
+    expect(screen.getByText('120 frames · 2 classes · 96 train / 24 validation')).toBeInTheDocument();
+  });
+
+  it('renames the dataset in place', async () => {
+    const mock = server();
+    mock.on('PATCH', '/api/v1/datasets/:id', async (request) => ({ ...(await request.json() as object), datasetId: 'ds_1' }));
+    await renderApp('/datasets/ds_1', mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Rename' }));
+    const input = screen.getByLabelText('Dataset name');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Harbour');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'PATCH' && c.url.pathname === '/api/v1/datasets/ds_1')).toBe(true));
+  });
+
+  it('lists what was made from every version, with its state, a link to the model and a Run again for each', async () => {
+    const s = server({
+      outputs: {
+        dsv_2: [output('train-b', { state: 'FAILED', error: 'Out of memory.' }), output('exp_1', { tool: 'export', kind: 'export', settings: { format: 'coco', includeFrames: true }, result: { downloadPath: '/x' }, createdAt: '2026-11-19T09:00:00+00:00' })],
+        dsv_1: [output('train-a', { versionId: 'dsv_1', createdAt: '2026-11-18T10:00:00+00:00' })],
+      },
+    });
+    await renderApp('/datasets/ds_1', s);
+    const list = await screen.findByRole('list', { name: 'Made from Street' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent('Failed');
+    expect(rows[0]).toHaveTextContent('on v2');
+    expect(rows[0]).toHaveTextContent('Out of memory.');
+    expect(rows[1]).toHaveTextContent('COCO JSON, with frames');
+    expect(within(rows[1]!).getByRole('button', { name: 'Download' })).toBeInTheDocument();
+    expect(within(rows[2]!).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/models/train-a');
+    expect(rows[2]).toHaveTextContent('on v1');
+    expect(within(rows[0]!).getByRole('link', { name: 'Run again' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?from=train-b');
+    expect(within(rows[1]!).getByRole('link', { name: 'Run again' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export?from=exp_1');
+  });
+
+  it('shows a run that is still going with its progress, not a state badge', async () => {
+    await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: [output('train-r', { state: 'TRAINING', percent: 34 })] } }));
+    expect(await screen.findByRole('progressbar')).toHaveAttribute('aria-valuenow', '34');
+  });
+
+  it('says nothing has been made yet', async () => {
+    await renderApp('/datasets/ds_1', server());
+    expect(await screen.findByText(/Nothing has been made from this dataset yet/)).toBeInTheDocument();
+  });
+
+  it('downloads an export through a short link, asked for without a redirect', async () => {
+    const s = server({ outputs: { dsv_2: [output('exp_1', { tool: 'export', kind: 'export', settings: { format: 'yolo', includeFrames: false }, result: { downloadPath: '/x' } })] } });
+    s.on('GET', '/api/v1/datasets/:id/exports/:eid/download', () => json({ url: 'https://files.example/exp_1.zip' }));
+    await renderApp('/datasets/ds_1', s);
+    await userEvent.click(await screen.findByRole('button', { name: 'Download' }));
+    await waitFor(() => expect(s.calls.some((c) => c.url.pathname.endsWith('/exports/exp_1/download') && c.url.searchParams.get('redirect') === 'false')).toBe(true));
+  });
+
+  it('links to the job it came from and its Review, to fix labels there', async () => {
+    await renderApp('/datasets/ds_1', server());
+    const origin = await screen.findByLabelText('Where it came from');
+    expect(within(origin).getByRole('link', { name: /street\.mp4/ })).toHaveAttribute('href', '/jobs/1001');
+    expect(within(origin).getByRole('link', { name: 'fix them in the job' })).toHaveAttribute('href', '/jobs/1001/review');
+  });
+
+  it('says the job was deleted and offers no way back into it', async () => {
+    await renderApp('/datasets/ds_1', server({ dataset: { jobDeleted: true, sourceVideo: null } }));
+    const origin = await screen.findByLabelText('Where it came from');
+    expect(origin).toHaveTextContent('has been deleted');
+    expect(within(origin).queryByRole('link')).toBeNull();
+  });
+
+  it('offers no Use button for a version that is still being built, and says so', async () => {
+    await renderApp('/datasets/ds_1', server({ versions: [version(1, { state: 'publishing', frameCount: 0 })] }));
+    expect(await screen.findByText('Publishing…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Use this dataset' })).toBeNull();
+  });
+
+  it('says so when the dataset is not there or not yours', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets/:id', () => json({ code: 'dataset.not_found', detail: 'Dataset not found.' }, 404));
+    mock.on('GET', '/api/v1/datasets/:id/versions', () => json({ code: 'dataset.not_found', detail: 'Dataset not found.' }, 404));
+    await renderApp('/datasets/ds_9', mock);
+    expect(await screen.findByText('This dataset could not be opened.')).toBeInTheDocument();
+  });
+});

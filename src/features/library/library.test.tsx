@@ -4,33 +4,54 @@ import { describe, expect, it } from 'vitest';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 
-const VERSIONS = [
-  { versionId: 'dsv_2', jobId: '1001', videoFile: 'street.mp4', number: 2, name: 'v2', createdAt: '2026-11-18T10:00:00+00:00', state: 'ready', frameCount: 240, classCounts: { '0': 10, '1': 4 }, outputsCount: 3 },
-  { versionId: 'dsv_7', jobId: '1002', videoFile: 'harbour.mp4', number: 1, name: 'v1', createdAt: '2026-11-10T10:00:00+00:00', state: 'ready', frameCount: 90, classCounts: { '0': 5 }, outputsCount: 0 },
+function dataset(over: Record<string, unknown>) {
+  return {
+    datasetId: 'ds_1', name: 'street', createdAt: '2026-11-10T10:00:00+00:00', updatedAt: '2026-11-18T10:00:00+00:00', sourceJobIds: ['1001'],
+    sourceVideo: 'street.mp4', jobDeleted: false, versionCount: 2, frameCount: 240, classCounts: { '0': 10, '1': 4 }, outputsCount: 3,
+    newestVersion: { versionId: 'dsv_2', jobId: '1001', datasetId: 'ds_1', number: 2, name: 'v2', state: 'ready', createdAt: '2026-11-18T10:00:00+00:00' },
+    ...over,
+  };
+}
+
+const DATASETS = [
+  dataset({}),
+  dataset({
+    datasetId: 'ds_2', name: 'harbour', updatedAt: '2026-11-10T10:00:00+00:00', sourceJobIds: ['1002'], sourceVideo: 'harbour.mp4', versionCount: 1, frameCount: 90,
+    classCounts: { '0': 5 }, outputsCount: 0, newestVersion: { versionId: 'dsv_7', jobId: '1002', datasetId: 'ds_2', number: 1, name: 'v1', state: 'ready', createdAt: '2026-11-10T10:00:00+00:00' },
+  }),
 ];
 const MODELS = [
-  { runId: 'train-a', jobId: '1001', videoFile: 'street.mp4', versionId: 'dsv_2', versionName: 'v2', modelId: 'yolov8n', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.712 } },
-  { runId: 'train-b', jobId: '1002', videoFile: 'harbour.mp4', versionId: null, versionName: null, modelId: 'yolov8s', startedAt: '2026-11-01T10:00:00+00:00', finishedAt: null, finalMetrics: null },
+  { runId: 'train-a', jobId: '1001', datasetId: 'ds_1', datasetName: 'street', versionId: 'dsv_2', versionName: 'v2', versionNumber: 2, modelId: 'yolov8n', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.712 } },
+  { runId: 'train-b', jobId: '1002', datasetId: 'ds_2', datasetName: 'harbour', versionId: 'dsv_7', versionName: 'v1', versionNumber: 1, modelId: 'yolov8s', startedAt: '2026-11-01T10:00:00+00:00', finishedAt: null, finalMetrics: null },
 ];
 
 function server() {
   const mock = mockApi();
-  mock.on('GET', '/api/v1/versions', () => VERSIONS);
+  mock.on('GET', '/api/v1/datasets', () => ({ items: DATASETS }));
   mock.on('GET', '/api/v1/models', () => MODELS);
   return mock;
 }
 
 describe('the Datasets library', () => {
-  it('lists every version across the jobs with where it came from, and opens it in its job', async () => {
+  it('lists one row per dataset with where it came from, and opens its page', async () => {
     await renderApp('/datasets', server());
     const table = await screen.findByRole('table');
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent('v2');
     expect(rows[0]).toHaveTextContent('street');
+    expect(rows[0]).toHaveTextContent('v2');
     expect(rows[0]).toHaveTextContent('240');
-    expect(within(rows[0]!).getByRole('link', { name: 'v2' })).toHaveAttribute('href', '/jobs/1001/dataset?version=dsv_2');
-    expect(within(rows[1]!).getByRole('link', { name: 'v1' })).toHaveAttribute('href', '/jobs/1002/dataset?version=dsv_7');
+    expect(within(rows[0]!).getByRole('link', { name: 'street' })).toHaveAttribute('href', '/datasets/ds_1');
+    expect(within(rows[0]!).getByRole('link', { name: 'street.mp4' })).toHaveAttribute('href', '/jobs/1001');
+    expect(within(rows[1]!).getByRole('link', { name: 'harbour' })).toHaveAttribute('href', '/datasets/ds_2');
+  });
+
+  it('says so when the job a dataset came from has been deleted', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [dataset({ jobDeleted: true, sourceVideo: null })] }));
+    await renderApp('/datasets', mock);
+    const row = (await screen.findAllByRole('row'))[1]!;
+    expect(row).toHaveTextContent('job deleted');
   });
 
   it('narrows by what is typed, and says when nothing matches or nothing exists', async () => {
@@ -45,9 +66,9 @@ describe('the Datasets library', () => {
 
   it('explains an empty library', async () => {
     const mock = server();
-    mock.on('GET', '/api/v1/versions', () => []);
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
     await renderApp('/datasets', mock);
-    expect(await screen.findByText(/No dataset has been published yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing published yet/)).toBeInTheDocument();
   });
 
   it('marks the sidebar entry as the current page', async () => {
@@ -59,15 +80,15 @@ describe('the Datasets library', () => {
 });
 
 describe('the Models library', () => {
-  it('lists every model with the version it was trained on and its main number', async () => {
+  it('lists every model with the dataset version it was trained on and its main number', async () => {
     await renderApp('/models', server());
     const table = await screen.findByRole('table');
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows[0]).toHaveTextContent('yolov8n');
     expect(rows[0]).toHaveTextContent('0.71');
-    expect(within(rows[0]!).getAllByRole('link', { name: /v2|Open/ })[0]).toHaveAttribute('href', '/jobs/1001/dataset?version=dsv_2');
-    expect(rows[1]).toHaveTextContent('before versions');
-    expect(within(rows[1]!).queryByRole('link', { name: 'Open' })).toBeNull();
+    expect(within(rows[0]!).getByRole('link', { name: 'yolov8n' })).toHaveAttribute('href', '/models/train-a');
+    expect(within(rows[0]!).getByRole('link', { name: 'street v2' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_2');
+    expect(within(rows[0]!).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/models/train-a');
   });
 
   it('downloads the weights through a short link, asked for without a redirect', async () => {

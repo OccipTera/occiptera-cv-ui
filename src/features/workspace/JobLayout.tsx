@@ -14,13 +14,12 @@ import { parseWorkflow } from './workflow.ts';
 /** Which page of the job is in view, from the route. */
 function placeOf(routeId: string): Place | null {
   if (routeId.endsWith('/fix')) return 'fix';
-  if (routeId.endsWith('/train')) return 'train';
   return STEPS.find((step) => routeId.endsWith(`/${step}`)) ?? null;
 }
 
 /** The step a page belongs to, for remembering where the person was. */
 const STEP_OF_PLACE: Record<Place, Step> = {
-  annotate: 'annotate', track: 'track', review: 'review', publish: 'publish', dataset: 'dataset', fix: 'review', train: 'dataset',
+  annotate: 'annotate', track: 'track', review: 'review', publish: 'publish', fix: 'review',
 };
 
 /** The strip lives inside the editor so it can tell that the boxes have unsaved edits. */
@@ -46,7 +45,7 @@ function JobFrame({ jobId, workflow }: { jobId: string; workflow: ReturnType<typ
       <div className="view-slot">
         <Outlet />
       </div>
-      {place === 'dataset' || place === 'publish' ? null : <TerminalDock key={jobId} jobId={jobId} />}
+      {place === 'publish' ? null : <TerminalDock key={jobId} jobId={jobId} />}
     </>
   );
 }

@@ -34,7 +34,7 @@ interface Server {
 function server(): Server {
   const mock = mockApi();
   const s: Server = { mock, frameRequests: [], saves: [], patches: [], excluded: [], saved: {}, gates: new Map() };
-  let finished = false;
+  const finished = false;
   mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/jobs/:id', () => workspace(finished));
   mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', async (_request, params) => {

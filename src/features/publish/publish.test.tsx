@@ -9,7 +9,7 @@ afterEach(() => useToasts.setState({ toasts: [] }));
 
 /** A workflow that has opened the Publish step. */
 const openWorkflow = {
-  steps: { annotate: 'done', track: 'done', review: 'done', publish: 'available', dataset: 'available' },
+  steps: { annotate: 'done', track: 'done', review: 'done', publish: 'available' },
   unlockedUpTo: 'publish',
   objectsTotal: 2,
   objectsTracked: 2,
@@ -42,6 +42,8 @@ function server(over: Partial<Pick<Server, 'check' | 'versions'>> = {}): Server 
     const version = {
       versionId: 'dsv_1',
       jobId: '1001',
+      datasetId: 'ds_1',
+      datasetName: 'Street',
       number: s.versions.length + 1,
       name: body.name ?? `v${s.versions.length + 1}`,
       notes: '',
@@ -89,11 +91,13 @@ describe('the publish step', () => {
     expect(s.publishes).toHaveLength(0);
   });
 
-  it('publishes with an idempotency key and the form values, then leads to the Dataset tab', async () => {
+  it('publishes with an idempotency key, the dataset name and the form values, and stays on the page', async () => {
     const s = server();
     const { router } = await open(s);
-    // The name defaults to the next version number.
+    // The name defaults to the next version number; the first publish asks for the dataset's name.
     expect(screen.getByLabelText('Name')).toHaveValue('v1');
+    expect(screen.queryByRole('group', { name: 'Publish to' })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Dataset name'), 'Street');
     await userEvent.clear(screen.getByLabelText('Name'));
     await userEvent.type(screen.getByLabelText('Name'), 'v1-final');
     await userEvent.type(screen.getByLabelText('Notes'), 'first cut');
@@ -102,10 +106,46 @@ describe('the publish step', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(s.publishes).toHaveLength(1));
     expect(s.publishes[0]!.key).toMatch(/[0-9a-f-]{36}/);
-    expect(s.publishes[0]!.body).toEqual({ name: 'v1-final', notes: 'first cut', split: { val: 0.1 } });
-    // It toasts and navigates to the Dataset tab.
-    expect(await screen.findByText(/Published v1/)).toBeInTheDocument();
-    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/dataset'));
+    expect(s.publishes[0]!.body).toEqual({ name: 'v1-final', notes: 'first cut', target: { newDataset: 'Street' }, split: { val: 0.1 } });
+    // It toasts and stays: a job ends at Publish.
+    expect(await screen.findByText(/Published Street v1-final/)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/jobs/1001/publish');
+  });
+
+  it('leaves the dataset to the server on the first publish when no name is typed', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(s.publishes).toHaveLength(1));
+    expect(s.publishes[0]!.body).toMatchObject({ target: {} });
+  });
+
+  it('publishes the next version of the job\'s dataset by default', async () => {
+    const s = server({
+      versions: [{ versionId: 'dsv_9', datasetId: 'ds_1', datasetName: 'Street', number: 3, name: 'v3', state: 'ready', frameCount: 100, createdAt: '2026-11-19T00:00:00+00:00' }],
+    });
+    s.mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: s.versions, draftChangedSince: true }));
+    await open(s);
+    const target = await screen.findByRole('group', { name: 'Publish to' });
+    expect(within(target).getByRole('radio', { name: /Street \(next version\)/ })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(s.publishes).toHaveLength(1));
+    expect(s.publishes[0]!.body).toMatchObject({ target: { dataset: 'ds_1' } });
+  });
+
+  it('publishes into a new dataset only once it has a name', async () => {
+    const s = server({
+      versions: [{ versionId: 'dsv_9', datasetId: 'ds_1', datasetName: 'Street', number: 3, name: 'v3', state: 'ready', frameCount: 100, createdAt: '2026-11-19T00:00:00+00:00' }],
+    });
+    s.mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: s.versions, draftChangedSince: true }));
+    await open(s);
+    const target = await screen.findByRole('group', { name: 'Publish to' });
+    await userEvent.click(within(target).getByRole('radio', { name: 'A new dataset' }));
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Dataset name'), 'Harbour');
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(s.publishes).toHaveLength(1));
+    expect(s.publishes[0]!.body).toMatchObject({ target: { newDataset: 'Harbour' }, name: 'v1' });
   });
 
   it('shows the blockers the server returns when a publish is refused with 409', async () => {
@@ -120,13 +160,15 @@ describe('the publish step', () => {
     expect(router.state.location.pathname).toBe('/jobs/1001/publish');
   });
 
-  it('says there are no changes since the newest version when the draft is unchanged', async () => {
+  it('says what the job was published as, links to the dataset, and notes when nothing changed since', async () => {
     const s = server({
-      versions: [{ versionId: 'dsv_9', number: 3, name: 'v3', state: 'ready', frameCount: 100, createdAt: '2026-11-19T00:00:00+00:00' }],
+      versions: [{ versionId: 'dsv_9', datasetId: 'ds_1', datasetName: 'Street', number: 3, name: 'v3', state: 'ready', frameCount: 100, createdAt: '2026-11-19T00:00:00+00:00' }],
     });
     s.mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: s.versions, draftChangedSince: false }));
     await open(s);
-    expect(await screen.findByText('No changes since v3.')).toBeInTheDocument();
+    const banner = (await screen.findByText(/Published as Street v3/)).closest('p')!;
+    expect(banner).toHaveTextContent('Published as Street v3. Nothing has changed since.');
+    expect(within(banner).getByRole('link', { name: 'Open dataset' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_9');
     // The name defaults to the next number after the newest.
     expect(screen.getByLabelText('Name')).toHaveValue('v4');
   });

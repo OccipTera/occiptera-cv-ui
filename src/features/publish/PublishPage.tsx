@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { jobKeys } from '@/features/jobs/queries.ts';
 import { STEP_LABELS } from '@/features/jobs/paths.ts';
-import { versionsKey, versionsOptions } from '@/features/dataset/versions.ts';
+import { libraryKeys } from '@/features/library/queries.ts';
+import { versionsKey, versionsOptions } from './versions.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { toast } from '@/shared/ui/toast.ts';
@@ -22,15 +23,14 @@ const SPLIT_MAX = 45;
 const SPLIT_DEFAULT = 20;
 
 /**
- * The Publish step: the checklist of what blocks a publish (with a link to the step that fixes each
- * blocker), the version's name and notes, the train/validation split, and the publish button.
- * After a successful publish it toasts and leads to the Dataset tab.
+ * The Publish step, where a job ends: the checklist of what blocks a publish (with a link to the step that fixes each
+ * blocker), which dataset it goes to, the version's name and notes, the train/validation split, and the publish button.
+ * After a publish the page says what it was published as and links to the dataset, where it is used.
  */
 export function PublishPage() {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
   const versions = useQuery(versionsOptions(api, jobId));
   const check = useQuery({
@@ -55,7 +55,14 @@ export function PublishPage() {
   const [notes, setNotes] = useState('');
   const [split, setSplit] = useState(String(SPLIT_DEFAULT));
 
-  const nameValue = name ?? `v${nextNumber}`;
+  // Which dataset it goes to: the job's own (as its next version), or a new one with a name. The first publish always makes one.
+  const ownDataset = newest?.datasetId ? { id: newest.datasetId, name: newest.datasetName ?? 'this dataset' } : null;
+  const [where, setWhere] = useState<'same' | 'new'>('same');
+  const [datasetName, setDatasetName] = useState('');
+  const makesNew = !ownDataset || where === 'new';
+  const target = makesNew ? (datasetName.trim() ? { newDataset: datasetName.trim() } : {}) : { dataset: ownDataset.id };
+  const needsName = Boolean(ownDataset) && where === 'new' && !datasetName.trim();
+  const nameValue = name ?? (makesNew ? 'v1' : `v${nextNumber}`);
   const splitNum = Number(split);
   const splitError = !Number.isFinite(splitNum) || splitNum < SPLIT_MIN || splitNum > SPLIT_MAX ? `Enter a whole number from ${SPLIT_MIN} to ${SPLIT_MAX}.` : null;
 
@@ -67,17 +74,19 @@ export function PublishPage() {
       return (
         await api.POST('/api/v1/jobs/{job_id}/versions', {
           params: { path: { job_id: jobId }, header: { 'Idempotency-Key': attemptKey.current } },
-          body: { name: nameValue, notes, split: { val: splitNum / 100 } },
+          body: { name: nameValue, notes, target, split: { val: splitNum / 100 } },
         })
       ).data!;
     },
     onSuccess: async (version) => {
       attemptKey.current = null;
       void queryClient.invalidateQueries({ queryKey: versionsKey(jobId) });
-      // The Dataset step opens only once the server's workflow says so: wait for the fresh one, or the route guard still sees it locked.
+      void queryClient.invalidateQueries({ queryKey: libraryKeys.datasets });
+      // The step strip reads the server's workflow: bring it up to date.
       await queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
-      toast.success(`Published ${version.name}.`, `published-${version.versionId}`);
-      void navigate({ to: '/jobs/$jobId/dataset', params: { jobId } });
+      toast.success(`Published ${version.datasetName ? `${version.datasetName} ` : ''}${version.name}.`, `published-${version.versionId}`);
+      setName(null);
+      setWhere('same');
     },
     onError: (error) => {
       // The app-wide mutation handler toasts the error; here we only reset the key and, when the
@@ -93,8 +102,8 @@ export function PublishPage() {
   const fieldsDisabled = Boolean(publishing) || publish.isPending;
   const blocked = !ready || Boolean(publishing);
   const blockerTitle = blockers[0]?.message ?? (publishing ? 'A version is still being published.' : null);
-  const canPublish = !check.isPending && !blocked && !splitError;
-  const buttonTitle = canPublish ? undefined : check.isPending ? 'Checking…' : (blockerTitle ?? splitError ?? undefined);
+  const canPublish = !check.isPending && !blocked && !splitError && !needsName;
+  const buttonTitle = canPublish ? undefined : check.isPending ? 'Checking…' : (blockerTitle ?? splitError ?? (needsName ? 'Name the new dataset.' : undefined));
 
   return (
     <section className="view" aria-label="Publish a version">
@@ -105,9 +114,12 @@ export function PublishPage() {
         </div>
       </div>
 
-      {versions.data && !draftChangedSince && newest ? (
+      {versions.data && newest && newest.state === 'ready' && ownDataset ? (
         <p className="publish-banner" role="status">
-          No changes since {newest.name}.
+          Published as {ownDataset.name} {newest.name}.{draftChangedSince ? ' The draft has changed since.' : ' Nothing has changed since.'}{' '}
+          <Link to="/datasets/$datasetId" params={{ datasetId: ownDataset.id }} search={{ version: newest.versionId }}>
+            Open dataset
+          </Link>
         </p>
       ) : null}
 
@@ -144,6 +156,31 @@ export function PublishPage() {
         <div className="panel publish-card" aria-label="Version details">
           <div className="train-card-title">Version</div>
           <div className="settings-grid">
+            {ownDataset ? (
+              <fieldset className="settings-field publish-target" disabled={fieldsDisabled}>
+                <legend>Publish to</legend>
+                <label>
+                  <input type="radio" name="publish-target" checked={where === 'same'} onChange={() => setWhere('same')} /> {ownDataset.name} (next version)
+                </label>
+                <label>
+                  <input type="radio" name="publish-target" checked={where === 'new'} onChange={() => setWhere('new')} /> A new dataset
+                </label>
+              </fieldset>
+            ) : null}
+            {makesNew ? (
+              <label className="settings-field">
+                <span>Dataset name</span>
+                <input
+                  type="text"
+                  value={datasetName}
+                  maxLength={80}
+                  disabled={fieldsDisabled}
+                  aria-label="Dataset name"
+                  placeholder={ownDataset ? '' : 'Named after the video'}
+                  onChange={(event) => setDatasetName(event.target.value)}
+                />
+              </label>
+            ) : null}
             <label className="settings-field">
               <span>Name</span>
               <input

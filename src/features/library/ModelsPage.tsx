@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { jobDisplayName, relativeTime } from '@/shared/lib/format.ts';
+import { relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { libraryModelsOptions } from './queries.ts';
@@ -23,14 +23,14 @@ function metricText(metrics: Record<string, unknown> | null | undefined): string
   return typeof value === 'number' ? value.toFixed(2) : '–';
 }
 
-/** The Models library: every trained model across your jobs, each with the version it was trained on. */
+/** The Models library: every trained model on your datasets, each opening its own page. */
 export function ModelsPage() {
   const api = useApi();
   const models = useQuery(libraryModelsOptions(api));
   const [search, setSearch] = useState('');
   const needle = search.trim().toLowerCase();
   const items = (models.data ?? []).filter(
-    (m) => !needle || [m.videoFile ?? '', m.jobId, m.modelId ?? '', m.versionName ?? ''].some((text) => text.toLowerCase().includes(needle)),
+    (m) => !needle || [m.datasetName, m.modelId ?? '', m.versionName].some((text) => text.toLowerCase().includes(needle)),
   );
 
   const download = useMutation({
@@ -50,12 +50,12 @@ export function ModelsPage() {
     <section className="view library-view" aria-label="Models">
       <div className="library-head">
         <h2 className="panel-heading">Models</h2>
-        <input type="search" aria-label="Search models" placeholder="Search by video, base model or version" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input type="search" aria-label="Search models" placeholder="Search by dataset, base model or version" value={search} onChange={(event) => setSearch(event.target.value)} />
       </div>
       {models.isPending ? (
         <Skeleton shape="lines" count={4} label="Loading models" />
       ) : items.length === 0 ? (
-        <p className="empty-hint">{models.data?.length ? 'No model matches that search.' : 'No model has been trained yet. Open a published version and choose Train.'}</p>
+        <p className="empty-hint">{models.data?.length ? 'No model matches that search.' : 'No model has been trained yet. Open a dataset, choose Use this dataset, then Train.'}</p>
       ) : (
         <div className="library-table-wrap">
           <table className="library-table">
@@ -63,7 +63,6 @@ export function ModelsPage() {
               <tr>
                 <th scope="col">Model</th>
                 <th scope="col">Trained on</th>
-                <th scope="col">Job</th>
                 <th scope="col">Finished</th>
                 <th scope="col">mAP50</th>
                 <th scope="col">
@@ -74,29 +73,22 @@ export function ModelsPage() {
             <tbody>
               {items.map((m) => (
                 <tr key={m.runId}>
-                  <th scope="row">{m.modelId ?? 'model'}</th>
+                  <th scope="row">
+                    <Link to="/models/$runId" params={{ runId: m.runId }}>
+                      {m.modelId ?? 'model'}
+                    </Link>
+                  </th>
                   <td>
-                    {m.versionId ? (
-                      <Link to="/jobs/$jobId/dataset" params={{ jobId: m.jobId }} search={{ version: m.versionId }}>
-                        {m.versionName ?? 'version'}
-                      </Link>
-                    ) : (
-                      <span className="muted">before versions</span>
-                    )}
-                  </td>
-                  <td>
-                    <Link to="/jobs/$jobId" params={{ jobId: m.jobId }}>
-                      {jobDisplayName({ jobId: m.jobId, videoFile: m.videoFile })}
+                    <Link to="/datasets/$datasetId" params={{ datasetId: m.datasetId }} search={{ version: m.versionId }}>
+                      {m.datasetName} {m.versionName}
                     </Link>
                   </td>
                   <td>{relativeTime(m.finishedAt ?? m.startedAt)}</td>
                   <td>{metricText(m.finalMetrics)}</td>
                   <td className="library-actions">
-                    {m.versionId ? (
-                      <Link to="/jobs/$jobId/dataset" params={{ jobId: m.jobId }} search={{ version: m.versionId }}>
-                        Open
-                      </Link>
-                    ) : null}
+                    <Link to="/models/$runId" params={{ runId: m.runId }}>
+                      Open
+                    </Link>
                     <Button size="sm" busy={download.isPending && download.variables === m.runId} onClick={() => download.mutate(m.runId)}>
                       Download
                     </Button>

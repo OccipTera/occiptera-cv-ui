@@ -5764,3 +5764,17 @@ input[type='color'] {
 .review-step { gap: 10px; }
 .review-step-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .review-step-body > * { flex: 1; min-height: 0; height: auto; }
+
+/* Published dataset page: class balance, renaming, contents and origin panels, and the Publish target choice. */
+.dataset-ws-head { justify-content: space-between; align-items: center; }
+.pd-contents, .pd-origin { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+.pd-origin p { margin: 0; }
+.pd-rename { display: flex; align-items: center; gap: 8px; }
+.pd-rename input { min-width: 220px; }
+.pd-balance { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pd-balance-row { display: grid; grid-template-columns: minmax(80px, 160px) 1fr 48px; align-items: center; gap: 10px; font-size: 13px; }
+.pd-balance-bar { height: 8px; border-radius: 4px; background: var(--bg-sunken); overflow: hidden; }
+.pd-balance-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.pd-balance-count { text-align: right; }
+.publish-target { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; grid-column: 1 / -1; }
+.publish-target legend { padding: 0; margin-bottom: 4px; }

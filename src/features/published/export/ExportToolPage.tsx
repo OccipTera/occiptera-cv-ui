@@ -8,7 +8,7 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { toast } from '@/shared/ui/toast.ts';
-import { outputsOptions } from '../../outputs.ts';
+import { datasetOutputsOptions, openLink, publishedKeys } from '../queries.ts';
 import type { components } from '@/shared/api/schema';
 
 type ExportFormat = components['schemas']['StartExport']['format'];
@@ -23,17 +23,6 @@ const FORMATS: Array<{ value: ExportFormat; label: string; hint: string }> = [
 
 const FORMAT_LABEL: Record<ExportFormat, string> = { yolo: 'YOLO', coco: 'COCO JSON', voc: 'Pascal VOC', masks: 'Mask PNGs' };
 
-/** A short-lived download link (a plain link cannot carry the sign-in token). */
-function openLink(url: string) {
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.rel = 'noopener';
-  anchor.download = '';
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-}
-
 /** The states in which an export is over. */
 const DONE = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
 
@@ -43,12 +32,12 @@ const DONE = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
  * version, else YOLO without frames. The latest export is always shown below the form.
  */
 export function ExportToolPage() {
-  const { jobId, versionId } = useParams({ strict: false }) as { jobId: string; versionId: string };
+  const { datasetId, versionId } = useParams({ strict: false }) as { datasetId: string; versionId: string };
   const search = useSearch({ strict: false }) as { from?: string };
   const api = useApi();
   const queryClient = useQueryClient();
 
-  const outputs = useQuery({ ...outputsOptions(api, jobId, versionId), enabled: Boolean(versionId) });
+  const outputs = useQuery(datasetOutputsOptions(api, datasetId, versionId));
   const items = outputs.data?.items ?? [];
   // This version's exports, newest first (the list is already newest first).
   const exports = items.filter((o) => o.tool === 'export');
@@ -73,8 +62,8 @@ export function ExportToolPage() {
     mutationFn: async () => {
       attemptKey.current ??= crypto.randomUUID();
       return (
-        await api.POST('/api/v1/jobs/{job_id}/versions/{version_id}/exports', {
-          params: { path: { job_id: jobId, version_id: versionId }, header: { 'Idempotency-Key': attemptKey.current } },
+        await api.POST('/api/v1/datasets/{dataset_id}/versions/{version_id}/exports', {
+          params: { path: { dataset_id: datasetId, version_id: versionId }, header: { 'Idempotency-Key': attemptKey.current } },
           body: { format, includeFrames },
         })
       ).data!;
@@ -83,7 +72,7 @@ export function ExportToolPage() {
       attemptKey.current = null;
       toast.success('Export started.', `export-${output.outputId}`);
       // The new output is listed on this page; read it back so it shows as running.
-      void queryClient.invalidateQueries({ queryKey: outputsOptions(api, jobId, versionId).queryKey });
+      void queryClient.invalidateQueries({ queryKey: publishedKeys.outputs(datasetId, versionId) });
     },
     onError: () => {
       // The app-wide handler toasts the server message (e.g. the 409 when one is already running);
@@ -94,8 +83,8 @@ export function ExportToolPage() {
 
   const download = useMutation({
     mutationFn: async (exportId: string) => {
-      const { data } = await api.GET('/api/v1/jobs/{job_id}/exports/{export_id}/download', {
-        params: { path: { job_id: jobId, export_id: exportId }, query: { redirect: false } },
+      const { data } = await api.GET('/api/v1/datasets/{dataset_id}/exports/{export_id}/download', {
+        params: { path: { dataset_id: datasetId, export_id: exportId }, query: { redirect: false } },
         parseAs: 'json',
       });
       const url = (data as { url?: string } | undefined)?.url;

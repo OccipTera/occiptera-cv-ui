@@ -66,13 +66,134 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Your datasets (jobs that have tracking output)
-         * @description One entry per dataset you own, newest first, for choosing a dataset to train on.
-         */
+        /** Your datasets, newest first */
         get: operations["datasets_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a dataset */
+        get: operations["datasets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename a dataset */
+        patch: operations["datasets_rename"];
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/exports/{export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a finished export
+         * @description The export must belong to one of the dataset's versions; a browser link cannot send the token, so pages use ``redirect=false``.
+         */
+        get: operations["datasets_downloadExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A dataset's versions, newest first */
+        get: operations["datasets_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one version of a dataset */
+        get: operations["datasets_version"];
+        put?: never;
+        post?: never;
+        /** Delete a version */
+        delete: operations["datasets_deleteVersion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export a version as a zip */
+        post: operations["datasets_startExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/outputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything made from a version, newest first */
+        get: operations["datasets_outputs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/training-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Train a model on a version */
+        post: operations["datasets_startTraining"];
         delete?: never;
         options?: never;
         head?: never;
@@ -125,8 +246,8 @@ export interface paths {
         post?: never;
         /**
          * Delete a job and all of its data
-         * @description Removes the job, its runs, logs and stored files. ``If-Match`` is
-         *     optional here; when sent it must match.
+         * @description Removes the job, its logs and stored files. Its published datasets, models and exports stay (with a copy of the
+         *     source video) unless ``keepPublished=false``. ``If-Match`` is optional here; when sent it must match.
          */
         delete: operations["jobs_delete"];
         options?: never;
@@ -980,10 +1101,27 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Every trained model of your jobs
-         * @description The Models library: finished training runs across your jobs, each with the version it was trained on.
+         * Every trained model of your datasets
+         * @description The Models library: finished training runs on your datasets' versions, newest first.
          */
         get: operations["models_library"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One trained model: what it was trained on and how it scored */
+        get: operations["models_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1067,26 +1205,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Every version of your jobs
-         * @description The Datasets library: the published versions across all your jobs, newest first.
-         */
-        get: operations["versions_library"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -1146,6 +1264,8 @@ export interface components {
             cancellable: boolean;
             /** Currentframe */
             currentFrame?: number | null;
+            /** Datasetid */
+            datasetId?: string | null;
             /**
              * Ended
              * @default false
@@ -1181,6 +1301,8 @@ export interface components {
             state: string;
             /** Totalframes */
             totalFrames?: number | null;
+            /** Versionid */
+            versionId?: string | null;
         };
         /** ActivityList */
         ActivityList: {
@@ -1336,6 +1458,11 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** DatasetList */
+        DatasetList: {
+            /** Items */
+            items: components["schemas"]["DatasetView"][];
+        };
         /** DatasetOutput */
         DatasetOutput: {
             /** Createdat */
@@ -1386,6 +1513,13 @@ export interface components {
             };
             /** Createdat */
             createdAt: string;
+            /**
+             * Datasetid
+             * @default
+             */
+            datasetId: string;
+            /** Datasetname */
+            datasetName?: string | null;
             /** Error */
             error?: string | null;
             /**
@@ -1417,6 +1551,51 @@ export interface components {
             state: string;
             /** Versionid */
             versionId: string;
+        };
+        /** DatasetVersionList */
+        DatasetVersionList: {
+            /** Items */
+            items: components["schemas"]["DatasetVersion"][];
+        };
+        /** DatasetView */
+        DatasetView: {
+            /** Classcounts */
+            classCounts?: {
+                [key: string]: number;
+            };
+            /** Createdat */
+            createdAt: string;
+            /** Datasetid */
+            datasetId: string;
+            /**
+             * Framecount
+             * @default 0
+             */
+            frameCount: number;
+            /**
+             * Jobdeleted
+             * @default false
+             */
+            jobDeleted: boolean;
+            /** Name */
+            name: string;
+            newestVersion?: components["schemas"]["DatasetVersion"] | null;
+            /**
+             * Outputscount
+             * @default 0
+             */
+            outputsCount: number;
+            /** Sourcejobids */
+            sourceJobIds: string[];
+            /** Sourcevideo */
+            sourceVideo?: string | null;
+            /** Updatedat */
+            updatedAt: string;
+            /**
+             * Versioncount
+             * @default 0
+             */
+            versionCount: number;
         };
         /** DeleteResult */
         DeleteResult: {
@@ -1559,6 +1738,10 @@ export interface components {
         };
         /** LibraryModel */
         LibraryModel: {
+            /** Datasetid */
+            datasetId: string;
+            /** Datasetname */
+            datasetName: string;
             /** Finalmetrics */
             finalMetrics?: {
                 [key: string]: unknown;
@@ -1574,42 +1757,11 @@ export interface components {
             /** Startedat */
             startedAt?: string | null;
             /** Versionid */
-            versionId?: string | null;
-            /** Versionname */
-            versionName?: string | null;
-            /** Videofile */
-            videoFile?: string | null;
-        };
-        /** LibraryVersion */
-        LibraryVersion: {
-            /** Classcounts */
-            classCounts?: {
-                [key: string]: number;
-            };
-            /** Createdat */
-            createdAt: string;
-            /**
-             * Framecount
-             * @default 0
-             */
-            frameCount: number;
-            /** Jobid */
-            jobId: string;
-            /** Name */
-            name: string;
-            /** Number */
-            number: number;
-            /**
-             * Outputscount
-             * @default 0
-             */
-            outputsCount: number;
-            /** State */
-            state: string;
-            /** Versionid */
             versionId: string;
-            /** Videofile */
-            videoFile?: string | null;
+            /** Versionname */
+            versionName: string;
+            /** Versionnumber */
+            versionNumber: number;
         };
         /** LogPage */
         LogPage: {
@@ -1644,6 +1796,44 @@ export interface components {
             status: string;
             /** Userid */
             userId: number;
+        };
+        /** Model */
+        Model: {
+            /** Datasetid */
+            datasetId: string;
+            /** Datasetname */
+            datasetName: string;
+            /** Finalmetrics */
+            finalMetrics?: {
+                [key: string]: unknown;
+            } | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /**
+             * Hasweights
+             * @default false
+             */
+            hasWeights: boolean;
+            /** Jobid */
+            jobId: string;
+            /** Modelid */
+            modelId?: string | null;
+            /** Runid */
+            runId: string;
+            /** Settings */
+            settings?: {
+                [key: string]: unknown;
+            };
+            /** Startedat */
+            startedAt?: string | null;
+            /** Status */
+            status: string;
+            /** Versionid */
+            versionId: string;
+            /** Versionname */
+            versionName: string;
+            /** Versionnumber */
+            versionNumber: number;
         };
         /** ObjectIn */
         ObjectIn: {
@@ -1710,6 +1900,17 @@ export interface components {
             /** Ready */
             ready: boolean;
         };
+        /**
+         * PublishTarget
+         * @description Where to publish: the job's own dataset (``dataset``) or a new one (``newDataset``, the name). Neither: the job's dataset,
+         *     or a new one named after the video on the first publish.
+         */
+        PublishTarget: {
+            /** Dataset */
+            dataset?: string | null;
+            /** Newdataset */
+            newDataset?: string | null;
+        };
         /** PublishVersion */
         PublishVersion: {
             /** Name */
@@ -1720,6 +1921,7 @@ export interface components {
              */
             notes: string;
             split?: components["schemas"]["SplitIn"];
+            target?: components["schemas"]["PublishTarget"];
         };
         /** QualityCheckRun */
         QualityCheckRun: {
@@ -1808,6 +2010,11 @@ export interface components {
             operationId: string;
             /** Status */
             status: string;
+        };
+        /** RenameDataset */
+        RenameDataset: {
+            /** Name */
+            name: string;
         };
         /** ReviewFrame */
         ReviewFrame: {
@@ -2180,9 +2387,316 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["DatasetList"];
+                };
+            };
+        };
+    };
+    datasets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameDataset"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_downloadExport: {
+        parameters: {
+            query?: {
+                /** @description false: answer with the link as JSON instead of redirecting */
+                redirect?: boolean;
+            };
+            header?: never;
+            path: {
+                dataset_id: string;
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_versions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetVersionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetVersion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_deleteVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A model or export uses this version. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_startExport: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartExport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetOutput"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_outputs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutputList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_startTraining: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartTrainingRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingRunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2292,7 +2806,10 @@ export interface operations {
     };
     jobs_delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keep the datasets and models published from this job */
+                keepPublished?: boolean;
+            };
             header?: {
                 "If-Match"?: string | null;
             };
@@ -4107,6 +4624,37 @@ export interface operations {
             };
         };
     };
+    models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Model"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     trainingRuns_list: {
         parameters: {
             query?: {
@@ -4233,26 +4781,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    versions_library: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryVersion"][];
                 };
             };
         };

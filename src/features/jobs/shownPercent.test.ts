@@ -30,9 +30,11 @@ describe('the last step of a job', () => {
     expect(readLastStep('1003')).toBeNull();
   });
 
-  it('remembers the Dataset step too, and rejects a value that is not a step', () => {
-    writeLastStep('1001', 'dataset');
-    expect(readLastStep('1001')).toBe('dataset');
+  it('remembers the Publish step, and rejects a value that is not a step (the old Dataset step among them)', () => {
+    writeLastStep('1001', 'publish');
+    expect(readLastStep('1001')).toBe('publish');
+    window.localStorage.setItem('cvf.lastStep.1001', 'dataset');
+    expect(readLastStep('1001')).toBeNull();
     window.localStorage.setItem('cvf.lastStep.1001', 'option/../x');
     expect(readLastStep('1001')).toBeNull();
     window.localStorage.setItem('cvf.lastStep.1001', 'fix');

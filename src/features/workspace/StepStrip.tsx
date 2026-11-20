@@ -22,7 +22,7 @@ function CheckIcon() {
 }
 
 /**
- * The horizontal workflow strip under the top bar: five numbered steps (a check once done, a dimmed lock until
+ * The horizontal workflow strip under the top bar: four numbered steps (a check once done, a dimmed lock until
  * reachable) joined by lines, each with the short count the server reports for it. Everything shown comes from the
  * server's workflow; nothing about the steps is kept in the browser.
  */

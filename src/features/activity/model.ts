@@ -39,20 +39,25 @@ export function tabTitle(base: string, jobLabel: string, running: readonly Activ
   return `(${percent}%) ${activityLabel(mine.kind)} · ${jobLabel}`;
 }
 
-/** Where "Open" goes for work of this kind. */
-export type OpenTarget = { to: 'track' | 'review' | 'train' | 'dataset' };
+/** Where "Open" goes for work of this kind. Training and export belong to a dataset version, so they open there. */
+export type OpenTarget =
+  | { to: 'track' | 'review' }
+  | { to: 'model'; runId: string }
+  | { to: 'option'; datasetId: string; versionId: string; optionId: 'train' | 'export' }
+  | { to: 'datasets' };
 
-export function openTarget(kind: string): OpenTarget['to'] {
-  switch (kind) {
+export function openTarget(entry: Pick<ActivityEntry, 'kind' | 'state' | 'runId' | 'datasetId' | 'versionId'>): OpenTarget {
+  switch (entry.kind) {
     case 'quality':
     case 'reanchor':
-      return 'review';
+      return { to: 'review' };
     case 'training':
-      return 'train';
+      if (entry.state === 'COMPLETED' && entry.runId) return { to: 'model', runId: entry.runId };
+      return entry.datasetId && entry.versionId ? { to: 'option', datasetId: entry.datasetId, versionId: entry.versionId, optionId: 'train' } : { to: 'datasets' };
     case 'export':
-      return 'dataset';
+      return entry.datasetId && entry.versionId ? { to: 'option', datasetId: entry.datasetId, versionId: entry.versionId, optionId: 'export' } : { to: 'datasets' };
     default:
-      return 'track';
+      return { to: 'track' };
   }
 }
 
