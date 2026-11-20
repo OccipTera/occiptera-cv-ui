@@ -1,9 +1,11 @@
 # User guide
 
-How to go from signing in to a trained model. Each job moves through five steps, shown in the
-step strip at the top of the job: **Annotate**, **Track**, **Review**, **Publish**, **Dataset**.
-Locked steps light up as you finish the ones before them. The draft (your boxes and
-corrections) can be edited at any time; the versions you publish are frozen.
+How to go from signing in to a trained model. Each job moves through four steps, shown in the
+step strip at the top of the job: **Annotate**, **Track**, **Review**, **Publish**. A job ends
+at Publish: what you do with the published data afterwards (train a model, export it) happens
+on the Datasets and Models pages. Locked steps light up as you finish the ones before them.
+The draft (your boxes and corrections) can be edited at any time; the versions you publish are
+frozen.
 
 ## Sign in and create a job
 
@@ -127,44 +129,83 @@ This screen shows what a published version will contain and what still stands in
   need tracking, a tracking run that is still going, flagged frames that need a decision, or
   no frames left after exclusions. When nothing blocks, it says "Everything is ready to
   publish."
+- **Dataset**: where the version goes. The first publish of the job names the dataset — a
+  name is suggested from the video file name, and you can type another. Later publishes
+  default to the job's dataset (the next version); **A new dataset** starts another one.
 - **Version**: give the version a name (default `v1`, then `v2`, …), set the validation share
   (5 to 45%) and add optional notes.
-- Click **Publish**. The version is built in the background; when it is ready, the Dataset
-  step opens on it. If the draft has not changed since the newest version, the page says so
-  and there is no need to publish again.
+- Click **Publish**. The version is built in the background. When it is ready, the page says
+  "Published as <dataset> v<n>" with an **Open dataset** link, and notes whether the draft
+  has changed since. If the draft has not changed, there is no need to publish again.
 - After a publish, the draft carries on: you can keep correcting and publish another version
   when you want.
 
-## Step 5 — Dataset
+## The Datasets pages
 
-This screen shows the job's versions and what has been made from the one you selected.
+The **Datasets** page in the sidebar lists every dataset you have published, across all your
+jobs: the name, the newest version, the job it came from, the frames, the classes and what
+has been made from it. A row opens the dataset's page.
 
-- **Versions** (left): pick a version. The list says when each was published and whether the
-  draft has changed since the newest one.
-- **Tools**: the tools that work on the selected version. Today there are two:
-  - **Train** — fine-tune a YOLO model on this version.
-  - **Export** — the version as a zip: YOLO, COCO JSON, Pascal VOC or mask PNGs.
-- **Made from this version**: every output, with its settings and its state. A finished
-  training run offers **Download model**; a finished export offers **Download**. **Run again**
-  opens the tool with the settings an earlier output used.
+### A dataset
 
-### Train a model
+The dataset page shows the dataset and its versions.
 
-- Open **Train** for a version.
+- **Versions** (left): pick a version. The list says when each was published.
+- **What is in <version>**: the frames, the classes, the train/validation split and the
+  class balance of the selected version.
+- **Made from <dataset>**: everything made from any of its versions — models and exports,
+  each with its settings, its state and its version. A finished training run opens its model
+  page; a finished export offers **Download**. **Run again** opens the option with the
+  settings an earlier output used.
+- **Where it came from**: the job the dataset was made in. To change labels, **fix them in
+  the job** (it opens the job's Review step) and publish again: that makes the next version.
+  Labels are only ever changed in the job, never on the dataset. If the job was deleted, it
+  says so instead — the dataset and its models are kept.
+- **Rename** changes the dataset's name and nothing else.
+- **Use this dataset** opens the options for the selected version.
+
+### Use this dataset
+
+One card per thing you can do with the version. Two work today, four are previews marked
+**Coming soon** that cannot start anything:
+
+- **Train a model** — fine-tune a YOLO model on this version.
+- **Export** — the version as a zip: YOLO, COCO JSON, Pascal VOC or mask PNGs.
+- **Run a custom script**, **Experiment**, **Reinforcement learning** and **Evaluate a
+  model** — coming soon. Their pages preview what the option will do and what it will need,
+  with Start switched off.
+
+#### Train a model
+
+- Open **Train a model** for a version.
 - In **Training setup** you can see the base model and click **Change** to pick another.
   **Edit settings** opens the epochs, batch size and image size fields; **Done** closes them.
-- Click **Start training**. The **Progress** panel shows the epoch, a progress bar, and a chart
-  of box loss (lower is better) and mAP50-95 (higher is better). **Stop training** cancels a run.
+- Click **Start training**. The **Progress** panel shows the epoch, a progress bar, and a
+  chart of box loss (lower is better) and mAP50-95 (higher is better). **Stop training**
+  cancels a run.
 - When a run completes, the **Result** panel says "Training complete." and **Download model**
-  gives you the weights. Past runs are listed under the version in the Dataset step.
+  gives you the weights. The model then has its own page, and past runs are listed under the
+  dataset.
 
-### Export a version
+#### Export a version
 
 - Open **Export** for a version.
 - Pick a format — **YOLO** (labels and data.yaml), **COCO JSON** (one JSON file), **Pascal
   VOC** (XML per image) or **Mask PNGs** (one PNG per frame) — and optionally tick **Include
   the frames** to cut the frames out of the video into images.
 - Click **Export**. When it is done, **Download** gives you the zip.
+
+### The model page
+
+The **Models** page in the sidebar lists every trained model with what it was trained on and
+its score; a row opens the model's page. The page shows:
+
+- **Trained on**: the dataset and version it was trained on (a link to them), and the
+  settings it used (epochs, batch, image size).
+- **Scores**: the final score and the per-epoch chart, with **Download weights** for a
+  finished run.
+- **Use this model**: the things you will be able to do with it (Evaluate on another
+  dataset, Test on a video, Auto-label new videos) — all coming soon.
 
 ## Doing things out of order
 
@@ -178,8 +219,15 @@ This screen shows the job's versions and what has been made from the one you sel
 - **Change a class.** Pick the object's label in Annotate. The labels are rewritten and the
   object keeps its results; nothing is re-tracked.
 - **Publish again after changes.** Correct anything, then go to **Publish**: the checklist
-  passes and a new version (`v2`, …) is frozen. Earlier versions and their models are
-  unchanged.
+  passes and a new version (`v2`, …) is frozen in the same dataset. Earlier versions and
+  their models are unchanged.
+- **Fix labels in the job.** Labels are only changed in the job, never on a dataset. From
+  the dataset's page, **fix them in the job** opens the job's Review step; correct the
+  frames there and publish again to make the next version. If the job was deleted, the
+  dataset's page says so and there is no link.
+- **Delete a job that has published data.** The confirmation keeps the job's datasets and
+  models by default (a copy of the video is kept so they keep working); tick "Also delete
+  its published datasets and models" to remove them too.
 - **Find something that finished while you were away.** The **Activity** button in the top bar
   is always there. A dot means something ended since you last looked; the panel shows
   **Running** (with progress and a Stop button for tracking and training), **While you were
@@ -188,6 +236,8 @@ This screen shows the job's versions and what has been made from the one you sel
 
 ## The libraries
 
-- **Datasets** (in the sidebar): every version you have published, across all your jobs, with
-  the job it came from and how many outputs it has.
-- **Models** (in the sidebar): every trained model, with the version it was trained on.
+- **Datasets** (in the sidebar): every dataset you have published, across all your jobs, with
+  its newest version, the job it came from and how much has been made from it. A row opens
+  the dataset's page.
+- **Models** (in the sidebar): every trained model, with the dataset version it was trained
+  on and its score. A row opens the model's page.
