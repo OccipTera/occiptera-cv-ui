@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useServices } from '@/app/services.tsx';
+import { useUnloadWarning } from '@/shared/hooks/useUnloadWarning.ts';
 import { UploadCancelled, UploadRejected, uploadInBlocks } from './blockUploader.ts';
 import { createUploadDeps } from './uploadDeps.ts';
 
@@ -34,6 +35,8 @@ export function useVideoUpload() {
   const controller = useRef<AbortController | null>(null);
 
   useEffect(() => () => controller.current?.abort(), []);
+  // Closing the tab while the video is still being sent would lose it: ask first.
+  useUnloadWarning(state.phase === 'uploading' || state.phase === 'verifying');
 
   const start = useCallback(
     async (jobId: string, file: File): Promise<boolean> => {
