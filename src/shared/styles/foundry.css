@@ -5787,3 +5787,8 @@ input[type='color'] {
 .opt-card-description { font-size: 13px; }
 .opt-preview { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
 .opt-needs { margin: 0; padding-left: 20px; font-size: 13px; }
+
+/* Model page: the head (badge and finish time), the trained-on and scores panels, and the not-built-yet cards. */
+.model-head-right { display: flex; align-items: center; gap: 10px; }
+.model-panel { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+.model-trained-on { margin: 0; }
