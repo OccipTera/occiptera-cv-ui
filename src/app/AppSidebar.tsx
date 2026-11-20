@@ -30,6 +30,23 @@ function JobsIcon() {
   );
 }
 
+function DatasetsIcon() {
+  return (
+    <svg {...SVG}>
+      <ellipse cx="12" cy="5" rx="8" ry="3" />
+      <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+    </svg>
+  );
+}
+
+function ModelsIcon() {
+  return (
+    <svg {...SVG}>
+      <path d="M12 3 3 7.5 12 12l9-4.5L12 3zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5" />
+    </svg>
+  );
+}
+
 function SettingsIcon() {
   return (
     <svg {...SVG}>
@@ -53,7 +70,7 @@ function ThemeIcon({ theme }: { theme: 'light' | 'dark' }) {
 }
 
 /**
- * The icon rail on the left: Home and Jobs at the top; Settings, the theme switch and the guided
+ * The icon rail on the left: Home, Jobs, Datasets and Models at the top; Settings, the theme switch and the guided
  * tour at the bottom (as in the first client).
  */
 export function AppSidebar({ onHelp, onSettings }: { onHelp: () => void; onSettings: () => void }) {
@@ -62,6 +79,8 @@ export function AppSidebar({ onHelp, onSettings }: { onHelp: () => void; onSetti
   const savePreference = useUpdatePreferences();
   const onHome = path === '/';
   const onJobs = path === '/jobs';
+  const onDatasets = path === '/datasets';
+  const onModels = path === '/models';
 
   return (
     <aside className="app-sidebar">
@@ -71,6 +90,12 @@ export function AppSidebar({ onHelp, onSettings }: { onHelp: () => void; onSetti
         </Link>
         <Link to="/jobs" className={`app-sidebar-icon${onJobs ? ' active' : ''}`} title="Jobs" aria-label="Jobs" aria-current={onJobs ? 'page' : undefined}>
           <JobsIcon />
+        </Link>
+        <Link to="/datasets" className={`app-sidebar-icon${onDatasets ? ' active' : ''}`} title="Datasets" aria-label="Datasets" aria-current={onDatasets ? 'page' : undefined}>
+          <DatasetsIcon />
+        </Link>
+        <Link to="/models" className={`app-sidebar-icon${onModels ? ' active' : ''}`} title="Models" aria-label="Models" aria-current={onModels ? 'page' : undefined}>
+          <ModelsIcon />
         </Link>
       </nav>
       <div className="app-sidebar-footer">

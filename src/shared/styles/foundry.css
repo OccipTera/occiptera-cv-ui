@@ -5825,3 +5825,14 @@ input[type='color'] {
 .tool-breadcrumb a { color: var(--accent-text); text-decoration: none; }
 .tool-breadcrumb a:hover { text-decoration: underline; }
 .tool-breadcrumb [aria-current='page'] { color: inherit; font-weight: 600; }
+
+/* Libraries: every dataset version and every model across the person's jobs. */
+.library-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.library-head input[type='search'] { min-width: 240px; }
+.library-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.library-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.library-table th, .library-table td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.library-table thead th { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted, #64748b); background: var(--bg-sunken); }
+.library-table tbody tr:last-child > * { border-bottom: 0; }
+.library-table a { color: var(--accent-text); text-decoration: none; }
+.library-actions { display: flex; align-items: center; gap: 12px; }
