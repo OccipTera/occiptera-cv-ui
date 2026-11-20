@@ -1,6 +1,7 @@
-// Real-browser check of the screens the core flow added: Publish (blocked, then ready, then publishing), the Dataset workspace
-// (versions, tools, what was made from a version) and the Activity center (what ended while you were away). The API is mocked
-// from the app's own fixtures. Screenshots land in e2e/out/ for a look in both themes.
+// Real-browser check of the core flow's screens: Publish (blocked, then ready, then published as a dataset), the Datasets page,
+// the dataset page (versions, what is in one, what was made from it), the options page and a mocked option's preview, the model page
+// and the Activity center (what ended while you were away). The API is mocked from the app's own fixtures. Screenshots land in
+// e2e/out/ for a look in both themes.
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
 
@@ -17,7 +18,7 @@ const state = {
 };
 
 const version = (n, over = {}) => ({
-  versionId: `dsv_${n}`, jobId: '1001', number: n, name: `v${n}`, notes: '', createdAt: '2026-11-18T10:00:00+00:00', source: 'draft',
+  versionId: `dsv_${n}`, jobId: '1001', datasetId: 'ds_1', datasetName: 'clip', number: n, name: `v${n}`, notes: '', createdAt: '2026-11-18T10:00:00+00:00', source: 'draft',
   state: 'ready', error: null, frameCount: 90 * n, classCounts: { '0': 40 }, split: { train: 72 * n, val: 18 * n }, ...over,
 });
 
@@ -27,12 +28,23 @@ const workspace = () => {
   w.media = { videoUrl: '/api/v1/jobs/1001/video' };
   const blockers = state.blocked ? [{ code: 'flagged_pending', message: '2 flagged frames need a decision.', step: 'review' }] : [];
   w.workflow = {
-    steps: { annotate: 'done', track: 'done', review: state.blocked ? 'attention' : 'done', publish: state.blocked ? 'attention' : 'available', dataset: state.versions.length ? 'available' : 'locked' },
-    unlockedUpTo: state.versions.length ? 'dataset' : 'publish', trackingOutOfDate: false, objectsTotal: 1, objectsTracked: 1, objectsToTrack: 0,
+    steps: { annotate: 'done', track: 'done', review: state.blocked ? 'attention' : 'done', publish: state.blocked ? 'attention' : state.versions.length ? 'done' : 'available' },
+    unlockedUpTo: 'publish', trackingOutOfDate: false, objectsTotal: 1, objectsTracked: 1, objectsToTrack: 0,
     flaggedPending: state.blocked ? 2 : 0, versions: state.versions.length, publishBlockers: blockers,
   };
   return w;
 };
+
+const dataset = () => ({
+  datasetId: 'ds_1', name: 'clip', createdAt: '2026-11-18T10:00:00+00:00', updatedAt: '2026-11-18T10:00:00+00:00', sourceJobIds: ['1001'], sourceVideo: 'clip.webm', jobDeleted: false,
+  versionCount: state.versions.length, newestVersion: state.versions[0] ?? null, frameCount: state.versions[0]?.frameCount ?? 0, classCounts: state.versions[0]?.classCounts ?? {}, outputsCount: 2,
+});
+const outputs = () => ({
+  items: [
+    { outputId: 'train-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: 'yolov8n', epochs: 50, imageSize: 640 }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-19T10:00:00+00:00', endedAt: '2026-11-19T11:00:00+00:00', error: null, result: { modelRunId: 'train-1' } },
+    { outputId: 'exp_1', tool: 'export', kind: 'export', jobId: '1001', versionId: 'dsv_1', settings: { format: 'coco', includeFrames: true }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-19T12:00:00+00:00', endedAt: '2026-11-19T12:10:00+00:00', error: null, result: { downloadPath: '/x' } },
+  ],
+});
 
 const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
@@ -54,7 +66,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/me/preferences') return json(route, {});
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/me/activity' && m === 'GET') {
-    const ended = (id, kind, st, finishedAt, error = null) => ({ runId: id, jobId: '1001', kind, state: st, percent: 100, stage: null, queuePosition: null, finishedAt, error, ended: true, cancellable: false });
+    const ended = (id, kind, st, finishedAt, error = null) => ({ runId: id, jobId: '1001', kind, state: st, percent: 100, stage: null, queuePosition: null, finishedAt, error, ended: true, cancellable: false, datasetId: 'ds_1', versionId: 'dsv_1' });
     return json(route, {
       items: [{ runId: 'run1', jobId: '1001', kind: 'training', state: 'RUNNING', percent: 34, stage: 'training', queuePosition: null, finishedAt: null, error: null, ended: false, cancellable: true }],
       recent: [ended('r-a', 'tracking', 'COMPLETED', '2026-11-19T09:00:00+00:00'), ended('r-b', 'training', 'FAILED', '2026-11-19T09:30:00+00:00', 'Out of memory.'), ended('r-c', 'export', 'COMPLETED', '2026-11-18T09:00:00+00:00')],
@@ -72,14 +84,15 @@ await page.route('http://api.test/**', async (route) => {
     state.versions = [version(state.versions.length + 1, { name: body.name }), ...state.versions];
     return json(route, state.versions[0], 202);
   }
-  if (p.startsWith('/api/v1/jobs/1001/versions/') && p.endsWith('/outputs')) {
-    return json(route, {
-      items: [
-        { outputId: 'train-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: 'yolov8n', epochs: 50, imageSize: 640 }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-19T10:00:00+00:00', endedAt: '2026-11-19T11:00:00+00:00', error: null, result: { modelRunId: 'train-1' } },
-        { outputId: 'exp_1', tool: 'export', kind: 'export', jobId: '1001', versionId: 'dsv_1', settings: { format: 'coco', includeFrames: true }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-19T12:00:00+00:00', endedAt: '2026-11-19T12:10:00+00:00', error: null, result: { downloadPath: '/x' } },
-      ],
-    });
-  }
+  if (p === '/api/v1/datasets' && m === 'GET') return json(route, { items: state.versions.length ? [dataset()] : [] });
+  if (p === '/api/v1/datasets/ds_1' && m === 'GET') return json(route, dataset());
+  if (p === '/api/v1/datasets/ds_1/versions' && m === 'GET') return json(route, { items: state.versions });
+  if (p === '/api/v1/datasets/ds_1/versions/dsv_1' && m === 'GET') return json(route, state.versions[0] ?? version(1));
+  if (p === '/api/v1/datasets/ds_1/versions/dsv_1/outputs') return json(route, outputs());
+  if (p === '/api/v1/models' && m === 'GET') return json(route, [{ runId: 'train-1', jobId: '1001', datasetId: 'ds_1', datasetName: 'clip', versionId: 'dsv_1', versionName: 'first cut', versionNumber: 1, modelId: 'yolov8n', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.71 } }]);
+  if (p === '/api/v1/models/train-1') return json(route, { runId: 'train-1', jobId: '1001', datasetId: 'ds_1', datasetName: 'clip', versionId: 'dsv_1', versionName: 'first cut', versionNumber: 1, modelId: 'yolov8n', status: 'COMPLETED', settings: { modelId: 'yolov8n', epochs: 50, batchSize: 16, imageSize: 640 }, startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.71 }, hasWeights: true });
+  if (p === '/api/v1/training-runs/train-1') return json(route, { runId: 'train-1', status: 'COMPLETED', metrics: { epochs: Array.from({ length: 10 }, (_, i) => ({ epoch: i + 1, boxLoss: 1.2 - i * 0.08, map5095: 0.1 + i * 0.07 })) } });
+  if (p === '/api/v1/catalog/training-models') return json(route, fx('training-models.json'));
   if (p === '/api/v1/jobs/1001/runs') return json(route, { items: [] });
   if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
   if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);
@@ -99,30 +112,62 @@ check((await page.getByRole('link', { name: 'Review' }).count()) >= 1, 'the chec
 await noScroll('Publish');
 await page.screenshot({ path: 'e2e/out/publish-blocked.png' });
 
-// B. Ready: publishing sends the name and the split, and leads to the Dataset step.
+// B. Ready: publishing sends the dataset name, the version name and the split; the job stays on Publish and says what it was published as.
 state.blocked = false;
 await page.goto(`${APP}/jobs/1001/publish`);
 await page.getByText('Everything is ready to publish.').waitFor({ timeout: 8000 });
-await page.getByLabel('Name').fill('first cut');
+await page.getByLabel('Dataset name').fill('clip');
+await page.getByLabel('Name', { exact: true }).fill('first cut');
 await page.getByRole('button', { name: 'Publish', exact: true }).click();
-await page.waitForURL('**/jobs/1001/dataset', { timeout: 8000 });
-check(state.publishes.length === 1 && state.publishes[0].name === 'first cut' && state.publishes[0].split.val === 0.2, 'publishing sent the name and a 20% validation share');
+await page.getByText(/Published as clip first cut/).waitFor({ timeout: 8000 });
+check(state.publishes.length === 1 && state.publishes[0].name === 'first cut' && state.publishes[0].target.newDataset === 'clip' && state.publishes[0].split.val === 0.2, 'publishing sent the dataset name, the version name and a 20% validation share');
+check((await page.getByRole('navigation', { name: 'Workflow steps' }).getByRole('button').count()) === 4, 'the job has four steps: it ends at Publish');
+check(new URL(page.url()).pathname === '/jobs/1001/publish', 'the job stays on Publish');
+await noScroll('Publish (published)');
+await page.screenshot({ path: 'e2e/out/publish-published.png' });
 
-// C. The Dataset workspace: the version, its tools by intent, and what was made from it.
-await page.getByRole('heading', { name: 'first cut' }).waitFor({ timeout: 8000 });
-check((await page.getByText('Build a model').count()) === 1 && (await page.getByText('Take it out').count()) === 1, 'the tools are grouped by what you want to do');
-await page.getByRole('list', { name: 'Made from first cut' }).waitFor({ timeout: 8000 });
-check((await page.getByRole('list', { name: 'Made from first cut' }).getByRole('listitem').count()) === 2, 'the version lists the two things made from it');
+// C. Datasets, then the dataset page: the version, what is in it, and what was made from it.
+await page.getByRole('link', { name: 'Open dataset' }).click();
+await page.waitForURL('**/datasets/ds_1?version=dsv_1', { timeout: 8000 });
+await page.getByText('What is in first cut').waitFor({ timeout: 8000 });
+check((await page.getByRole('list', { name: 'Class balance' }).count()) === 1, 'the dataset page shows the class balance');
+await page.getByRole('list', { name: 'Made from clip' }).waitFor({ timeout: 8000 });
+check((await page.getByRole('list', { name: 'Made from clip' }).getByRole('listitem').count()) === 2, 'the dataset lists the two things made from it');
 check((await page.getByRole('link', { name: 'Run again' }).count()) === 2, 'each output has Run again');
-await noScroll('the Dataset workspace');
-await page.screenshot({ path: 'e2e/out/dataset-workspace.png' });
-await page.getByRole('link', { name: /^Train/ }).first().click();
-await page.waitForURL('**/dataset/dsv_1/train', { timeout: 8000 });
-check((await page.getByRole('navigation', { name: 'You are here' }).innerText()).replace(/\s+/g, ' ').includes('Dataset › first cut › Train'), 'a tool page shows where it sits: Dataset › first cut › Train');
-await page.screenshot({ path: 'e2e/out/train-tool.png' });
+check((await page.getByLabel('Where it came from').getByRole('link', { name: 'fix them in the job' }).count()) === 1, 'it links back to the job to fix labels');
+await noScroll('the dataset page');
+await page.screenshot({ path: 'e2e/out/dataset-page.png' });
+
+await page.getByRole('button', { name: 'Use this dataset' }).click();
+await page.waitForURL('**/datasets/ds_1/dsv_1/use', { timeout: 8000 });
+await page.getByRole('link', { name: /^Train a model/ }).waitFor({ timeout: 8000 });
+check((await page.getByText('Coming soon').count()) >= 4, 'the options page marks the four options that are not built yet as Coming soon');
+await page.screenshot({ path: 'e2e/out/dataset-options.png' });
+await page.getByRole('link', { name: /^Experiment/ }).click();
+await page.waitForURL('**/datasets/ds_1/dsv_1/experiment', { timeout: 8000 });
+check(await page.getByRole('button', { name: 'Start' }).isDisabled(), 'a mocked option cannot be started');
+await page.screenshot({ path: 'e2e/out/option-preview.png' });
+await page.goto(`${APP}/datasets/ds_1/dsv_1/train`);
+await page.waitForSelector('.train-view-body', { timeout: 15000 });
+check((await page.getByRole('navigation', { name: 'You are here' }).innerText()).replace(/\s+/g, ' ').includes('Datasets › clip › first cut › Train a model'), 'an option page shows where it sits: Datasets › clip › first cut › Train a model');
+await page.screenshot({ path: 'e2e/out/train-option.png' });
+
+// The Datasets and Models pages open the dataset and the model.
+await page.goto(`${APP}/datasets`);
+await page.getByRole('link', { name: 'clip', exact: true }).first().waitFor({ timeout: 8000 });
+await page.screenshot({ path: 'e2e/out/datasets-list.png' });
+await page.goto(`${APP}/models/train-1`);
+await page.getByText('Trained on').waitFor({ timeout: 8000 });
+check((await page.getByRole('link', { name: /clip first cut/ }).count()) >= 1, 'the model page links to the dataset version it was trained on');
+await page.screenshot({ path: 'e2e/out/model-page.png' });
+
+// The old addresses lead to the job's dataset.
+await page.goto(`${APP}/jobs/1001/train`);
+await page.waitForURL('**/datasets/ds_1', { timeout: 8000 });
+check(true, 'the old /jobs/1001/train address lands on the dataset');
 
 // D. The Activity center: running work, what ended while you were away, and the dot that clears once it was looked at.
-await page.goto(`${APP}/jobs/1001/dataset`);
+await page.goto(`${APP}/datasets/ds_1`);
 const trigger = page.getByRole('button', { name: /^Activity/ });
 await trigger.waitFor({ timeout: 8000 });
 check((await trigger.locator('.activity-dot.unseen').count()) === 1, 'results nobody has seen show a dot');
@@ -139,10 +184,10 @@ await page.screenshot({ path: 'e2e/out/activity.png' });
 await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
 await page.waitForTimeout(300);
 await page.screenshot({ path: 'e2e/out/activity-dark.png' });
-await page.goto(`${APP}/jobs/1001/dataset`);
+await page.goto(`${APP}/datasets/ds_1`);
 await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-await page.getByRole('heading', { name: 'first cut' }).waitFor({ timeout: 8000 });
-await page.screenshot({ path: 'e2e/out/dataset-workspace-dark.png' });
+await page.getByText('What is in first cut').waitFor({ timeout: 8000 });
+await page.screenshot({ path: 'e2e/out/dataset-page-dark.png' });
 
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
 await browser.close();

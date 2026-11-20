@@ -1,4 +1,4 @@
-// Real-browser check of the Train page layout.
+// Real-browser check of the Train page layout (on a dataset version).
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +17,7 @@ const workspace = () => {
   const w = fx('job-workspace-annotated.json');
   w.video = { fileName: 'clip.webm', width: 640, height: 360, fps: 30, frameCount: 90 };
   w.media = { videoUrl: '/api/v1/jobs/1001/video', thumbnailUrl: null };
-  w.workflow = { steps: { annotate: 'done', track: 'done', review: 'done', publish: 'done', dataset: 'available' }, unlockedUpTo: 'dataset', trackingOutOfDate: false, objectsTotal: 1, objectsTracked: 1, objectsToTrack: 0, flaggedPending: 0, versions: 1, publishBlockers: [] };
+  w.workflow = { steps: { annotate: 'done', track: 'done', review: 'done', publish: 'done' }, unlockedUpTo: 'publish', trackingOutOfDate: false, objectsTotal: 1, objectsTracked: 1, objectsToTrack: 0, flaggedPending: 0, versions: 1, publishBlockers: [] };
   w.quality = { summary: summary(), issues: state.issues };
   return w;
 };
@@ -60,7 +60,9 @@ await page.route('http://api.test/**', async (route) => {
   if (p.startsWith('/api/v1/jobs/1001/review/frames/')) return json(route, { frame: Number(p.split('/').pop()), imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg', boxes: [{ objectId: 1, bbox: [100, 80, 200, 140] }], overrides: {} });
   if (p === '/api/v1/jobs/1001/reanchors' && m === 'POST') { state.reanchors += 1; return json(route, { operationId: 'op1', status: 'QUEUED' }, 202); }
   if (p === '/api/v1/jobs/1001/reanchors/op1') return json(route, { operationId: 'op1', status: 'COMPLETED' });
-  if (p === '/api/v1/jobs/1001/runs') return json(route, { items: [{ runId: 'run-1', jobId: '1001', kind: 'training', state: 'COMPLETED', percent: 100, modelId: 'yolo26n', modelPath: 'blob://training-artifacts/train-ed4/models/best.pt', startedAt: '2026-11-14T10:00:00+00:00', ended: true, cancellable: false }] });
+  if (p === '/api/v1/datasets/ds_1') return json(route, { datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false, versionCount: 1 });
+  if (p === '/api/v1/datasets/ds_1/versions/dsv_1') return json(route, { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } });
+  if (p === '/api/v1/datasets/ds_1/versions/dsv_1/outputs') return json(route, { items: [{ outputId: 'run-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: 'yolo26n' }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-14T10:00:00+00:00', endedAt: '2026-11-14T10:30:00+00:00', error: null, result: { modelRunId: 'run-1' } }] });
   if (p === '/api/v1/catalog/tracking-models') return json(route, fx('tracking-models.json'));
   if (p === '/api/v1/catalog/training-models') return json(route, fx('training-models.json'));
   if (p === '/api/v1/training-runs/run-1') return json(route, { runId: 'run-1', status: 'COMPLETED', metrics: { epochs: Array.from({ length: 10 }, (_, i) => ({ epoch: i + 1, boxLoss: 1.2 - i * 0.08, map5095: 0.1 + i * 0.07 })) } });
@@ -73,7 +75,7 @@ const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
 
 
-await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/train');
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/datasets/ds_1/dsv_1/train');
 await page.waitForSelector('.train-view-body', { timeout: 15000 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: 'e2e/out/train.png' });
