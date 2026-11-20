@@ -3,9 +3,12 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
+import { useJobRuns } from '@/features/runs/jobRuns.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
+import { RunProgress } from '@/shared/ui/RunProgress.tsx';
+import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { FrameEditor } from './FrameEditor.tsx';
 import { FrameStrip } from './FrameStrip.tsx';
@@ -42,6 +45,10 @@ export function FixPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [anchor, setAnchor] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const quality = useQualityCheck(jobId);
+  const { latestOf } = useJobRuns(jobId);
+  // The check's own run, with the stage name the shared progress bar knows (the worker reports "checking").
+  const checkRun = latestOf('quality');
+  const qualityRun = checkRun ? { ...checkRun, stage: checkRun.stage === 'staging' ? 'staging' : 'quality' } : { state: 'STARTING', stage: 'queued', percent: 0 };
 
   const issues = useInfiniteQuery(issuesOptions(api, jobId, filter));
   const list = issues.data?.pages.flatMap((page) => page.items) ?? [];
@@ -132,9 +139,6 @@ export function FixPage({ embedded = false }: { embedded?: boolean } = {}) {
             <Button size="sm" onClick={() => setConfirmReset(true)} disabled={quality.checking}>
               Reset the check
             </Button>
-            {acting ? (
-              <span className="qc-spinner trackfix-action-spinner" aria-hidden="true" />
-            ) : null}
             <span role="status" className="muted">
               {acting && quality.act.variables
                 ? `${ACTION_LABELS[quality.act.variables.action]} ${quality.act.variables.frameIds.length} frame${quality.act.variables.frameIds.length === 1 ? '' : 's'}…`
@@ -145,19 +149,13 @@ export function FixPage({ embedded = false }: { embedded?: boolean } = {}) {
           </div>
 
           {quality.checking ? (
-            <div className="trackfix-state trackfix-state-running">
-              <div className="trackfix-running-head">
-                <span className="qc-spinner trackfix-running-spinner" aria-hidden="true" />
-                <span className="trackfix-state-title">Running the quality check…</span>
-              </div>
-              <div className="qc-progress" role="progressbar" aria-label="Quality check progress" aria-valuenow={Math.round(quality.progress)}>
-                <div className="qc-progress-fill" />
-              </div>
+            <div className="trackfix-state">
+              <RunProgress run={qualityRun} title="Quality check" />
             </div>
           ) : null}
 
           <div className="trackfix-flagged-body">
-            {issues.isPending ? <div className="empty-hint">Loading…</div> : null}
+            {issues.isPending ? <Skeleton shape="lines" count={3} label="Loading flagged frames" /> : null}
             {!issues.isPending && list.length === 0 ? (
               <div className="reannotate-clean">
                 {filter === 'pending' && (summary?.flaggedFrames ?? 0) === 0 ? 'All frames passed the quality check — no re-annotation needed.' : filter === 'pending' ? 'No frames need a look.' : 'No frames in this list.'}

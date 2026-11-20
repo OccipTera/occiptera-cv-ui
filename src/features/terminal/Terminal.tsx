@@ -2,6 +2,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
+import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { LEVELS, useLogStore, type Level, type LogEvent } from './logStore.ts';
 import { loadOlder } from './useJobLogs.ts';
 import type { Connection } from './logStore.ts';
@@ -186,9 +187,13 @@ export function Terminal({
 
       <div ref={scroller} className="terminal-log" onScroll={onScroll} role="log" aria-live="off" tabIndex={0}>
         {lines.length === 0 ? (
-          <p className="muted" style={{ margin: 0 }}>
-            {log?.loaded ? 'Nothing to show yet.' : 'Loading…'}
-          </p>
+          log?.loaded ? (
+            <p className="muted" style={{ margin: 0 }}>
+              Nothing to show yet.
+            </p>
+          ) : (
+            <Skeleton shape="lines" count={4} label="Loading output" />
+          )
         ) : (
           <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
             {virtual.getVirtualItems().map((row) => {

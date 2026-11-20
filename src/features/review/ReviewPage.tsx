@@ -12,6 +12,7 @@ import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
+import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { editedFrames, editsReducer, effectiveBox, padFrame, savePayload } from './overrides.ts';
 import { excludedFramesOptions, reviewFrameOptions, reviewKeys } from './queries.ts';
 
@@ -221,9 +222,9 @@ export function FrameReview() {
                     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
                   />
                 ) : (
-                  <span className="muted" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
-                    Loading frame…
-                  </span>
+                  <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+                    <Skeleton height={120} label="Loading frame" />
+                  </div>
                 )}
                 <div style={{ position: 'absolute', inset: 0 }}>
                   <AnnotationStage
@@ -347,7 +348,7 @@ export function FrameReview() {
           <div className="panel review-rail-card">
             <div className="review-card-title">Boxes on this frame</div>
             <div className="review-box-list">
-              {!showing ? <p className="muted">Loading…</p> : rows.length === 0 ? <p className="muted">No boxes on this frame.</p> : null}
+              {!showing ? <Skeleton shape="lines" count={2} label="Loading boxes" /> : rows.length === 0 ? <p className="muted">No boxes on this frame.</p> : null}
               {rows.map((row) => (
                 <button key={row.id} type="button" className={`review-box-row${selected.includes(row.id) ? ' selected' : ''}`} aria-pressed={selected.includes(row.id)} onClick={() => setSelected([row.id])}>
                   <span className="review-box-row-name">{row.name}</span>

@@ -24,8 +24,7 @@ describe('against real API responses', () => {
     expect(within(done).queryByRole('progressbar')).toBeNull();
 
     const running = screen.getByRole('article', { name: 'clip-1002' });
-    expect(within(running).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
-    expect(within(running).getByText('Tracking 42%')).toBeInTheDocument();
+    expect(within(running).getByRole('progressbar', { name: 'Tracking · 42%' })).toHaveAttribute('aria-valuenow', '42');
 
     // A draft shows as a draft even though the server's status field says QUEUED.
     expect(within(screen.getByRole('article', { name: 'clip-1003' })).getByText('Draft')).toBeInTheDocument();

@@ -8,6 +8,7 @@ import type { Box } from '@/features/annotate/editorModel.ts';
 import { jobKeys } from '@/features/jobs/queries.ts';
 import { pollUntil } from '@/shared/lib/poll.ts';
 import { Button } from '@/shared/ui/Button.tsx';
+import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { isApiError } from '@/shared/api/problem.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { qualityKeys, type Issue } from './issues.ts';
@@ -162,10 +163,14 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
             ) : null}
             {data.data?.imageUrl ? (
               <AuthedImage className="issue-preview" src={data.data.imageUrl} alt={`Frame ${frame}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-            ) : (
+            ) : data.isError ? (
               <span className="muted" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
-                {data.isError ? 'This frame could not be loaded.' : 'Loading frame…'}
+                This frame could not be loaded.
               </span>
+            ) : (
+              <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+                <Skeleton height={120} label="Loading frame" />
+              </div>
             )}
             <div style={{ position: 'absolute', inset: 0 }}>
               <AnnotationStage

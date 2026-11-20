@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
@@ -213,8 +213,7 @@ describe('the train step', () => {
     expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Stop training' }));
     await waitFor(() => expect(s.cancels).toEqual(['run-1']));
-    await waitFor(() => expect(within(panel).getByRole('progressbar')).toHaveAccessibleName(/Stopping/), { timeout: 3000 });
-    expect(within(panel).getByText('Stopping')).toBeInTheDocument();
+    await waitFor(() => expect(within(panel).getByRole('progressbar', { name: /Stopping/ })).toBeInTheDocument(), { timeout: 3000 });
   });
 
   it('follows a run to its end by itself, then offers the weights', async () => {
@@ -305,6 +304,35 @@ describe('the dataset files (Export on a job card)', () => {
     // Closing the folder hides its files again.
     await userEvent.click(within(tree).getByRole('treeitem', { name: /previews/, expanded: true }));
     expect(screen.queryByRole('group', { name: 'Files in previews' })).toBeNull();
+  });
+
+  it('shows a skeleton while the dataset loads, after the short delay', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Hold the summary's answer open (the newest route wins).
+    s.mock.on('GET', '/api/v1/jobs/:id/dataset', async () => {
+      await gate;
+      return datasetSummary;
+    });
+    await openExport(s);
+    // No loose "Loading dataset…" text while the tree is on its way.
+    expect(screen.queryByText(/Loading dataset/)).toBeNull();
+    vi.useFakeTimers();
+    try {
+      expect(document.querySelector('.skeleton')).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(screen.getByRole('status', { name: 'Loading dataset' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+    release();
+    await waitFor(() => expect(document.querySelector('.skeleton')).toBeNull());
+    expect(await screen.findByRole('tree', { name: 'Dataset' })).toBeInTheDocument();
   });
 
   it('says so when tracking has not produced a dataset yet', async () => {
