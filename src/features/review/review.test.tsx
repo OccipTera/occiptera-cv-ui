@@ -26,7 +26,6 @@ interface Server {
   frameRequests: number[];
   saves: Array<{ frames: Record<string, Record<string, number[] | null>> }>;
   patches: Array<{ action: string; frameIds: string[] }>;
-  completions: Array<{ framesReviewed: number; totalFrames: number }>;
   excluded: string[];
   saved: Record<number, Record<string, number[]>>;
   gates: Map<number, Promise<void>>;
@@ -34,7 +33,7 @@ interface Server {
 
 function server(): Server {
   const mock = mockApi();
-  const s: Server = { mock, frameRequests: [], saves: [], patches: [], completions: [], excluded: [], saved: {}, gates: new Map() };
+  const s: Server = { mock, frameRequests: [], saves: [], patches: [], excluded: [], saved: {}, gates: new Map() };
   let finished = false;
   mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/jobs/:id', () => workspace(finished));
@@ -73,11 +72,6 @@ function server(): Server {
     s.patches.push(body);
     s.excluded = body.action === 'ignore' ? [...new Set([...s.excluded, ...body.frameIds])] : s.excluded.filter((f) => !body.frameIds.includes(f));
     return { action: body.action, applied: body.frameIds, skipped: [] };
-  });
-  mock.on('POST', '/api/v1/jobs/:id/review/completion', async (request) => {
-    s.completions.push((await request.json()) as Server['completions'][number]);
-    finished = true;
-    return json({ review: { completed: true } }, 201);
   });
   return s;
 }
@@ -316,7 +310,6 @@ describe('leaving the review', () => {
     expect(screen.queryByRole('button', { name: 'Finish review' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Continue to Publish' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/publish'), { timeout: 4000 });
-    expect(s.completions).toEqual([]);
   });
 
   it('opens on All frames when no flagged frame needs a decision, and lets the person switch views', async () => {

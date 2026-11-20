@@ -411,26 +411,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/{job_id}/review/completion": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mark the review finished
-         * @description Records that the review step is done so training can start.
-         */
-        post: operations["review_complete"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/jobs/{job_id}/review/frames/{frame_index}": {
         parameters: {
             query?: never;
@@ -1829,13 +1809,6 @@ export interface components {
             /** Status */
             status: string;
         };
-        /** ReviewDone */
-        ReviewDone: {
-            /** Framesreviewed */
-            framesReviewed: number;
-            /** Totalframes */
-            totalFrames: number;
-        };
         /** ReviewFrame */
         ReviewFrame: {
             /** Boxes */
@@ -2929,43 +2902,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReanchorOperation"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    review_complete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReviewDone"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
             /** @description Validation Error */
