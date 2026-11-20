@@ -90,10 +90,12 @@ describe('the fix step', () => {
     expect(s.mock.callsTo('/api/v1/jobs/1001/dataset-links')).toHaveLength(0);
   });
 
-  it('goes back to Track & fix, where the check is run and shown, when nothing is flagged', async () => {
+  it('says so in place when nothing is flagged, inside Review, and does not leave the page', async () => {
     const empty = { items: [], summary: null, total: 0, nextCursor: null };
     const { router } = await renderApp('/jobs/1001/fix', server(empty).mock);
-    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/track'));
+    expect(await screen.findByText(/No frame is waiting for a decision/)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/jobs/1001/review');
+    expect(router.state.location.search).toMatchObject({ filter: 'flagged' });
   });
 
   it('shows a check that is running, with its percent, after a reload', async () => {

@@ -179,7 +179,7 @@ export function TrackPage() {
   const percent = Math.round(state === 'COMPLETED' ? 100 : active ? shownPercent(run?.progress ?? 0, false) : 0);
   const title = run && (active || state === 'COMPLETED' || state === 'FAILED' || state === 'CANCELLED') ? runSummary(run) : `Tracking ${frames} frames from ${objectCount} seed box(es)`;
   const reviewOpen = isUnlocked(workflow, 'review');
-  const goFix = () => void navigate({ to: '/jobs/$jobId/fix', params: { jobId } });
+  const goFix = () => void navigate({ to: '/jobs/$jobId/review', params: { jobId }, search: { filter: 'flagged' } });
 
   return (
     <section className="view trackfix-view">

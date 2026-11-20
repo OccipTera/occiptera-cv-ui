@@ -270,29 +270,23 @@ describe('leaving frames out', () => {
   });
 });
 
-describe('finishing', () => {
-  it('confirms, records how much was looked at, and opens Publish', async () => {
+describe('leaving the review', () => {
+  it('has no "Finish review" step: Publish is what makes the result final, and Continue goes there', async () => {
     const s = server();
-    s.excluded = ['000005'];
     const { router } = await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Finish review' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Finish the review?' });
-    expect(dialog).toHaveTextContent('You looked at 3 of 20 frames and left out 1');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Finish review' }));
+    expect(screen.queryByRole('button', { name: 'Finish review' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to Publish' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/publish'), { timeout: 4000 });
-    expect(s.completions).toEqual([{ framesReviewed: 3, totalFrames: TOTAL }]);
+    expect(s.completions).toEqual([]);
   });
 
-  it('saves unsaved edits before it finishes', async () => {
+  it('opens on All frames when no flagged frame needs a decision, and lets the person switch views', async () => {
     const s = server();
-    await open(s);
-    dragBox(20);
-    await userEvent.click(screen.getByRole('button', { name: 'Finish review' }));
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Finish review' }));
-    await waitFor(() => expect(s.completions).toHaveLength(1), { timeout: 4000 });
-    expect(s.saves).toHaveLength(1);
+    const { router } = await open(s);
+    expect(screen.getByRole('button', { name: 'All frames' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /^Flagged/ }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ filter: 'flagged' }));
+    expect(router.state.location.pathname).toBe('/jobs/1001/review');
   });
 });
 

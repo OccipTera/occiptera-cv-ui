@@ -27,7 +27,7 @@ const FILTERS: Array<[IssueStatus | 'all', string]> = [
  * it, or skip it). Several frames can be picked to skip them together. Everything shown comes from the
  * server, so a refresh keeps the list, the filter and a check that is still running.
  */
-export function FixPage() {
+export function FixPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
   const navigate = useNavigate();
@@ -81,15 +81,23 @@ export function FixPage() {
     );
   }
 
-  // Nothing to fix (no check yet, or every flagged frame dealt with): that is Track & fix's own page, where the check is
-  // run and its result shown, so go back there instead of showing an empty page of this one.
+  // Nothing to fix (no check yet, or every flagged frame dealt with). Inside Review that is said in place, with the way on;
+  // as a page of its own it goes back to Track, where the check is run and its result shown.
   const nothingToFix = !issues.isPending && !quality.checking && list.length === 0 && (filter === 'all' || !summary);
   useEffect(() => {
-    if (nothingToFix) void navigate({ to: '/jobs/$jobId/track', params: { jobId }, replace: true });
-  }, [nothingToFix, navigate, jobId]);
+    if (nothingToFix && !embedded) void navigate({ to: '/jobs/$jobId/track', params: { jobId }, replace: true });
+  }, [nothingToFix, embedded, navigate, jobId]);
   const reviewOpen = isUnlocked(workflow, 'review');
   const acting = quality.act.isPending;
   const pendingCount = list.filter((i) => i.status === 'pending').length;
+
+  if (embedded && nothingToFix) {
+    return (
+      <p className="empty-hint" role="status">
+        No frame is waiting for a decision. Switch to All frames to look through the rest, or run the check again from Track.
+      </p>
+    );
+  }
 
   return (
     <section className="view trackfix-view">
@@ -196,14 +204,16 @@ export function FixPage() {
         </div>
       </div>
 
+      {embedded ? null : (
       <div className="step-nav">
-        <Button className="next-button-back" onClick={() => void navigate({ to: '/jobs/$jobId/track', params: { jobId } })}>
-          Back
-        </Button>
-        <Button variant="primary" className="next-button" title="Continue to Review" disabled={!reviewOpen} onClick={() => void navigate({ to: '/jobs/$jobId/review', params: { jobId } })}>
-          Continue to Review
-        </Button>
-      </div>
+          <Button className="next-button-back" onClick={() => void navigate({ to: '/jobs/$jobId/track', params: { jobId } })}>
+            Back
+          </Button>
+          <Button variant="primary" className="next-button" title="Continue to Review" disabled={!reviewOpen} onClick={() => void navigate({ to: '/jobs/$jobId/review', params: { jobId } })}>
+            Continue to Review
+          </Button>
+        </div>
+      )}
 
       {confirmReset ? (
         <ConfirmDialog

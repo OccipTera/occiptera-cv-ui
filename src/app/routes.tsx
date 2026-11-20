@@ -15,10 +15,9 @@ import { HomePage } from '@/features/jobs/HomePage.tsx';
 import { STEPS, STEP_LABELS, type Step } from '@/features/jobs/paths.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { AnnotatePage } from '@/features/annotate/AnnotatePage.tsx';
-import { FixPage } from '@/features/fix/FixPage.tsx';
 import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
 import { TrainPage } from '@/features/train/TrainPage.tsx';
-import { ReviewPage } from '@/features/review/ReviewPage.tsx';
+import { ReviewPage } from '@/features/review/ReviewStep.tsx';
 import { DatasetPage } from '@/features/dataset/DatasetPage.tsx';
 import { PublishPage } from '@/features/publish/PublishPage.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
@@ -137,15 +136,20 @@ const stepRoutes = STEPS.map((step) =>
     path: step,
     beforeLoad: unlockGuard(step, STEP_LABELS[step]),
     component: STEP_PAGES[step],
+    // Review opens on its Flagged or All frames view.
+    ...(step === 'review'
+      ? { validateSearch: (search: Record<string, unknown>): { filter?: 'flagged' | 'all' } => (search.filter === 'flagged' || search.filter === 'all' ? { filter: search.filter } : {}) }
+      : {}),
   }),
 );
 
-/** Fix is part of Review now (its Flagged filter); the old address still works. */
+/** Fix is part of Review now (its Flagged view); the old address still works. */
 const fixRoute = createRoute({
   getParentRoute: () => jobRoute,
   path: 'fix',
-  beforeLoad: unlockGuard('review', STEP_LABELS.review),
-  component: FixPage,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/jobs/$jobId/review', params: { jobId: params.jobId }, search: { filter: 'flagged' } });
+  },
 });
 
 /** Train is a tool on a published version; it opens once there is one. */

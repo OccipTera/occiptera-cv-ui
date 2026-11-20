@@ -223,7 +223,8 @@ describe('the page as the first client laid it out', () => {
     expect(screen.getByText('Reviewed 1 of 2 · Each frame shows why it was flagged.')).toBeInTheDocument();
     expect(screen.getByText('Reviewed')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Review flagged frames' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/fix'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/review'));
+    expect(router.state.location.search).toMatchObject({ filter: 'flagged' });
   });
 
   it('warns before tracking again that what was done after tracking is reset, and does nothing until confirmed', async () => {

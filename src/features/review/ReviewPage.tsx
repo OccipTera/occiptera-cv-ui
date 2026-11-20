@@ -7,13 +7,11 @@ import { AnnotationStage, type BoxChange, type StageBox } from '@/features/annot
 import { useEditor } from '@/features/annotate/EditorProvider.tsx';
 import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
 import { qualityKeys } from '@/features/fix/issues.ts';
-import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
+import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
 import { Button } from '@/shared/ui/Button.tsx';
-import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
-import { toast } from '@/shared/ui/toast.ts';
 import { editedFrames, editsReducer, effectiveBox, padFrame, savePayload } from './overrides.ts';
 import { excludedFramesOptions, reviewFrameOptions, reviewKeys } from './queries.ts';
 
@@ -24,11 +22,11 @@ const NO_FRAMES: ReadonlySet<number> = new Set();
 
 /**
  * The Review step: step through the tracked frames, correct any box that is still wrong, leave out
- * frames that should not be trained on, and finish. Each frame is its own request, so the picture
+ * frames that should not be trained on. (Publishing, not a "finish" button, is what makes the result final.) Each frame is its own request, so the picture
  * and its boxes always match even when you scrub fast; edits are kept together and saved in one
  * request.
  */
-export function ReviewPage() {
+export function FrameReview() {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
   const queryClient = useQueryClient();
@@ -45,7 +43,6 @@ export function ReviewPage() {
   const [frame, setFrame] = useState(0);
   const [edits, dispatch] = useReducer(editsReducer, {});
   const [selected, setSelected] = useState<number[]>([]);
-  const [finishing, setFinishing] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]));
   const region = useRef<HTMLDivElement>(null);
@@ -159,26 +156,6 @@ export function ReviewPage() {
         go(next < total ? next : frame);
       }
     },
-  });
-
-  // -- finishing ---------------------------------------------------------------------------------
-  const finish = useMutation({
-    mutationFn: async () => {
-      if (dirty) await saveNow();
-      await api.POST('/api/v1/jobs/{job_id}/review/completion', {
-        params: { path: { job_id: jobId } },
-        body: { framesReviewed: visited.size, totalFrames: total },
-      });
-    },
-    onSuccess: async () => {
-      toast.success('Review finished.');
-      // The Train step opens only once the server's workflow says so: read it before going there.
-      await queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
-      await queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
-      setFinishing(false);
-      void navigate({ to: '/jobs/$jobId/publish', params: { jobId } });
-    },
-    onError: () => setFinishing(false),
   });
 
   const onKey = useCallback(
@@ -408,9 +385,6 @@ export function ReviewPage() {
               {save.isPending ? 'Saving…' : dirty ? 'Unsaved edits' : 'All edits saved'}
             </span>
           </div>
-          <Button variant="primary" className="review-finish-btn" disabled={finish.isPending} onClick={() => setFinishing(true)}>
-            Finish review
-          </Button>
           <p className="muted review-finish-status">
             {excluded.size} frame{excluded.size === 1 ? '' : 's'} left out · {reviewedCount} looked at
           </p>
@@ -422,23 +396,9 @@ export function ReviewPage() {
           Back
         </Button>
         <Button variant="primary" className="next-button" title="Continue to Publish" disabled={!reviewOpen} onClick={() => void navigate({ to: '/jobs/$jobId/publish', params: { jobId } })}>
-          Continue to Use dataset
+          Continue to Publish
         </Button>
       </div>
-
-      {finishing ? (
-        <ConfirmDialog
-          title="Finish the review?"
-          confirmLabel="Finish review"
-          busy={finish.isPending}
-          onConfirm={() => finish.mutate()}
-          onCancel={() => setFinishing(false)}
-        >
-          <p>
-            You looked at {reviewedCount} of {total} frames and left out {excluded.size}. Training will use your edits.
-          </p>
-        </ConfirmDialog>
-      ) : null}
 
       {blocker.status === 'blocked' ? (
         <Modal
