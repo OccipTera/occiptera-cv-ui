@@ -262,7 +262,8 @@ export interface paths {
         };
         /**
          * Download a finished export
-         * @description Redirects to a short-lived read-only link for the export's zip.
+         * @description Redirects to a short-lived read-only link for the export's zip. A browser link cannot send the bearer token, so a page asks
+         *     with ``redirect=false`` and opens the returned link itself.
          */
         get: operations["exports_download"];
         put?: never;
@@ -2639,7 +2640,10 @@ export interface operations {
     };
     exports_download: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description false: answer with the link as JSON instead of redirecting */
+                redirect?: boolean;
+            };
             header?: never;
             path: {
                 job_id: string;
