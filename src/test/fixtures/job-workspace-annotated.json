@@ -70,7 +70,6 @@
     "publishBlockers": [],
     "steps": {
       "annotate": "done",
-      "dataset": "locked",
       "fix": "available",
       "publish": "available",
       "review": "available",

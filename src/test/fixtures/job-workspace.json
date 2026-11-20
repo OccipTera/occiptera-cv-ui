@@ -49,7 +49,6 @@
     ],
     "steps": {
       "annotate": "available",
-      "dataset": "locked",
       "fix": "locked",
       "publish": "locked",
       "review": "locked",
