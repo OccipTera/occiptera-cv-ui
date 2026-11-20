@@ -32,6 +32,7 @@ const STAGES: Record<string, string> = {
   tracking: 'Tracking',
   training: 'Training',
   quality: 'Checking quality',
+  checking: 'Checking quality',
   publishing: 'Saving results',
   finalizing: 'Finishing',
 };
