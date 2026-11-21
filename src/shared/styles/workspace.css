@@ -210,3 +210,9 @@
 .train-chart-controls .segmented { margin-left: auto; }
 .train-chart-host { min-height: 320px; }
 @media (max-width: 1000px) { .train-layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Export ---------- */
+.export-tool-view { gap: 12px; height: auto; }
+.export-tool-body { display: grid; gap: 12px; }
+.export-tool-formats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 1000px) { .export-tool-formats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
