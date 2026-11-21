@@ -58,7 +58,7 @@ export function JobGrid({ filters, limit, emptyText = 'No jobs yet.', leading, o
   const cards = query.data.pages.flatMap((page) => page.items);
   return (
     <>
-      <div className="job-grid job-grid--cards">
+      <div className="job-grid-cards">
         {leading}
         {cards.map((card) => (
           <JobCard key={card.jobId} card={card} />

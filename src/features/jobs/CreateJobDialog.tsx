@@ -133,7 +133,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
           <label className="create-job-id-label" htmlFor="create-job-id">
             Job ID
           </label>
-          <input id="create-job-id" type="text" className="create-job-id-input" value={jobId ? (/^\d+$/.test(jobId) ? `Job#${jobId}` : jobId) : 'Assigned on create'} disabled aria-label="Job ID (read-only)" />
+          <input id="create-job-id" type="text" className="create-job-id-input" value={jobId ? `#${jobId}` : 'Assigned on create'} disabled aria-label="Job ID (read-only)" />
         </div>
 
         <div className={`create-job-section${errors.labels ? ' create-job-section--invalid' : ''}`}>

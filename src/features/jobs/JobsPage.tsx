@@ -1,28 +1,32 @@
 import { getRouteApi } from '@tanstack/react-router';
+import { Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
-import { Button } from '@/shared/ui/Button.tsx';
+import { PageHeader } from '@/shared/ui/PageHeader.tsx';
+import { SearchInput } from '@/shared/ui/Field.tsx';
+import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { CreateJobDialog } from './CreateJobDialog.tsx';
 import { JobGrid } from './JobGrid.tsx';
 import { NewJobButton } from './NewJobButton.tsx';
 
 const SEARCH_DEBOUNCE_MS = 300;
-const TABS = [
-  ['all', 'All'],
-  ['progress', 'In progress'],
-  ['completed', 'Completed'],
-  ['draft', 'Draft'],
-] as const;
+type StatusValue = 'all' | 'progress' | 'completed' | 'draft';
+const STATUS_SEGMENTS: { value: StatusValue; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'progress', label: 'Running' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'draft', label: 'Draft' },
+];
 
 const route = getRouteApi('/jobs');
 
-/** The card that leads the grid: a way to start a new job without going back Home. */
-function NewJobCard({ onStart }: { onStart: () => void }) {
+/** The tile that leads the grid: a way to start a new job without going back Home. */
+function NewJobTile({ onStart }: { onStart: () => void }) {
   return (
     <div
-      className="home-upload-card home-new-job-card"
+      className="jc-drop"
       role="button"
       tabIndex={0}
+      aria-label="Start a new job"
       onClick={onStart}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -31,16 +35,9 @@ function NewJobCard({ onStart }: { onStart: () => void }) {
         }
       }}
     >
-      <p className="home-upload-title">Start a new job</p>
-      <p className="home-upload-hint">Upload a video and label the objects to track</p>
-      <Button
-        onClick={(event) => {
-          event.stopPropagation();
-          onStart();
-        }}
-      >
-        Create job
-      </Button>
+      <Upload aria-hidden="true" />
+      <p className="jc-drop-title">Start a new job</p>
+      <p>Upload a video and label the objects to track</p>
     </div>
   );
 }
@@ -60,56 +57,17 @@ export function JobsPage() {
     return () => clearTimeout(timer);
   }, [text, q, status, navigate]);
 
-  // Tab pattern: one tab stop on the selected tab; the arrows move and activate the tab.
-  const activeTabIndex = Math.max(0, TABS.findIndex(([value]) => value === status));
-  const { setItemRef: setTabRef, onKeyDown: onTabKeyDown } = useRovingFocus({
-    direction: 'horizontal',
-    count: TABS.length,
-    activeIndex: activeTabIndex,
-    onMove: (index) => void navigate({ search: { status: TABS[index]![0], q } }),
-  });
+  const current: StatusValue = STATUS_SEGMENTS.some((segment) => segment.value === status) ? (status as StatusValue) : 'all';
 
   return (
-    <div className="home-view jobs-view">
-      <div className="home-header">
-        <div className="home-header-text">
-          <h2 className="home-title">All jobs</h2>
-          <span className="jobs-count">
-            {total} job{total === 1 ? '' : 's'}
-          </span>
-        </div>
+    <div className="jobs-view">
+      <PageHeader title="All jobs" count={total}>
+        <SearchInput className="jobs-search" placeholder="Search by name or id" aria-label="Search jobs" value={text} onChange={(event) => setText(event.target.value)} />
+        <Segmented label="Status" value={current} onChange={(value) => void navigate({ search: { status: value, q } })} segments={STATUS_SEGMENTS} />
         <NewJobButton />
-      </div>
-      <div className="jobs-controls">
-        <input
-          type="search"
-          className="jobs-search"
-          placeholder="Search by video name or job ID"
-          aria-label="Search jobs"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <div className="jobs-tabs" role="tablist" aria-label="Status" onKeyDown={onTabKeyDown}>
-          {TABS.map(([value, label], index) => (
-            <button
-              key={value}
-              ref={setTabRef(index)}
-              type="button"
-              role="tab"
-              id={`jobs-tab-${value}`}
-              aria-controls="jobs-results"
-              aria-selected={status === value}
-              tabIndex={index === activeTabIndex ? 0 : -1}
-              className={`jobs-tab${status === value ? ' active' : ''}`}
-              onClick={() => void navigate({ search: { status: value, q } })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="jobs-results" id="jobs-results" role="tabpanel" aria-labelledby={`jobs-tab-${status}`}>
-        <JobGrid filters={{ status, search: q }} emptyText="No jobs match your search." leading={<NewJobCard onStart={() => setCreating(true)} />} onTotal={setTotal} />
+      </PageHeader>
+      <div id="jobs-results">
+        <JobGrid filters={{ status, search: q }} emptyText="No jobs match your search." leading={<NewJobTile onStart={() => setCreating(true)} />} onTotal={setTotal} />
       </div>
       {creating ? <CreateJobDialog onClose={() => setCreating(false)} /> : null}
     </div>

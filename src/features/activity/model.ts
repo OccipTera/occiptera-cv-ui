@@ -31,7 +31,7 @@ export function awaySummary(away: readonly ActivityEntry[]): string {
   return parts.join(', ');
 }
 
-/** What the browser tab shows while a run on the open job is going: "(34%) Tracking · Job#1002". */
+/** What the browser tab shows while a run on the open job is going: "(34%) Tracking · street-cars". */
 export function tabTitle(base: string, jobLabel: string, running: readonly ActivityEntry[], jobId: string | null): string {
   const mine = jobId ? running.find((entry) => entry.jobId === jobId) : undefined;
   if (!mine) return base;

@@ -2841,29 +2841,6 @@ input[type='color'] {
   display: none;
 }
 
-/* All Jobs page: search + status tabs + Grid/List toggle. */
-.jobs-controls {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.jobs-search {
-  flex: 1;
-  min-width: 220px;
-  padding: 8px 12px;
-  font-size: 13px;
-  color: var(--text);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.jobs-search:focus {
-  border-color: var(--accent);
-}
-
 .jobs-tabs {
   display: flex;
   gap: 2px;
@@ -3071,19 +3048,6 @@ input[type='color'] {
 
   .home-new-job {
     margin-top: 0;
-  }
-}
-
-/* All Jobs: let the search + tabs wrap below ~720px. */
-@media (max-width: 720px) {
-  .jobs-controls {
-    flex-wrap: wrap;
-  }
-
-  .jobs-search {
-    flex: 1;
-    width: auto;
-    min-width: 0;
   }
 }
 

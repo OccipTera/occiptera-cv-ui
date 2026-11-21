@@ -26,7 +26,7 @@ function useBackendOnline(): boolean | null {
 }
 
 /** "Job#1002" for numeric ids, the id itself otherwise. */
-export const jobLabel = (jobId: string): string => (/^\d+$/.test(jobId) ? `Job#${jobId}` : jobId);
+export const jobLabel = (jobId: string): string => (/^\d+$/.test(jobId) ? `Job ${jobId}` : jobId);
 
 const TITLES: Record<string, string> = { '/': 'Home', '/jobs': 'Jobs', '/datasets': 'Datasets', '/models': 'Models', '/settings': 'Settings' };
 

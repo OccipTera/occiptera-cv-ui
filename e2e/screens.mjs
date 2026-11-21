@@ -31,7 +31,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
   if (p === '/api/v1/me/preferences') return json(route, {});
   if (p === '/health/ready') return json(route, { status: 'ready' });
-  if (p === '/api/v1/me/activity') return json(route, { items: [], recent: [], activitySeenAt: null });
+  if (p === '/api/v1/me/activity') return json(route, { items: [{ runId: 'r1', jobId: '1002', jobName: 'harbour-boats', kind: 'tracking', state: 'RUNNING', percent: 42, ended: false, cancellable: true }], recent: [], activitySeenAt: null });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { ...list, nextCursor: null });
   if (p === '/api/v1/jobs/1001' && m === 'GET') return json(route, fx('job-workspace-annotated.json'), 200, { etag: '"x"' });
   if (p === '/api/v1/datasets') return json(route, { items: [dataset] });

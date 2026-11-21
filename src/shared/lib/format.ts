@@ -1,5 +1,7 @@
 /** The one place a job gets its display name (the old client had four versions of this). */
-export function jobDisplayName(job: { jobId: string; videoFile?: string | null }): string {
+export function jobDisplayName(job: { jobId: string; name?: string | null; videoFile?: string | null }): string {
+  const named = job.name?.trim();
+  if (named) return named;
   const file = job.videoFile?.trim();
   if (!file) return `Job ${job.jobId}`;
   const base = file.split(/[\\/]/).pop() ?? file;

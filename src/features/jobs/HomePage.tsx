@@ -1,108 +1,186 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { useRef, useState, type DragEvent } from 'react';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { ArrowRight, Boxes, CircleAlert, CircleCheck, Clapperboard, Database, Upload } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
+import { groupActivity } from '@/features/activity/model.ts';
+import { activityCenterOptions } from '@/features/activity/queries.ts';
+import { libraryDatasetsOptions, libraryModelsOptions } from '@/features/library/queries.ts';
+import { readLastStep } from '@/features/workspace/lastStep.ts';
+import { jobDisplayName, relativeTime } from '@/shared/lib/format.ts';
+import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
+import { EmptyState } from '@/shared/ui/EmptyState.tsx';
+import { PageHeader } from '@/shared/ui/PageHeader.tsx';
+import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { CreateJobDialog } from './CreateJobDialog.tsx';
-import { JobGrid } from './JobGrid.tsx';
-import { NewJobButton } from './NewJobButton.tsx';
+import { activityLabel } from './activity.ts';
+import { cardStatus } from './JobCard.tsx';
 import { DEFAULT_FILTERS, jobsListOptions } from './queries.ts';
+import './HomePage.css';
 
-const RECENT_JOBS = 6;
+const STEP_WORDS: Record<string, string> = { annotate: 'Annotate', track: 'Track', review: 'Review', publish: 'Publish', fix: 'Review' };
 
-function StatCard({ label, value }: { label: string; value: number | undefined }) {
-  return (
-    <div className="stat-card">
-      <span className="stat-card-label">{label}</span>
-      <span className="stat-card-value">{value ?? '—'}</span>
-    </div>
-  );
+function metric(value: unknown): string {
+  return typeof value === 'number' ? value.toFixed(2) : '–';
 }
 
-/** The card that leads the recent jobs: drop a video on it (or choose one) to start a new job with it. */
-function UploadCard({ onFile }: { onFile: (file: File) => void }) {
+/** Home: where to pick up. The job you worked on last, what is running, what ended while you were away, and your newest datasets and models. */
+export function HomePage() {
+  const api = useApi();
   const picker = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
+  const [dropped, setDropped] = useState<File | null>(null);
+  // The same list the Jobs page shows, so this costs no extra request.
+  const jobs = useInfiniteQuery(jobsListOptions(api, DEFAULT_FILTERS, 6)).data?.pages[0]?.items ?? [];
+  const activity = useQuery(activityCenterOptions(api)).data;
+  const groups = activity ? groupActivity(activity) : null;
+  const datasets = useQuery(libraryDatasetsOptions(api)).data ?? [];
+  const models = useQuery(libraryModelsOptions(api)).data ?? [];
+  const last = jobs[0];
+  const lastStatus = last ? cardStatus(last) : null;
+  const lastStep = last ? readLastStep(last.jobId) : null;
 
-  function drop(event: DragEvent) {
-    event.preventDefault();
-    setDragging(false);
-    const file = event.dataTransfer.files[0];
-    if (file) onFile(file);
-  }
-
-  return (
-    <div
-      className={`home-upload-card${dragging ? ' home-upload-card--dragover' : ''}`}
-      role="button"
-      tabIndex={0}
-      onClick={() => picker.current?.click()}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          picker.current?.click();
-        }
-      }}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={drop}
-    >
-      <p className="home-upload-title">Upload a new video</p>
-      <p className="home-upload-hint">Drag and drop, or choose a file</p>
-      <p className="home-upload-formats">MP4, WebM, MOV · up to 20 GB, resumable</p>
-      <Button
-        className="home-upload-choose"
-        onClick={(event) => {
-          event.stopPropagation();
-          picker.current?.click();
-        }}
-      >
-        Choose file
+  const upload = (
+    <>
+      <Button icon={<Upload />} onClick={() => picker.current?.click()}>
+        Upload a video
       </Button>
       <input
         ref={picker}
         type="file"
         accept="video/*"
-        className="home-upload-input"
         aria-label="Choose a video to upload"
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
-          if (file) onFile(file);
+          if (file) setDropped(file);
         }}
       />
-    </div>
+    </>
   );
-}
-
-/** Home: the account's totals, and the jobs worked on most recently. */
-export function HomePage() {
-  const api = useApi();
-  // The same list the grid below shows, so this costs no extra request.
-  const stats = useInfiniteQuery(jobsListOptions(api, DEFAULT_FILTERS, RECENT_JOBS)).data?.pages[0]?.stats;
-  const [dropped, setDropped] = useState<File | null>(null);
 
   return (
-    <div className="home-view">
-      <div className="home-header">
-        <div className="home-header-text">
-          <h2 className="home-title">Video annotation projects</h2>
-          <p className="home-subtitle">Mark an object once, let SAM 2 propagate masks across the video, then train a model.</p>
+    <div className="home">
+      <PageHeader title={last ? 'Welcome back' : 'Welcome'}>{upload}</PageHeader>
+
+      {!last ? (
+        <EmptyState icon={<Clapperboard />} action={<Button variant="primary" onClick={() => picker.current?.click()}>Upload a video</Button>}>
+          Upload a video, mark an object once, and let SAM 2 follow it through the video. Then publish a dataset and train a model.
+        </EmptyState>
+      ) : (
+        <div className="home-grid">
+          <section className="panel home-panel" aria-label="Continue where you left off">
+            <h2 className="home-panel-title">Continue where you left off</h2>
+            <div className="home-continue">
+              {last.thumbnailUrl ? <AuthedImage className="home-continue-thumb" src={last.thumbnailUrl} alt="" onFail={() => undefined} /> : <div className="home-continue-thumb home-continue-thumb--empty" aria-hidden="true"><Clapperboard /></div>}
+              <div className="home-continue-text">
+                <strong>{jobDisplayName(last)}</strong>
+                {lastStatus ? <StatusBadge status={lastStatus.status.key} label={lastStatus.status.label} /> : null}
+                <span className="muted home-small">
+                  Last opened {relativeTime(last.lastAccessedAt ?? last.createdAt)}
+                  {lastStep ? ` at ${STEP_WORDS[lastStep] ?? lastStep}` : ''}
+                </span>
+                <Link to="/jobs/$jobId" params={{ jobId: last.jobId }} className="btn btn-primary btn-sm home-continue-link">
+                  Continue
+                  <ArrowRight />
+                </Link>
+              </div>
+            </div>
+          </section>
+
+          <section className="panel home-panel" aria-label="Running now">
+            <h2 className="home-panel-title">
+              Running now <span className="faint">{groups?.running.length ?? 0}</span>
+            </h2>
+            {groups && groups.running.length > 0 ? (
+              <ul className="home-list">
+                {groups.running.map((entry) => (
+                  <li key={`${entry.kind}:${entry.runId}`}>
+                    <div className="home-row">
+                      <span>{entry.jobName ?? entry.jobId}</span>
+                      <span className="muted">{activityLabel(entry.kind)}</span>
+                      <span className="muted home-right">{Math.round(Math.min(99, entry.percent))}%</span>
+                    </div>
+                    <div className="jc-bar" aria-hidden="true">
+                      <i style={{ width: `${Math.min(99, entry.percent)}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted home-small">Nothing is running.</p>
+            )}
+            {groups && groups.away.length > 0 ? (
+              <>
+                <h3 className="home-panel-title home-sub">Finished while you were away</h3>
+                <ul className="home-list">
+                  {groups.away.slice(0, 4).map((entry) => (
+                    <li key={`${entry.kind}:${entry.runId}`} className="home-row">
+                      {entry.state === 'FAILED' ? <CircleAlert className="home-icon bad" aria-label="Failed" /> : <CircleCheck className="home-icon ok" aria-label="Done" />}
+                      <span>
+                        {activityLabel(entry.kind)} · {entry.jobName ?? entry.jobId}
+                        {entry.error ? <span className="muted"> · {entry.error}</span> : null}
+                      </span>
+                      <span className="muted home-right">{relativeTime(entry.finishedAt)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </section>
+
+          <section className="panel home-panel" aria-label="Recent datasets">
+            <h2 className="home-panel-title">
+              <Database aria-hidden="true" /> Recent datasets
+              <Link to="/datasets" className="home-all">
+                All datasets
+              </Link>
+            </h2>
+            {datasets.length === 0 ? (
+              <p className="muted home-small">Publish a job to make your first dataset.</p>
+            ) : (
+              <ul className="home-list">
+                {datasets.slice(0, 3).map((dataset) => (
+                  <li key={dataset.datasetId} className="home-row">
+                    <Link to="/datasets/$datasetId" params={{ datasetId: dataset.datasetId }} className="home-link">
+                      {dataset.name}
+                    </Link>
+                    <span className="muted">{dataset.newestVersion?.name ?? ''}</span>
+                    <span className="muted home-right">{dataset.frameCount} frames</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="panel home-panel" aria-label="Recent models">
+            <h2 className="home-panel-title">
+              <Boxes aria-hidden="true" /> Recent models
+              <Link to="/models" className="home-all">
+                All models
+              </Link>
+            </h2>
+            {models.length === 0 ? (
+              <p className="muted home-small">Train a model from a dataset to see it here.</p>
+            ) : (
+              <ul className="home-list">
+                {models.slice(0, 3).map((model) => (
+                  <li key={model.runId} className="home-row">
+                    <Link to="/models/$runId" params={{ runId: model.runId }} className="home-link">
+                      {model.modelId ?? model.runId}
+                    </Link>
+                    <span className="muted">
+                      {model.datasetName} {model.versionName}
+                    </span>
+                    <span className="home-right">{metric(model.finalMetrics?.map50)} mAP50</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
-        <NewJobButton />
-      </div>
-      <div className="home-stats">
-        <StatCard label="Jobs" value={stats?.jobs} />
-        <StatCard label="Objects labeled" value={stats?.objectsLabeled} />
-        <StatCard label="Frames reviewed" value={stats?.framesReviewed} />
-      </div>
-      <section className="section-card">
-        <h3 className="section-card-title">Recent jobs</h3>
-        <JobGrid filters={DEFAULT_FILTERS} limit={RECENT_JOBS} emptyText="No jobs yet. Create one to get started." leading={<UploadCard onFile={setDropped} />} />
-      </section>
+      )}
       {dropped ? <CreateJobDialog initialFile={dropped} onClose={() => setDropped(null)} /> : null}
     </div>
   );

@@ -50,7 +50,7 @@ function Row({ entry, onStop, stopping }: { entry: ActivityEntry; onStop: (entry
     <li className="activity-row">
       <div className="activity-row-main">
         <strong>
-          {jobLabel(entry.jobId)} · {activityLabel(entry.kind)}
+          {entry.jobName ?? jobLabel(entry.jobId)} · {activityLabel(entry.kind)}
         </strong>
         {outcome ? <Badge tone={outcome.tone}>{outcome.label}</Badge> : null}
       </div>

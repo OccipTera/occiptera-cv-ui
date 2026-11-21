@@ -30,7 +30,8 @@ export function useActivityEffects(jobId: string | null): void {
   useEffect(() => {
     if (!data) return undefined;
     const base = document.title.replace(/^\(\d+%\)\s.*? · .*$/, '') || document.title;
-    const next = tabTitle(base, jobId ? jobLabel(jobId) : '', data.items, jobId);
+    const mine = jobId ? data.items.find((entry) => entry.jobId === jobId) : undefined;
+    const next = tabTitle(base, mine?.jobName ?? (jobId ? jobLabel(jobId) : ''), data.items, jobId);
     const before = document.title;
     if (next !== before) document.title = next;
     return () => {
@@ -52,7 +53,7 @@ export function useActivityEffects(jobId: string | null): void {
     for (const entry of fresh) {
       const outcome = entry.state === 'COMPLETED' ? 'finished' : entry.state === 'FAILED' ? 'failed' : 'stopped';
       try {
-        new Notification(`${activityLabel(entry.kind)} ${outcome}`, { body: `${jobLabel(entry.jobId)}${entry.error ? `: ${entry.error}` : ''}` });
+        new Notification(`${activityLabel(entry.kind)} ${outcome}`, { body: `${entry.jobName ?? jobLabel(entry.jobId)}${entry.error ? `: ${entry.error}` : ''}` });
       } catch {
         /* the browser refused; the Activity center still shows it */
       }
