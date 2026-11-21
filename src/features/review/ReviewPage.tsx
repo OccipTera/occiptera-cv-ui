@@ -30,7 +30,7 @@ const NO_FRAMES: ReadonlySet<number> = new Set();
  * and its boxes always match even when you scrub fast; edits are kept together and saved in one
  * request.
  */
-export function FrameReview({ lead, trail }: { lead?: ReactNode; trail?: ReactNode } = {}) {
+export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
   const queryClient = useQueryClient();
@@ -199,27 +199,10 @@ export function FrameReview({ lead, trail }: { lead?: ReactNode; trail?: ReactNo
 
   return (
     <section ref={region} className="view review-view" tabIndex={0} aria-label="Review">
-      <div className="view-toolbar review-toolbar">
-        {lead}
-        <span className="review-figures" aria-label="Dataset summary">
-          <span>
-            <b>{total}</b> frames
-          </span>
-          <span>
-            <b className="good">{includedCount}</b> included
-          </span>
-          <span>
-            <b>{excluded.size}</b> left out
-          </span>
-          <span>
-            <b>{reviewedCount}</b> looked at
-          </span>
-        </span>
-        {trail ? <span className="toolbar-trail">{trail}</span> : null}
-      </div>
       <div className="review-view-body">
         <div className="review-main-column">
           <section className="panel review-image-panel">
+            {lead ? <div className="review-lead">{lead}</div> : null}
             <div
               className="review-image-stage"
               style={{ containerType: 'size', overflow: 'hidden' }}
@@ -346,6 +329,24 @@ export function FrameReview({ lead, trail }: { lead?: ReactNode; trail?: ReactNo
         </div>
 
         <div className="review-right-rail">
+          <div className="panel review-rail-card">
+            <div className="review-card-title">Dataset</div>
+            <span className="review-figures" aria-label="Dataset summary">
+              <span>
+                <b>{total}</b> frames
+              </span>
+              <span>
+                <b className="good">{includedCount}</b> included
+              </span>
+              <span>
+                <b>{excluded.size}</b> left out
+              </span>
+              <span>
+                <b>{reviewedCount}</b> looked at
+              </span>
+            </span>
+          </div>
+
           <div className="panel review-rail-card">
             <div className="review-card-title">This frame</div>
             <div className="review-include">

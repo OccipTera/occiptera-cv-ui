@@ -1,7 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, ArrowRight, Check, Pencil } from 'lucide-react';
-import { useState } from 'react';
-import { RenameJobDialog } from '@/features/jobs/RenameJobDialog.tsx';
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { Button } from '@/shared/ui/Button.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Tooltip } from '@/shared/ui/Tooltip.tsx';
@@ -12,8 +10,6 @@ import './JobBar.css';
 
 interface Props {
   jobId: string;
-  name: string;
-  frames?: number | null | undefined;
   workflow: Workflow;
   /** The page in view. */
   place: Place | null;
@@ -22,13 +18,11 @@ interface Props {
 }
 
 /**
- * The one bar at the top of a job: back to Jobs, the job's name (renamable) with its id and frame count, the three steps with what the
- * server reports for each, and the button to the next step. Everything about the steps comes from the
- * server's workflow; nothing about them is kept in the browser.
+ * The one bar at the top of a job: back to Jobs, the three steps in the middle with what the server reports for each, and the button to
+ * the next step on the right. Everything about the steps comes from the server's workflow; nothing about them is kept in the browser.
  */
-export function JobBar({ jobId, name, frames, workflow, place, unsaved = false }: Props) {
+export function JobBar({ jobId, workflow, place, unsaved = false }: Props) {
   const navigate = useNavigate();
-  const [renaming, setRenaming] = useState(false);
   const next = useCurrentNextAction();
 
   return (
@@ -36,19 +30,6 @@ export function JobBar({ jobId, name, frames, workflow, place, unsaved = false }
       <IconButton label="Back to Jobs" onClick={() => void navigate({ to: '/jobs', search: { status: 'all', q: '' } })}>
         <ArrowLeft />
       </IconButton>
-      <div className="job-bar-name">
-        <span className="job-bar-title">
-          <strong title={name}>{name}</strong>
-          <IconButton label="Rename job" size="sm" onClick={() => setRenaming(true)}>
-            <Pencil />
-          </IconButton>
-        </span>
-        <span className="job-bar-meta">
-          #{jobId}
-          {frames ? ` · ${frames} frames` : ''}
-        </span>
-      </div>
-
       <nav className="job-bar-steps" aria-label="Workflow steps">
         {DISPLAY_STEPS.map((step, index) => {
           const state = displayState(step, workflow, place);
@@ -99,7 +80,6 @@ export function JobBar({ jobId, name, frames, workflow, place, unsaved = false }
           )
         ) : null}
       </div>
-      {renaming ? <RenameJobDialog jobId={jobId} name={name} onClose={() => setRenaming(false)} /> : null}
     </header>
   );
 }

@@ -164,8 +164,10 @@
 @media (max-width: 1000px) { .trackfix-main { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Review: all frames ---------- */
-.review-figures { display: flex; gap: 16px; margin-left: auto; color: var(--muted); font-size: var(--text-xs); }
-.review-figures b { color: var(--text); font-size: var(--text-md); font-weight: 600; font-variant-numeric: tabular-nums; margin-right: 3px; }
+.review-figures { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; color: var(--muted); font-size: var(--text-xs); }
+.review-figures > span { display: grid; gap: 2px; }
+.review-lead { position: absolute; top: 12px; left: 12px; z-index: 3; padding: 3px; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--surface); box-shadow: var(--overlay); }
+.review-figures b { color: var(--text); font-size: var(--text-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
 .review-figures b.good { color: var(--success); }
 .review-view-body { gap: 12px; }
 .review-image-panel { padding: 0; overflow: hidden; position: relative; display: flex; flex-direction: column; }
@@ -203,5 +205,3 @@
 .export-tool-formats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 1000px) { .export-tool-formats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* The right end of a toolbar: the one primary action of the step. */
-.toolbar-trail { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }

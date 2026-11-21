@@ -1,5 +1,6 @@
 /* The frame: the icon rail on the left; the top bar and the page beside it. */
-.app-shell { display: flex; height: 100vh; overflow: hidden; background: var(--bg); }
+.app-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; background: var(--bg); }
+.app-body { flex: 1; display: flex; min-height: 0; }
 .app-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .view-slot { padding: var(--page-pad); }
 
@@ -14,6 +15,7 @@
   gap: 8px;
   background: var(--surface);
   border-right: 1px solid var(--border);
+  border-top: 1px solid var(--border);
 }
 .rail-nav, .rail-foot { display: flex; flex-direction: column; gap: 6px; }
 .rail-foot { margin-top: auto; }
@@ -41,14 +43,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  height: 72px;
-  min-height: 72px;
+  height: 68px;
+  min-height: 68px;
   padding: 0 20px;
   background: var(--bg);
   flex-shrink: 0;
 }
 .topbar-home { display: flex; align-items: center; min-width: 0; }
-.topbar-logo { display: block; width: auto; height: 62px; max-width: 45vw; object-fit: contain; }
+.topbar-logo { display: block; width: auto; height: 58px; max-width: 45vw; object-fit: contain; }
 .topbar-right { display: flex; align-items: center; gap: 8px; }
 .topbar-pill {
   display: inline-flex;

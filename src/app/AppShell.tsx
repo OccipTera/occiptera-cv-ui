@@ -11,7 +11,7 @@ import { CommandPalette } from './CommandPalette.tsx';
 import { Sidebar } from './Sidebar.tsx';
 import { Topbar } from './Topbar.tsx';
 
-/** The frame around every page: the icon rail, the top bar (logo, connection, Activity, account) and the page. Ctrl K opens search. */
+/** The frame around every page: the top bar (logo, connection, Activity, account), and under it the icon rail and the page. Ctrl K opens search. */
 export function AppShell() {
   const [tour, setTour] = useState(shouldShowOnboarding);
   const navigate = useNavigate();
@@ -33,12 +33,14 @@ export function AppShell() {
   return (
     <TooltipProvider>
       <div className="app-shell">
-        <Sidebar onSettings={openSettings} onHelp={() => setTour(true)} />
-        <div className="app-main">
-          <Topbar />
-          <ErrorBoundary>
-            <Outlet />
-          </ErrorBoundary>
+        <Topbar />
+        <div className="app-body">
+          <Sidebar onSettings={openSettings} onHelp={() => setTour(true)} />
+          <div className="app-main">
+            <ErrorBoundary>
+              <Outlet />
+            </ErrorBoundary>
+          </div>
         </div>
         <CommandPalette open={search} onOpenChange={setSearch} onSettings={openSettings} />
         {tour ? <Onboarding onClose={() => setTour(false)} /> : null}

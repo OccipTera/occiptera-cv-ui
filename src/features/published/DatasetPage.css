@@ -7,7 +7,8 @@
 .ds-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .ds-actions .btn { text-decoration: none; }
 .ds-when { font-size: 16px; }
-.ds-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 14px; align-items: start; }
+.ds-grid { display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.ds-grid > .ds-side { order: -1; }
 .ds-side, .ds-main { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .ds-versions { margin: 0; padding: 6px; list-style: none; display: grid; gap: 2px; max-height: 240px; overflow-y: auto; }
 .ds-version { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--text); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
@@ -22,7 +23,7 @@
 .ds .pd-balance-bar { height: 10px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
 .ds .pd-balance-bar > span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 70%, var(--teal))); }
 .ds .pd-balance-count { text-align: right; font-family: var(--mono); font-size: var(--text-2xs); }
-@media (max-width: 1100px) { .ds-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { .ds-grid { grid-template-columns: minmax(0, 1fr); } .ds-grid > .ds-side { order: 0; } }
 .ds-actions .btn .ds-used { width: 14px; height: 14px; opacity: 0.9; }
 .model-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; padding: 12px 14px; font-size: var(--text-sm); }
 .model-facts dt { color: var(--muted); }
@@ -47,6 +48,10 @@
 .opt-card-title { font-size: var(--text-md); font-weight: 600; }
 .opt-card-description { font-size: var(--text-xs); flex: 1; }
 .opt-card-start { margin-top: 6px; }
+.opt-card a.opt-card-start { background: var(--surface); border-color: var(--border-strong); color: var(--text); text-decoration: none; }
+.opt-card a.opt-card-start:hover { background: var(--sunken); }
+.opt-card a.opt-card-start.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.opt-card a.opt-card-start.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .opt-card-start.disabled { opacity: 0.5; cursor: not-allowed; }
 .opt-badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--sunken); color: var(--muted); font-size: 11px; font-weight: 500; white-space: nowrap; }
 .opt-card.soon .opt-badge { background: var(--surface); border: 1px dashed var(--border-strong); }

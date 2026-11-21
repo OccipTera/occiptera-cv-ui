@@ -54,74 +54,6 @@ export function HomePage() {
         </Button>
       </div>
 
-      <div className="home-kpis" role="list" aria-label="Figures">
-        <div className="home-kpi" role="listitem">
-          <span className="home-kpi-label">
-            <Clapperboard aria-hidden="true" /> Jobs
-          </span>
-          <span className="home-kpi-value">{stats?.jobs ?? firstPage?.total ?? jobs.length}</span>
-        </div>
-        <div className="home-kpi" role="listitem">
-          <span className="home-kpi-label">
-            <Shapes aria-hidden="true" /> Objects labeled
-          </span>
-          <span className="home-kpi-value">{stats?.objectsLabeled ?? 0}</span>
-        </div>
-        <div className="home-kpi" role="listitem">
-          <span className="home-kpi-label">
-            <ScanEye aria-hidden="true" /> Frames reviewed
-          </span>
-          <span className="home-kpi-value">{stats?.framesReviewed ?? 0}</span>
-        </div>
-      </div>
-
-      <section className="box" aria-label="Recent jobs">
-        <div className="box-head">
-          <h2 className="box-title">Recent jobs</h2>
-          <Link to="/jobs" search={{ status: 'all', q: '' }} className="box-link home-all">
-            View all jobs
-            <ArrowRight aria-hidden="true" />
-          </Link>
-        </div>
-        <div className="box-body home-jobs">
-          <div
-            className={`jc-drop${over ? ' jc-drop--dragover' : ''}`}
-            role="button"
-            tabIndex={0}
-            aria-label="Upload a new video"
-            onClick={() => setCreating('empty')}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                setCreating('empty');
-              }
-            }}
-            onDragOver={(event) => {
-              if (!isFile(event)) return;
-              event.preventDefault();
-              setOver(true);
-            }}
-            onDragLeave={() => setOver(false)}
-            onDrop={(event) => {
-              if (!isFile(event)) return;
-              event.preventDefault();
-              setOver(false);
-              const file = event.dataTransfer.files[0];
-              if (file) setCreating(file);
-            }}
-          >
-            <Upload aria-hidden="true" />
-            <p className="jc-drop-title">Upload a new video</p>
-            <p>Drag and drop, or choose a file</p>
-            <p className="home-small">MP4, WebM, MOV · up to 20 GB, resumable</p>
-            <span className="btn btn-sm">Choose file</span>
-          </div>
-          {jobs.slice(0, 7).map((card) => (
-            <JobCard key={card.jobId} card={card} />
-          ))}
-        </div>
-      </section>
-
       <div className="home-trio">
         <section className="box" aria-label="Running now">
           <div className="box-head">
@@ -243,6 +175,74 @@ export function HomePage() {
           )}
         </section>
       </div>
+
+      <div className="home-kpis" role="list" aria-label="Figures">
+        <div className="home-kpi" role="listitem">
+          <span className="home-kpi-label">
+            <Clapperboard aria-hidden="true" /> Jobs
+          </span>
+          <span className="home-kpi-value">{stats?.jobs ?? firstPage?.total ?? jobs.length}</span>
+        </div>
+        <div className="home-kpi" role="listitem">
+          <span className="home-kpi-label">
+            <Shapes aria-hidden="true" /> Objects labeled
+          </span>
+          <span className="home-kpi-value">{stats?.objectsLabeled ?? 0}</span>
+        </div>
+        <div className="home-kpi" role="listitem">
+          <span className="home-kpi-label">
+            <ScanEye aria-hidden="true" /> Frames reviewed
+          </span>
+          <span className="home-kpi-value">{stats?.framesReviewed ?? 0}</span>
+        </div>
+      </div>
+
+      <section className="box" aria-label="Recent jobs">
+        <div className="box-head">
+          <h2 className="box-title">Recent jobs</h2>
+          <Link to="/jobs" search={{ status: 'all', q: '' }} className="box-link home-all">
+            View all jobs
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        </div>
+        <div className="box-body home-jobs">
+          <div
+            className={`jc-drop${over ? ' jc-drop--dragover' : ''}`}
+            role="button"
+            tabIndex={0}
+            aria-label="Upload a new video"
+            onClick={() => setCreating('empty')}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                setCreating('empty');
+              }
+            }}
+            onDragOver={(event) => {
+              if (!isFile(event)) return;
+              event.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={(event) => {
+              if (!isFile(event)) return;
+              event.preventDefault();
+              setOver(false);
+              const file = event.dataTransfer.files[0];
+              if (file) setCreating(file);
+            }}
+          >
+            <Upload aria-hidden="true" />
+            <p className="jc-drop-title">Upload a new video</p>
+            <p>Drag and drop, or choose a file</p>
+            <p className="home-small">MP4, WebM, MOV · up to 20 GB, resumable</p>
+            <span className="btn btn-sm">Choose file</span>
+          </div>
+          {jobs.slice(0, 7).map((card) => (
+            <JobCard key={card.jobId} card={card} />
+          ))}
+        </div>
+      </section>
 
       {creating ? <CreateJobDialog {...(creating === 'empty' ? {} : { initialFile: creating })} onClose={() => setCreating(null)} /> : null}
     </div>

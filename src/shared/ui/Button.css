@@ -33,3 +33,8 @@
 .btn-sm { min-height: var(--control-h-sm); padding: 0 10px; font-size: var(--text-xs); }
 .btn-xs { min-height: 24px; padding: 0 8px; font-size: var(--text-xs); }
 .btn[aria-busy='true'] { cursor: progress; }
+
+/* A link that looks like a button keeps the button's colours and has no underline. */
+a.btn { text-decoration: none; color: var(--text); }
+a.btn:hover { text-decoration: none; }
+a.btn-primary, a.btn-primary:hover { color: var(--on-accent); }
