@@ -1,5 +1,4 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
@@ -22,15 +21,38 @@ describe('the options on the dataset page', () => {
     expect(screen.getByRole('link', { name: 'Export on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export');
   });
 
-  it('keeps the four previews in the More menu under Coming soon, and each one opens its page', async () => {
+  it('lists the live tools and the four previews as cards, the previews disabled with Coming soon', async () => {
     await renderApp('/datasets/ds_1', server());
-    await userEvent.click(await screen.findByRole('button', { name: 'More things to do with this version' }));
-    const menu = await screen.findByRole('menu');
-    expect(within(menu).getByText('Coming soon')).toBeInTheDocument();
-    const items = within(menu).getAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual(['Run a custom script', 'Experiment', 'Reinforcement learning', 'Evaluate a model']);
-    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Experiment' }));
-    expect(await screen.findByRole('heading', { name: /Experiment/ })).toBeInTheDocument();
+    const use = await screen.findByRole('region', { name: 'Use v2' });
+    const work = within(use).getByRole('list', { name: 'Put this version to work' });
+    expect(within(work).getAllByRole('link').map((link) => link.textContent)).toEqual(['Start', 'Export']);
+    const tryList = within(use).getByRole('list', { name: 'Try and measure' });
+    const previews = within(tryList).getAllByRole('listitem');
+    expect(previews.map((card) => card.querySelector('.opt-card-title')?.textContent)).toEqual(['Run a custom script', 'Experiment', 'Reinforcement learning', 'Evaluate a model']);
+    for (const card of previews) {
+      expect(within(card).getByText('Coming soon')).toBeInTheDocument();
+      const start = within(card).getByText('Start');
+      expect(start).toHaveAttribute('aria-disabled', 'true');
+      expect(start).toHaveAttribute('title', 'Coming soon');
+    }
+  });
+
+  it('marks a used tool with Used on the version, and its link says Start again', async () => {
+    const mock = server();
+    mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({
+      items: [
+        { outputId: 'train-a', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', settings: { modelId: 'yolov8n', epochs: 50, imageSize: 640 }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-19T10:00:00+00:00', endedAt: '2026-11-19T11:00:00+00:00', error: null, result: { modelRunId: 'train-a', downloadPath: null } },
+      ],
+    }));
+    await renderApp('/datasets/ds_1', mock);
+    const use = await screen.findByRole('region', { name: 'Use v2' });
+    const work = within(use).getByRole('list', { name: 'Put this version to work' });
+    const trainCard = within(work).getByRole('link', { name: 'Train a model on v2' });
+    expect(trainCard).toHaveTextContent('Start again');
+    expect(trainCard.closest('li')?.textContent).toContain('Used on v2');
+    const exportCard = within(work).getByRole('link', { name: 'Export on v2' });
+    expect(exportCard).toHaveTextContent('Export');
+    expect(exportCard.closest('li')?.textContent).not.toContain('Used on');
   });
 
   it('opens the dataset on that version when the old Use address is visited', async () => {

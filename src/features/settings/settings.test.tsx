@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
-import { nextPaletteColor } from '@/shared/lib/color.ts';
+import { DEFAULT_PALETTE, nextPaletteColor } from '@/shared/lib/color.ts';
 import { resolveTheme } from './ThemeApplier.tsx';
 
 interface Server {
@@ -26,87 +26,122 @@ function server(prefs: Record<string, unknown> = {}, refuse = false): Server {
   return s;
 }
 
+/** Opens the Settings page from the rail and waits for the panel to load. */
 async function openSettings(s: Server) {
   const view = await renderApp('/', s.mock);
   await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Settings' });
-  await within(dialog).findByRole('tab', { name: 'General' });
-  return { ...view, dialog };
+  const sections = await screen.findByRole('navigation', { name: 'Settings sections' });
+  return { ...view, sections };
 }
 
-describe('the settings dialog', () => {
-  it('opens from the gear in the side rail, with General and Training tabs', async () => {
-    const { dialog } = await openSettings(server());
-    expect(within(dialog).getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
-    expect(within(dialog).getByRole('tab', { name: 'Training' })).toBeInTheDocument();
+describe('the settings page', () => {
+  it('opens from the rail button as a page, with General, Labels and Training sections', async () => {
+    const { sections, router } = await openSettings(server());
+    expect(router.state.location.pathname).toBe('/settings');
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+    expect(within(sections).getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sections).getByRole('button', { name: 'Labels' })).toBeInTheDocument();
+    expect(within(sections).getByRole('button', { name: 'Training' })).toBeInTheDocument();
   });
 
-  it('changes nothing until Save, and Cancel leaves everything as it was', async () => {
+  it('saves the theme at once, paints it, and says it saved', async () => {
     const s = server({ theme: 'light' });
-    const { dialog } = await openSettings(s);
-    await userEvent.click(within(dialog).getByRole('radio', { name: 'Dark' }));
-    expect(document.documentElement.dataset.theme).not.toBe('dark');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
-    expect(s.patches).toEqual([]);
-  });
-
-  it('saves only what changed, paints the theme and closes', async () => {
-    const s = server({ theme: 'light' });
-    const { dialog } = await openSettings(s);
-    await userEvent.click(within(dialog).getByRole('radio', { name: 'Dark' }));
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: /output panel/ }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(s.patches).toEqual([{ theme: 'dark', terminalDockCollapsed: true }]));
+    await openSettings(s);
+    await userEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+    await waitFor(() => expect(s.patches).toEqual([{ theme: 'dark' }]));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull());
+    const saved = await screen.findByText('Saved');
+    expect(saved).toHaveRole('status');
   });
 
-  it('keeps the dialog open and the old values when the server refuses', async () => {
-    const s = server({ theme: 'light' }, true);
-    const { dialog } = await openSettings(s);
-    await userEvent.click(within(dialog).getByRole('radio', { name: 'Dark' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(s.patches).toHaveLength(1));
-    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
-    expect(document.documentElement.dataset.theme).not.toBe('dark');
+  it('saves the output panel switch at once, with only that key', async () => {
+    const s = server({ theme: 'light' });
+    await openSettings(s);
+    await userEvent.click(screen.getByRole('switch', { name: 'Keep the output panel closed' }));
+    await waitFor(() => expect(s.patches).toEqual([{ terminalDockCollapsed: false }]));
   });
 
-  it('edits the label colours', async () => {
+  it('saves the notification switch once the browser allows it, and off again', async () => {
+    const original = (globalThis as { Notification?: unknown }).Notification;
+    (globalThis as { Notification?: unknown }).Notification = { permission: 'default', requestPermission: vi.fn().mockResolvedValue('granted') };
+    window.localStorage.clear();
+    try {
+      await openSettings(server());
+      const notify = screen.getByRole('switch', { name: 'Tell me when a run ends' });
+      expect(notify).not.toBeDisabled();
+      await userEvent.click(notify);
+      await waitFor(() => expect(window.localStorage.getItem('cvf.notifyWhenHidden')).toBe('1'));
+      expect(screen.getByRole('switch', { name: 'Tell me when a run ends' })).toBeChecked();
+      await userEvent.click(screen.getByRole('switch', { name: 'Tell me when a run ends' }));
+      await waitFor(() => expect(window.localStorage.getItem('cvf.notifyWhenHidden')).toBeNull());
+      expect(screen.getByRole('switch', { name: 'Tell me when a run ends' })).not.toBeChecked();
+    } finally {
+      (globalThis as { Notification?: unknown }).Notification = original;
+    }
+  });
+
+  it('adds, removes and edits label colours, saving each change at once', async () => {
     const s = server({ classPalette: ['#ef4444', '#22c55e'] });
-    const { dialog } = await openSettings(s);
-    const swatches = within(dialog).getByRole('list', { name: 'Label colours' });
-    expect(swatches.querySelectorAll('input[type="color"]')).toHaveLength(2);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add a colour' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove colour 1' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(s.patches).toEqual([{ classPalette: ['#22c55e', '#3b82f6'] }]));
+    await openSettings(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Labels' }));
+    const swatches = screen.getByRole('list', { name: 'Label colours' });
+    expect(within(swatches).getAllByLabelText(/^Colour/)).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Add a colour' }));
+    await waitFor(() => expect(s.patches).toEqual([{ classPalette: ['#ef4444', '#22c55e', '#3b82f6'] }]));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove colour 1' }));
+    await waitFor(() => expect(s.patches).toEqual([{ classPalette: ['#ef4444', '#22c55e', '#3b82f6'] }, { classPalette: ['#22c55e', '#3b82f6'] }]));
   });
 
   it('keeps at least one colour', async () => {
-    const { dialog } = await openSettings(server({ classPalette: ['#ef4444'] }));
-    expect(within(dialog).getByRole('button', { name: 'Remove colour 1' })).toBeDisabled();
+    await openSettings(server({ classPalette: ['#ef4444'] }));
+    await userEvent.click(screen.getByRole('button', { name: 'Labels' }));
+    expect(screen.getByRole('button', { name: 'Remove colour 1' })).toBeDisabled();
   });
 
-  it('saves training defaults, and refuses numbers the server would', async () => {
+  it('resets the label colours to the standard ones after the confirm', async () => {
+    const s = server({ classPalette: ['#ef4444'] });
+    await openSettings(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Labels' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reset to the standard colours' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Reset label colours' });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Reset colours' }));
+    await waitFor(() => expect(s.patches).toEqual([{ classPalette: [...DEFAULT_PALETTE] }]));
+  });
+
+  it('saves training defaults a moment after the last keystroke', async () => {
     const s = server();
-    const { dialog } = await openSettings(s);
-    await userEvent.click(within(dialog).getByRole('tab', { name: 'Training' }));
-    const epochs = within(dialog).getByLabelText('Epochs');
-    await userEvent.clear(epochs);
-    await userEvent.type(epochs, '5000');
-    expect(await within(dialog).findByText('Enter a whole number from 1 to 1000.')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
+    await openSettings(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Training' }));
+    const epochs = screen.getByLabelText('Epochs');
     await userEvent.clear(epochs);
     await userEvent.type(epochs, '80');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    // Not on the keystroke: the save waits out its half-second.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(s.patches).toEqual([]);
     await waitFor(() => expect(s.patches).toEqual([{ trainingDefaults: { epochs: 80, batchSize: 16, imageSize: 640 } }]));
   });
 
-  it('is also reachable as a page, which goes Home when closed', async () => {
-    const { router } = await renderApp('/settings', server().mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  it('shows an alert for a number out of bounds and sends nothing for it', async () => {
+    const s = server();
+    await openSettings(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Training' }));
+    const epochs = screen.getByLabelText('Epochs');
+    await userEvent.clear(epochs);
+    await userEvent.type(epochs, '5000');
+    const alert = await screen.findByText('Enter a whole number from 1 to 1000.');
+    expect(alert).toHaveRole('alert');
+    expect(s.patches).toEqual([]);
+  });
+
+  it('comes back to the old value and says Not saved when the server refuses', async () => {
+    const s = server({ theme: 'light' }, true);
+    await openSettings(s);
+    await userEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+    await waitFor(() => expect(s.patches).toHaveLength(1));
+    const notSaved = await screen.findByText('Not saved');
+    expect(notSaved).toHaveRole('status');
+    expect(document.documentElement.dataset.theme).not.toBe('dark');
+    expect(screen.getByRole('radio', { name: 'Dark' })).not.toHaveAttribute('aria-checked', 'true');
   });
 });
 

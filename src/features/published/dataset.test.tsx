@@ -99,9 +99,12 @@ describe('the dataset page', () => {
 
   it('marks an option as used on the chosen version, and not on another', async () => {
     await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: [output('train-a'), output('exp_f', { tool: 'export', kind: 'export', state: 'FAILED' })] } }));
-    // A failed export does not count as used.
-    expect(await screen.findByLabelText('Used on v2')).toBeInTheDocument();
-    expect(screen.queryAllByLabelText('Used on v2')).toHaveLength(1);
+    // A failed export does not count as used: the badge is on the Train card only.
+    const use = await screen.findByRole('region', { name: 'Use v2' });
+    const work = within(use).getByRole('list', { name: 'Put this version to work' });
+    const badges = within(work).getAllByText('Used on v2');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]!.closest('li')?.textContent).toContain('Train a model');
     expect(screen.getByRole('link', { name: 'Train a model on v2' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Export on v2' })).toBeInTheDocument();
   });
