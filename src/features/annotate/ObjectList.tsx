@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Badge, type Tone } from '@/shared/ui/Badge.tsx';
-import { Button } from '@/shared/ui/Button.tsx';
+import { Trash2 } from 'lucide-react';
+import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { useEditor, useEditorApi } from './EditorProvider.tsx';
 import { removeObjects, setObjectsClass, startFrameOf } from './editorModel.ts';
 
@@ -93,19 +94,19 @@ export function ObjectList({ onGoToFrame, trackStates = {} }: Props) {
                 </>
               ) : null}
             </span>
-            <Button
-              variant="ghost"
-              size="xs"
-              title={inRun ? 'This object is being tracked' : 'Remove object'}
-              aria-label={`Delete object ${object.objectId}`}
+            <IconButton
+              label={`Delete object ${object.objectId}`}
+              shortcut="Del"
+              size="sm"
+              danger
               disabled={inRun}
               onClick={(event) => {
                 event.stopPropagation();
                 store.getState().apply((o) => removeObjects(o, [object.objectId]));
               }}
             >
-              &times;
-            </Button>
+              <Trash2 />
+            </IconButton>
           </div>
         );
       })}

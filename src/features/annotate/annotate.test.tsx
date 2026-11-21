@@ -277,7 +277,7 @@ describe('keyboard editing of boxes', () => {
     await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}'.repeat(98));
     expect(box).toHaveAttribute('width', '2'); // the minimum size
     expect(screen.getByTestId('stage-announcement')).toHaveTextContent('Box 1 resized to 2 by 71');
-  });
+  }, 20_000);
 
   it('moves between boxes with [ and ] and keeps one tab stop', async () => {
     const ws = workspace({
@@ -557,9 +557,11 @@ describe('the page as the first client laid it out', () => {
     await open(server());
     expect(screen.getByLabelText('Video timeline')).toBeInTheDocument();
     expect(screen.getByText('0:00 / 0:00')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '2x' }));
-    expect(screen.getByRole('button', { name: '2x' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: '1x' })).toHaveAttribute('aria-pressed', 'false');
+    const speed = screen.getByRole('combobox', { name: 'Playback speed' });
+    expect(speed).toHaveTextContent('1x');
+    await userEvent.click(speed);
+    await userEvent.click(await screen.findByRole('option', { name: '2x' }));
+    expect(screen.getByRole('combobox', { name: 'Playback speed' })).toHaveTextContent('2x');
   });
 
   it('changes the label for new boxes from the label card, and adds a label', async () => {

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useParams } from '@tanstack/react-router';
+import { Hand, Maximize, MousePointer2, Pause, Play, Redo2, SquareDashed, StepBack, StepForward, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
@@ -8,6 +9,8 @@ import { usePreferences } from '@/features/settings/preferences.ts';
 import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { Button } from '@/shared/ui/Button.tsx';
+import { IconButton } from '@/shared/ui/IconButton.tsx';
+import { Select } from '@/shared/ui/Select.tsx';
 import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { clearDraft, readDraft, writeDraft, type Draft } from './draftBackup.ts';
@@ -32,42 +35,7 @@ function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 }
 
-function PlayIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-      <path d="M8 5v14l11-7z" />
-    </svg>
-  );
-}
-
-function PauseIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-      <rect x="6" y="5" width="4" height="14" rx="1" />
-      <rect x="14" y="5" width="4" height="14" rx="1" />
-    </svg>
-  );
-}
-
 /** One frame back or forward: a triangle against a bar, so it does not look like Play (a lone triangle). */
-function StepIcon({ direction }: { direction: 'back' | 'forward' }) {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-      {direction === 'back' ? (
-        <>
-          <rect x="5" y="5" width="2.5" height="14" rx="1" />
-          <path d="M19 5v14L9 12z" />
-        </>
-      ) : (
-        <>
-          <rect x="16.5" y="5" width="2.5" height="14" rx="1" />
-          <path d="M5 5v14l10-7z" />
-        </>
-      )}
-    </svg>
-  );
-}
-
 interface VideoFacts {
   width: number;
   height: number;
@@ -305,38 +273,38 @@ export function AnnotatePage() {
           <div className="panel annotate-canvas-card">
             <div className="canvas-toolbar annotate-canvas-toolbar" role="toolbar" aria-label="Tools">
               <div className="btn-group annotate-mode-group">
-                <Button size="sm" className={`btn-toggle${mode === 'draw' ? ' active' : ''}`} aria-pressed={mode === 'draw'} title="Draw a new object with the selected label; multiple objects may share one label" disabled={drawClass === null || !facts} onClick={() => chooseMode('draw')}>
-                  Draw box
-                </Button>
-                <Button size="sm" className={`btn-toggle${mode === 'select' ? ' active' : ''}`} aria-pressed={mode === 'select'} title="Select / move box" onClick={() => chooseMode('select')}>
-                  Select
-                </Button>
-                <Button size="sm" className={`btn-toggle${mode === 'pan' ? ' active' : ''}`} aria-pressed={mode === 'pan'} title="Pan canvas" onClick={() => chooseMode('pan')}>
-                  Pan
-                </Button>
+                <IconButton label="Draw box" shortcut="B" pressed={mode === 'draw'} disabled={drawClass === null || !facts} onClick={() => chooseMode('draw')}>
+                  <SquareDashed />
+                </IconButton>
+                <IconButton label="Select" shortcut="V" pressed={mode === 'select'} onClick={() => chooseMode('select')}>
+                  <MousePointer2 />
+                </IconButton>
+                <IconButton label="Pan" shortcut="H" pressed={mode === 'pan'} onClick={() => chooseMode('pan')}>
+                  <Hand />
+                </IconButton>
               </div>
               <div className="btn-group annotate-save-group">
-                <Button className="btn-icon" title="Undo" aria-label="Undo" disabled={!canUndo} onClick={() => store.getState().undo()}>
-                  &#8617;
-                </Button>
-                <Button className="btn-icon" title="Redo" aria-label="Redo" disabled={!canRedo} onClick={() => store.getState().redo()}>
-                  &#8618;
-                </Button>
+                <IconButton label="Undo" shortcut="Ctrl+Z" disabled={!canUndo} onClick={() => store.getState().undo()}>
+                  <Undo2 />
+                </IconButton>
+                <IconButton label="Redo" shortcut="Ctrl+Shift+Z" disabled={!canRedo} onClick={() => store.getState().redo()}>
+                  <Redo2 />
+                </IconButton>
                 <Button variant="primary" size="sm" className="annotate-save-btn" title="Save annotations to the backend" busy={saver.saving} disabled={!dirty} onClick={() => void saver.save({}).catch(() => undefined)}>
                   Save
                 </Button>
               </div>
               <div className="btn-group annotate-zoom-group">
-                <Button className="btn-icon" title="Zoom out" aria-label="Zoom out" disabled={view.scale <= 1} onClick={() => zoomBy(1 / 1.15)}>
-                  &minus;
-                </Button>
+                <IconButton label="Zoom out" shortcut="−" disabled={view.scale <= 1} onClick={() => zoomBy(1 / 1.15)}>
+                  <ZoomOut />
+                </IconButton>
                 <span className="annotate-zoom-level">{Math.round(view.scale * 100)}%</span>
-                <Button className="btn-icon" title="Zoom in" aria-label="Zoom in" onClick={() => zoomBy(1.15)}>
-                  +
-                </Button>
-                <Button className="btn-icon" title="Reset zoom" aria-label="Reset zoom" onClick={() => setView({ scale: 1, x: 0, y: 0 })}>
-                  &#11036;
-                </Button>
+                <IconButton label="Zoom in" shortcut="+" onClick={() => zoomBy(1.15)}>
+                  <ZoomIn />
+                </IconButton>
+                <IconButton label="Reset zoom" shortcut="0" onClick={() => setView({ scale: 1, x: 0, y: 0 })}>
+                  <Maximize />
+                </IconButton>
               </div>
             </div>
 
@@ -402,15 +370,15 @@ export function AnnotatePage() {
           </div>
 
           <div className={`video-controls${player.playing ? ' playing' : ''}`}>
-            <Button className="btn-icon" title="Previous frame" aria-label="Previous frame" disabled={!facts} onClick={() => player.seekToFrame(frame - 1)}>
-              <StepIcon direction="back" />
-            </Button>
-            <Button className="btn-icon play-button" title={player.playing ? 'Pause video' : 'Play video'} aria-label={player.playing ? 'Pause' : 'Play'} disabled={!facts} onClick={player.toggle}>
-              {player.playing ? <PauseIcon /> : <PlayIcon />}
-            </Button>
-            <Button className="btn-icon" title="Next frame" aria-label="Next frame" disabled={!facts} onClick={() => player.seekToFrame(frame + 1)}>
-              <StepIcon direction="forward" />
-            </Button>
+            <IconButton label="Previous frame" shortcut="," disabled={!facts} onClick={() => player.seekToFrame(frame - 1)}>
+              <StepBack />
+            </IconButton>
+            <IconButton label={player.playing ? 'Pause' : 'Play'} shortcut="Space" disabled={!facts} onClick={player.toggle}>
+              {player.playing ? <Pause /> : <Play />}
+            </IconButton>
+            <IconButton label="Next frame" shortcut="." disabled={!facts} onClick={() => player.seekToFrame(frame + 1)}>
+              <StepForward />
+            </IconButton>
             <ScrubTimeline
               video={workspace?.video}
               scrubUrl={scrubUrl}
@@ -427,11 +395,12 @@ export function AnnotatePage() {
               Frame {frame}
             </span>
             <div className="video-rates">
-              {RATES.map((rate) => (
-                <Button key={rate} size="sm" className={rate === playbackRate ? 'active' : ''} aria-pressed={rate === playbackRate} onClick={() => setRate(rate)}>
-                  {rate}x
-                </Button>
-              ))}
+              <Select
+                aria-label="Playback speed"
+                value={String(playbackRate)}
+                onChange={(value) => setRate(Number(value))}
+                options={RATES.map((rate) => ({ value: String(rate), label: `${rate}x` }))}
+              />
             </div>
           </div>
         </div>
