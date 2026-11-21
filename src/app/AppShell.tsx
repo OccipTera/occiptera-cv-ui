@@ -5,6 +5,7 @@ import { ThemeApplier } from '@/features/settings/ThemeApplier.tsx';
 import { Onboarding, shouldShowOnboarding } from '@/features/settings/Onboarding.tsx';
 import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
+import { TooltipProvider } from '@/shared/ui/Tooltip.tsx';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary.tsx';
 import { ToastViewport } from '@/shared/ui/ToastViewport.tsx';
 import { useFocusOnNavigation } from '@/shared/a11y/useFocusOnNavigation.ts';
@@ -17,6 +18,7 @@ export function AppShell() {
   const [settings, setSettings] = useState(false);
   useFocusOnNavigation();
   return (
+    <TooltipProvider>
     <div className="app-shell">
       <AppSidebar onHelp={() => setTour(true)} onSettings={() => setSettings(true)} />
       <div className="app-main">
@@ -35,5 +37,6 @@ export function AppShell() {
       <ToastViewport />
       <SessionExpiredDialog />
     </div>
+    </TooltipProvider>
   );
 }

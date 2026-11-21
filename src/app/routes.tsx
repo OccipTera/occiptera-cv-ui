@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
 import {
   createRootRouteWithContext,
   createRoute,
@@ -256,6 +257,20 @@ const settingsRoute = createRoute({
   component: SettingsRoute,
 });
 
+/** A page of every shared control, only in the dev build. The dynamic import keeps it out of production bundles. */
+const UiGallery = lazy(() => import('@/dev/UiGallery.tsx').then((m) => ({ default: m.UiGallery })));
+const devUiRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'dev/ui',
+  component: () => (
+    <ViewSlot>
+      <Suspense fallback={null}>
+        <UiGallery />
+      </Suspense>
+    </ViewSlot>
+  ),
+});
+
 const routeTree = rootRoute.addChildren([
   homeRoute,
   jobsRoute,
@@ -268,6 +283,7 @@ const routeTree = rootRoute.addChildren([
   modelRoute,
   settingsRoute,
   callbackRoute,
+  ...(import.meta.env.DEV ? [devUiRoute] : []),
 ]);
 
 export function createAppRouter(context: RouterContext, history?: RouterHistory) {

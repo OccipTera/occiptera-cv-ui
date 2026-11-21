@@ -1,0 +1,44 @@
+import * as ToggleGroup from '@radix-ui/react-toggle-group';
+import type { ReactNode } from 'react';
+import './Segmented.css';
+
+export interface Segment<T extends string> {
+  value: T;
+  label: string;
+  icon?: ReactNode;
+  count?: number;
+}
+
+/** A choice between a few options, one always chosen. Arrow keys move, and the chosen one stays chosen when clicked again. */
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  segments,
+  label,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  segments: Segment<T>[];
+  /** Names the group for assistive technology. */
+  label: string;
+}) {
+  return (
+    <ToggleGroup.Root
+      type="single"
+      className="segmented"
+      value={value}
+      aria-label={label}
+      onValueChange={(next) => {
+        if (next) onChange(next as T);
+      }}
+    >
+      {segments.map((segment) => (
+        <ToggleGroup.Item key={segment.value} value={segment.value} className="segmented-item">
+          {segment.icon}
+          {segment.label}
+          {segment.count !== undefined ? <span className="segmented-count">{segment.count}</span> : null}
+        </ToggleGroup.Item>
+      ))}
+    </ToggleGroup.Root>
+  );
+}

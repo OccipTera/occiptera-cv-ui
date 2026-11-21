@@ -1,0 +1,5 @@
+.kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  opacity: 0.7;
+}

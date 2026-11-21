@@ -1,0 +1,21 @@
+/* Icon buttons: 32 px square (small 28), ghost or bordered. Always labelled (tooltip and accessible name). */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.icon-btn svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.icon-btn:hover:not(:disabled) { background: var(--sunken); color: var(--text); }
+.icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.icon-btn-sm { width: var(--control-h-sm); height: var(--control-h-sm); }
+.icon-btn-bordered { border-color: var(--border-strong); background: var(--surface); }
+.icon-btn[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-text); }
+.icon-btn-danger:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }

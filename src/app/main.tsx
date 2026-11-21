@@ -9,6 +9,7 @@ import { fetchAuthConfig, startAuth, type MsalApp } from '@/features/auth/bootst
 import { RealtimeProvider } from '@/features/realtime/RealtimeProvider.tsx';
 import { createApi } from '@/shared/api/client.ts';
 import { ConfigError, loadRuntimeConfig } from '@/shared/config/runtimeConfig.ts';
+import '@fontsource-variable/inter';
 import '@/shared/styles/tokens.css';
 import '@/shared/styles/global.css';
 import '@/shared/styles/foundry.css';

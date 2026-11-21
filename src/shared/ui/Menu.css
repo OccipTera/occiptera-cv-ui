@@ -1,0 +1,28 @@
+.menu {
+  z-index: 950;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--overlay);
+  font-size: var(--text-sm);
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  color: var(--text);
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+}
+.menu-item svg { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.menu-item[data-highlighted] { background: var(--sunken); }
+.menu-item[data-disabled] { opacity: 0.45; cursor: not-allowed; }
+.menu-item-danger, .menu-item-danger svg { color: var(--danger); }
+.menu-item-danger[data-highlighted] { background: var(--danger-soft); }
+.menu-shortcut { margin-left: auto; padding-left: 16px; color: var(--faint); font-family: var(--mono); font-size: 11px; }
+.menu-separator { height: 1px; margin: 4px 0; background: var(--border); }

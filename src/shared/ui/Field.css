@@ -1,0 +1,34 @@
+.field { display: grid; gap: 5px; font-size: var(--text-sm); min-width: 0; }
+.field-label { font-weight: 500; color: var(--text); }
+.field-hint { color: var(--faint); font-size: var(--text-xs); }
+.field-error { color: var(--danger); font-size: var(--text-xs); }
+
+.input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-h);
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  min-width: 0;
+}
+.input:focus-within { border-color: var(--accent); outline: 2px solid var(--accent-soft); }
+.input[data-invalid='true'] { border-color: var(--danger); }
+.input[data-disabled='true'] { opacity: 0.55; }
+.input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.input input::placeholder { color: var(--faint); }
+.input > svg { width: 16px; height: 16px; color: var(--faint); flex: none; }

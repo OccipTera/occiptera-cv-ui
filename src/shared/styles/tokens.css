@@ -1,52 +1,89 @@
-/* Design tokens, carried over from the first client's style.css. Theme with [data-theme]. */
+/* Design tokens (design contract: docs/design/ui-redesign). Theme with [data-theme]. The old names at the end of each block are aliases
+   that go in the last step of the redesign. */
 :root,
 [data-theme='light'] {
   color-scheme: light;
-  --bg: #f6f7f9;
-  --bg-elevated: #ffffff;
-  --bg-sunken: #eceef1;
-  --border: #e5e7eb;
-  --text: #111827;
-  --text-muted: #6b7280;
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --sunken: #f1f3f6;
+  --border: #e3e6eb;
+  --border-strong: #cfd4dc;
+  --text: #151821;
+  --muted: #5d6472;
+  --faint: #8b92a0;
   --accent: #4f5df0;
   --accent-hover: #4350d6;
-  --accent-bg: rgba(79, 93, 240, 0.1);
   --accent-soft: #eef0fe;
-  --success: #16a34a;
-  --warn: #d97706;
-  --danger: #dc2626;
-  --shadow: 0 8px 24px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.08);
+  --accent-text: #3f4cd4;
+  --success: #15803d;
+  --success-soft: #e8f5ec;
+  --warn: #b45309;
+  --warn-soft: #fdf3e4;
+  --danger: #c62828;
+  --danger-soft: #fdecec;
+  --canvas: #2a2d35;
+  --overlay: 0 10px 30px rgba(17, 24, 39, 0.14), 0 2px 6px rgba(17, 24, 39, 0.08);
   --terminal-bg: #10131a;
   --terminal-text: #d7dbe4;
-  --radius: 12px;
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+
+  --sans: 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, Consolas, 'SFMono-Regular', monospace;
-  /* Job-card glass surface + glow (Issue 8). */
-  --card-surface: color-mix(in srgb, var(--bg-elevated) 78%, transparent);
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --r-control: 6px;
+  --r-panel: 10px;
+  --control-h: 32px;
+  --control-h-sm: 28px;
+
+  /* Old names, kept until the last step. */
+  --accent-bg: rgba(79, 93, 240, 0.1);
+  --bg-elevated: var(--surface);
+  --bg-sunken: var(--sunken);
+  --text-muted: var(--muted);
+  --shadow: var(--overlay);
+  --radius: 12px;
+  --card-surface: color-mix(in srgb, var(--surface) 78%, transparent);
   --card-glow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent), 0 4px 16px rgba(15, 23, 42, 0.12);
   --card-glow-hover: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 6px 22px rgba(15, 23, 42, 0.16);
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #14161c;
-  --bg-elevated: #1c1f27;
-  --bg-sunken: #10121a;
-  --border: #2c3140;
-  --text: #e7e9ee;
-  --text-muted: #9aa2b1;
+  --bg: #111318;
+  --surface: #191c23;
+  --sunken: #14171d;
+  --border: #2a2f3a;
+  --border-strong: #3a404d;
+  --text: #e8eaef;
+  --muted: #a0a7b4;
+  --faint: #737b89;
   --accent: #7c88f5;
-  --accent-hover: #4f5df0;
-  --accent-bg: rgba(124, 136, 245, 0.16);
+  --accent-hover: #929cf7;
   --accent-soft: #23264a;
+  --accent-text: #9aa4f8;
   --success: #4ade80;
-  --warn: #fbbf24;
+  --success-soft: #14271b;
+  --warn: #f0a654;
+  --warn-soft: #2b2216;
   --danger: #f87171;
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --danger-soft: #2e1717;
+  --canvas: #0b0c10;
+  --overlay: 0 10px 30px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
   --terminal-bg: #0a0c11;
   --terminal-text: #d7dbe4;
-  /* Job-card glass surface + glow (Issue 8) — stronger accent glow in dark. */
-  --card-surface: color-mix(in srgb, var(--bg-elevated) 62%, transparent);
+  --accent-bg: rgba(124, 136, 245, 0.16);
+  --card-surface: color-mix(in srgb, var(--surface) 62%, transparent);
   --card-glow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 14%, transparent), 0 4px 16px rgba(0, 0, 0, 0.4);
   --card-glow-hover: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent), 0 0 26px color-mix(in srgb, var(--accent) 26%, transparent), 0 6px 22px rgba(0, 0, 0, 0.5);
 }

@@ -810,75 +810,7 @@ select {
   margin-top: 2px;
 }
 
-/* ---------- Buttons ---------- */
-.btn {
-  padding: 7px 14px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  cursor: pointer;
-  font-weight: 500;
-  transition: background .15s, border-color .15s;
-}
-
-.btn:hover {
-  background: var(--bg-sunken);
-}
-
-.btn:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
-
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-.btn-primary:hover {
-  background: var(--accent-hover);
-}
-
-.btn-secondary {
-  background: var(--bg-sunken);
-}
-
-.btn-success {
-  background: var(--success);
-  border-color: var(--success);
-  color: #fff;
-}
-
-.btn-danger {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: #fff;
-}
-
-.btn-danger:hover {
-  background: color-mix(in srgb, var(--danger) 85%, transparent);
-}
-
-.btn-ghost {
-  background: transparent;
-  border-color: transparent;
-}
-
-.btn-ghost:hover {
-  background: var(--bg-sunken);
-}
-
-.btn-sm {
-  padding: 5px 10px;
-  font-size: 12px;
-}
-
-.btn-xs {
-  padding: 2px 6px;
-  font-size: 11px;
-}
-
+/* ---------- Buttons: see shared/ui/Button.css ---------- */
 .btn-icon {
   width: 32px;
   height: 32px;
