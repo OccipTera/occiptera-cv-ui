@@ -3,7 +3,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { ArrowRight, CircleCheck, Package, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { jobKeys } from '@/features/jobs/queries.ts';
+import { jobKeys, workspaceOptions } from '@/features/jobs/queries.ts';
 import { STEP_LABELS } from '@/features/jobs/paths.ts';
 import { libraryKeys } from '@/features/library/queries.ts';
 import { versionsKey, versionsOptions } from './versions.ts';
@@ -38,6 +38,10 @@ export function PublishPage() {
   const api = useApi();
   const queryClient = useQueryClient();
 
+  const workspace = useQuery(workspaceOptions(api, jobId)).data;
+  const frameTotal = (workspace?.video as { frameCount?: number | null } | undefined)?.frameCount ?? null;
+  const labelNames = ((workspace?.classes ?? []) as Array<{ name: string }>).map((c) => c.name);
+  const objectTotal = ((workspace?.objects ?? []) as unknown[]).length;
   const versions = useQuery(versionsOptions(api, jobId));
   const check = useQuery({
     queryKey: ['publish-check', jobId],
@@ -128,6 +132,7 @@ export function PublishPage() {
         </p>
       ) : null}
 
+      <div className="publish-layout">
       <div className="publish-column">
         <div className="panel publish-card" aria-label="Publish checklist">
           <h2 className="publish-card-title">Before you publish</h2>
@@ -221,6 +226,42 @@ export function PublishPage() {
             {blockerTitle && !check.isPending && !publish.isPending && !publishing ? <span className="muted publish-why">{blockerTitle}</span> : null}
           </div>
         </div>
+      </div>
+
+      <aside className="panel publish-card publish-summary" aria-label="What the version will contain">
+        <h2 className="publish-card-title">What it will contain</h2>
+        <p className="publish-figures">
+          <span>
+            <b>{frameTotal ?? '–'}</b> frames
+          </span>
+          <span>
+            <b>{labelNames.length}</b> {labelNames.length === 1 ? 'label' : 'labels'}
+          </span>
+          <span>
+            <b>{objectTotal}</b> {objectTotal === 1 ? 'object' : 'objects'}
+          </span>
+        </p>
+        {frameTotal ? (
+          <>
+            <div className="publish-split" aria-hidden="true">
+              <i style={{ width: `${100 - (Number.isFinite(splitNum) ? splitNum : SPLIT_DEFAULT)}%` }} />
+            </div>
+            <p className="muted publish-split-text">
+              {Math.round(frameTotal * (1 - (Number.isFinite(splitNum) ? splitNum : SPLIT_DEFAULT) / 100))} frames to train, {Math.round(frameTotal * ((Number.isFinite(splitNum) ? splitNum : SPLIT_DEFAULT) / 100))} to validate
+            </p>
+          </>
+        ) : null}
+        {labelNames.length > 0 ? (
+          <ul className="publish-labels" aria-label="Labels">
+            {labelNames.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        ) : null}
+        <p className="muted publish-split-text">
+          Frames you left out in Review are not included. Once published, a version never changes; fixing labels makes the next version.
+        </p>
+      </aside>
       </div>
     </section>
   );

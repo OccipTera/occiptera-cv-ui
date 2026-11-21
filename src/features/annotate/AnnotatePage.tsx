@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useParams } from '@tanstack/react-router';
-import { Hand, Maximize, MousePointer2, Pause, Play, Redo2, SquareDashed, StepBack, StepForward, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Ellipsis, Hand, Maximize, Plus, Trash2, MousePointer2, Pause, Play, Redo2, SquareDashed, StepBack, StepForward, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
@@ -10,6 +10,7 @@ import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
+import { Menu } from '@/shared/ui/Menu.tsx';
 import { Select } from '@/shared/ui/Select.tsx';
 import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
@@ -77,7 +78,6 @@ export function AnnotatePage() {
   const [activeClass, setActiveClass] = useState<number | null>(null);
   const [newLabel, setNewLabel] = useState('');
   const [addingLabel, setAddingLabel] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [pan, setPan] = useState(false);
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
   const panStart = useRef<{ x: number; y: number } | null>(null);
@@ -197,11 +197,15 @@ export function AnnotatePage() {
         case 'Escape':
           s.select([], false);
           return true;
-        default:
-          return false;
+        default: {
+          const label = /^[1-9]$/.test(event.key) ? classes[Number(event.key) - 1] : undefined;
+          if (!label) return false;
+          setActiveClass(Number(label.id));
+          return true;
+        }
       }
     },
-    [store, player, saver],
+    [store, player, saver, classes],
   );
   useHotkeys(region, onKey);
 
@@ -241,7 +245,6 @@ export function AnnotatePage() {
     if (typeof item.object_id === 'number' && item.track_state) trackStates[item.object_id] = item.track_state;
   }
   const hasObjects = Object.keys(objects).length > 0;
-  const activeLabel = classes.find((c) => Number(c.id) === drawClass);
   const seconds = facts ? frame / facts.fps : 0;
   const mode: 'draw' | 'select' | 'pan' = pan ? 'pan' : tool;
 
@@ -407,25 +410,13 @@ export function AnnotatePage() {
 
         <div className="right-panel annotate-rail">
           <div className="panel annotate-rail-card">
-            <div className="trackfix-card-title">LABEL</div>
-            <div className="annotate-label-row">
-              <span className="class-select-swatch" style={{ background: activeLabel?.color ?? 'transparent' }} />
-              <span className="annotate-label-name">{activeLabel?.name ?? 'Choose a label…'}</span>
-              <Button variant="ghost" size="sm" title="Change the active label" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
-                Change
-              </Button>
+            <div className="annotate-rail-head">
+              <span className="trackfix-card-title">Labels</span>
+              <IconButton label="Add label" size="sm" onClick={() => setAddingLabel(true)}>
+                <Plus />
+              </IconButton>
             </div>
-            {menuOpen ? (
-              <LabelListbox
-                classes={classes}
-                selected={drawClass}
-                selectedOption={selectedOption}
-                onSelect={(id) => {
-                  setActiveClass(id);
-                  setMenuOpen(false);
-                }}
-              />
-            ) : null}
+            <LabelListbox classes={classes} selected={drawClass} selectedOption={selectedOption} onSelect={(id) => setActiveClass(id)} />
             {addingLabel ? (
               <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
                 <input aria-label="New label name" placeholder="New label" value={newLabel} autoFocus onChange={(e) => setNewLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addLabel()} style={{ flex: 1, minWidth: 0 }} />
@@ -433,27 +424,26 @@ export function AnnotatePage() {
                   Add
                 </Button>
               </div>
-            ) : (
-              <Button size="sm" className="annotate-add-label" title="Add a new label to this job" onClick={() => setAddingLabel(true)}>
-                + Add label
-              </Button>
-            )}
-          </div>
-
-          <div className="objects-panel panel">
-            <div className="panel-heading">{hasObjects ? `Objects (${Object.keys(objects).length})` : 'Objects'}</div>
-            <ObjectList onGoToFrame={player.seekToFrame} trackStates={trackStates} />
-            {hasObjects ? (
-              <Button size="sm" onClick={() => store.getState().apply((o) => removeObjects(o, Object.keys(o).map(Number)))}>
-                Clear all objects
-              </Button>
             ) : null}
           </div>
 
-          <div className="panel annotate-rail-card annotate-next-up">
-            <div className="annotate-next-up-title">Next up</div>
-            <p className="annotate-next-up-text">Box every object on this frame, then continue to run SAM 2 tracking.</p>
+          <div className="objects-panel panel">
+            <div className="annotate-rail-head">
+              <span className="trackfix-card-title">{hasObjects ? `Objects (${Object.keys(objects).length})` : 'Objects'}</span>
+              {hasObjects ? (
+                <Menu
+                  trigger={
+                    <IconButton label="More actions for the objects" size="sm">
+                      <Ellipsis />
+                    </IconButton>
+                  }
+                  items={[{ label: 'Clear all objects', icon: <Trash2 />, danger: true, onSelect: () => store.getState().apply((o) => removeObjects(o, Object.keys(o).map(Number))) }]}
+                />
+              ) : null}
+            </div>
+            <ObjectList onGoToFrame={player.seekToFrame} trackStates={trackStates} />
           </div>
+
         </div>
       </div>
 
@@ -564,7 +554,7 @@ function LabelListbox({
           >
             <span className="class-select-swatch" style={{ background: c.color }} />
             <span className="class-select-label">{c.name}</span>
-            {selected === Number(c.id) ? <span className="class-select-check">&#10003;</span> : null}
+            {index < 9 ? <kbd className="class-select-key">{index + 1}</kbd> : null}
           </div>
         ))}
       </div>

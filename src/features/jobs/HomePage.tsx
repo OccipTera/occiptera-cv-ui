@@ -13,6 +13,7 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { EmptyState } from '@/shared/ui/EmptyState.tsx';
 import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
+import { JobCard } from './JobCard.tsx';
 import { CreateJobDialog } from './CreateJobDialog.tsx';
 import { activityLabel } from './activity.ts';
 import { cardStatus } from './JobCard.tsx';
@@ -178,6 +179,19 @@ export function HomePage() {
                 ))}
               </ul>
             )}
+          </section>
+          <section className="home-recent" aria-label="Recent jobs">
+            <h2 className="home-panel-title">
+              <Clapperboard aria-hidden="true" /> Recent jobs
+              <Link to="/jobs" search={{ status: 'all', q: '' }} className="home-all">
+                All jobs
+              </Link>
+            </h2>
+            <div className="job-grid-cards">
+              {jobs.slice(0, 6).map((card) => (
+                <JobCard key={card.jobId} card={card} />
+              ))}
+            </div>
           </section>
         </div>
       )}

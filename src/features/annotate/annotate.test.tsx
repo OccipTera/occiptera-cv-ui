@@ -171,7 +171,7 @@ describe('keyboard', () => {
     await open(server());
     await goToFrame12();
     const region = screen.getByLabelText('Annotation editor');
-    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
     const labelInput = screen.getByLabelText('New label name');
     labelInput.focus();
     fireEvent.keyDown(labelInput, { key: 'Delete' });
@@ -529,14 +529,14 @@ describe('a job whose video never arrived', () => {
 });
 
 describe('the page as the first client laid it out', () => {
-  it('has the mode, save and zoom groups, the label card, the objects panel and the next-up hint', async () => {
+  it('has the mode, save and zoom groups, the labels list and the objects panel', async () => {
     await open(server());
     const toolbar = screen.getByRole('toolbar', { name: 'Tools' });
     for (const name of ['Draw box', 'Select', 'Pan', 'Undo', 'Redo', 'Save', 'Zoom out', 'Zoom in', 'Reset zoom']) {
       expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument();
     }
-    expect(screen.getByText('LABEL')).toBeInTheDocument();
-    expect(screen.getByText('Next up')).toBeInTheDocument();
+    expect(screen.getByText('Labels')).toBeInTheDocument();
+    expect(screen.getByRole('listbox', { name: 'Label for new boxes' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue to Tracking' })).toBeEnabled();
     expect(screen.getByText('Objects (1)')).toBeInTheDocument();
   });
@@ -564,18 +564,29 @@ describe('the page as the first client laid it out', () => {
     expect(screen.getByRole('combobox', { name: 'Playback speed' })).toHaveTextContent('2x');
   });
 
-  it('changes the label for new boxes from the label card, and adds a label', async () => {
+  it('lists the labels, picks one for new boxes, and adds a label', async () => {
     await open(server());
-    await userEvent.click(screen.getByRole('button', { name: 'Change' }));
-    const menu = await screen.findByRole('listbox', { name: 'Label for new boxes' });
-    expect(within(menu).getAllByRole('option').length).toBeGreaterThan(0);
-    await userEvent.click(within(menu).getAllByRole('option')[0]!);
-    expect(screen.queryByRole('listbox')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    const list = screen.getByRole('listbox', { name: 'Label for new boxes' });
+    expect(within(list).getAllByRole('option').length).toBeGreaterThan(0);
+    await userEvent.click(within(list).getAllByRole('option')[0]!);
+    expect(within(list).getAllByRole('option')[0]!).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
     await userEvent.type(screen.getByLabelText('New label name'), 'Dog');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.queryByLabelText('New label name')).toBeNull();
     expect(screen.getAllByText('Dog').length).toBeGreaterThan(0);
+  });
+
+  it('picks a label with its number key', async () => {
+    const multi = workspace({ classes: [
+      { id: '0', name: 'car', color: '#ef4444' },
+      { id: '1', name: 'dog', color: '#22c55e' },
+    ] });
+    await open(server(multi));
+    const region = screen.getByLabelText('Annotation editor');
+    fireEvent.keyDown(region, { key: '2' });
+    const options = within(screen.getByRole('listbox', { name: 'Label for new boxes' })).getAllByRole('option');
+    expect(options[1]!).toHaveAttribute('aria-selected', 'true');
   });
 
   it('moves between labels with the arrows and selects on Enter', async () => {
@@ -585,23 +596,19 @@ describe('the page as the first client laid it out', () => {
       { id: '2', name: 'cat', color: '#3b82f6' },
     ] });
     await open(server(multi));
-    await userEvent.click(screen.getByRole('button', { name: 'Change' }));
-    const menu = await screen.findByRole('listbox', { name: 'Label for new boxes' });
-    const options = within(menu).getAllByRole('option');
+    const options = within(screen.getByRole('listbox', { name: 'Label for new boxes' })).getAllByRole('option');
     expect(options).toHaveLength(3);
-    // The picker opens with focus on the selected option (the first one).
-    expect(options[0]!).toHaveFocus();
+    options[0]!.focus();
     await userEvent.keyboard('{ArrowDown}');
     expect(options[1]!).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    expect(screen.queryByRole('listbox')).toBeNull();
-    // The label the arrow moved to is now the active one.
-    expect(screen.getByText('dog')).toBeInTheDocument();
+    expect(options[1]!).toHaveAttribute('aria-selected', 'true');
   });
 
   it('clears all objects in one step, and Continue waits for saved work', async () => {
     await open(server());
-    await userEvent.click(screen.getByRole('button', { name: 'Clear all objects' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for the objects' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Clear all objects' }));
     expect(screen.getByText('Objects')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue to Tracking' })).toBeDisabled(); // nothing to track, and unsaved
   });

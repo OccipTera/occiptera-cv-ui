@@ -1,0 +1,102 @@
+/* The inner pages in the new design. Loaded after foundry.css; it replaces the old uppercase titles, radii and flat layouts. The rules it
+   overrides are removed from foundry.css in the clean-up step. */
+
+/* Section titles: sentence case, one size. */
+.panel-heading,
+.section-card-title,
+.trackfix-card-title,
+.review-card-title,
+.train-card-title,
+.train-history-title,
+.use-dataset-section-title,
+.dataset-ws-label,
+.tracking-title,
+.create-job-section-title,
+.training-chart-caption,
+.panel h3,
+.video-list h3 {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+.track-objects-table th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--muted);
+}
+.dataset-ws-label { margin-top: 4px; }
+
+/* Panels. */
+.panel,
+.trackfix-card,
+.review-rail-card,
+.train-rail-card,
+.train-card,
+.annotate-canvas-card,
+.dataset-ws-side {
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  border-color: var(--border);
+}
+.dataset-ws-side { background: var(--surface); }
+
+/* The picture sits on the dark canvas. */
+.canvas-wrapper { background: var(--canvas); border-color: var(--border); border-radius: 8px; }
+
+/* Track: the objects take the left, the model and the run sit beside them. */
+.trackfix-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.trackfix-main > :first-child { grid-row: 1 / span 2; }
+.trackfix-run-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (max-width: 1000px) {
+  .trackfix-main { grid-template-columns: minmax(0, 1fr); }
+  .trackfix-main > :first-child { grid-row: auto; }
+}
+
+/* Dataset page: what is in the version beside where it came from. */
+.pd-top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); gap: var(--space-4); align-items: start; }
+.pd-top > section { display: grid; gap: 8px; align-content: start; min-width: 0; }
+@media (max-width: 1000px) { .pd-top { grid-template-columns: minmax(0, 1fr); } }
+
+/* Dataset options: the working options beside the previews, so the row is not left half empty. */
+.opt-section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-5); align-items: start; }
+.opt-section .opt-cards { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+@media (max-width: 1100px) { .opt-section { grid-template-columns: minmax(0, 1fr); } }
+
+/* Track: figures, the range each object covers, and the runs so far. */
+.track-figures { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.track-figures b { color: var(--text); font-size: var(--text-xl); font-weight: 600; margin-right: 2px; font-variant-numeric: tabular-nums; }
+.track-range { display: flex; align-items: center; gap: 8px; min-width: 160px; }
+.track-range-bar { position: relative; flex: 1; height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.track-range-bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--accent); }
+.track-range-count { font-variant-numeric: tabular-nums; color: var(--muted); font-size: var(--text-xs); min-width: 32px; text-align: right; }
+.track-history { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.track-history li { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); flex-wrap: wrap; }
+.track-history-error { color: var(--danger); font-size: var(--text-xs); }
+
+/* Annotate side panel. */
+.annotate-rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.class-select-key { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--faint); }
+
+/* Publish: the form beside a summary of what the version will contain. */
+.publish-layout { display: grid; grid-template-columns: minmax(0, 560px) minmax(280px, 1fr); gap: var(--space-4); align-items: start; }
+.publish-summary { position: sticky; top: 0; }
+.publish-figures { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.publish-figures b { color: var(--text); font-size: var(--text-xl); font-weight: 600; margin-right: 2px; font-variant-numeric: tabular-nums; }
+.publish-split { height: 8px; border-radius: 4px; background: var(--warn-soft); overflow: hidden; border: 1px solid var(--border); }
+.publish-split i { display: block; height: 100%; background: var(--accent); }
+.publish-split-text { margin: 0; font-size: var(--text-xs); }
+.publish-labels { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.publish-labels li { padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; font-size: var(--text-xs); }
+@media (max-width: 1000px) { .publish-layout { grid-template-columns: minmax(0, 1fr); } .publish-summary { position: static; } }
+
+/* Home: recent jobs under the panels. */
+.home-recent { display: grid; gap: var(--space-3); margin-top: var(--space-2); grid-column: 1 / -1; }

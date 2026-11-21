@@ -167,29 +167,50 @@ export function DatasetPage() {
           )}
         </div>
 
+        <div className="pd-top">
+          <section aria-label="Contents">
         {selected ? (
-          <>
-            <span className="dataset-ws-label">What is in {selected.name}</span>
-            {ready ? (
-              <div className="panel pd-contents" aria-label={`Contents of ${selected.name}`}>
-                <p className="pd-figures">
-                  <span>
-                    <b>{selected.frameCount}</b> frames
-                  </span>
-                  <span>
-                    <b>{Object.keys(selected.classCounts ?? {}).length}</b> {Object.keys(selected.classCounts ?? {}).length === 1 ? 'class' : 'classes'}
-                  </span>
-                  <span>{splitText(selected.split ?? {})}</span>
-                </p>
-                <ClassBalance counts={selected.classCounts ?? {}} />
-              </div>
+            <>
+              <span className="dataset-ws-label">What is in {selected.name}</span>
+              {ready ? (
+                <div className="panel pd-contents" aria-label={`Contents of ${selected.name}`}>
+                  <p className="pd-figures">
+                    <span>
+                      <b>{selected.frameCount}</b> frames
+                    </span>
+                    <span>
+                      <b>{Object.keys(selected.classCounts ?? {}).length}</b> {Object.keys(selected.classCounts ?? {}).length === 1 ? 'class' : 'classes'}
+                    </span>
+                    <span>{splitText(selected.split ?? {})}</span>
+                  </p>
+                  <ClassBalance counts={selected.classCounts ?? {}} />
+                </div>
+              ) : (
+                <p className="empty-hint">{selected.state === 'publishing' ? 'Publishing…' : (selected.error ?? 'This version could not be built.')}</p>
+              )}
+            </>
+          ) : (
+            <p className="empty-hint">Nothing is published in this dataset yet.</p>
+          )}
+
+          </section>
+          <section aria-label="Origin">
+        <span className="dataset-ws-label">Where it came from</span>
+          <div className="panel pd-origin" aria-label="Where it came from">
+            {d.jobDeleted || !jobId ? (
+              <p className="muted">The job this dataset was made in has been deleted. The dataset and its models are kept.</p>
             ) : (
-              <p className="empty-hint">{selected.state === 'publishing' ? 'Publishing…' : (selected.error ?? 'This version could not be built.')}</p>
+              <p>
+                Made in{' '}
+                <Link to="/jobs/$jobId" params={{ jobId }}>
+                  {d.sourceVideo ? `the job for ${d.sourceVideo}` : `job ${jobId}`}
+                </Link>
+                . To change labels, <Link to="/jobs/$jobId/review" params={{ jobId }}>fix them in the job</Link> and publish again: that makes the next version.
+              </p>
             )}
-          </>
-        ) : (
-          <p className="empty-hint">Nothing is published in this dataset yet.</p>
-        )}
+          </div>
+          </section>
+        </div>
 
         <span className="dataset-ws-label">Made from {d.name}</span>
         {outputsLoading ? (
@@ -243,20 +264,6 @@ export function DatasetPage() {
           </ul>
         )}
 
-        <span className="dataset-ws-label">Where it came from</span>
-        <div className="panel pd-origin" aria-label="Where it came from">
-          {d.jobDeleted || !jobId ? (
-            <p className="muted">The job this dataset was made in has been deleted. The dataset and its models are kept.</p>
-          ) : (
-            <p>
-              Made in{' '}
-              <Link to="/jobs/$jobId" params={{ jobId }}>
-                {d.sourceVideo ? `the job for ${d.sourceVideo}` : `job ${jobId}`}
-              </Link>
-              . To change labels, <Link to="/jobs/$jobId/review" params={{ jobId }}>fix them in the job</Link> and publish again: that makes the next version.
-            </p>
-          )}
-        </div>
 
         {selected && ready ? <OptionCards datasetId={datasetId} versionId={selected.versionId} versionName={selected.name} used={usedOptions} /> : null}
       </div>

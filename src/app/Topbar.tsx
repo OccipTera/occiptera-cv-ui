@@ -28,7 +28,8 @@ function useBackendOnline(): boolean | null {
 /** "Job#1002" for numeric ids, the id itself otherwise. */
 export const jobLabel = (jobId: string): string => (/^\d+$/.test(jobId) ? `Job ${jobId}` : jobId);
 
-const TITLES: Record<string, string> = { '/': 'Home', '/jobs': 'Jobs', '/datasets': 'Datasets', '/models': 'Models', '/settings': 'Settings' };
+/** Pages that have no header of their own show their name here; the others repeat theirs in the page. */
+const TITLES: Record<string, string> = { '/settings': 'Settings' };
 
 /**
  * The connection as a dot: green when the backend answers, with its state in the tooltip. Only when something is wrong does it say

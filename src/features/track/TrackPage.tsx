@@ -9,7 +9,8 @@ import { isActiveRun, refreshRuns, useJobRuns } from '@/features/runs/jobRuns.ts
 import { trackingSession } from '@/features/runs/session.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { formatEta } from '@/shared/lib/format.ts';
-import { Ellipsis, RotateCw, Square } from 'lucide-react';
+import { CircleStop, Ellipsis, RotateCw } from 'lucide-react';
+import { relativeTime } from '@/shared/lib/format.ts';
 import { Field } from '@/shared/ui/Field.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Menu } from '@/shared/ui/Menu.tsx';
@@ -46,6 +47,9 @@ function writeModel(jobId: string, id: string): void {
     /* the choice just is not remembered */
   }
 }
+
+const RUN_STATUS: Record<string, StatusKey> = { COMPLETED: 'ready', FAILED: 'failed', CANCELLED: 'stopped', QUEUED: 'queued' };
+const RUN_LABEL: Record<string, string> = { COMPLETED: 'Done', FAILED: 'Failed', CANCELLED: 'Stopped', QUEUED: 'Queued', RUNNING: 'Running' };
 
 /** One object of the job, as the workspace sends it: what the table shows. */
 type WorkspaceObject = {
@@ -98,6 +102,7 @@ export function TrackPage() {
   const trackingRun = trackingRunFrom(latestOf('tracking'));
   const trackingActive = isActive(trackingRun);
   const session = trackingSession(runs);
+  const history = [...runs].filter((run) => run.kind === 'tracking').sort((a, b) => b.runId.localeCompare(a.runId)).slice(0, 8);
   const sessionActive = session ? isActiveRun(session) : false;
   const state = trackingRun?.state.toUpperCase();
 
@@ -194,7 +199,22 @@ export function TrackPage() {
       <div className="trackfix-content">
         <div className="trackfix-main">
           <div className="panel trackfix-card">
-            <div className="trackfix-card-title">OBJECTS</div>
+            <div className="trackfix-card-title">Objects</div>
+            {objects.length > 0 ? (
+              <p className="track-figures">
+                <span>
+                  <b>{objects.length}</b> object{objects.length === 1 ? '' : 's'}
+                </span>
+                {frames > 0 ? (
+                  <span>
+                    <b>{frames}</b> frames in the video
+                  </span>
+                ) : null}
+                <span>
+                  <b>{toTrack}</b> to track
+                </span>
+              </p>
+            ) : null}
             {objects.length === 0 ? (
               <div className="empty-hint">No objects yet. Draw at least one box in the Annotate step.</div>
             ) : (
@@ -226,7 +246,18 @@ export function TrackPage() {
                         <td>
                           <StatusBadge status={stateInfo.status} label={stateInfo.label} />
                         </td>
-                        <td>{tracked ?? '—'}</td>
+                        <td>
+                          {frames > 0 && typeof object.start_frame === 'number' && tracked ? (
+                            <span className="track-range" title={`Frames ${object.start_frame} to ${object.end_frame} of ${frames}`}>
+                              <span className="track-range-bar" aria-hidden="true">
+                                <i style={{ left: `${(object.start_frame / frames) * 100}%`, width: `${Math.max(2, (tracked / frames) * 100)}%` }} />
+                              </span>
+                              <span className="track-range-count">{tracked}</span>
+                            </span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
                       </tr>
                     );
                   })}
@@ -277,7 +308,7 @@ export function TrackPage() {
                 items={[{ label: 'Re-track everything…', icon: <RotateCw />, onSelect: () => setConfirmRetrack(true) }]}
               />
               <Button
-                icon={<Square />}
+                icon={<CircleStop />}
                 disabled={!trackingActive || state === 'CANCELLING' || !trackingRun}
                 busy={cancel.isPending}
                 onClick={() => trackingRun && cancel.mutate(trackingRun.runId)}
@@ -289,6 +320,23 @@ export function TrackPage() {
                 Review flagged frames
               </Button>
             </div>
+          </div>
+
+          <div className="panel trackfix-card" aria-label="Tracking runs so far">
+            <div className="trackfix-card-title">Runs so far</div>
+            {history.length === 0 ? (
+              <p className="muted">Nothing has been tracked yet.</p>
+            ) : (
+              <ul className="track-history">
+                {history.map((run) => (
+                  <li key={run.runId}>
+                    <StatusBadge status={RUN_STATUS[run.state.toUpperCase()] ?? 'running'} label={RUN_LABEL[run.state.toUpperCase()] ?? run.state} />
+                    <span className="muted">{run.startedAt ? relativeTime(run.startedAt) : run.queuedAt ? relativeTime(run.queuedAt) : ''}</span>
+                    {run.error ? <span className="track-history-error">{run.error}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       </div>
