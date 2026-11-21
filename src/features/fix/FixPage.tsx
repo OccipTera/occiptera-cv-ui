@@ -5,6 +5,7 @@ import { useApi } from '@/app/services.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { useJobRuns } from '@/features/runs/jobRuns.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
+import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
@@ -94,7 +95,7 @@ export function FixPage({ embedded = false }: { embedded?: boolean } = {}) {
   useEffect(() => {
     if (nothingToFix && !embedded) void navigate({ to: '/jobs/$jobId/track', params: { jobId }, replace: true });
   }, [nothingToFix, embedded, navigate, jobId]);
-  const reviewOpen = isUnlocked(workflow, 'review');
+  useNextAction(embedded ? null : { label: 'Continue to Review', onClick: () => void navigate({ to: '/jobs/$jobId/review', params: { jobId } }), disabled: !isUnlocked(workflow, 'review'), reason: 'Decide the flagged frames first.' });
   const acting = quality.act.isPending;
   const pendingCount = list.filter((i) => i.status === 'pending').length;
 
@@ -202,16 +203,6 @@ export function FixPage({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       </div>
 
-      {embedded ? null : (
-      <div className="step-nav">
-          <Button className="next-button-back" onClick={() => void navigate({ to: '/jobs/$jobId/track', params: { jobId } })}>
-            Back
-          </Button>
-          <Button variant="primary" className="next-button" title="Continue to Review" disabled={!reviewOpen} onClick={() => void navigate({ to: '/jobs/$jobId/review', params: { jobId } })}>
-            Continue to Review
-          </Button>
-        </div>
-      )}
 
       {confirmReset ? (
         <ConfirmDialog

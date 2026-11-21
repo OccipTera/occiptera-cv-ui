@@ -10,6 +10,7 @@ import { qualityKeys } from '@/features/fix/issues.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
+import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
@@ -33,6 +34,12 @@ export function FrameReview() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const workspace = useQuery(workspaceOptions(api, jobId)).data;
+  useNextAction({
+    label: 'Continue to Publish',
+    onClick: () => void navigate({ to: '/jobs/$jobId/publish', params: { jobId } }),
+    disabled: !isUnlocked(parseWorkflow(workspace?.workflow), 'publish'),
+    reason: 'Decide the flagged frames first.',
+  });
   const video = (workspace?.video ?? {}) as { width?: number | null; height?: number | null; frameCount?: number | null };
   const total = video.frameCount ?? 0;
   const width = video.width ?? 0;
@@ -184,7 +191,6 @@ export function FrameReview() {
   }
   const reviewedCount = visited.size;
   const includedCount = Math.max(0, total - excluded.size);
-  const reviewOpen = isUnlocked(parseWorkflow(workspace.workflow), 'publish');
   const rows = showing
     ? [...data.tracked.entries()].map(([id, tracked]) => {
         const shown = effectiveBox(tracked, data.saved.get(id), edits[frame]?.[id]);
@@ -390,15 +396,6 @@ export function FrameReview() {
             {excluded.size} frame{excluded.size === 1 ? '' : 's'} left out · {reviewedCount} looked at
           </p>
         </div>
-      </div>
-
-      <div className="step-nav">
-        <Button className="next-button-back" onClick={() => void navigate({ to: '/jobs/$jobId/track', params: { jobId } })}>
-          Back
-        </Button>
-        <Button variant="primary" className="next-button" title="Continue to Publish" disabled={!reviewOpen} onClick={() => void navigate({ to: '/jobs/$jobId/publish', params: { jobId } })}>
-          Continue to Publish
-        </Button>
       </div>
 
       {blocker.status === 'blocked' ? (

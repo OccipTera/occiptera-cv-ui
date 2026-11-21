@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useApi } from '@/app/services.tsx';
 import { FixPage } from '@/features/fix/FixPage.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
+import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { parseWorkflow } from '@/features/workspace/workflow.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { FrameReview } from './ReviewPage.tsx';
@@ -22,6 +23,8 @@ export function ReviewPage() {
   const workflow = parseWorkflow(useQuery(workspaceOptions(api, jobId)).data?.workflow);
   const filter: ReviewFilter = search.filter ?? (workflow.flaggedPending > 0 ? 'flagged' : 'all');
 
+  useNextAction(filter === 'flagged' ? { label: 'Continue to Publish', onClick: () => void navigate({ to: '/jobs/$jobId/publish', params: { jobId } }) } : null);
+
   const show = (next: ReviewFilter) => void navigate({ to: '/jobs/$jobId/review', params: { jobId }, search: { filter: next }, replace: true });
 
   return (
@@ -35,16 +38,6 @@ export function ReviewPage() {
         </Button>
       </div>
       <div className="review-step-body">{filter === 'flagged' ? <FixPage embedded /> : <FrameReview />}</div>
-      {filter === 'flagged' ? (
-        <div className="step-nav">
-          <Button className="next-button-back" onClick={() => void navigate({ to: '/jobs/$jobId/track', params: { jobId } })}>
-            Back
-          </Button>
-          <Button variant="primary" className="next-button" title="Continue to Publish" onClick={() => void navigate({ to: '/jobs/$jobId/publish', params: { jobId } })}>
-            Continue to Publish
-          </Button>
-        </div>
-      ) : null}
     </section>
   );
 }

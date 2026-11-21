@@ -55,11 +55,12 @@ export function Topbar() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { jobId } = useParams({ strict: false }) as { jobId?: string };
   const title = TITLES[path];
+  // Inside a job the job bar takes its place.
+  if (jobId) return null;
 
   return (
     <header className="topbar">
       {title ? <h1 className="topbar-title">{title}</h1> : null}
-      {jobId ? <span className="topbar-job-id">{jobLabel(jobId)}</span> : null}
       <span className="topbar-spacer" />
       <div className="topbar-right">
         <ActivityCenter />

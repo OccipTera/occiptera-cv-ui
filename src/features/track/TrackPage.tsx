@@ -11,6 +11,7 @@ import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { formatEta } from '@/shared/lib/format.ts';
 import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
 import { Badge, type Tone } from '@/shared/ui/Badge.tsx';
+import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
@@ -184,6 +185,12 @@ export function TrackPage() {
   const estimateBase = MODEL_BASE_FRAMES_PER_SEC.find(([key]) => chosen.includes(key))?.[1];
   const estimate = estimateBase && frames && objects.length ? `Est. ~${formatEta((frames / (estimateBase / objects.length)))} — ${frames} frames, ${objects.length} object${objects.length === 1 ? '' : 's'} (${chosen})` : '';
   const reviewOpen = isUnlocked(workflow, 'review');
+  useNextAction({
+    label: 'Continue to Review',
+    onClick: () => void navigate({ to: '/jobs/$jobId/review', params: { jobId } }),
+    disabled: !reviewOpen,
+    reason: 'Track the objects first.',
+  });
 
   return (
     <section className="view trackfix-view">
@@ -291,15 +298,6 @@ export function TrackPage() {
             </div>
           </div>
         </div>
-      </div>
-
-      <div className="step-nav">
-        <Button className="next-button-back" onClick={() => void navigate({ to: '/jobs/$jobId/annotate', params: { jobId } })}>
-          Back
-        </Button>
-        <Button variant="primary" className="next-button" title="Continue to Review" disabled={!reviewOpen} onClick={() => void navigate({ to: '/jobs/$jobId/review', params: { jobId } })}>
-          Continue to Review
-        </Button>
       </div>
 
       {confirmRetrack ? (

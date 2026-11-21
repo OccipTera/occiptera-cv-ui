@@ -8,6 +8,7 @@ import { usePreferences } from '@/features/settings/preferences.ts';
 import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { Button } from '@/shared/ui/Button.tsx';
+import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { clearDraft, readDraft, writeDraft, type Draft } from './draftBackup.ts';
 import { ContinueUpload } from '@/features/uploads/ContinueUpload.tsx';
@@ -258,18 +259,23 @@ export function AnnotatePage() {
     setAddingLabel(false);
   }
 
+  useNextAction({
+    label: 'Continue to Tracking',
+    onClick: () => void navigate({ to: '/jobs/$jobId/track', params: { jobId } }),
+    disabled: !workspace?.video || Object.keys(objects).length === 0 || dirty,
+    reason: !workspace?.video ? 'Add the video first.' : Object.keys(objects).length === 0 ? 'Box at least one object first.' : dirty ? 'Save your changes first.' : '',
+  });
+
   if (!workspace) return null;
 
   const trackStates: Record<number, string> = {};
   for (const item of (workspace.objects ?? []) as { object_id?: number; track_state?: string }[]) {
     if (typeof item.object_id === 'number' && item.track_state) trackStates[item.object_id] = item.track_state;
   }
-  const hasVideo = Boolean(workspace?.video);
   const hasObjects = Object.keys(objects).length > 0;
   const activeLabel = classes.find((c) => Number(c.id) === drawClass);
   const seconds = facts ? frame / facts.fps : 0;
   const mode: 'draw' | 'select' | 'pan' = pan ? 'pan' : tool;
-  const goToTracking = () => void navigate({ to: '/jobs/$jobId/track', params: { jobId } });
 
   function chooseMode(next: 'draw' | 'select' | 'pan') {
     setPan(next === 'pan');
@@ -480,12 +486,6 @@ export function AnnotatePage() {
             <p className="annotate-next-up-text">Box every object on this frame, then continue to run SAM 2 tracking.</p>
           </div>
         </div>
-      </div>
-
-      <div className="step-nav annotate-footer">
-        <Button variant="primary" className="next-button" title="Continue to Tracking" disabled={!hasVideo || !hasObjects || dirty} onClick={goToTracking}>
-          Continue to Tracking
-        </Button>
       </div>
 
       {draft ? (

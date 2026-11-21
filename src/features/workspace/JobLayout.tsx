@@ -5,9 +5,11 @@ import { useApi } from '@/app/services.tsx';
 import { EditorProvider, useEditor } from '@/features/annotate/EditorProvider.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { STEPS, type Step } from '@/features/jobs/paths.ts';
+import { jobDisplayName } from '@/shared/lib/format.ts';
 import { TerminalDock } from '@/features/terminal/TerminalDock.tsx';
 import { type Place } from './displaySteps.ts';
-import { StepStrip } from './StepStrip.tsx';
+import { JobBar } from './JobBar.tsx';
+import { NextActionProvider } from './nextAction.tsx';
 import { writeLastStep } from './lastStep.ts';
 import { parseWorkflow } from './workflow.ts';
 
@@ -23,7 +25,7 @@ const STEP_OF_PLACE: Record<Place, Step> = {
 };
 
 /** The strip lives inside the editor so it can tell that the boxes have unsaved edits. */
-function Strip({ jobId, workflow }: { jobId: string; workflow: ReturnType<typeof parseWorkflow> }) {
+function Bar({ jobId, name, frames, workflow }: { jobId: string; name: string; frames: number | null | undefined; workflow: ReturnType<typeof parseWorkflow> }) {
   const matches = useMatches();
   const last = matches[matches.length - 1];
   const place = placeOf(last?.routeId ?? '');
@@ -32,16 +34,16 @@ function Strip({ jobId, workflow }: { jobId: string; workflow: ReturnType<typeof
     if (place) writeLastStep(jobId, STEP_OF_PLACE[place]);
   }, [jobId, place]);
   const unsaved = useEditor((s) => s.isDirty());
-  return <StepStrip jobId={jobId} workflow={workflow} place={place} unsaved={unsaved && place === 'annotate'} />;
+  return <JobBar jobId={jobId} name={name} frames={frames} workflow={workflow} place={place} unsaved={unsaved && place === 'annotate'} />;
 }
 
 /** What one job shows: the step strip, the step in view (scrolls), and the output dock. */
-function JobFrame({ jobId, workflow }: { jobId: string; workflow: ReturnType<typeof parseWorkflow> }) {
+function JobFrame({ jobId, name, frames, workflow }: { jobId: string; name: string; frames: number | null | undefined; workflow: ReturnType<typeof parseWorkflow> }) {
   const matches = useMatches();
   const place = placeOf(matches[matches.length - 1]?.routeId ?? '');
   return (
     <>
-      <Strip jobId={jobId} workflow={workflow} />
+      <Bar jobId={jobId} name={name} frames={frames} workflow={workflow} />
       <div className="view-slot">
         <Outlet />
       </div>
@@ -63,7 +65,14 @@ export function JobLayout() {
   return (
     // A new editor (boxes, undo history, selection) for every job; nothing carries over.
     <EditorProvider key={jobId} objects={workspace.objects} classes={workspace.classes}>
-      <JobFrame jobId={jobId} workflow={parseWorkflow(workspace.workflow)} />
+      <NextActionProvider>
+        <JobFrame
+          jobId={jobId}
+          name={jobDisplayName({ jobId, name: (workspace.job as { name?: string }).name, videoFile: (workspace.job as { video_file?: string }).video_file })}
+          frames={(workspace.video as { frameCount?: number | null } | undefined)?.frameCount}
+          workflow={parseWorkflow(workspace.workflow)}
+        />
+      </NextActionProvider>
     </EditorProvider>
   );
 }
