@@ -40,6 +40,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
   if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
   if (p === '/api/v1/me/preferences') return json(route, {});
+  if (p === '/api/v1/me/notifications') return json(route, { items: [], unreadCount: 0, nextCursor: null });
   if (p === '/api/v1/me/activity') return json(route, { items: [], recent: [], activitySeenAt: null });
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });

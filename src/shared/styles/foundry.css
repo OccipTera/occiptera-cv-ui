@@ -5403,13 +5403,6 @@ input[type='color'] {
 }
 
 /* Activity center: always in the top bar; running work, what ended while you were away, and earlier this week. */
-.activity-group-title { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted, #64748b); }
-.activity-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.activity-row { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
-.activity-row:last-child { border-bottom: 0; }
-.activity-row-main { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.activity-row-actions { display: flex; align-items: center; gap: 12px; }
-.activity-row-actions a { color: var(--accent-text); text-decoration: none; }
 
 /* Review step: the view switch above, the chosen view filling what is left of the slot. */
 .review-step { gap: 10px; }

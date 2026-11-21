@@ -77,35 +77,11 @@ button.topbar-pill:focus-visible { outline: 2px solid var(--accent); outline-off
 .connection-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
 .connection-dot.online { background: var(--success); }
 .connection-dot.offline { background: var(--danger); }
-.activity-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
-.activity-unseen { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .account-pill { padding: 0 8px 0 4px; }
 .account-pill .avatar { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 700; }
 .account-pill .account-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-pill svg { width: 12px; height: 12px; }
 @media (max-width: 700px) { .backend-pill-label, .account-name { display: none; } }
-
-/* Activity opens under the top bar, at its right edge. */
-.activity-center { position: relative; }
-.activity-panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 40;
-  width: 380px;
-  max-width: calc(100vw - 32px);
-  max-height: min(72vh, 600px);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-panel);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--overlay);
-}
 
 /* ---------- Command palette ---------- */
 .palette-overlay { position: fixed; inset: 0; z-index: 900; background: rgba(10, 10, 20, 0.45); }

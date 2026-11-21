@@ -3,8 +3,8 @@ import { Link } from '@tanstack/react-router';
 import { Activity, ArrowRight, Boxes, CircleAlert, CircleCheck, Clapperboard, Layers, Plus, ScanEye, Shapes, Upload } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { groupActivity } from '@/features/activity/model.ts';
 import { activityCenterOptions, type ActivityEntry } from '@/features/activity/queries.ts';
+import { useNotifications } from '@/features/notifications/queries.ts';
 import { libraryDatasetsOptions, libraryModelsOptions } from '@/features/library/queries.ts';
 import { relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -23,7 +23,7 @@ const RECENTLY_FINISHED = 5;
 /** What a running or finished entry is called: a publish names its dataset and version and the job; other work names the job. */
 function entryTitle(entry: ActivityEntry): string {
   const job = entry.jobName ?? entry.jobId;
-  return entry.kind === 'publish' ? `Publish ${[entry.datasetName, entry.versionName].filter(Boolean).join(' ')} · ${job}` : job;
+  return entry.kind === 'publish' ? `${[entry.datasetName, entry.versionName].filter(Boolean).join(' ')} · ${job}` : job;
 }
 
 function map50(metrics: Record<string, unknown> | null | undefined): number | null {
@@ -41,12 +41,9 @@ export function HomePage() {
   const firstPage = jobsQuery.data?.pages[0];
   const jobs = firstPage?.items ?? [];
   const stats = firstPage?.stats;
-  const activity = useQuery(activityCenterOptions(api)).data;
-  const groups = activity ? groupActivity(activity) : null;
-  // The last few that ended, whether or not they were seen.
-  const finished = [...(groups?.away ?? []), ...(groups?.earlier ?? [])]
-    .sort((a, b) => Date.parse(b.finishedAt ?? '') - Date.parse(a.finishedAt ?? ''))
-    .slice(0, RECENTLY_FINISHED);
+  const running = useQuery(activityCenterOptions(api)).data?.items ?? [];
+  // The last few things that ended, read or not: the newest notifications.
+  const finished = useNotifications().items.slice(0, RECENTLY_FINISHED);
   const datasets = useQuery(libraryDatasetsOptions(api)).data ?? [];
   const models = useQuery(libraryModelsOptions(api)).data ?? [];
   const [creating, setCreating] = useState<File | 'empty' | null>(null);
@@ -74,30 +71,16 @@ export function HomePage() {
             <h2 className="box-title">
               <Activity aria-hidden="true" /> Running now
             </h2>
-            <span className="box-count">{groups?.running.length ?? 0}</span>
+            <span className="box-count">{running.length}</span>
           </div>
-          {groups && groups.running.length > 0 ? (
+          {running.length > 0 ? (
             <ul className="home-list box-body">
-              {groups.running.map((entry) => (
-                <li key={`${entry.kind}:${entry.runId}`}>
-                  <div className="home-row">
-                    <span className="home-strong home-ellipsis">{entryTitle(entry)}</span>
-                    {entry.kind === 'publish' ? (
-                      <span className="home-right">
-                        <StatusBadge status={entry.state === 'QUEUED' ? 'queued' : 'running'} label={entry.state === 'QUEUED' ? 'Queued' : 'Publishing'} />
-                      </span>
-                    ) : (
-                      <>
-                        <span className="muted">{activityLabel(entry.kind)}</span>
-                        <span className="home-right mono">{Math.round(Math.min(99, entry.percent))}%</span>
-                      </>
-                    )}
-                  </div>
-                  {entry.kind === 'publish' ? null : (
-                    <div className="jc-bar" aria-hidden="true">
-                      <i style={{ width: `${Math.min(99, entry.percent)}%` }} />
-                    </div>
-                  )}
+              {running.map((entry) => (
+                <li key={`${entry.kind}:${entry.runId}`} className="home-row">
+                  <span className="home-strong home-ellipsis">{entryTitle(entry)}</span>
+                  <span className="home-right">
+                    <StatusBadge status={entry.state === 'QUEUED' ? 'queued' : 'running'} label={entry.state === 'QUEUED' ? `${activityLabel(entry.kind)}: waiting` : activityLabel(entry.kind)} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -110,14 +93,14 @@ export function HomePage() {
                 <h3 className="box-title">Recently finished</h3>
               </div>
               <ul className="home-list box-body" aria-label="Recently finished">
-                {finished.map((entry) => (
-                  <li key={`${entry.kind}:${entry.runId}`} className="home-row">
-                    {entry.state === 'FAILED' ? <CircleAlert className="home-icon bad" aria-label="Failed" /> : <CircleCheck className="home-icon ok" aria-label="Done" />}
+                {finished.map((n) => (
+                  <li key={n.id} className="home-row">
+                    {n.level === 'error' ? <CircleAlert className="home-icon bad" aria-label="Failed" /> : <CircleCheck className="home-icon ok" aria-label="Done" />}
                     <span className="home-ellipsis">
-                      {entry.kind === 'publish' ? entryTitle(entry) : `${activityLabel(entry.kind)} · ${entry.jobName ?? entry.jobId}`}
-                      {entry.error ? <span className="muted"> · {entry.error}</span> : null}
+                      {n.title}
+                      {n.body ? <span className="muted"> · {n.body}</span> : null}
                     </span>
-                    <span className="home-right muted">{relativeTime(entry.finishedAt)}</span>
+                    <span className="home-right muted">{relativeTime(n.createdAt)}</span>
                   </li>
                 ))}
               </ul>

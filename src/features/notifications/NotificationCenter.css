@@ -1,0 +1,44 @@
+/* The notification panel under the bell in the top bar. */
+.notification-center { position: relative; }
+.notification-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.notification-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  max-height: min(72vh, 620px);
+  border: 1px solid var(--border);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--overlay);
+}
+.notification-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 8px 14px; border-bottom: 1px solid var(--border); }
+.notification-head h2 { margin: 0; font-size: var(--text-md); font-weight: 600; }
+.notification-actions { display: inline-flex; gap: 2px; }
+.notification-body { overflow-y: auto; padding: 4px 6px 8px; display: grid; gap: 4px; }
+.notification-panel > .empty-hint, .notification-panel > [role='status'] { margin: 0; padding: 20px 14px; }
+.notification-group { margin: 8px 8px 2px; color: var(--faint); font-size: var(--text-2xs); font-weight: 600; letter-spacing: 0.04em; }
+.notification-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; }
+.notification-row { position: relative; display: flex; align-items: flex-start; gap: 4px; border-radius: var(--r-control); }
+.notification-row:hover { background: var(--hover); }
+.notification-row.unread, .notification-row.unread:hover { background: var(--accent-soft); }
+.notification-main { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 8px 8px 8px 10px; border: 0; background: transparent; color: inherit; text-align: left; text-decoration: none; cursor: pointer; font: inherit; }
+.notification-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-control); }
+.notification-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--sunken); color: var(--muted); }
+.notification-icon svg { width: 15px; height: 15px; stroke-width: 1.75; }
+.notification-icon.level-success { background: var(--success-soft); color: var(--success); }
+.notification-icon.level-error { background: var(--danger-soft); color: var(--danger); }
+.notification-icon.level-warning { background: var(--warn-soft); color: var(--warn); }
+.notification-text { display: grid; gap: 2px; min-width: 0; }
+.notification-title { font-size: var(--text-sm); font-weight: 500; overflow-wrap: anywhere; }
+.notification-text .notification-body { display: block; padding: 0; overflow: visible; color: var(--muted); font-size: var(--text-xs); }
+.notification-time { display: inline-flex; align-items: center; gap: 4px; color: var(--faint); font-size: var(--text-xs); }
+.notification-time svg { width: 12px; height: 12px; }
+.notification-dot { position: absolute; top: 12px; right: 36px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.notification-row .icon-btn { margin: 4px 4px 0 0; opacity: 0; }
+.notification-row:hover .icon-btn, .notification-row:focus-within .icon-btn { opacity: 1; }

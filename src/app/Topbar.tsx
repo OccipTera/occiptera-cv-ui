@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useServices } from '@/app/services.tsx';
-import { ActivityCenter } from '@/features/activity/ActivityCenter.tsx';
+import { NotificationCenter } from '@/features/notifications/NotificationCenter.tsx';
 import { UserMenu } from '@/features/auth/UserMenu.tsx';
 import { useThemeState } from '@/features/settings/themeState.ts';
 import './Shell.css';
@@ -42,7 +42,7 @@ export function Topbar() {
           <span className={`connection-dot ${state}`} />
           <span className="backend-pill-label">{label}</span>
         </span>
-        <ActivityCenter />
+        <NotificationCenter />
         <UserMenu />
       </div>
     </header>

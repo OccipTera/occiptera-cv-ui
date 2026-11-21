@@ -2,7 +2,8 @@ import { fetchEventSource, EventStreamContentType } from '@microsoft/fetch-event
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import type { AuthProvider } from '@/shared/api/auth.ts';
 import { applyUpdateToCard, cardUpdateSchema, type CardUpdate, type JobCard } from '@/features/jobs/model.ts';
-import { patchActivity } from '@/features/jobs/activity.ts';
+import { activityKey, patchActivity } from '@/features/jobs/activity.ts';
+import { notificationsKey, receiveNotification, type Notification } from '@/features/notifications/queries.ts';
 import { jobKeys } from '@/features/jobs/queries.ts';
 import type { components } from '@/shared/api/schema';
 
@@ -48,6 +49,25 @@ export function parseCardUpdate(data: string): CardUpdate | null {
 
 const TERMINAL = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
 
+type OtherEvent = { kind: 'notification'; notification: Notification } | { kind: 'activity.changed' };
+
+/** A notification or an activity change from the user's stream (not a card update); null for anything else. */
+export function parseKind(data: string): OtherEvent | null {
+  let wire: { kind?: unknown; notification?: unknown } | null;
+  try {
+    wire = JSON.parse(data) as { kind?: unknown; notification?: unknown } | null;
+  } catch {
+    return null;
+  }
+  if (!wire || typeof wire !== 'object') return null;
+  if (wire.kind === 'activity.changed') return { kind: 'activity.changed' };
+  const n = wire.notification as Partial<Notification> | undefined;
+  if (wire.kind === 'notification' && n && typeof n.id === 'string' && typeof n.type === 'string' && typeof n.title === 'string') {
+    return { kind: 'notification', notification: { level: 'info', body: '', createdAt: new Date().toISOString(), readAt: null, source: {}, ...n } as Notification };
+  }
+  return null;
+}
+
 class StopStream extends Error {}
 class Reconnect extends Error {}
 
@@ -81,6 +101,7 @@ export async function followJobUpdates({
 }: JobUpdatesOptions): Promise<void> {
   // Jobs seen in the stream that no cached list showed; each is fetched once, not once per tick.
   const unseen = new Set<string>();
+  let opened = false;
   try {
     await fetchEventSource(`${baseUrl}/api/v1/me/job-updates`, {
       signal,
@@ -92,7 +113,12 @@ export async function followJobUpdates({
         return fetchFn(input, { ...init, headers });
       },
       async onopen(response) {
-        if (response.ok && response.headers.get('content-type')?.startsWith(EventStreamContentType)) return;
+        if (response.ok && response.headers.get('content-type')?.startsWith(EventStreamContentType)) {
+          // Opened again after a drop: read what was missed (the first open needs nothing, the panel reads on its own).
+          if (opened) void queryClient.invalidateQueries({ queryKey: notificationsKey });
+          opened = true;
+          return;
+        }
         if (response.status === 503) throw new StopStream();
         if (response.status === 401) {
           await auth.refreshToken?.();
@@ -102,10 +128,20 @@ export async function followJobUpdates({
       },
       onmessage(event) {
         if (event.event === 'gap') {
+          // The server could not replay everything: what the lists, the running work and the notifications say is the truth.
           void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
+          void queryClient.invalidateQueries({ queryKey: activityKey });
+          void queryClient.invalidateQueries({ queryKey: notificationsKey });
           return;
         }
         if (event.event === 'reauth') throw new Reconnect('reauth');
+        // Other kinds of event share the stream: a notification (put at the top of the panel) or "what is running changed".
+        const other = parseKind(event.data);
+        if (other) {
+          if (other.kind === 'notification') receiveNotification(queryClient, other.notification);
+          else void queryClient.invalidateQueries({ queryKey: activityKey });
+          return;
+        }
         const update = parseCardUpdate(event.data);
         if (!update) return;
         const found = patchJobLists(queryClient, update);

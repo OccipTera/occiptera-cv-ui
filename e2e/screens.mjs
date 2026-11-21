@@ -15,6 +15,12 @@ const v1 = { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', datasetName: 
 const dataset = { datasetId: 'ds_1', name: 'Street cars', createdAt: '2026-11-18T10:00:00+00:00', updatedAt: '2026-11-18T10:00:00+00:00', sourceJobIds: ['1001'], sourceVideo: 'street.mp4', jobDeleted: false, versionCount: 1, newestVersion: v1, frameCount: 353, classCounts: v1.classCounts, outputsCount: 1 };
 const model = { runId: 'train-1', jobId: '1001', datasetId: 'ds_1', datasetName: 'Street cars', versionId: 'dsv_1', versionName: 'v1', versionNumber: 1, modelId: 'yolov8n', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.71 } };
 
+const notes = [
+  { id: 'n1', type: 'publish.completed', level: 'success', title: 'Street cars v1 is published', body: '', createdAt: new Date(Date.now() - 600000).toISOString(), readAt: null, source: { jobId: '1001', datasetId: 'ds_1', versionId: 'dsv_0' } },
+  { id: 'n2', type: 'quality.failed', level: 'error', title: 'Quality check failed: harbour-boats', body: 'Out of memory.', createdAt: new Date(Date.now() - 3600000).toISOString(), readAt: null, source: { jobId: '1002' } },
+  { id: 'n3', type: 'training.completed', level: 'success', title: 'Training finished: street-cars', body: '', createdAt: new Date(Date.now() - 172800000).toISOString(), readAt: new Date(Date.now() - 86400000).toISOString(), source: { jobId: '1001', runId: 'train-1' } },
+];
+
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
 await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
@@ -31,17 +37,13 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
   if (p === '/api/v1/me/preferences') return json(route, {});
   if (p === '/health/ready') return json(route, { status: 'ready' });
+  if (p === '/api/v1/me/notifications') return json(route, { items: notes, unreadCount: notes.filter((n) => !n.readAt).length, nextCursor: null });
   if (p === '/api/v1/me/activity') return json(route, {
     items: [
       { runId: 'r1', jobId: '1002', jobName: 'harbour-boats', kind: 'tracking', state: 'RUNNING', percent: 42, ended: false, cancellable: true },
       { runId: 'dsv_a', jobId: '1001', jobName: 'street-cars', kind: 'publish', state: 'RUNNING', percent: 0, ended: false, cancellable: false, datasetId: 'ds_1', versionId: 'dsv_a', datasetName: 'Street cars', versionName: 'v2' },
       { runId: 'dsv_b', jobId: '1001', jobName: 'street-cars', kind: 'publish', state: 'QUEUED', stage: 'queued', percent: 0, ended: false, cancellable: false, datasetId: 'ds_1', versionId: 'dsv_b', datasetName: 'Street cars', versionName: 'v3' },
     ],
-    recent: [
-      { runId: 'dsv_0', jobId: '1001', jobName: 'street-cars', kind: 'publish', state: 'COMPLETED', percent: 0, ended: true, cancellable: false, finishedAt: new Date(Date.now() - 600000).toISOString(), datasetId: 'ds_1', versionId: 'dsv_0', datasetName: 'Street cars', versionName: 'v1' },
-      { runId: 'r0', jobId: '1002', jobName: 'harbour-boats', kind: 'quality', state: 'FAILED', percent: 0, ended: true, cancellable: false, error: 'Out of memory.', finishedAt: new Date(Date.now() - 3600000).toISOString() },
-    ],
-    activitySeenAt: null,
   });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { ...list, nextCursor: null });
   if (p === '/api/v1/jobs/1001' && m === 'GET') return json(route, fx('job-workspace-annotated.json'), 200, { etag: '"x"' });
@@ -85,10 +87,10 @@ await page.keyboard.press('Control+k');
 await page.waitForTimeout(500);
 await page.screenshot({ path: 'e2e/out/screen-search.png' });
 
-// The Activity panel and the dataset page in dark.
+// The notification panel.
 await page.goto(`${APP}/`);
 await page.waitForLoadState('networkidle').catch(() => undefined);
-await page.getByRole('button', { name: 'Activity' }).click();
+await page.getByRole('button', { name: 'Notifications' }).click();
 await page.waitForTimeout(400);
 await page.screenshot({ path: 'e2e/out/screen-activity.png' });
 

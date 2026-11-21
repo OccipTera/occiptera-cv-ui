@@ -1,6 +1,6 @@
 // Real-browser check of the core flow's screens: Publish (blocked, then ready, then published as a dataset), the Datasets page,
 // the dataset page (versions, what is in one, what was made from it), the options page and a mocked option's preview, the model page
-// and the Activity center (what ended while you were away). The API is mocked from the app's own fixtures. Screenshots land in
+// and the notification panel. The API is mocked from the app's own fixtures. Screenshots land in
 // e2e/out/ for a look in both themes.
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
@@ -13,8 +13,9 @@ const state = {
   blocked: true,
   versions: [],
   publishes: [],
-  seenMarks: 0,
-  seenAt: '2026-11-19T08:00:00+00:00',
+  notifications: [],
+  pushed: null,
+  reads: 0,
 };
 
 const version = (n, over = {}) => ({
@@ -66,14 +67,15 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/me/preferences') return json(route, {});
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/me/activity' && m === 'GET') {
-    const ended = (id, kind, st, finishedAt, error = null) => ({ runId: id, jobId: '1001', kind, state: st, percent: 100, stage: null, queuePosition: null, finishedAt, error, ended: true, cancellable: false, datasetId: 'ds_1', versionId: 'dsv_1' });
-    return json(route, {
-      items: [{ runId: 'run1', jobId: '1001', kind: 'training', state: 'RUNNING', percent: 34, stage: 'training', queuePosition: null, finishedAt: null, error: null, ended: false, cancellable: true }],
-      recent: [ended('r-a', 'tracking', 'COMPLETED', '2026-11-19T09:00:00+00:00'), ended('r-b', 'training', 'FAILED', '2026-11-19T09:30:00+00:00', 'Out of memory.'), ended('r-c', 'export', 'COMPLETED', '2026-11-18T09:00:00+00:00')],
-      activitySeenAt: state.seenAt,
-    });
+    return json(route, { items: [{ runId: 'run1', jobId: '1001', kind: 'training', state: 'RUNNING', percent: 0, stage: 'training', queuePosition: null, finishedAt: null, error: null, ended: false, cancellable: true }] });
   }
-  if (p === '/api/v1/me/activity/seen' && m === 'POST') { state.seenMarks += 1; state.seenAt = '2026-11-19T12:00:00+00:00'; return json(route, { items: [], recent: [], activitySeenAt: state.seenAt }); }
+  if (p === '/api/v1/me/notifications' && m === 'GET') return json(route, { items: state.notifications, unreadCount: state.notifications.filter((n) => !n.readAt).length, nextCursor: null });
+  if (p === '/api/v1/me/notifications/read' && m === 'POST') { state.reads += 1; for (const n of state.notifications) n.readAt ??= new Date().toISOString(); return json(route, { unreadCount: 0 }); }
+  if (p === '/api/v1/me/job-updates') {
+    // The live stream: it carries one notification when the check asks for it, then closes (the app reconnects, as it would after a drop).
+    const body = state.pushed ? `id: 1-0\ndata: ${JSON.stringify({ kind: 'notification', notification: state.pushed })}\n\n` : ': ok\n\n';
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/event-stream' }, body });
+  }
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/jobs/1001' && m === 'GET') return json(route, workspace(), 200, { etag: '"x"' });
   if (p === '/api/v1/jobs/1001/publish-check') return json(route, { ready: !state.blocked, blockers: state.blocked ? [{ code: 'flagged_pending', message: '2 flagged frames need a decision.', step: 'review' }] : [] });
@@ -169,20 +171,36 @@ await page.goto(`${APP}/jobs/1001/train`);
 await page.waitForURL('**/datasets/ds_1', { timeout: 8000 });
 check(true, 'the old /jobs/1001/train address lands on the dataset');
 
-// D. The Activity center: running work, what ended while you were away, and the dot that clears once it was looked at.
+// D. The notification panel: what happened, unread first, no progress; a new one arrives on the stream with no request for it.
+const day = (ago) => new Date(Date.now() - ago).toISOString();
+state.notifications = [
+  { id: 'n1', type: 'publish.completed', level: 'success', title: 'clip first cut is published', body: '', createdAt: day(600000), readAt: null, source: { jobId: '1001', datasetId: 'ds_1', versionId: 'dsv_1' } },
+  { id: 'n2', type: 'training.failed', level: 'error', title: 'Training failed: clip', body: 'Out of memory.', createdAt: day(3600000), readAt: null, source: { jobId: '1001', datasetId: 'ds_1', versionId: 'dsv_1' } },
+  { id: 'n3', type: 'export.completed', level: 'success', title: 'Export finished: clip', body: '', createdAt: day(172800000), readAt: day(86400000), source: { jobId: '1001', runId: 'e1' } },
+];
 await page.goto(`${APP}/datasets/ds_1`);
-const trigger = page.getByRole('button', { name: /^Activity/ });
+const trigger = page.getByRole('button', { name: /^Notifications/ });
 await trigger.waitFor({ timeout: 8000 });
-await trigger.locator('.activity-unseen, .activity-count').first().waitFor({ timeout: 8000 }).catch(() => undefined);
-check((await trigger.locator('.activity-unseen, .activity-count').count()) === 1, 'results nobody has seen show a mark on the bell');
+await trigger.locator('.notification-count').waitFor({ timeout: 8000 });
+check((await trigger.locator('.notification-count').innerText()) === '2', 'the bell shows how many are unread');
 await trigger.click();
-const panel = page.getByRole('region', { name: 'Activity' });
+const panel = page.getByRole('region', { name: 'Your notifications' });
 await panel.waitFor();
-check((await panel.getByRole('region', { name: 'Running' }).count()) === 1 && (await panel.getByRole('region', { name: 'While you were away' }).count()) === 1 && (await panel.getByRole('region', { name: 'Earlier' }).count()) === 1, 'the panel has Running, While you were away and Earlier');
-check((await panel.getByText('Out of memory.').count()) === 1, 'a failed run shows why it failed');
-await page.waitForFunction(() => !document.querySelector('.activity-unseen'), null, { timeout: 5000 });
-check(state.seenMarks === 1, 'opening the panel recorded that it was seen (once, on the server)');
+check((await panel.getByRole('region', { name: 'Today' }).count()) === 1 && (await panel.getByRole('region', { name: 'Earlier' }).count()) === 1, 'the panel groups them Today and Earlier');
+check((await panel.getByText('Out of memory.').count()) === 1, 'a failed one says why');
+check((await panel.getByRole('progressbar').count()) === 0, 'there is no progress in the panel');
+check((await trigger.locator('.notification-count').count()) === 1, 'opening the panel does not mark everything read');
 await page.screenshot({ path: 'e2e/out/activity.png' });
+await panel.getByRole('button', { name: 'Mark all as read' }).click();
+await page.waitForFunction(() => !document.querySelector('.notification-count'), null, { timeout: 5000 });
+check(state.reads === 1, 'Mark all as read tells the server once and clears the count');
+await page.keyboard.press('Escape');
+state.pushed = { id: 'n9', type: 'publish.completed', level: 'success', title: 'clip v2 is published', body: '', createdAt: day(1000), readAt: null, source: { jobId: '1001', datasetId: 'ds_1', versionId: 'dsv_2' } };
+state.notifications.unshift(state.pushed); // the server stores it too: a reconnect reads it back
+await trigger.locator('.notification-count').waitFor({ timeout: 8000 });
+check((await trigger.locator('.notification-count').innerText()) === '1', 'a notification pushed on the stream raises the count');
+await page.getByText('clip v2 is published').first().waitFor({ timeout: 4000 });
+check(true, 'and shows a message, without the panel being open');
 
 // E. The same screens in the dark theme (a look at the screenshots; here only that nothing breaks).
 await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
