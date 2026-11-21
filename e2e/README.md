@@ -27,6 +27,8 @@ What each script covers:
 - `terminal.mjs`: the per-job terminal. Only the open job's lines show; lines missed while on another job appear in
   order and once; a refresh restores them; 50,000 live lines keep the DOM under 200 rows and scrolling at one frame
   per refresh (about 16.7 ms, headless).
+- `screens.mjs`: screenshots of Home, All jobs, Datasets, Models, Settings and a job's Annotate step in both themes (`e2e/out/screen-*.png`), for
+  comparing the look before and after a design change.
 - `cards.mjs`: a running job's card moves on Home and on All jobs from the live update stream.
 
 In CI (`.github/workflows/ci.yml`, job `web-e2e`) the same scripts run against the dev server with the runner's Chrome
