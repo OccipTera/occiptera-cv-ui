@@ -21,11 +21,11 @@
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn svg { width: 16px; height: 16px; flex: none; }
 
-.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
 .btn-secondary { background: var(--surface); }
 .btn-outline { background: transparent; }
-.btn-success { background: var(--success); border-color: var(--success); color: #fff; }
+.btn-success { background: var(--success); border-color: var(--success); color: var(--on-accent); }
 .btn-danger { background: var(--surface); border-color: var(--border-strong); color: var(--danger); }
 .btn-danger:hover:not(:disabled) { background: var(--danger-soft); }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }

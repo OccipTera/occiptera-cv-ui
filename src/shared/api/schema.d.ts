@@ -1277,6 +1277,8 @@ export interface components {
             finishedAt?: string | null;
             /** Jobid */
             jobId: string;
+            /** Jobname */
+            jobName?: string | null;
             /** Kind */
             kind: string;
             /**
@@ -1629,6 +1631,11 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
              * Objectscount
              * @default 0
              */
@@ -1876,6 +1883,11 @@ export interface components {
         PatchJob: {
             /** Datasetpath */
             datasetPath?: string | null;
+            /**
+             * Name
+             * @description 1 to 80 characters once trimmed.
+             */
+            name?: string | null;
         };
         /**
          * Preferences

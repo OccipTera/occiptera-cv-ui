@@ -5,6 +5,7 @@
       "createdAt": "2026-11-14T00:00:00+00:00",
       "draft": false,
       "jobId": "1001",
+      "name": "clip-1001",
       "objectsCount": 0,
       "status": "COMPLETED",
       "thumbnailUrl": "/api/v1/jobs/1001/thumbnail",
@@ -21,6 +22,7 @@
         "stage": "tracking",
         "totalFrames": 300
       },
+      "name": "clip-1002",
       "objectsCount": 0,
       "status": "TRACKING",
       "thumbnailUrl": "/api/v1/jobs/1002/thumbnail",
@@ -31,6 +33,7 @@
       "createdAt": "2026-11-14T00:00:00+00:00",
       "draft": true,
       "jobId": "1003",
+      "name": "clip-1003",
       "objectsCount": 0,
       "status": "QUEUED",
       "thumbnailUrl": "/api/v1/jobs/1003/thumbnail",

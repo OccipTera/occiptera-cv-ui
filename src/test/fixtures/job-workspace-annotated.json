@@ -15,6 +15,7 @@
     "job_id": "1001",
     "model_id": null,
     "modified": false,
+    "name": "clip-1001",
     "objects_count": 0,
     "output_dir": "x",
     "progress": 0.0,
