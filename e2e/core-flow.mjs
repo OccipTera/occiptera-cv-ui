@@ -156,7 +156,7 @@ await page.goto(`${APP}/datasets`);
 await page.getByRole('link', { name: 'clip', exact: true }).first().waitFor({ timeout: 8000 });
 await page.screenshot({ path: 'e2e/out/datasets-list.png' });
 await page.goto(`${APP}/models/train-1`);
-await page.getByText('Trained on').waitFor({ timeout: 8000 });
+await page.getByRole('region', { name: 'Trained on' }).waitFor({ timeout: 8000 });
 check((await page.getByRole('link', { name: /clip first cut/ }).count()) >= 1, 'the model page links to the dataset version it was trained on');
 await page.screenshot({ path: 'e2e/out/model-page.png' });
 

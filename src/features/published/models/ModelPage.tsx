@@ -1,27 +1,34 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
+import { ChartLine, Database, Download, Ellipsis, FlaskConical, Info, ScanSearch, Tags } from 'lucide-react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
-import { PageHeader } from '@/shared/ui/PageHeader.tsx';
-import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
+import { IconButton } from '@/shared/ui/IconButton.tsx';
+import { Menu } from '@/shared/ui/Menu.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
+import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
+import '@/shared/ui/Table.css';
 import { TrainingChart, seriesFrom, windowSeries } from '@/features/train/TrainingChart.tsx';
 import { trainingRunOptions } from '@/features/train/runs.ts';
 import { modelOptions, openLink } from '../queries.ts';
+import '../DatasetPage.css';
 
 const STATE_STATUS: Record<string, 'ready' | 'failed' | 'stopped'> = { COMPLETED: 'ready', FAILED: 'failed', CANCELLED: 'stopped' };
 const STATE_LABEL: Record<string, string> = { COMPLETED: 'Done', FAILED: 'Failed', CANCELLED: 'Stopped' };
 
-/** The main number of a finished run, if it reported one: the same reading the Models library shows. */
-function metricText(metrics: Record<string, unknown> | null | undefined): string {
-  const value = metrics?.map50 ?? metrics?.map5095 ?? metrics?.['metrics/mAP50(B)'] ?? metrics?.['metrics/mAP50-95(B)'];
-  return typeof value === 'number' ? value.toFixed(2) : '–';
+/** A score the run reported, under the names Ultralytics or the worker use. */
+function score(metrics: Record<string, unknown> | null | undefined, ...keys: string[]): string {
+  for (const key of keys) {
+    const value = metrics?.[key];
+    if (typeof value === 'number') return value.toFixed(2);
+  }
+  return '–';
 }
 
 /**
- * One trained model: what it was trained on, how it scored, the weights, and the things you will be able to do with
- * it (not built yet).
+ * One trained model: its scores and settings in a strip, the training curves, what it was trained on, and the weights. What you will
+ * be able to do with it next (not built yet) is in the menu beside Download.
  */
 export function ModelPage() {
   const { runId } = useParams({ strict: false }) as { runId: string };
@@ -49,59 +56,116 @@ export function ModelPage() {
   const status = m.status.toUpperCase();
   const settings = m.settings as { modelId?: string; epochs?: number; batchSize?: number; imageSize?: number };
   const epochs = run.data?.epochs ?? [];
+  const metrics = m.finalMetrics as Record<string, unknown> | null | undefined;
 
   return (
-    <section className="view model-view" aria-label="Model">
+    <section className="view ds model-view" aria-label="Model">
       <nav className="tool-breadcrumb" aria-label="You are here">
         <Link to="/models">Models</Link>
         <span aria-hidden="true"> › </span>
         <span aria-current="page">{m.modelId ?? m.runId}</span>
       </nav>
-      <PageHeader title={m.modelId ?? m.runId}>
-        <StatusBadge status={STATE_STATUS[status] ?? 'running'} label={STATE_LABEL[status] ?? 'Running'} />
-        {m.finishedAt ? <span className="muted">Finished {relativeTime(m.finishedAt)}</span> : null}
-      </PageHeader>
 
-      <div className="panel model-panel" aria-label="Trained on">
-        <div className="train-card-title">Trained on</div>
-        <p className="model-trained-on">
-          <Link to="/datasets/$datasetId" params={{ datasetId: m.datasetId }} search={{ version: m.versionId }}>
-            {m.datasetName} {m.versionName}
-          </Link>
-        </p>
-        <div className="train-chips">
-          {settings.epochs ? <span className="train-chip">{settings.epochs} epochs</span> : null}
-          {settings.batchSize ? <span className="train-chip">Batch {settings.batchSize}</span> : null}
-          {settings.imageSize ? <span className="train-chip">{settings.imageSize} px</span> : null}
+      <header className="ds-head">
+        <div className="ds-title">
+          <h1 className="ds-name">{m.modelId ?? m.runId}</h1>
+          <StatusBadge status={STATE_STATUS[status] ?? 'running'} label={STATE_LABEL[status] ?? 'Running'} />
+          <span className="muted">
+            on{' '}
+            <Link to="/datasets/$datasetId" params={{ datasetId: m.datasetId }} search={{ version: m.versionId }}>
+              {m.datasetName} {m.versionName}
+            </Link>
+          </span>
         </div>
-      </div>
-
-      <div className="panel model-panel" aria-label="Scores">
-        <div className="train-card-title">Scores</div>
-        <div className="train-check-row">
-          <span>mAP50</span>
-          <span className="train-check-value">{metricText(m.finalMetrics)}</span>
-        </div>
-        {epochs.length > 0 ? <TrainingChart series={windowSeries(seriesFrom(epochs), null)} /> : null}
-        <div className="train-result-actions">
-          <Button size="sm" disabled={!m.hasWeights} busy={download.isPending} onClick={() => download.mutate(m.runId)}>
+        <div className="ds-actions">
+          <Button variant="primary" icon={<Download />} disabled={!m.hasWeights} busy={download.isPending} onClick={() => download.mutate(m.runId)}>
             Download weights
           </Button>
+          <Menu
+            trigger={
+              <IconButton label="More things to do with this model" bordered>
+                <Ellipsis />
+              </IconButton>
+            }
+            items={[
+              { heading: 'Coming soon' },
+              { label: 'Evaluate on another dataset', icon: <FlaskConical />, disabled: true, onSelect: () => undefined },
+              { label: 'Test on a video', icon: <ScanSearch />, disabled: true, onSelect: () => undefined },
+              { label: 'Auto-label new videos', icon: <Tags />, disabled: true, onSelect: () => undefined },
+            ]}
+          />
+        </div>
+      </header>
+
+      <div className="kpis" role="list" aria-label="Scores">
+        <div className="kpi" role="listitem">
+          <span className="kpi-label">mAP50</span>
+          <span className="kpi-value">{score(metrics, 'map50', 'metrics/mAP50(B)')}</span>
+        </div>
+        <div className="kpi" role="listitem">
+          <span className="kpi-label">mAP50-95</span>
+          <span className="kpi-value">{score(metrics, 'map5095', 'map50_95', 'metrics/mAP50-95(B)')}</span>
+        </div>
+        <div className="kpi" role="listitem">
+          <span className="kpi-label">Epochs</span>
+          <span className="kpi-value">{settings.epochs ?? '–'}</span>
+        </div>
+        <div className="kpi" role="listitem">
+          <span className="kpi-label">Batch</span>
+          <span className="kpi-value">{settings.batchSize ?? '–'}</span>
+        </div>
+        <div className="kpi" role="listitem">
+          <span className="kpi-label">Image size</span>
+          <span className="kpi-value">{settings.imageSize ? `${settings.imageSize} px` : '–'}</span>
         </div>
       </div>
 
-      <span className="dataset-ws-label">Use this model</span>
-      <ul className="opt-cards" aria-label="Use this model">
-        {['Evaluate on another dataset', 'Test on a video', 'Auto-label new videos'].map((title) => (
-          <li key={title} className="panel opt-card">
-            <span className="opt-card-title">{title}</span>
-            <StatusBadge status="queued" label="Coming soon" />
-            <Button variant="primary" disabled title="Coming soon">
-              Start
-            </Button>
-          </li>
-        ))}
-      </ul>
+      <div className="ds-grid">
+        <section className="box" aria-label="Training curves">
+          <div className="box-head">
+            <h2 className="box-title">
+              <ChartLine aria-hidden="true" /> Training curves
+            </h2>
+            <span className="box-count">{epochs.length ? `${epochs.length} epochs` : ''}</span>
+          </div>
+          <div className="box-body">{epochs.length > 0 ? <TrainingChart series={windowSeries(seriesFrom(epochs), null)} /> : <p className="muted">No per-epoch numbers were recorded for this run.</p>}</div>
+        </section>
+
+        <div className="ds-side">
+          <section className="box" aria-label="Trained on">
+            <div className="box-head">
+              <h2 className="box-title">
+                <Database aria-hidden="true" /> Trained on
+              </h2>
+            </div>
+            <div className="box-body">
+              <Link to="/datasets/$datasetId" params={{ datasetId: m.datasetId }} search={{ version: m.versionId }} className="dt-strong">
+                {m.datasetName} {m.versionName}
+              </Link>
+              <p className="muted ds-small">Opens the dataset version this model learnt from.</p>
+            </div>
+          </section>
+          <section className="box" aria-label="Run details">
+            <div className="box-head">
+              <h2 className="box-title">
+                <Info aria-hidden="true" /> Run
+              </h2>
+            </div>
+            <dl className="model-facts">
+              <dt>Base model</dt>
+              <dd>{settings.modelId ?? m.modelId ?? '–'}</dd>
+              <dt>Run id</dt>
+              <dd className="mono">{m.runId}</dd>
+              <dt>Started</dt>
+              <dd>{m.startedAt ? relativeTime(m.startedAt) : '–'}</dd>
+              <dt>Finished</dt>
+              <dd>{m.finishedAt ? relativeTime(m.finishedAt) : '–'}</dd>
+              <dt>Weights</dt>
+              <dd>{m.hasWeights ? 'Available' : 'Not kept'}</dd>
+            </dl>
+          </section>
+        </div>
+      </div>
     </section>
   );
 }
