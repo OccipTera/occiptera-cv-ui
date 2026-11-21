@@ -24,7 +24,8 @@ describe('against real API responses', () => {
     expect(within(done).queryByRole('progressbar')).toBeNull();
 
     const running = screen.getByRole('row', { name: /clip-1002/ });
-    expect(within(running).getByRole('progressbar', { name: 'clip-1002 progress' })).toHaveAttribute('aria-valuenow', '42');
+    // A running job wears its status badge (the percent in the label); the row has no progress bar.
+    expect(within(running).queryByRole('progressbar')).toBeNull();
     expect(within(running).getByText('Tracking 42%')).toBeInTheDocument();
   });
 

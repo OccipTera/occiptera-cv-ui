@@ -110,6 +110,16 @@ describe('the Models library', () => {
     expect(within(rows[0]!).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/models/train-a');
   });
 
+  it('reads the training worker\'s mAP50 key for a model score', async () => {
+    const mock = server();
+    mock.on('GET', '/api/v1/models', () => [
+      { runId: 'train-c', jobId: '1001', datasetId: 'ds_1', datasetName: 'street', versionId: 'dsv_2', versionName: 'v2', versionNumber: 2, modelId: 'yolov8n', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { val_mAP50: 0.62 } },
+    ]);
+    await renderApp('/models', mock);
+    const row = (await screen.findAllByRole('row'))[1]!;
+    expect(within(row).getByText('0.62')).toBeInTheDocument();
+  });
+
   it('downloads the weights through a short link, asked for without a redirect', async () => {
     const mock = server();
     mock.on('GET', '/api/v1/training-runs/:id/artifacts/model', () => json({ url: 'https://files.example/best.pt' }));

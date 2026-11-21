@@ -54,7 +54,7 @@ describe('job cards', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/annotate'));
   });
 
-  it('shows live progress only on a running job', async () => {
+  it('shows the live percent in the status badge, and no progress bar, on a running job', async () => {
     showCards();
     await renderApp(
       '/jobs',
@@ -64,7 +64,7 @@ describe('job cards', () => {
       ]),
     );
     const running = await screen.findByRole('article', { name: 'a' });
-    expect(within(running).getByRole('progressbar', { name: 'a progress' })).toHaveAttribute('aria-valuenow', '42');
+    expect(within(running).queryByRole('progressbar')).toBeNull();
     expect(within(running).getByText('Tracking 42%')).toBeInTheDocument();
     const done = screen.getByRole('article', { name: 'b' });
     expect(within(done).queryByRole('progressbar')).toBeNull();
@@ -176,7 +176,7 @@ describe('the jobs table', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/annotate'));
   });
 
-  it('shows live progress in the row of a running job only', async () => {
+  it('shows the live percent in the status badge, and no progress bar, in the row of a running job', async () => {
     await renderApp(
       '/jobs',
       withJobs([
@@ -185,7 +185,8 @@ describe('the jobs table', () => {
       ]),
     );
     const running = await screen.findByRole('row', { name: /^a #1/ });
-    expect(within(running).getByRole('progressbar', { name: 'a progress' })).toHaveAttribute('aria-valuenow', '42');
+    expect(within(running).queryByRole('progressbar')).toBeNull();
+    expect(within(running).getByText('Tracking 42%')).toBeInTheDocument();
     const done = screen.getByRole('row', { name: /^b #2/ });
     expect(within(done).queryByRole('progressbar')).toBeNull();
     expect(within(done).getByText('Ready')).toBeInTheDocument();
@@ -341,11 +342,9 @@ describe('live updates', () => {
 
     patchJobLists(queryClient, { jobId: '1', percent: 73, stage: 'tracking', etaSeconds: 30 });
 
-    await waitFor(() =>
-      expect(within(screen.getByRole('article', { name: 'a' })).getByRole('progressbar', { name: 'a progress' })).toHaveAttribute('aria-valuenow', '73'),
-    );
+    await waitFor(() => expect(within(screen.getByRole('article', { name: 'a' })).getByText('Tracking 73%')).toBeInTheDocument());
     expect(screen.getByRole('article', { name: 'b' })).toBe(untouched); // the other card was not re-created
-    expect(within(untouched).getByRole('progressbar', { name: 'b progress' })).toHaveAttribute('aria-valuenow', '55');
+    expect(within(untouched).getByText('Tracking 55%')).toBeInTheDocument();
   });
 
   it('a status event updates the badge', () => {
@@ -456,6 +455,32 @@ describe('the overview page', () => {
 
     const models = screen.getByRole('region', { name: 'Latest models' });
     expect(within(models).getByRole('link', { name: 'yolov8n' })).toBeInTheDocument();
+  });
+
+  it('links each Running now row to where that work is done', async () => {
+    const mock = homeServer();
+    mock.on('GET', '/api/v1/me/activity', () => ({
+      items: [
+        { jobId: '2', jobName: 'Harbour', kind: 'tracking', state: 'RUNNING', percent: 42, runId: 'run-1', ended: false, cancellable: true },
+        { jobId: '3', jobName: 'Bridge', kind: 'quality', state: 'RUNNING', percent: 10, runId: 'run-2', ended: false, cancellable: true },
+        { jobId: '1', jobName: 'Street cars', kind: 'publish', state: 'RUNNING', percent: 0, runId: 'run-3', ended: false, cancellable: false, datasetId: 'ds_1', datasetName: 'Street', versionId: 'dsv_1', versionName: 'v1' },
+      ],
+    }));
+    await renderApp('/', mock);
+    const running = await screen.findByRole('region', { name: 'Running now' });
+    expect(within(running).getByRole('link', { name: 'Open Harbour' })).toHaveAttribute('href', '/jobs/2/track');
+    expect(within(running).getByRole('link', { name: 'Open Bridge' })).toHaveAttribute('href', '/jobs/3/review');
+    expect(within(running).getByRole('link', { name: 'Open Street v1 · Street cars' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_1');
+  });
+
+  it('reads the training worker\'s mAP50 key for a model score', async () => {
+    const mock = homeServer();
+    mock.on('GET', '/api/v1/models', () => [
+      { runId: 'train-b', jobId: '2', datasetId: 'ds_1', datasetName: 'Street', versionId: 'dsv_1', versionName: 'v1', versionNumber: 1, modelId: 'yolov8s', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { val_mAP50: 0.62 } },
+    ]);
+    await renderApp('/', mock);
+    const models = await screen.findByRole('region', { name: 'Latest models' });
+    expect(within(models).getByText('0.62')).toBeInTheDocument();
   });
 
   it('opens the job from a card in Recent jobs', async () => {

@@ -185,7 +185,8 @@ describe('tracking only what changed', () => {
     expect(await screen.findByText('Tracking · 36%')).toBeInTheDocument(); // 40% of the bar's tracking share
 
     s.runs = [run({ state: 'COMPLETED', progress: 100, ended: true, finishedAt: new Date(0).toISOString() })];
-    expect(await screen.findByText('Done', { selector: '.run-progress-status' })).toBeInTheDocument();
+    // The run's state wears a badge in the progress view, not a plain span.
+    expect(await screen.findByText('Done', { selector: '.run-progress .status-badge' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Track \d+ object/ })).toBeEnabled();
   });
 

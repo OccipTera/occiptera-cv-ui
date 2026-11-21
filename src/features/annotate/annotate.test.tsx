@@ -404,6 +404,32 @@ describe('saving by itself', () => {
   });
 });
 
+describe('the save state in the toolbar', () => {
+  it('says Saved when clean, Saving… while dirty, and never the old banner', async () => {
+    const s = server();
+    await open(s);
+    const state = () => screen.getByText('Saved', { selector: '.annotate-save-state' });
+    expect(state()).toBeInTheDocument();
+    expect(screen.queryByText(/Unsaved changes\. Click Save to keep them\./)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
+    drag(sizeStage(), [100, 50], [300, 200]);
+    expect(screen.getByText('Saving…', { selector: '.annotate-save-state' })).toBeInTheDocument();
+    // The screen-reader line still says what it always said; the banner is gone.
+    expect(pageStatus()).toHaveTextContent('Unsaved changes');
+    expect(screen.queryByText(/Unsaved changes\. Click Save to keep them\./)).toBeNull();
+  });
+
+  it('goes back to Saved once the changes are saved', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
+    drag(sizeStage(), [100, 50], [300, 200]);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(pageStatus()).toHaveTextContent('All changes saved'));
+    expect(screen.getByText('Saved', { selector: '.annotate-save-state' })).toBeInTheDocument();
+  });
+});
+
 describe('the video link', () => {
   /** The page mints a playback ticket before the player can load anything. */
   function ticketApi(mock: MockApi, tickets: string[] = ['t1', 't2', 't3']) {

@@ -66,4 +66,12 @@ describe('RunProgress', () => {
     render(<RunProgress run={run()} variant="compact" />);
     expect(screen.getByText('Tracking · 34%')).toBeInTheDocument();
   });
+
+  it('the full form wears the state in a badge, not a plain span', () => {
+    const { container } = render(<RunProgress run={run()} title="Tracking" />);
+    const badge = container.querySelector('.status-badge');
+    expect(badge).not.toBeNull();
+    expect(badge).toHaveTextContent('Tracking · 34%');
+    expect(container.querySelector('.run-progress-status')).toBeNull();
+  });
 });

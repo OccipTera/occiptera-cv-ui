@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderApp, workspace } from '@/test/renderApp.tsx';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { useToasts } from '@/shared/ui/toast.ts';
+import { jobKeys } from '@/features/jobs/queries.ts';
 import { furthestUnlocked, isUnlocked, parseWorkflow } from './workflow.ts';
 
 afterEach(() => useToasts.setState({ toasts: [] }));
@@ -136,6 +137,25 @@ describe('the job workspace', () => {
     mock.on('GET', '/api/v1/jobs/:id', () => json({ code: 'job.not_found', detail: 'Job not found' }, 404));
     await renderApp('/jobs/9999/annotate', mock);
     expect(await screen.findByRole('heading', { name: 'Job not found' })).toBeInTheDocument();
+  });
+
+  it('while the workspace loads, the step area shows the loader and the output dock is already there', async () => {
+    const mock = withWorkspace(workspace());
+    const { queryClient } = await renderApp('/jobs/1001/annotate', mock);
+    await strip(); // the job is open
+    // Make the next workspace read hang, then drop the cached one: the step area goes to the loader, the dock stays.
+    let release!: (response: Response) => void;
+    const gate = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    mock.on('GET', '/api/v1/jobs/:id', () => gate);
+    queryClient.resetQueries({ queryKey: jobKeys.workspace('1001') });
+    expect(await screen.findByRole('status', { name: 'Loading job' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Backend output' })).toBeInTheDocument();
+    // The loader sits in the step area, not over the whole page: the dock is a sibling of it, not covered.
+    expect(screen.getByRole('region', { name: 'Backend output' }).closest('.view-slot')).toBeNull();
+    release(json(workspace()));
+    expect(await strip()).toBeInTheDocument();
   });
 
   it('keeps jobs apart: moving to another job shows that job, never the previous one', async () => {

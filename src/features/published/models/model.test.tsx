@@ -39,6 +39,13 @@ describe('the model page', () => {
     expect(within(scores).getByText('640 px')).toBeInTheDocument(); // image size
   });
 
+  it('reads the training worker\'s metric keys when the model has no plain ones', async () => {
+    await renderApp('/models/train-a', server({ model: model({ finalMetrics: { val_mAP50: 0.62, val_mAP50_95: 0.41 } }) }));
+    const scores = await screen.findByRole('list', { name: 'Scores' });
+    expect(within(scores).getByText('0.62')).toBeInTheDocument(); // mAP50
+    expect(within(scores).getByText('0.41')).toBeInTheDocument(); // mAP50-95
+  });
+
   it('draws the epoch chart when the run has per-epoch results', async () => {
     await renderApp('/models/train-a', server({ epochs: [{ epoch: 1, boxLoss: 1.2, map5095: 0.1 }, { epoch: 2, boxLoss: 0.9, map5095: 0.25 }] }));
     expect(await screen.findByRole('img', { name: /Box loss: 1\.2, 0\.9; mAP50-95: 0\.1, 0\.25/ })).toBeInTheDocument();

@@ -24,19 +24,24 @@ function jobMock() {
 beforeEach(() => window.localStorage.clear());
 
 describe('the icon rail', () => {
-  it('links Home, Datasets and Models, and offers Settings, Toggle theme and Help as buttons', async () => {
+  it('links Home, Datasets and Models, and offers Settings and Help as buttons', async () => {
     await renderApp('/', server());
     const rail = screen.getByRole('complementary', { name: 'Navigation' });
     expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
     expect(within(rail).getByRole('link', { name: 'Datasets' })).toHaveAttribute('href', '/datasets');
     expect(within(rail).getByRole('link', { name: 'Models' })).toHaveAttribute('href', '/models');
     expect(within(rail).getByRole('button', { name: 'Settings' })).toBeInTheDocument();
-    expect(within(rail).getByRole('button', { name: 'Toggle theme' })).toBeInTheDocument();
     expect(within(rail).getByRole('button', { name: 'Help' })).toBeInTheDocument();
     // All jobs are reached from Home; the rail has no Jobs link and no Search or New job button.
     expect(screen.queryByRole('link', { name: 'Jobs' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New job' })).toBeNull();
+  });
+
+  it('has no theme switch: the theme lives in the account menu', async () => {
+    await renderApp('/', server());
+    const rail = screen.getByRole('complementary', { name: 'Navigation' });
+    expect(within(rail).queryByRole('button', { name: /theme/i })).toBeNull();
   });
 
   it('marks Home as the current page on /jobs', async () => {

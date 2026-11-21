@@ -264,6 +264,11 @@ describe('the train page', () => {
     expect(screen.queryByText('Out of memory')).toBeNull();
   });
 
+  it('shows the output dock for the dataset\'s source job', async () => {
+    await open(server());
+    expect(await screen.findByRole('region', { name: 'Backend output' })).toBeInTheDocument();
+  });
+
   it('shows no run panel for a version that was never trained on', async () => {
     await open(server());
     expect(screen.queryByText('Dataset files')).toBeNull(); // there is no file tree on the Train page

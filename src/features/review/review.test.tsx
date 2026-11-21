@@ -9,13 +9,14 @@ import { editsReducer, savePayload, type Edits } from './overrides.ts';
 
 const TOTAL = 20;
 
-function workspace(reviewDone = false) {
+function workspace(reviewDone = false, flaggedPending = 0) {
   return {
     ...annotated,
     workflow: {
       steps: { annotate: 'done', track: 'done', review: reviewDone ? 'done' : 'available', publish: 'available', dataset: 'locked' },
       unlockedUpTo: reviewDone ? 'train' : 'review',
       trackingOutOfDate: false,
+      flaggedPending,
     },
     video: { fileName: 'clip.mp4', width: 1280, height: 720, fps: 30, frameCount: TOTAL },
   };
@@ -31,12 +32,12 @@ interface Server {
   gates: Map<number, Promise<void>>;
 }
 
-function server(): Server {
+function server(flaggedPending = 0): Server {
   const mock = mockApi();
   const s: Server = { mock, frameRequests: [], saves: [], patches: [], excluded: [], saved: {}, gates: new Map() };
   const finished = false;
   mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
-  mock.on('GET', '/api/v1/jobs/:id', () => workspace(finished));
+  mock.on('GET', '/api/v1/jobs/:id', () => workspace(finished, flaggedPending));
   mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', async (_request, params) => {
     const n = Number(params.n);
     s.frameRequests.push(n);
@@ -322,6 +323,17 @@ describe('leaving the review', () => {
     await userEvent.click(screen.getByRole('radio', { name: /^Flagged/ }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ filter: 'flagged' }));
     expect(router.state.location.pathname).toBe('/jobs/1001/review');
+  });
+
+  it('turns the Flagged switch off when the flagged view reports nothing, and keeps All frames in view', async () => {
+    const s = server(); // nothing flagged in the workspace, so the switch may turn off
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', () => ({ items: [], total: 0, nextCursor: null, summary: null }));
+    // Open on Flagged from the address: the flagged view reports nothing, so the switch to it turns off
+    // and All frames is what stays in view.
+    await renderApp('/jobs/1001/review?filter=flagged', s.mock);
+    const flagged = await screen.findByRole('radio', { name: /^Flagged/ });
+    expect(flagged).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'All frames' })).toBeChecked();
   });
 });
 
