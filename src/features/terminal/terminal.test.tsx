@@ -319,7 +319,7 @@ describe('following a job', () => {
 });
 
 describe('the dock in a job', () => {
-  it('can be collapsed and expanded, and remembers it', async () => {
+  it('starts collapsed, can be expanded and collapsed, and remembers it', async () => {
     window.localStorage.removeItem('cvf.terminalCollapsed');
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs/:id', () => ({
@@ -330,12 +330,14 @@ describe('the dock in a job', () => {
     await renderApp('/jobs/1001/annotate', mock);
     expect(await screen.findByRole('region', { name: 'Backend output' })).toBeInTheDocument();
     const dock = screen.getByRole('region', { name: 'Backend output' }).parentElement!;
+    expect(dock).toHaveClass('collapsed');
+    expect(window.localStorage.getItem('cvf.terminalCollapsed')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Expand backend output' }));
     expect(dock).not.toHaveClass('collapsed');
+    expect(window.localStorage.getItem('cvf.terminalCollapsed')).toBe('0');
     await userEvent.click(screen.getByRole('button', { name: 'Collapse backend output' }));
     expect(dock).toHaveClass('collapsed');
     expect(window.localStorage.getItem('cvf.terminalCollapsed')).toBe('1');
-    await userEvent.click(screen.getByRole('button', { name: 'Expand backend output' }));
-    expect(dock).not.toHaveClass('collapsed');
   });
 });
 

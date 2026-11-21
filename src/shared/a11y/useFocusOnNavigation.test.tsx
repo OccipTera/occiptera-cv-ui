@@ -15,9 +15,9 @@ describe('focus on navigation', () => {
     // The first load does not steal focus.
     const jobsHeading = await screen.findByRole('heading', { name: 'All jobs' });
     expect(jobsHeading).not.toHaveFocus();
-    // Navigate to the home page; focus should land on its heading.
+    // Navigate to the home page; focus should land on its heading ("Welcome" or "Welcome back").
     await router.navigate({ to: '/' });
-    const homeHeading = await screen.findByRole('heading', { name: 'Video annotation projects' });
+    const homeHeading = await screen.findByRole('heading', { name: /^Welcome/ });
     await waitFor(() => expect(document.activeElement).toBe(homeHeading));
   });
 

@@ -192,7 +192,7 @@ describe('the user menu', () => {
     mock.on('GET', '/api/v1/me', () => ({ userId: 1, displayName: 'Ada L', status: 'active' }));
     const signOut = vi.fn(async () => {});
     renderWith(<UserMenu />, mock, { account, signIn: async () => {}, signOut });
-    await userEvent.click(await screen.findByRole('button', { name: 'Ada L' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Account: Ada L' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
     expect(signOut).toHaveBeenCalled();
   });
@@ -201,7 +201,7 @@ describe('the user menu', () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/me', () => ({ userId: 1, displayName: 'Dev', status: 'active' }));
     renderWith(<UserMenu />, mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Dev' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Account: Dev' }));
     expect(screen.queryByRole('menuitem', { name: 'Sign out' })).toBeNull();
   });
 
@@ -218,30 +218,38 @@ describe('the user menu', () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/me', () => ({ userId: 1, displayName: 'Ada L', status: 'active' }));
     renderWith(<UserMenu />, mock, { account, signIn: async () => {}, signOut: async () => {} });
-    const chip = await screen.findByRole('button', { name: 'Ada L' });
-    await userEvent.click(chip);
+    const trigger = await screen.findByRole('button', { name: 'Account: Ada L' });
+    await userEvent.click(trigger);
     expect(screen.getByRole('menu')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(chip).toHaveFocus();
+    expect(trigger).toHaveFocus();
   });
 
-  it('moves between the items with the arrows, wrapping at the ends', async () => {
+  it('moves between the items with the arrows, stopping at the ends', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/me', () => ({ userId: 1, displayName: 'Ada L', status: 'active' }));
     renderWith(<UserMenu />, mock, { account, signIn: async () => {}, signOut: async () => {} });
-    const chip = await screen.findByRole('button', { name: 'Ada L' });
-    await userEvent.click(chip);
+    const trigger = await screen.findByRole('button', { name: 'Account: Ada L' });
+    await userEvent.click(trigger);
     const profile = screen.getByRole('menuitem', { name: 'Profile' });
+    const matchDevice = screen.getByRole('menuitem', { name: 'Match my device' });
     const signOut = screen.getByRole('menuitem', { name: 'Sign out' });
-    // Focus starts on the first item; down wraps to the last, up wraps back.
+    // Radix moves to the neighbouring item and does not wrap at the ends.
     profile.focus();
     await userEvent.keyboard('{ArrowDown}');
-    expect(signOut).toHaveFocus();
-    await userEvent.keyboard('{ArrowDown}');
+    expect(matchDevice).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}');
     expect(profile).toHaveFocus();
     await userEvent.keyboard('{ArrowUp}');
+    expect(profile).toHaveFocus(); // first item: no wrap to the last
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowDown}');
     expect(signOut).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(signOut).toHaveFocus(); // last item: no wrap to the first
   });
 
   it('renames the user and shows the new name', async () => {
@@ -253,13 +261,13 @@ describe('the user menu', () => {
       return { userId: 1, displayName: 'Ada Lovelace', status: 'active' };
     });
     renderWith(<UserMenu />, mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Ada L' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Account: Ada L' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Profile' }));
     const input = await screen.findByLabelText('Display name');
     await userEvent.clear(input);
     await userEvent.type(input, 'Ada Lovelace');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Ada Lovelace' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Account: Ada Lovelace' })).toBeInTheDocument());
     expect(sent).toEqual({ displayName: 'Ada Lovelace' });
   });
 });
