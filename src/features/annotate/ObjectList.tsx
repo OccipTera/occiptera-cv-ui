@@ -1,5 +1,9 @@
 import { useMemo } from 'react';
-import { Badge, type Tone } from '@/shared/ui/Badge.tsx';
+import { type Tone } from '@/shared/ui/Badge.tsx';
+import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
+import type { StatusKey } from '@/shared/ui/status.ts';
+
+const TONE_STATUS: Record<string, StatusKey> = { success: 'ready', info: 'running', warn: 'needs-you', danger: 'failed', neutral: 'draft' };
 import { Trash2 } from 'lucide-react';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { useEditor, useEditorApi } from './EditorProvider.tsx';
@@ -66,11 +70,11 @@ export function ObjectList({ onGoToFrame, trackStates = {} }: Props) {
                 <strong>
                   #{object.objectId} {klass?.name ?? 'Unlabelled'}
                 </strong>
-                <small>starts at frame {startFrameOf(object)}</small>
+                <small>from frame {startFrameOf(object)}</small>
               </button>
               {trackState ? (
                 <span title={trackState.title}>
-                  <Badge tone={trackState.tone}>{trackState.label}</Badge>
+                  <StatusBadge status={TONE_STATUS[trackState.tone] ?? 'draft'} label={trackState.label} />
                 </span>
               ) : null}
               {selected ? (

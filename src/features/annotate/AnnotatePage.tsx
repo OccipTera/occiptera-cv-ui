@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useParams } from '@tanstack/react-router';
-import { Ellipsis, Hand, Maximize, Plus, Trash2, MousePointer2, Pause, Play, Redo2, SquareDashed, StepBack, StepForward, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Ellipsis, Save as SaveIcon, Hand, Maximize, Plus, Trash2, MousePointer2, Pause, Play, Redo2, SquareDashed, StepBack, StepForward, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
@@ -12,6 +12,7 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Menu } from '@/shared/ui/Menu.tsx';
 import { Select } from '@/shared/ui/Select.tsx';
+import { ObjectLanes, type LaneObject } from './ObjectLanes.tsx';
 import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { clearDraft, readDraft, writeDraft, type Draft } from './draftBackup.ts';
@@ -293,9 +294,9 @@ export function AnnotatePage() {
                 <IconButton label="Redo" shortcut="Ctrl+Shift+Z" disabled={!canRedo} onClick={() => store.getState().redo()}>
                   <Redo2 />
                 </IconButton>
-                <Button variant="primary" size="sm" className="annotate-save-btn" title="Save annotations to the backend" busy={saver.saving} disabled={!dirty} onClick={() => void saver.save({}).catch(() => undefined)}>
-                  Save
-                </Button>
+                <IconButton label="Save" shortcut="Ctrl+S" className={dirty ? 'save-dirty' : ''} disabled={!dirty || saver.saving} onClick={() => void saver.save({}).catch(() => undefined)}>
+                  <SaveIcon />
+                </IconButton>
               </div>
               <div className="btn-group annotate-zoom-group">
                 <IconButton label="Zoom out" shortcut="−" disabled={view.scale <= 1} onClick={() => zoomBy(1 / 1.15)}>
@@ -406,6 +407,13 @@ export function AnnotatePage() {
               />
             </div>
           </div>
+          <ObjectLanes
+            objects={(workspace.objects ?? []) as LaneObject[]}
+            classes={classes}
+            frames={(workspace.video as { frameCount?: number | null } | undefined)?.frameCount ?? 0}
+            frame={frame}
+            onSeek={(target) => player.seekToFrame(target)}
+          />
         </div>
 
         <div className="right-panel annotate-rail">

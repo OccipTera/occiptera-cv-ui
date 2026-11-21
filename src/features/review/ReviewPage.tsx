@@ -1,7 +1,7 @@
 import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useParams } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { AnnotationStage, type BoxChange, type StageBox } from '@/features/annotate/AnnotationStage.tsx';
 import { useEditor } from '@/features/annotate/EditorProvider.tsx';
@@ -32,7 +32,7 @@ const NO_FRAMES: ReadonlySet<number> = new Set();
  * and its boxes always match even when you scrub fast; edits are kept together and saved in one
  * request.
  */
-export function FrameReview() {
+export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
   const queryClient = useQueryClient();
@@ -208,6 +208,7 @@ export function FrameReview() {
 
   return (
     <section ref={region} className="view review-view" tabIndex={0} aria-label="Review">
+      {lead ? <div className="view-toolbar review-toolbar">{lead}</div> : null}
       <div className="review-view-body">
         <div className="review-main-column">
           <section className="panel review-image-panel">

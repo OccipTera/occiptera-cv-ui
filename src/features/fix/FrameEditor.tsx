@@ -211,7 +211,7 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
 
       <div className="trackfix-flagged-cards">
         <div className="panel trackfix-frame-card">
-          <div className="trackfix-card-title">FRAME {issue.fileName.toUpperCase()}</div>
+          <div className="trackfix-card-title">Frame <span className="mono">{issue.fileName}</span></div>
           <div className="issue-findings">
             {issue.errors.map((text) => (
               <span key={`e-${text}`} className="issue-chip issue-error-chip" title={text}>
@@ -228,7 +228,7 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
         </div>
 
         <div className="panel trackfix-fix-card">
-          <div className="trackfix-card-title">FIX</div>
+          <div className="trackfix-card-title">Fix the box</div>
           <div className="trackfix-object-row">
             <select className="reannotate-object-select" aria-label="Object to re-anchor" value={objectId ?? ''} onChange={(event) => setChosenObject(Number(event.target.value))}>
               {ids.map((id) => (
@@ -256,7 +256,7 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
         </div>
 
         <div className="panel trackfix-skip-card">
-          <div className="trackfix-card-title">OR SKIP THIS FRAME</div>
+          <div className="trackfix-card-title">Or decide without a fix</div>
           {skip === 'ignored' ? (
             <>
               <Button disabled={acting || objectId === null} onClick={() => onSkip('mark-not-visible', objectId)}>

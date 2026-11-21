@@ -42,13 +42,13 @@ function JobFrame({ jobId, name, frames, workflow }: { jobId: string; name: stri
   const matches = useMatches();
   const place = placeOf(matches[matches.length - 1]?.routeId ?? '');
   return (
-    <>
+    <div className="job-frame">
       <Bar jobId={jobId} name={name} frames={frames} workflow={workflow} />
       <div className="view-slot">
         <Outlet />
       </div>
       {place === 'publish' ? null : <TerminalDock key={jobId} jobId={jobId} />}
-    </>
+    </div>
   );
 }
 

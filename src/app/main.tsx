@@ -14,6 +14,7 @@ import '@/shared/styles/tokens.css';
 import '@/shared/styles/global.css';
 import '@/shared/styles/foundry.css';
 import '@/shared/styles/pages.css';
+import '@/shared/styles/workspace.css';
 import { createQueryClient } from './queryClient.ts';
 import { createAppRouter } from './routes.tsx';
 import { ServicesProvider, type Services } from './services.tsx';

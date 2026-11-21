@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { useJobRuns } from '@/features/runs/jobRuns.ts';
@@ -34,7 +34,7 @@ const FILTERS: Array<[IssueStatus | 'all', string]> = [
  * it, or skip it). Several frames can be picked to skip them together. Everything shown comes from the
  * server, so a refresh keeps the list, the filter and a check that is still running.
  */
-export function FixPage({ embedded = false }: { embedded?: boolean } = {}) {
+export function FixPage({ embedded = false, lead }: { embedded?: boolean; lead?: ReactNode } = {}) {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
   const navigate = useNavigate();
@@ -115,6 +115,12 @@ export function FixPage({ embedded = false }: { embedded?: boolean } = {}) {
       <div className="trackfix-content">
         <div className="trackfix-flagged-mode">
           <div className="view-toolbar trackfix-flagged-toolbar" role="toolbar" aria-label="Flagged frames">
+            {lead ? (
+              <>
+                {lead}
+                <span className="toolbar-sep" aria-hidden="true" />
+              </>
+            ) : null}
             <IconButton label="Previous flagged frame" shortcut="[" disabled={position <= 0} onClick={() => step(-1)}>
               <ArrowUp />
             </IconButton>

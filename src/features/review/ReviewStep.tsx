@@ -28,20 +28,21 @@ export function ReviewPage() {
 
   const show = (next: ReviewFilter) => void navigate({ to: '/jobs/$jobId/review', params: { jobId }, search: { filter: next }, replace: true });
 
+  const filterControl = (
+    <Segmented
+      label="Frames to review"
+      value={filter}
+      onChange={show}
+      segments={[
+        { value: 'flagged', label: 'Flagged', icon: <Flag />, ...(workflow.flaggedPending > 0 ? { count: workflow.flaggedPending } : {}) },
+        { value: 'all', label: 'All frames' },
+      ]}
+    />
+  );
+
   return (
     <section className="view review-step" aria-label="Review step">
-      <div>
-        <Segmented
-          label="Frames to review"
-          value={filter}
-          onChange={show}
-          segments={[
-            { value: 'flagged', label: 'Flagged', icon: <Flag />, ...(workflow.flaggedPending > 0 ? { count: workflow.flaggedPending } : {}) },
-            { value: 'all', label: 'All frames' },
-          ]}
-        />
-      </div>
-      <div className="review-step-body">{filter === 'flagged' ? <FixPage embedded /> : <FrameReview />}</div>
+      <div className="review-step-body">{filter === 'flagged' ? <FixPage embedded lead={filterControl} /> : <FrameReview lead={filterControl} />}</div>
     </section>
   );
 }

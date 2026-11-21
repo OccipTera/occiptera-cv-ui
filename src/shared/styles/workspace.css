@@ -1,0 +1,169 @@
+/* Inside a job: the stage is edge to edge, the tools are one slim strip, the side panel is compact, and a timeline shows where each object
+   is in the video. Loaded after foundry.css and pages.css. */
+
+/* The job pages fill the slot with no gutter of their own: the stage meets the edges. */
+.job-frame .view-slot { padding: 12px; }
+
+/* ---------- Annotate ---------- */
+.annotate-view { gap: 0; min-height: 480px; }
+.annotate-main { gap: 12px; }
+.canvas-column { gap: 0; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface); overflow: hidden; }
+.annotate-canvas-card { flex-direction: row; gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+
+.annotate-canvas-toolbar {
+  flex-direction: column;
+  align-items: center;
+  width: 44px;
+  gap: 0;
+  padding: 6px 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  overflow: visible;
+}
+.annotate-canvas-toolbar .btn-group {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.annotate-canvas-toolbar .btn-group + .btn-group { border-top: 1px solid var(--border); }
+.annotate-canvas-toolbar .btn-group > * { width: auto; }
+.annotate-canvas-toolbar .annotate-zoom-group { margin: auto 0 0; }
+.annotate-zoom-level { min-width: 0; font-family: var(--mono); font-size: 10px; }
+.icon-btn.save-dirty { background: var(--accent); color: var(--on-accent); }
+.icon-btn.save-dirty:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
+
+.annotate-canvas-card .canvas-wrapper { border: 0; border-radius: 0; background: var(--canvas); }
+
+.video-controls {
+  gap: 4px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+}
+.video-time { min-width: 0; padding: 0 6px; font-size: var(--text-2xs); }
+.video-rates .select-trigger { min-width: 70px; height: 26px; }
+
+/* The object timeline under the transport. */
+.lanes { display: grid; gap: 2px; max-height: 132px; overflow-y: auto; padding: 6px 8px 8px; border-top: 1px solid var(--border); background: var(--surface); }
+.lane { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px; height: 16px; font-size: var(--text-2xs); }
+.lane-name { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-family: var(--mono); cursor: pointer; background: none; border: 0; padding: 0; text-align: left; }
+.lane-name i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.lane-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane.selected .lane-name { color: var(--text); font-weight: 600; }
+.lane-track { position: relative; height: 8px; border-radius: 2px; background: var(--sunken); cursor: pointer; }
+.lane-track b { position: absolute; top: 0; bottom: 0; border-radius: 2px; opacity: 0.85; }
+.lane-track u { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; border-radius: 1px; }
+.lanes-cursor { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--text); opacity: 0.6; pointer-events: none; }
+.lanes-head { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; color: var(--faint); font-size: 10px; font-family: var(--mono); }
+.lanes-head span:last-child { display: flex; justify-content: space-between; }
+
+/* The side panel. */
+.annotate-rail { width: 256px; gap: 12px; }
+.annotate-rail-card, .annotate-rail .objects-panel { padding: 10px 12px; border-radius: var(--r-panel); }
+.annotate-rail-head { margin-bottom: 6px; }
+.annotate-rail .class-select { display: block; height: auto; }
+.annotate-rail .class-select-menu {
+  position: static;
+  max-height: 200px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.annotate-rail .class-select-row { padding: 5px 6px; border-radius: 5px; }
+.annotate-rail .class-select-row.selected { background: var(--accent-soft); color: var(--accent-text); font-weight: 500; }
+.annotate-rail .class-select-swatch { width: 10px; height: 10px; border-radius: 3px; }
+
+.annotate-rail .objects-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.annotate-rail .objects-list { overflow-y: auto; gap: 2px; display: grid; }
+.annotate-rail .object-item {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+}
+.annotate-rail .object-item:hover { background: var(--hover); }
+.annotate-rail .object-item.selected { background: var(--accent-soft); border: 0; }
+.annotate-rail .object-item .object-swatch { width: 10px; height: 10px; border-radius: 3px; }
+.annotate-rail .object-meta { display: grid; gap: 2px; min-width: 0; }
+.annotate-rail .object-meta strong { font-size: var(--text-sm); font-weight: 500; }
+.annotate-rail .object-meta small { font-family: var(--mono); font-size: 10px; color: var(--faint); }
+.annotate-rail .object-meta .status-badge { height: 18px; font-size: 10px; padding: 0 6px; justify-self: start; }
+.annotate-rail .object-meta select { height: 24px; font-size: var(--text-xs); }
+.annotate-rail .object-item .icon-btn { opacity: 0; }
+.annotate-rail .object-item:hover .icon-btn, .annotate-rail .object-item.selected .icon-btn, .annotate-rail .object-item .icon-btn:focus-visible { opacity: 1; }
+
+/* ---------- Review ---------- */
+.review-view { gap: 12px; }
+.review-step { gap: 12px; }
+
+/* ---------- Job bar ---------- */
+.job-bar { height: 48px; min-height: 48px; padding: 0 12px; gap: 10px; }
+.job-step { height: 28px; padding: 0 9px; font-size: var(--text-sm); }
+
+.job-frame { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.annotate-rail .objects-list { align-content: start; flex: 1 1 auto; min-height: 0; }
+.annotate-rail .object-item { align-self: start; }
+
+/* ---------- Review: the filter on the toolbar line, the flagged frames as a filmstrip down the left ---------- */
+.view-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 36px; }
+.toolbar-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+.review-toolbar { margin-bottom: 0; }
+.trackfix-flagged-toolbar { padding: 0; }
+.trackfix-flagged-toolbar select { height: 28px; border-radius: var(--r-control); border: 1px solid var(--border-strong); background: var(--surface); padding: 0 8px; font-size: var(--text-sm); }
+.trackfix-flagged-body {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  grid-auto-rows: min-content;
+  gap: 12px;
+  align-items: start;
+  flex: 1;
+  min-height: 0;
+}
+.trackfix-flagged-body > .issue-strip {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+  display: grid;
+  grid-auto-flow: row;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  max-height: calc(100vh - 190px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 2px;
+}
+.trackfix-flagged-body > .issue-strip .issue-thumb { width: 100%; }
+.trackfix-flagged-body > .reannotate-selection-bar,
+.trackfix-flagged-body > .btn { grid-column: 1; }
+.trackfix-flagged-body > .trackfix-flagged-layout { grid-column: 2; grid-row: 1 / span 6; min-height: 0; }
+.trackfix-flagged-body > .reannotate-clean, .trackfix-flagged-body > .skeleton { grid-column: 1 / -1; }
+.trackfix-flagged-layout { grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; }
+.trackfix-flagged-cards { gap: 12px; }
+.trackfix-flagged-cards .panel { padding: 12px; }
+.reannotate-image-panel { padding: 0; overflow: hidden; }
+.reannotate-image-stage { background: var(--canvas); }
+.reannotate-help-row { padding: 6px 12px; border-top: 1px solid var(--border); }
+.trackfix-skip-card .btn { width: 100%; }
+
+/* The flagged view fills the slot; the frame takes the height the toolbar leaves. */
+.review-step { height: 100%; }
+.review-step-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.review-step-body > .trackfix-view, .review-step-body > .review-view { flex: 1; height: auto; min-height: 0; }
+.trackfix-content, .trackfix-flagged-mode { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 10px; }
+.trackfix-flagged-body { grid-template-rows: auto auto auto minmax(0, 1fr); }
+.trackfix-flagged-body > .trackfix-flagged-layout { grid-row: 1 / -1; align-self: stretch; height: 100%; }
+.trackfix-flagged-body > .issue-strip { max-height: none; grid-row: 1 / -1; align-self: stretch; }
+.trackfix-flagged-layout .reannotate-image-panel { display: flex; flex-direction: column; height: 100%; min-height: 360px; }
+.trackfix-flagged-layout .reannotate-image-stage { flex: 1; min-height: 0; }
+.trackfix-flagged-body > .issue-strip { align-content: start; grid-auto-rows: min-content; }
