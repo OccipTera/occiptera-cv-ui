@@ -39,8 +39,8 @@ function uploadApi(mock: MockApi, verdicts: Array<Record<string, unknown>> = [{ 
 const video = () => new File(['12345678'], 'clip.mp4', { type: 'video/mp4' });
 
 async function openDialog(mock: MockApi, options: ReturnType<typeof storage>['options']) {
-  const view = await renderApp('/', mock, { uploads: options });
-  await userEvent.click(await screen.findByRole('button', { name: '+ New job' }));
+  const view = await renderApp('/jobs', mock, { uploads: options });
+  await userEvent.click(await screen.findByRole('button', { name: 'New job' }));
   await screen.findByRole('dialog', { name: 'Create job' });
   return view;
 }
@@ -148,6 +148,13 @@ describe('creating a job', () => {
   });
 });
 
+/** The delete lives in the card's menu: open it, then choose "Delete job…". */
+async function openDeleteMenu(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name: `More actions for ${name}` }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete job…' }));
+  return screen.findByRole('dialog', { name: 'Delete job' });
+}
+
 describe('deleting a job', () => {
   it('asks first, then deletes and refreshes the list', async () => {
     const mock = mockApi();
@@ -158,7 +165,7 @@ describe('deleting a job', () => {
       return { orphanedArtifacts: [] };
     });
     await renderApp('/jobs', mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete old' }));
+    await openDeleteMenu('old');
     expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(false); // nothing happens before confirming
     await userEvent.click(screen.getByRole('button', { name: 'Delete job' }));
     await waitFor(() => expect(screen.queryByRole('article', { name: 'old' })).toBeNull());
@@ -171,7 +178,7 @@ describe('deleting a job', () => {
     mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: [{ versionId: 'dsv_1', datasetId: 'ds_1', datasetName: 'Street', number: 1, name: 'v1', state: 'ready' }], draftChangedSince: false }));
     mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
     await renderApp('/jobs', mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete old' }));
+    await openDeleteMenu('old');
     expect(await screen.findByText(/The dataset Street and the models trained on it stay/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Delete job' }));
     await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(true));
@@ -184,7 +191,7 @@ describe('deleting a job', () => {
     mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: [{ versionId: 'dsv_1', datasetId: 'ds_1', datasetName: 'Street', number: 1, name: 'v1', state: 'ready' }], draftChangedSince: false }));
     mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
     await renderApp('/jobs', mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete old' }));
+    await openDeleteMenu('old');
     await userEvent.click(await screen.findByRole('checkbox', { name: /Also delete its published datasets and models/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete job' }));
     await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(true));
@@ -196,7 +203,7 @@ describe('deleting a job', () => {
     mock.on('GET', '/api/v1/jobs', () => ({ items: [card({ jobId: '7', videoFile: 'old.mp4' })], total: 1, nextCursor: null }));
     mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: [], draftChangedSince: true }));
     await renderApp('/jobs', mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete old' }));
+    await openDeleteMenu('old');
     await screen.findByRole('button', { name: 'Delete job' });
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
@@ -206,11 +213,11 @@ describe('deleting a job', () => {
     mock.on('GET', '/api/v1/jobs', () => ({ items: [card({ jobId: '7', videoFile: 'busy.mp4' })], total: 1, nextCursor: null }));
     mock.on('DELETE', '/api/v1/jobs/:id', () => json({ code: 'job.running', detail: 'The job is running; stop it first.' }, 409));
     await renderApp('/jobs', mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete busy' }));
+    await openDeleteMenu('busy');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(false);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Delete busy' }));
+    await openDeleteMenu('busy');
     await userEvent.click(screen.getByRole('button', { name: 'Delete job' }));
     expect(await screen.findByText(/The job is running; stop it first/)).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'busy' })).toBeInTheDocument();

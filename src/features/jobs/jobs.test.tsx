@@ -21,20 +21,27 @@ const pageCalls = (mock: ReturnType<typeof mockApi>) =>
   mock.callsTo('/api/v1/jobs').filter((call) => !(call.url.searchParams.get('status') === 'progress' && call.url.searchParams.get('limit') === '10'));
 
 describe('job cards', () => {
-  it('shows the name, status and object count, and links to the job', async () => {
+  it('shows the name, one status and the object count', async () => {
     await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4', objectsCount: 1 })]));
     const article = await screen.findByRole('article', { name: 'street' });
-    expect(within(article).getByText('Completed')).toBeInTheDocument();
-    expect(within(article).getByText(/1 object ·/)).toBeInTheDocument();
+    expect(within(article).getByText('Ready')).toBeInTheDocument();
+    expect(within(article).getByText(/#1001 · 1 object/)).toBeInTheDocument();
   });
 
-  it('opens the job from its Open button and from the card itself', async () => {
+  it('opens the job from a click and from Enter or Space on the card itself', async () => {
     const { router } = await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
     const article = await screen.findByRole('article', { name: 'street' });
-    await userEvent.click(within(article).getByRole('button', { name: 'Open' }));
+    await userEvent.click(article);
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/annotate'));
     await router.navigate({ to: '/jobs' });
-    await userEvent.click(await screen.findByRole('article', { name: 'street' }));
+    const byEnter = await screen.findByRole('article', { name: 'street' });
+    byEnter.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/annotate'));
+    await router.navigate({ to: '/jobs' });
+    const bySpace = await screen.findByRole('article', { name: 'street' });
+    bySpace.focus();
+    await userEvent.keyboard(' ');
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/annotate'));
   });
 
@@ -47,14 +54,17 @@ describe('job cards', () => {
       ]),
     );
     const running = await screen.findByRole('article', { name: 'a' });
-    expect(within(running).getByRole('progressbar', { name: 'Tracking · 42%' })).toHaveAttribute('aria-valuenow', '42');
-    expect(within(running).getByText('2 min left')).toBeInTheDocument();
-    expect(within(screen.getByRole('article', { name: 'b' })).queryByRole('progressbar')).toBeNull();
+    expect(within(running).getByRole('progressbar', { name: 'a progress' })).toHaveAttribute('aria-valuenow', '42');
+    expect(within(running).getByText('Tracking 42%')).toBeInTheDocument();
+    const done = screen.getByRole('article', { name: 'b' });
+    expect(within(done).queryByRole('progressbar')).toBeNull();
+    expect(within(done).getByText('Ready')).toBeInTheDocument();
   });
 
   it('shows an unknown status neutrally instead of failing', async () => {
     await renderApp('/jobs', withJobs([card({ status: 'TELEPORTING' })]));
-    expect(await screen.findByText('TELEPORTING')).toBeInTheDocument();
+    const article = await screen.findByRole('article');
+    expect(within(article).getByText('Draft')).toBeInTheDocument();
   });
 
   it('a draft is a draft whatever its status says', () => {
@@ -131,26 +141,124 @@ describe('job cards', () => {
   });
 });
 
-describe('the status tabs', () => {
-  it('moves and activates the tab with the arrows, wrapping at the ends', async () => {
+describe('the status filter', () => {
+  it('is a group of toggle items, and choosing one puts the status in the URL', async () => {
     const { router } = await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
-    const all = await screen.findByRole('tab', { name: 'All' });
-    const inProgress = screen.getByRole('tab', { name: 'In progress' });
-    const completed = screen.getByRole('tab', { name: 'Completed' });
-    // The active tab is the single tab stop and is selected.
-    expect(all).toHaveAttribute('aria-selected', 'true');
-    expect(all).toHaveAttribute('tabindex', '0');
-    expect(inProgress).toHaveAttribute('tabindex', '-1');
-    // Each tab controls the results panel.
-    expect(all).toHaveAttribute('aria-controls', 'jobs-results');
-    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'jobs-tab-all');
-    all.focus();
-    await userEvent.keyboard('{ArrowRight}');
-    expect(inProgress).toHaveAttribute('aria-selected', 'true');
-    expect(inProgress).toHaveFocus();
+    const group = await screen.findByRole('radiogroup', { name: 'Status' });
+    const all = within(group).getByRole('radio', { name: 'All' });
+    const running = within(group).getByRole('radio', { name: 'Running' });
+    const completed = within(group).getByRole('radio', { name: 'Completed' });
+    const draft = within(group).getByRole('radio', { name: 'Draft' });
+    expect(all).toHaveAttribute('aria-checked', 'true');
+    expect(running).toHaveAttribute('aria-checked', 'false');
+    await userEvent.click(running);
+    expect(running).toHaveAttribute('aria-checked', 'true');
     expect(router.state.location.search).toMatchObject({ status: 'progress' });
-    await userEvent.keyboard('{ArrowRight}');
-    expect(completed).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(completed);
+    expect(completed).toHaveAttribute('aria-checked', 'true');
+    expect(router.state.location.search).toMatchObject({ status: 'completed' });
+    await userEvent.click(draft);
+    expect(draft).toHaveAttribute('aria-checked', 'true');
+    expect(router.state.location.search).toMatchObject({ status: 'draft' });
+  });
+});
+
+describe('the jobs page', () => {
+  it('has the heading with the count, a search box, the status filter and a way to start a job', async () => {
+    await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
+    expect(await screen.findByRole('heading', { level: 1, name: 'All jobs' })).toBeInTheDocument();
+    await screen.findByRole('article', { name: 'street' }); // the list has loaded; the tile leads it
+    expect(screen.getByRole('searchbox', { name: 'Search jobs' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New job' })).toBeInTheDocument();
+    // The leading tile's accessible name is its title plus its description line.
+    expect(screen.getByRole('button', { name: /Start a new job/ })).toHaveAttribute('aria-label', 'Start a new job');
+    expect(document.querySelector('.job-grid-cards')).not.toBeNull();
+  });
+
+  it('searches by name or id as the person types', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', (request) => {
+      if (isTrayRequest(request)) return { items: [], total: 0, nextCursor: null };
+      const search = new URL(request.url).searchParams.get('search');
+      return { items: search ? [card({ jobId: '2', videoFile: 'second.mp4' })] : [card({ jobId: '1', videoFile: 'first.mp4' }), card({ jobId: '2', videoFile: 'second.mp4' })], total: search ? 1 : 2, nextCursor: null };
+    });
+    await renderApp('/jobs', mock);
+    await screen.findByRole('article', { name: 'first' });
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search jobs' }), 'sec');
+    await waitFor(() => expect(pageCalls(mock).at(-1)?.url.searchParams.get('search')).toBe('sec'));
+    expect(await screen.findByRole('article', { name: 'second' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'first' })).toBeNull();
+  });
+});
+
+describe('the card menu', () => {
+  it('has the four actions, and hides Export files for a job without a video', async () => {
+    await renderApp(
+      '/jobs',
+      withJobs([
+        card({ jobId: '1', videoFile: 'a.mp4' }),
+        card({ jobId: '2', videoFile: null, status: 'DRAFT', draft: true }),
+      ]),
+    );
+    const withVideo = await screen.findByRole('article', { name: 'a' });
+    await userEvent.click(within(withVideo).getByRole('button', { name: 'More actions for a' }));
+    expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Export files' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Copy job id' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Delete job…' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    const withoutVideo = screen.getByRole('article', { name: 'Job 2' });
+    await userEvent.click(within(withoutVideo).getByRole('button', { name: 'More actions for Job 2' }));
+    expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Export files' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Copy job id' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Delete job…' })).toBeInTheDocument();
+  });
+
+  it('copies the job id to the clipboard', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    try {
+      await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
+      const article = await screen.findByRole('article', { name: 'street' });
+      await userEvent.click(within(article).getByRole('button', { name: 'More actions for street' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy job id' }));
+      expect(writeText).toHaveBeenCalledWith('1001');
+      expect(await screen.findByText('Job id copied.')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('renames a job: reads it for its ETag, then sends the new name with it as If-Match', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', () => ({ items: [card({ jobId: '7', videoFile: 'old.mp4' })], total: 1, nextCursor: null }));
+    mock.on('GET', '/api/v1/jobs/:id', () =>
+      json({ job: { jobId: '7', videoFile: 'old.mp4' }, workflow: { steps: { annotate: 'available' }, unlockedUpTo: 'annotate' } }, 200, { etag: 'W/"7-abc"' }),
+    );
+    let patchBody: unknown;
+    let patchIfMatch: string | null = null;
+    mock.on('PATCH', '/api/v1/jobs/:id', async (request) => {
+      patchIfMatch = request.headers.get('If-Match');
+      patchBody = await request.json();
+      return json({ job: { jobId: '7', videoFile: 'old.mp4', name: 'New name' } });
+    });
+    await renderApp('/jobs', mock);
+    const article = await screen.findByRole('article', { name: 'old' });
+    await userEvent.click(within(article).getByRole('button', { name: 'More actions for old' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename job' });
+    const field = within(dialog).getByLabelText('Job name');
+    expect(field).toHaveValue('old');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'New name');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(patchBody).toBeTruthy());
+    expect(patchBody).toEqual({ name: 'New name' });
+    expect(patchIfMatch).toBe('W/"7-abc"');
+    expect(mock.callsTo('/api/v1/jobs/7').filter((call) => call.method === 'GET').length).toBeGreaterThan(0);
+    expect(await screen.findByText('Job renamed.')).toBeInTheDocument();
   });
 });
 
@@ -169,10 +277,10 @@ describe('live updates', () => {
     patchJobLists(queryClient, { jobId: '1', percent: 73, stage: 'tracking', etaSeconds: 30 });
 
     await waitFor(() =>
-      expect(within(screen.getByRole('article', { name: 'a' })).getByRole('progressbar', { name: 'Tracking · 73%' })).toHaveAttribute('aria-valuenow', '73'),
+      expect(within(screen.getByRole('article', { name: 'a' })).getByRole('progressbar', { name: 'a progress' })).toHaveAttribute('aria-valuenow', '73'),
     );
     expect(screen.getByRole('article', { name: 'b' })).toBe(untouched); // the other card was not re-created
-    expect(within(untouched).getByRole('progressbar', { name: 'Tracking · 55%' })).toHaveAttribute('aria-valuenow', '55');
+    expect(within(untouched).getByRole('progressbar', { name: 'b progress' })).toHaveAttribute('aria-valuenow', '55');
   });
 
   it('a status event updates the badge', () => {
@@ -208,5 +316,76 @@ describe('background work on a card', () => {
       patchJobLists(queryClient, { jobId: '1001', scope: 'training', ended: true });
     });
     await waitFor(() => expect(within(article).queryByText(/Training/)).toBeNull());
+  });
+});
+
+describe('the home page', () => {
+  function homeServer() {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', (request) => {
+      const params = new URL(request.url).searchParams;
+      if (params.get('status') === 'progress' && params.get('limit') === '10') return { items: [], total: 0, nextCursor: null };
+      return {
+        items: [
+          card({ jobId: '1', videoFile: 'street.mp4', name: 'Street cars', status: 'COMPLETED' }),
+          card({ jobId: '2', videoFile: 'harbour.mp4', name: 'Harbour', status: 'TRACKING', live: { percent: 42, stage: 'tracking' } }),
+        ],
+        total: 2,
+        nextCursor: null,
+      };
+    });
+    mock.on('GET', '/api/v1/me/activity', (request) =>
+      new URL(request.url).searchParams.get('include') === 'recent'
+        ? {
+            items: [{ jobId: '2', jobName: 'Harbour', kind: 'tracking', state: 'RUNNING', percent: 42, runId: 'run-1', ended: false, cancellable: true }],
+            recent: [{ jobId: '1', jobName: 'Street cars', kind: 'training', state: 'COMPLETED', percent: 100, runId: 'run-2', ended: true, finishedAt: '2026-11-20T09:00:00+00:00' }],
+            activitySeenAt: null,
+          }
+        : { items: [] },
+    );
+    mock.on('GET', '/api/v1/datasets', () => ({
+      items: [
+        {
+          datasetId: 'ds_1', name: 'Street', createdAt: '2026-11-10T10:00:00+00:00', updatedAt: '2026-11-18T10:00:00+00:00', sourceJobIds: ['1'], sourceVideo: 'street.mp4', jobDeleted: false, versionCount: 1, frameCount: 240, classCounts: { '0': 10 }, outputsCount: 1,
+          newestVersion: { versionId: 'dsv_1', jobId: '1', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', createdAt: '2026-11-18T10:00:00+00:00' },
+        },
+      ],
+    }));
+    mock.on('GET', '/api/v1/models', () => [
+      { runId: 'train-a', jobId: '1', datasetId: 'ds_1', datasetName: 'Street', versionId: 'dsv_1', versionName: 'v1', versionNumber: 1, modelId: 'yolov8n', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.712 } },
+    ]);
+    return mock;
+  }
+
+  it('welcomes the person back to the job they worked on last, with what is running and their newest datasets and models', async () => {
+    await renderApp('/', homeServer());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome back' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload a video' })).toBeInTheDocument();
+
+    const continueSection = screen.getByRole('region', { name: 'Continue where you left off' });
+    expect(within(continueSection).getByText('Street cars')).toBeInTheDocument();
+    expect(within(continueSection).getByRole('link', { name: /Continue/ })).toBeInTheDocument();
+
+    const running = screen.getByRole('region', { name: 'Running now' });
+    expect(within(running).getByText('Harbour')).toBeInTheDocument();
+    expect(within(running).getByText('42%')).toBeInTheDocument();
+
+    const datasets = screen.getByRole('region', { name: 'Recent datasets' });
+    expect(within(datasets).getByRole('link', { name: 'Street' })).toBeInTheDocument();
+
+    const models = screen.getByRole('region', { name: 'Recent models' });
+    expect(within(models).getByRole('link', { name: 'yolov8n' })).toBeInTheDocument();
+
+    // Home no longer lists job cards or stat tiles.
+    expect(screen.queryByRole('article')).toBeNull();
+  });
+
+  it('offers to upload a video instead of sections when there are no jobs', async () => {
+    const mock = mockApi();
+    await renderApp('/', mock);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome' })).toBeInTheDocument();
+    // The header's button and the empty state's action both offer the upload.
+    expect(screen.getAllByRole('button', { name: 'Upload a video' })).toHaveLength(2);
+    expect(screen.queryByRole('region', { name: 'Continue where you left off' })).toBeNull();
   });
 });
