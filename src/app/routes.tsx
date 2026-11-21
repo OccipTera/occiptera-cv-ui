@@ -19,6 +19,7 @@ import { AnnotatePage } from '@/features/annotate/AnnotatePage.tsx';
 import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
 import { ReviewPage } from '@/features/review/ReviewStep.tsx';
+import { LOADER_DELAY_MS, PageLoader } from '@/shared/ui/PageLoader.tsx';
 import { DatasetPage } from '@/features/published/DatasetPage.tsx';
 import { ModelPage } from '@/features/published/models/ModelPage.tsx';
 import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
@@ -77,9 +78,17 @@ const jobRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'jobs/$jobId',
   loader: ({ context, params }) => context.queryClient.ensureQueryData(workspaceOptions(context.api, params.jobId)),
+  // While the job's data loads the OccipTera logo covers the page, but only if that takes longer than the loader delay.
+  pendingMs: LOADER_DELAY_MS,
+  pendingMinMs: 0,
+  pendingComponent: JobPending,
   errorComponent: JobError,
   component: JobLayout,
 });
+
+function JobPending() {
+  return <PageLoader delayMs={0} />;
+}
 
 function JobError({ error }: { error: unknown }) {
   const missing = isApiError(error) && (error.status === 404 || error.status === 403);
