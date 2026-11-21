@@ -5,7 +5,8 @@ import { FixPage } from '@/features/fix/FixPage.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { parseWorkflow } from '@/features/workspace/workflow.ts';
-import { Button } from '@/shared/ui/Button.tsx';
+import { Flag } from 'lucide-react';
+import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { FrameReview } from './ReviewPage.tsx';
 
 export type ReviewFilter = 'flagged' | 'all';
@@ -29,13 +30,16 @@ export function ReviewPage() {
 
   return (
     <section className="view review-step" aria-label="Review step">
-      <div className="btn-group" role="group" aria-label="Frames to review">
-        <Button className="btn-toggle" aria-pressed={filter === 'flagged'} onClick={() => show('flagged')}>
-          Flagged{workflow.flaggedPending > 0 ? ` (${workflow.flaggedPending})` : ''}
-        </Button>
-        <Button className="btn-toggle" aria-pressed={filter === 'all'} onClick={() => show('all')}>
-          All frames
-        </Button>
+      <div>
+        <Segmented
+          label="Frames to review"
+          value={filter}
+          onChange={show}
+          segments={[
+            { value: 'flagged', label: 'Flagged', icon: <Flag />, ...(workflow.flaggedPending > 0 ? { count: workflow.flaggedPending } : {}) },
+            { value: 'all', label: 'All frames' },
+          ]}
+        />
       </div>
       <div className="review-step-body">{filter === 'flagged' ? <FixPage embedded /> : <FrameReview />}</div>
     </section>

@@ -243,11 +243,11 @@ describe('the fix step', () => {
   it('moves between flagged frames with Previous and Next', async () => {
     await open(server());
     expect(await screen.findByText('Frame 1 of 2')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '← Previous' })).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Next →' }));
+    expect(screen.getByRole('button', { name: 'Previous flagged frame' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Next flagged frame' }));
     expect(await screen.findByText('Frame 2 of 2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Frame 20' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Next →' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next flagged frame' })).toBeDisabled();
   });
 
   it('names objects found in the check messages', () => {

@@ -10,6 +10,9 @@ import { qualityKeys } from '@/features/fix/issues.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Maximize, Route, RotateCcw, SkipBack, SkipForward, ZoomIn, ZoomOut } from 'lucide-react';
+import { IconButton } from '@/shared/ui/IconButton.tsx';
+import { Switch } from '@/shared/ui/Switch.tsx';
 import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
@@ -253,41 +256,41 @@ export function FrameReview() {
               </div>
             </div>
             <div className="review-zoom-controls">
-              <Button className="btn-icon" title="Zoom out" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 1.2))}>
-                &minus;
-              </Button>
+              <IconButton label="Zoom out" shortcut="−" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 1.2))}>
+                <ZoomOut />
+              </IconButton>
               <span className="review-zoom-level" aria-label="Zoom level">
                 {Math.round(zoom * 100)}%
               </span>
-              <Button className="btn-icon" title="Zoom in" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(6, z * 1.2))}>
-                +
-              </Button>
-              <Button className="btn-icon" title="Reset zoom" aria-label="Reset zoom" onClick={() => setZoom(1)}>
-                &#11036;
-              </Button>
+              <IconButton label="Zoom in" shortcut="+" onClick={() => setZoom((z) => Math.min(6, z * 1.2))}>
+                <ZoomIn />
+              </IconButton>
+              <IconButton label="Reset zoom" shortcut="0" onClick={() => setZoom(1)}>
+                <Maximize />
+              </IconButton>
             </div>
           </section>
 
           <div className="review-playback-bar">
             <div className="review-frame-nav">
-              <Button className="btn-icon review-transport-btn" title="First frame" aria-label="First frame" disabled={frame === 0} onClick={() => go(0)}>
-                &#9198;
-              </Button>
-              <Button className="btn-icon review-transport-btn" title="Back 10 frames" aria-label="Back 10 frames" disabled={frame === 0} onClick={() => go(frame - 10)}>
-                &#171;
-              </Button>
-              <Button className="btn-icon review-transport-btn" title="Previous frame" aria-label="Previous frame" disabled={frame === 0} onClick={() => go(frame - 1)}>
-                &#8249;
-              </Button>
-              <Button className="btn-icon review-transport-btn" title="Next frame" aria-label="Next frame" disabled={frame >= total - 1} onClick={() => go(frame + 1)}>
-                &#8250;
-              </Button>
-              <Button className="btn-icon review-transport-btn" title="Forward 10 frames" aria-label="Forward 10 frames" disabled={frame >= total - 1} onClick={() => go(frame + 10)}>
-                &#187;
-              </Button>
-              <Button className="btn-icon review-transport-btn" title="Last frame" aria-label="Last frame" disabled={frame >= total - 1} onClick={() => go(total - 1)}>
-                &#9197;
-              </Button>
+              <IconButton label="First frame" shortcut="Home" disabled={frame === 0} onClick={() => go(0)}>
+                <SkipBack />
+              </IconButton>
+              <IconButton label="Back 10 frames" disabled={frame === 0} onClick={() => go(frame - 10)}>
+                <ChevronsLeft />
+              </IconButton>
+              <IconButton label="Previous frame" shortcut="," disabled={frame === 0} onClick={() => go(frame - 1)}>
+                <ChevronLeft />
+              </IconButton>
+              <IconButton label="Next frame" shortcut="." disabled={frame >= total - 1} onClick={() => go(frame + 1)}>
+                <ChevronRight />
+              </IconButton>
+              <IconButton label="Forward 10 frames" disabled={frame >= total - 1} onClick={() => go(frame + 10)}>
+                <ChevronsRight />
+              </IconButton>
+              <IconButton label="Last frame" shortcut="End" disabled={frame >= total - 1} onClick={() => go(total - 1)}>
+                <SkipForward />
+              </IconButton>
               <input
                 type="range"
                 className="review-track"
@@ -317,15 +320,6 @@ export function FrameReview() {
                   if (Number.isInteger(value) && value >= 1 && value <= total) go(value - 1);
                 }}
               />
-              <Button
-                className="btn-icon review-exclude-btn"
-                title={isExcluded ? 'Put this frame back in the dataset' : 'Exclude frame from dataset'}
-                aria-label={isExcluded ? 'Put this frame back' : 'Leave this frame out'}
-                busy={toggleExcluded.isPending}
-                onClick={() => toggleExcluded.mutate({ frame, exclude: !isExcluded })}
-              >
-                &#128465;
-              </Button>
               {isExcluded ? <span className="review-excluded-badge">Excluded</span> : null}
             </div>
           </div>
@@ -352,6 +346,17 @@ export function FrameReview() {
           </div>
 
           <div className="panel review-rail-card">
+            <div className="review-card-title">This frame</div>
+            <div className="review-include">
+              <span>
+                <label htmlFor="review-include-switch">Include in dataset</label>
+                <small className="muted">Off leaves it out of every version.</small>
+              </span>
+              <Switch id="review-include-switch" checked={!isExcluded} onChange={(on) => toggleExcluded.mutate({ frame, exclude: !on })} disabled={toggleExcluded.isPending} />
+            </div>
+          </div>
+
+          <div className="panel review-rail-card">
             <div className="review-card-title">Boxes on this frame</div>
             <div className="review-box-list">
               {!showing ? <Skeleton shape="lines" count={2} label="Loading boxes" /> : rows.length === 0 ? <p className="muted">No boxes on this frame.</p> : null}
@@ -366,18 +371,19 @@ export function FrameReview() {
               ))}
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-              <Button size="sm" disabled={!edits[frame] || Object.keys(edits[frame] ?? {}).length === 0} onClick={() => dispatch({ type: 'undoFrame', frame })}>
-                Undo my changes on this frame
-              </Button>
-              <Button
-                size="sm"
+              <IconButton label="Undo my changes on this frame" bordered disabled={!edits[frame] || Object.keys(edits[frame] ?? {}).length === 0} onClick={() => dispatch({ type: 'undoFrame', frame })}>
+                <RotateCcw />
+              </IconButton>
+              <IconButton
+                label="Use the tracked boxes"
+                bordered
                 disabled={!showing || data.saved.size === 0}
                 onClick={() => {
                   for (const id of data!.saved.keys()) dispatch({ type: 'set', frame, objectId: id, box: null });
                 }}
               >
-                Use the tracked boxes
-              </Button>
+                <Route />
+              </IconButton>
             </div>
           </div>
 

@@ -279,7 +279,7 @@ describe('leaving frames out', () => {
     const s = server();
     s.excluded = ['000001'];
     await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Leave this frame out' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Include in dataset' }));
     expect(s.patches).toEqual([{ action: 'ignore', frameIds: ['000000'] }]);
     await screen.findByText(/Frame 3 of 20/); // frame 2 (index 1) was already out, so it is skipped
     expect(screen.getByText(/2 frames left out/)).toBeInTheDocument();
@@ -290,7 +290,7 @@ describe('leaving frames out', () => {
     s.excluded = ['000000'];
     await open(s);
     expect(await screen.findByText('Left out of training')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Put this frame back' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Include in dataset' }));
     await waitFor(() => expect(screen.queryByText('Left out of training')).toBeNull());
     expect(s.patches).toEqual([{ action: 'restore', frameIds: ['000000'] }]);
   });
@@ -315,8 +315,8 @@ describe('leaving the review', () => {
   it('opens on All frames when no flagged frame needs a decision, and lets the person switch views', async () => {
     const s = server();
     const { router } = await open(s);
-    expect(screen.getByRole('button', { name: 'All frames' })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(screen.getByRole('button', { name: /^Flagged/ }));
+    expect(screen.getByRole('radio', { name: 'All frames' })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: /^Flagged/ }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ filter: 'flagged' }));
     expect(router.state.location.pathname).toBe('/jobs/1001/review');
   });

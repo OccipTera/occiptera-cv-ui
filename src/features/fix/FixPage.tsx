@@ -5,6 +5,9 @@ import { useApi } from '@/app/services.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { useJobRuns } from '@/features/runs/jobRuns.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
+import { ArrowDown, ArrowUp, Ellipsis, RotateCcw, ScanSearch } from 'lucide-react';
+import { IconButton } from '@/shared/ui/IconButton.tsx';
+import { Menu } from '@/shared/ui/Menu.tsx';
 import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
@@ -112,13 +115,13 @@ export function FixPage({ embedded = false }: { embedded?: boolean } = {}) {
       <div className="trackfix-content">
         <div className="trackfix-flagged-mode">
           <div className="view-toolbar trackfix-flagged-toolbar" role="toolbar" aria-label="Flagged frames">
-            <Button size="sm" disabled={position <= 0} onClick={() => step(-1)}>
-              ← Previous
-            </Button>
+            <IconButton label="Previous flagged frame" shortcut="[" disabled={position <= 0} onClick={() => step(-1)}>
+              <ArrowUp />
+            </IconButton>
             <span className="muted">{focus ? `Frame ${position + 1} of ${list.length}` : ''}</span>
-            <Button size="sm" disabled={position < 0 || position >= list.length - 1} onClick={() => step(1)}>
-              Next →
-            </Button>
+            <IconButton label="Next flagged frame" shortcut="]" disabled={position < 0 || position >= list.length - 1} onClick={() => step(1)}>
+              <ArrowDown />
+            </IconButton>
             {summary ? (
               <span className="muted trackfix-flagged-progress">
                 {summary.flaggedFrames} of {summary.totalFrames} frames flagged
@@ -134,12 +137,17 @@ export function FixPage({ embedded = false }: { embedded?: boolean } = {}) {
                 ))}
               </select>
             </label>
-            <Button size="sm" busy={quality.checking} onClick={() => quality.run.mutate()}>
+            <Button size="sm" icon={<ScanSearch />} busy={quality.checking} onClick={() => quality.run.mutate()}>
               Run the check again
             </Button>
-            <Button size="sm" onClick={() => setConfirmReset(true)} disabled={quality.checking}>
-              Reset the check
-            </Button>
+            <Menu
+              trigger={
+                <IconButton label="More actions for the check" bordered size="sm" disabled={quality.checking}>
+                  <Ellipsis />
+                </IconButton>
+              }
+              items={[{ label: 'Reset the check', icon: <RotateCcw />, danger: true, onSelect: () => setConfirmReset(true) }]}
+            />
             <span role="status" className="muted">
               {acting && quality.act.variables
                 ? `${ACTION_LABELS[quality.act.variables.action]} ${quality.act.variables.frameIds.length} frame${quality.act.variables.frameIds.length === 1 ? '' : 's'}…`

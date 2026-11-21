@@ -7,6 +7,8 @@ import { useEditor } from '@/features/annotate/EditorProvider.tsx';
 import type { Box } from '@/features/annotate/editorModel.ts';
 import { jobKeys } from '@/features/jobs/queries.ts';
 import { pollUntil } from '@/shared/lib/poll.ts';
+import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
+import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { isApiError } from '@/shared/api/problem.ts';
@@ -187,18 +189,18 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
             </div>
           </div>
           <div className="reannotate-zoom-controls">
-            <Button className="btn-icon" title="Zoom out" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, z / 1.2))}>
-              &minus;
-            </Button>
+            <IconButton label="Zoom out" shortcut="−" onClick={() => setZoom((z) => Math.max(0.5, z / 1.2))}>
+              <ZoomOut />
+            </IconButton>
             <span className="reannotate-zoom-level" aria-label="Zoom level">
               {Math.round(zoom * 100)}%
             </span>
-            <Button className="btn-icon" title="Zoom in" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(6, z * 1.2))}>
-              +
-            </Button>
-            <Button className="btn-icon" title="Reset zoom" aria-label="Reset zoom" onClick={() => setZoom(1)}>
-              &#11036;
-            </Button>
+            <IconButton label="Zoom in" shortcut="+" onClick={() => setZoom((z) => Math.min(6, z * 1.2))}>
+              <ZoomIn />
+            </IconButton>
+            <IconButton label="Reset zoom" shortcut="0" onClick={() => setZoom(1)}>
+              <Maximize />
+            </IconButton>
           </div>
         </div>
         <div className="reannotate-help-row">

@@ -5443,3 +5443,6 @@ input[type='color'] {
 .dataset-ws-version.selected > svg { color: var(--accent-text); }
 .dataset-ws-version .muted { flex-basis: 100%; padding-left: 24px; font-size: var(--text-xs); }
 .dataset-ws-output-actions { display: flex; align-items: center; gap: 2px; }
+.review-include { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--text-sm); }
+.review-include span { display: grid; gap: 2px; }
+.review-include small { font-size: var(--text-xs); }
