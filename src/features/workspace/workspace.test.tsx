@@ -23,20 +23,45 @@ const tracked = {
   objectsTracked: 2,
 };
 
+/** Review's own requests: the flagged list, the frames and the frames left out. */
+function reviewRoutes(mock: ReturnType<typeof mockApi>) {
+  mock.on('GET', '/api/v1/jobs/:id/quality-issues', () => ({ items: [], total: 0, nextCursor: null }));
+  mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', (_request, params) => ({
+    frame: Number(params.n),
+    imageUrl: `/api/v1/jobs/1001/dataset/files/content?path=previews/${String(params.n).padStart(6, '0')}.jpg`,
+    boxes: [],
+    overrides: {},
+  }));
+}
+
+/** The Review step's page, with the dialog the job bar's Publish button opens. */
+async function openReview(mock: ReturnType<typeof mockApi>) {
+  reviewRoutes(mock);
+  const view = await renderApp('/jobs/1001/review', mock);
+  await screen.findByText(/Frame 1 of 20/);
+  return view;
+}
+
+/** A workspace with a video, so Review can show its frames. */
+const reviewed = (workflow: Record<string, unknown>) => ({
+  ...workspace({ workflow }),
+  video: { fileName: 'clip.mp4', width: 1280, height: 720, fps: 30, frameCount: 20 },
+});
+
 describe('the job workspace', () => {
-  it('opens a job at the annotate step with the four-step strip from the server workflow', async () => {
+  it('opens a job at the annotate step with the three-step strip from the server workflow', async () => {
     const { router } = await renderApp('/jobs/1001', withWorkspace(workspace()));
     const nav = await strip();
     expect(router.state.location.pathname).toBe('/jobs/1001/annotate');
-    expect(screen.getByText('Job#1001')).toBeInTheDocument(); // the top bar names the job
-    expect(within(nav).getAllByRole('button').map((b) => b.querySelector('.step-strip-label')?.textContent)).toEqual([
-      'Annotate', 'Track', 'Review', 'Publish',
+    expect(within(nav).getAllByRole('button').map((b) => b.querySelector('.job-step-label')?.textContent)).toEqual([
+      'Annotate', 'Track', 'Review',
     ]);
+    expect(within(nav).queryByRole('button', { name: /Publish/ })).toBeNull(); // publishing is a dialog on Review, not a step
     expect(within(nav).getByRole('button', { name: /Track/ })).not.toHaveAttribute('aria-disabled');
-    for (const name of [/Review/, /Publish/]) {
-      expect(within(nav).getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
-    }
+    expect(within(nav).getByRole('button', { name: /Review/ })).toHaveAttribute('aria-disabled', 'true');
     expect(within(nav).getByRole('button', { name: /Annotate/ })).toHaveAttribute('aria-current', 'step');
+    // The next-step button sits in the job bar, not in the strip.
+    expect(screen.getByRole('button', { name: 'Continue to Tracking' })).toBeInTheDocument();
   });
 
   it('shows the counts the server reports on the steps', async () => {
@@ -52,13 +77,6 @@ describe('the job workspace', () => {
     expect(within(nav).getByText('5 objects')).toBeInTheDocument();
     expect(within(nav).getByText('1 to track')).toBeInTheDocument();
     expect(within(nav).getByText('12 flagged')).toBeInTheDocument();
-    expect(within(nav).getByText('2 things left')).toBeInTheDocument();
-  });
-
-  it('shows how many versions are published on Publish once nothing is left to do', async () => {
-    const ws = workspace({ workflow: { ...tracked, steps: { ...tracked.steps, publish: 'done' }, versions: 2, publishBlockers: [] } });
-    await renderApp('/jobs/1001/annotate', withWorkspace(ws));
-    expect(within(await strip()).getByText('2 versions')).toBeInTheDocument();
   });
 
   it('opens a step from the strip, and does nothing for a locked one', async () => {
@@ -75,10 +93,10 @@ describe('the job workspace', () => {
     await renderApp('/jobs/1001/fix', withWorkspace(workspace({ workflow: tracked })));
     const nav = await strip();
     expect(within(nav).getByRole('button', { name: /Review/ })).toHaveAttribute('aria-current', 'step');
-    expect(within(nav).getByRole('button', { name: /Annotate/ }).className).toContain('completed');
+    expect(within(nav).getByRole('button', { name: /Annotate/ }).className).toContain('done');
   });
 
-  it('sends the old Dataset and Train addresses to the job\'s dataset, or to Publish when it has none', async () => {
+  it('sends the old Dataset and Train addresses to the job\'s dataset, or to the Review\'s Publish dialog when it has none', async () => {
     const mock = withWorkspace(workspace({ workflow: tracked }));
     mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: [{ versionId: 'dsv_1', datasetId: 'ds_1' }], draftChangedSince: false }));
     mock.on('GET', '/api/v1/datasets/:id', () => json({ code: 'dataset.not_found' }, 404));
@@ -92,21 +110,25 @@ describe('the job workspace', () => {
 
     const none = withWorkspace(workspace({ workflow: tracked }));
     none.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: [], draftChangedSince: true }));
+    reviewRoutes(none);
     const second = await renderApp('/jobs/1001/dataset', none);
-    expect(second.router.state.location.pathname).toBe('/jobs/1001/publish');
+    // The job has no dataset yet: the old address lands on Review with the Publish dialog open.
+    expect(second.router.state.location.pathname).toBe('/jobs/1001/review');
+    expect(second.router.state.location.search).toMatchObject({ publish: true });
+    expect(await screen.findByRole('heading', { name: 'Publish a version' })).toBeInTheDocument();
+  });
+
+  it('sends someone who opens the old Publish address to Review with the dialog open', async () => {
+    const { router } = await renderApp('/jobs/1001/publish', withWorkspace(reviewed(tracked)));
+    expect(router.state.location.pathname).toBe('/jobs/1001/review');
+    expect(router.state.location.search).toMatchObject({ publish: true });
+    expect(await screen.findByRole('heading', { name: 'Publish a version' })).toBeInTheDocument();
   });
 
   it('sends someone who opens a locked step to the furthest one they can use, and says why', async () => {
-    const { router } = await renderApp('/jobs/1001/publish', withWorkspace(workspace()));
-    await strip();
+    const { router } = await renderApp('/jobs/1001/review', withWorkspace(workspace()));
     expect(router.state.location.pathname).toBe('/jobs/1001/track');
-    expect(await screen.findByText(/Publish is locked/)).toBeInTheDocument();
-  });
-
-  it('lets an unlocked step open', async () => {
-    const { router } = await renderApp('/jobs/1001/publish', withWorkspace(workspace({ workflow: tracked })));
-    expect(await screen.findByRole('heading', { name: 'Publish a version' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/jobs/1001/publish');
+    expect(await screen.findByText(/Review is locked/)).toBeInTheDocument();
   });
 
   it('shows a clear page for a job that is missing or not yours', async () => {
@@ -119,13 +141,30 @@ describe('the job workspace', () => {
   it('keeps jobs apart: moving to another job shows that job, never the previous one', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs/:id', (_request, params) =>
-      workspace({ job: { jobId: params.id, videoFile: `clip-${params.id}.mp4` } }),
+      ({
+        ...workspace({ job: { jobId: params.id, videoFile: `clip-${params.id}.mp4` } }),
+        classes: [{ id: 0, name: `car-${params.id}`, color: '#ef4444' }],
+      }),
     );
     const { router } = await renderApp('/jobs/1/annotate', mock);
-    await screen.findByText('Job#1');
+    await screen.findByText('car-1');
     await router.navigate({ to: '/jobs/$jobId/annotate', params: { jobId: '2' } });
-    await screen.findByText('Job#2');
-    expect(screen.queryByText('Job#1')).toBeNull();
+    await screen.findByText('car-2');
+    expect(screen.queryByText('car-1')).toBeNull();
+  });
+});
+
+describe('the Review step\'s job bar', () => {
+  it('names the next step Publish and opens the dialog titled "Publish a version"', async () => {
+    await openReview(withWorkspace(reviewed(tracked)));
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByRole('dialog', { name: 'Publish a version' })).toBeInTheDocument();
+  });
+
+  it('counts what still blocks a publish on the button while it is blocked', async () => {
+    const blocked = { ...tracked, publishBlockers: [{ code: 'a', message: 'm', step: 'track' }, { code: 'b', message: 'n', step: 'review' }] };
+    await openReview(withWorkspace(reviewed(blocked)));
+    expect(screen.getByRole('button', { name: 'Publish · 2 left' })).toBeInTheDocument();
   });
 });
 

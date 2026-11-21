@@ -282,7 +282,10 @@ describe('leaving frames out', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Include in dataset' }));
     expect(s.patches).toEqual([{ action: 'ignore', frameIds: ['000000'] }]);
     await screen.findByText(/Frame 3 of 20/); // frame 2 (index 1) was already out, so it is skipped
-    expect(screen.getByText(/2 frames left out/)).toBeInTheDocument();
+    // The figures are separate elements: the "left out" one says 2.
+    const figures = within(screen.getByLabelText('Dataset summary'));
+    const leftOut = figures.getByText('left out', { exact: false }).closest('span')!;
+    expect(within(leftOut).getByText('2')).toBeInTheDocument();
   });
 
   it('shows a banner on a frame that is out, and puts it back on request', async () => {
@@ -304,12 +307,12 @@ describe('leaving frames out', () => {
 });
 
 describe('leaving the review', () => {
-  it('has no "Finish review" step: Publish is what makes the result final, and Continue goes there', async () => {
+  it('has no "Finish review" step: Publish is what makes the result final, and the job bar\'s Publish opens the dialog', async () => {
     const s = server();
-    const { router } = await open(s);
+    await open(s);
     expect(screen.queryByRole('button', { name: 'Finish review' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Continue to Publish' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/publish'), { timeout: 4000 });
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByRole('dialog', { name: 'Publish a version' })).toBeInTheDocument();
   });
 
   it('opens on All frames when no flagged frame needs a decision, and lets the person switch views', async () => {

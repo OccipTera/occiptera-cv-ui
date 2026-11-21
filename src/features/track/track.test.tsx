@@ -142,7 +142,10 @@ describe('tracking only what changed', () => {
   it('starts a run with the chosen model and scope changed, and shows it waiting', async () => {
     const s = server();
     await renderApp('/jobs/1001/track', s.mock);
-    await userEvent.click(await screen.findByRole('radio', { name: /Tiny/ }));
+    const model = screen.getByRole('combobox', { name: 'Model' });
+    await waitFor(() => expect(model).toHaveTextContent(/Base\+/)); // the model list has loaded
+    await userEvent.click(model);
+    await userEvent.click(await screen.findByRole('option', { name: /Tiny/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Track 1 object' }));
     expect(await screen.findByText('Queued · 1st in line')).toBeInTheDocument();
     expect(s.starts).toHaveLength(1);
@@ -151,24 +154,24 @@ describe('tracking only what changed', () => {
     expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeDisabled();
   });
 
-  it('moves the checked model with the arrows, wrapping at the ends', async () => {
+  it('moves the checked model with the arrows, and picks it with Enter', async () => {
     const s = server();
     await renderApp('/jobs/1001/track', s.mock);
-    const base = await screen.findByRole('radio', { name: /Base\+/ });
-    const large = screen.getByRole('radio', { name: /Large/ });
-    const tiny = screen.getByRole('radio', { name: /Tiny/ });
-    // The default (Base+) is checked and is the single tab stop.
-    expect(base).toHaveAttribute('aria-checked', 'true');
-    expect(base).toHaveAttribute('tabindex', '0');
-    expect(large).toHaveAttribute('tabindex', '-1');
-    base.focus();
-    await userEvent.keyboard('{ArrowRight}');
-    expect(large).toHaveAttribute('aria-checked', 'true');
-    expect(large).toHaveFocus();
-    await userEvent.keyboard('{ArrowRight}');
-    expect(tiny).toHaveAttribute('aria-checked', 'true');
-    await userEvent.keyboard('{ArrowRight}');
-    expect(base).toHaveAttribute('aria-checked', 'true'); // wraps back to the first
+    // The default (Base+) is shown while the list is closed, once the model list has loaded.
+    const model = screen.getByRole('combobox', { name: 'Model' });
+    await waitFor(() => expect(model).toHaveTextContent(/Base\+/));
+    model.focus();
+    await userEvent.keyboard('{ArrowDown}'); // opens the list on the chosen model
+    await screen.findByRole('option', { name: /Base\+/ });
+    expect(screen.getByRole('option', { name: /Base\+/ })).toHaveAttribute('data-highlighted');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('option', { name: /Large/ })).toHaveAttribute('data-highlighted');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('option', { name: /Tiny/ })).toHaveAttribute('data-highlighted');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('option', { name: /Tiny/ })).toHaveAttribute('data-highlighted'); // stays on the last
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveTextContent(/Tiny/);
   });
 
   it('follows the run to the end without a reload, and offers the next step', async () => {
@@ -181,7 +184,7 @@ describe('tracking only what changed', () => {
     expect(await screen.findByText('Tracking · 36%')).toBeInTheDocument(); // 40% of the bar's tracking share
 
     s.runs = [run({ state: 'COMPLETED', progress: 100, ended: true, finishedAt: new Date(0).toISOString() })];
-    expect(await screen.findByText('Done')).toBeInTheDocument();
+    expect(await screen.findByText('Done', { selector: '.run-progress-status' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Track \d+ object/ })).toBeEnabled();
   });
 
@@ -254,7 +257,8 @@ describe('re-tracking everything', () => {
   it('shows the preview numbers and posts scope all only after the confirmation', async () => {
     const s = server();
     await renderApp('/jobs/1001/track', s.mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Re-track everything…' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More ways to track' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Re-track everything…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Re-track everything?' });
     expect(await within(dialog).findByText(/All 5 objects track again/)).toBeInTheDocument();
     expect(within(dialog).getByText(/37 corrections will be dropped/)).toBeInTheDocument();
@@ -268,7 +272,8 @@ describe('re-tracking everything', () => {
   it('cancels without starting a run', async () => {
     const s = server();
     await renderApp('/jobs/1001/track', s.mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Re-track everything…' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More ways to track' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Re-track everything…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Re-track everything?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog', { name: 'Re-track everything?' })).toBeNull();
@@ -301,9 +306,10 @@ describe('the page navigation', () => {
   it('goes to the review with the flagged filter from the link', async () => {
     const open = workspace({ workflow: { steps: { annotate: 'done', track: 'done', review: 'available', publish: 'available', dataset: 'locked' }, unlockedUpTo: 'review', trackingOutOfDate: false } });
     const { router } = await renderApp('/jobs/1001/track', server([], open).mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Review flagged frames' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue to Review' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/review'));
-    expect(router.state.location.search).toMatchObject({ filter: 'flagged' });
+    // Review opens on Flagged while any frame still needs a decision, so the filter need not be in the address.
+    expect(router.state.location.search).toEqual({});
   });
 
   it('continues to Review only when the server has opened it, and goes back to Annotate', async () => {
@@ -316,7 +322,7 @@ describe('the page navigation', () => {
   it('keeps Continue to Review disabled while the review is locked', async () => {
     await renderApp('/jobs/1001/track', server().mock);
     expect(await screen.findByRole('button', { name: 'Continue to Review' })).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Jobs' }));
   });
 });
 
