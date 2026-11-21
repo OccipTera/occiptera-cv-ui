@@ -4,6 +4,7 @@ import { useApi } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { JobCard } from './JobCard.tsx';
+import { JobTable } from './JobTable.tsx';
 import { jobsListOptions, type JobFilters } from './queries.ts';
 
 interface Props {
@@ -15,10 +16,12 @@ interface Props {
   leading?: ReactNode;
   /** Told how many jobs match (All jobs shows the count). */
   onTotal?: (total: number) => void;
+  /** Cards (the default) or a table. */
+  view?: 'grid' | 'list';
 }
 
 /** The grid of job cards. Further pages load on their own as you scroll to the end, or with "Load more". */
-export function JobGrid({ filters, limit, emptyText = 'No jobs yet.', leading, onTotal }: Props) {
+export function JobGrid({ filters, limit, emptyText = 'No jobs yet.', leading, onTotal, view = 'grid' }: Props) {
   const api = useApi();
   const query = useInfiniteQuery(jobsListOptions(api, filters, limit));
   const sentinel = useRef<HTMLDivElement>(null);
@@ -58,14 +61,21 @@ export function JobGrid({ filters, limit, emptyText = 'No jobs yet.', leading, o
   const cards = query.data.pages.flatMap((page) => page.items);
   return (
     <>
-      <div className="job-grid-cards">
-        {leading}
-        {cards.map((card) => (
-          <JobCard key={card.jobId} card={card} />
-        ))}
-        {cards.length === 0 ? <p className="home-empty">{emptyText}</p> : null}
-        {!limit && hasNextPage ? <div ref={sentinel} className="jobs-scroll-sentinel" aria-hidden="true" /> : null}
-      </div>
+      {view === 'list' && cards.length > 0 ? (
+        <>
+          <JobTable cards={cards} />
+          {!limit && hasNextPage ? <div ref={sentinel} className="jobs-scroll-sentinel" aria-hidden="true" /> : null}
+        </>
+      ) : (
+        <div className="job-grid-cards">
+          {leading}
+          {cards.map((card) => (
+            <JobCard key={card.jobId} card={card} />
+          ))}
+          {cards.length === 0 ? <p className="home-empty">{emptyText}</p> : null}
+          {!limit && hasNextPage ? <div ref={sentinel} className="jobs-scroll-sentinel" aria-hidden="true" /> : null}
+        </div>
+      )}
       {!limit && hasNextPage ? (
         <div style={{ textAlign: 'center', marginTop: 12 }}>
           <Button busy={isFetchingNextPage} onClick={() => void fetchNextPage()}>

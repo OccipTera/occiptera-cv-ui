@@ -47,3 +47,6 @@
 .jc-drop p { margin: 0; }
 
 .jobs-search { width: 260px; max-width: 100%; }
+.jt-id { font-size: var(--text-xs); font-weight: 400; font-variant-numeric: tabular-nums; }
+.jt-num { font-variant-numeric: tabular-nums; }
+.jt-bar { margin-top: 6px; width: 120px; }
