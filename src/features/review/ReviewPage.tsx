@@ -1,5 +1,5 @@
 import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
@@ -13,6 +13,7 @@ import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Maximize, Route, RotateCcw, SkipBack, SkipForward, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Switch } from '@/shared/ui/Switch.tsx';
+import { frameNumber, issuesOptions } from '@/features/fix/issues.ts';
 import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
@@ -37,6 +38,9 @@ export function FrameReview() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const workspace = useQuery(workspaceOptions(api, jobId)).data;
+  // Where the quality check wants a decision, shown on the timeline.
+  const flagged = useInfiniteQuery(issuesOptions(api, jobId, 'pending'));
+  const flagFrames = (flagged.data?.pages.flatMap((page) => page.items) ?? []).map((issue) => frameNumber(issue.frameId));
   useNextAction({
     label: 'Continue to Publish',
     onClick: () => void navigate({ to: '/jobs/$jobId/publish', params: { jobId } }),
@@ -291,16 +295,23 @@ export function FrameReview() {
               <IconButton label="Last frame" shortcut="End" disabled={frame >= total - 1} onClick={() => go(total - 1)}>
                 <SkipForward />
               </IconButton>
-              <input
-                type="range"
-                className="review-track"
-                aria-label="Frame"
-                min={0}
-                max={total - 1}
-                value={frame}
-                style={{ flex: 1, accentColor: 'var(--accent)', cursor: 'pointer' }}
-                onChange={(event) => go(Number(event.target.value))}
-              />
+              <span className="review-track-wrap">
+                <input
+                  type="range"
+                  className="review-track"
+                  aria-label="Frame"
+                  min={0}
+                  max={total - 1}
+                  value={frame}
+                  style={{ width: '100%', accentColor: 'var(--accent)', cursor: 'pointer' }}
+                  onChange={(event) => go(Number(event.target.value))}
+                />
+                <span className="review-flag-marks" aria-hidden="true">
+                  {flagFrames.map((n) => (
+                    <i key={n} className={n === frame ? 'here' : ''} style={{ left: `calc(8px + (100% - 16px) * ${total > 1 ? n / (total - 1) : 0})` }} />
+                  ))}
+                </span>
+              </span>
               <span className="review-frame-counter" aria-live="polite">
                 {frame + 1} / {total}
                 <span className="visually-hidden">
