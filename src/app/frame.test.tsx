@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { json, mockApi } from '@/test/mockApi.ts';
@@ -27,39 +27,37 @@ function jobMock() {
 
 beforeEach(() => window.localStorage.clear());
 
-describe('the sidebar', () => {
-  it('links Overview, Jobs, Datasets and Models, and offers Search, New job, Settings and Help as buttons', async () => {
+describe('the icon rail', () => {
+  it('links Home, Datasets and Models, and offers Settings, Toggle theme and Help as buttons', async () => {
     await renderApp('/', server());
-    expect(screen.getByRole('link', { name: 'OccipTera Foundry home' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: 'Jobs' })).toHaveAttribute('href', '/jobs');
-    expect(screen.getByRole('link', { name: 'Datasets' })).toHaveAttribute('href', '/datasets');
-    expect(screen.getByRole('link', { name: 'Models' })).toHaveAttribute('href', '/models');
-    expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'New job' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Collapse the sidebar' })).toBeInTheDocument();
+    const rail = screen.getByRole('complementary', { name: 'Navigation' });
+    expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(within(rail).getByRole('link', { name: 'Datasets' })).toHaveAttribute('href', '/datasets');
+    expect(within(rail).getByRole('link', { name: 'Models' })).toHaveAttribute('href', '/models');
+    expect(within(rail).getByRole('button', { name: 'Settings' })).toBeInTheDocument();
+    expect(within(rail).getByRole('button', { name: 'Toggle theme' })).toBeInTheDocument();
+    expect(within(rail).getByRole('button', { name: 'Help' })).toBeInTheDocument();
+    // All jobs are reached from Home; the rail has no Jobs link and no Search or New job button.
+    expect(screen.queryByRole('link', { name: 'Jobs' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New job' })).toBeNull();
   });
 
-  it('remembers that the person collapsed it, and expands it again', async () => {
-    await renderApp('/', server());
-    await userEvent.click(screen.getByRole('button', { name: 'Collapse the sidebar' }));
-    expect(screen.getByRole('button', { name: 'Expand the sidebar' })).toBeInTheDocument();
-    // The links keep their names as tooltips, so the navigation still works collapsed.
-    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/');
-    expect(window.localStorage.getItem('cvf.sidebarCollapsed')).toBe('1');
-    await userEvent.click(screen.getByRole('button', { name: 'Expand the sidebar' }));
-    expect(screen.getByRole('button', { name: 'Collapse the sidebar' })).toBeInTheDocument();
-    expect(window.localStorage.getItem('cvf.sidebarCollapsed')).toBe('0');
+  it('marks Home as the current page on /jobs', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
+    await renderApp('/jobs', mock);
+    const rail = screen.getByRole('complementary', { name: 'Navigation' });
+    expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    expect(within(rail).getByRole('link', { name: 'Datasets' })).not.toHaveAttribute('aria-current');
   });
 
-  it('shows the running count on the Activity button', async () => {
+  it('shows the running count on the Activity button in the top bar', async () => {
     await renderApp('/', server({ items: [runningEntry] }));
     const trigger = await screen.findByRole('button', { name: 'Activity' });
     await waitFor(() => expect(trigger).toHaveTextContent('1 running'));
     // The count is a small badge, not part of the button's name.
-    expect(trigger.querySelector('.sidebar-count')).toHaveTextContent('1');
+    expect(trigger.querySelector('.activity-count')).toHaveTextContent('1');
   });
 
   it('says the backend is offline when the health check fails', async () => {
@@ -90,17 +88,6 @@ describe('the sidebar', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
   });
 
-  it('is collapsed inside a job, and its toggle expands it', async () => {
-    await renderApp('/jobs/1001/annotate', jobMock());
-    // The job bar (with the output dock) is in view, and the sidebar is folded to icons.
-    expect(await screen.findByRole('region', { name: 'Backend output' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Expand the sidebar' })).toBeInTheDocument();
-    // The items keep their accessible names while collapsed.
-    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('button', { name: 'Activity' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Expand the sidebar' }));
-    expect(screen.getByRole('button', { name: 'Collapse the sidebar' })).toBeInTheDocument();
-  });
 });
 
 describe('the output bar on a job page', () => {

@@ -38,12 +38,6 @@ describe('the search palette', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('also opens from the Search button in the sidebar', async () => {
-    await renderApp('/', server());
-    await userEvent.click(screen.getByRole('button', { name: 'Search' }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-  });
-
   it('narrows the list as the person types', async () => {
     const dialog = await openPalette();
     const input = within(dialog).getByRole('combobox', { name: 'Search' });

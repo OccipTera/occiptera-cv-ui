@@ -222,7 +222,6 @@ describe('the jobs page', () => {
     expect(screen.getByRole('searchbox', { name: 'Search jobs' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Status' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'View' })).toBeInTheDocument();
-    // The New job button is in the sidebar, not on this page.
     expect(screen.getByRole('button', { name: 'New job' })).toBeInTheDocument();
     expect(screen.queryByRole('article')).toBeNull();
   });
@@ -425,21 +424,21 @@ describe('the overview page', () => {
     return mock;
   }
 
-  it('shows the figures, the recent jobs table and what is running', async () => {
+  it('shows the figures, the recent jobs cards and what is running', async () => {
     await renderApp('/', homeServer());
-    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' })).toBeInTheDocument();
 
     const figures = screen.getByRole('list', { name: 'Figures' });
     expect(within(figures).getByText('Jobs')).toBeInTheDocument();
-    expect(within(figures).getByText('Running now')).toBeInTheDocument();
-    expect(within(figures).getByText('Objects labelled')).toBeInTheDocument();
+    expect(within(figures).getByText('Objects labeled')).toBeInTheDocument();
     expect(within(figures).getByText('Frames reviewed')).toBeInTheDocument();
-    expect(within(figures).getByText('Datasets')).toBeInTheDocument();
-    expect(within(figures).getByText('Models')).toBeInTheDocument();
 
     const recent = screen.getByRole('region', { name: 'Recent jobs' });
-    expect(within(recent).getByRole('row', { name: /Street cars/ })).toBeInTheDocument();
-    expect(within(recent).getByRole('row', { name: /Harbour/ })).toBeInTheDocument();
+    const viewAll = within(recent).getByRole('link', { name: 'View all jobs' });
+    expect(viewAll.getAttribute('href')).toMatch(/^\/jobs/);
+    expect(within(recent).getByRole('button', { name: 'Upload a new video' })).toBeInTheDocument();
+    expect(within(recent).getByRole('article', { name: 'Street cars' })).toBeInTheDocument();
+    expect(within(recent).getByRole('article', { name: 'Harbour' })).toBeInTheDocument();
 
     const running = screen.getByRole('region', { name: 'Running now' });
     expect(within(running).getByText('Harbour')).toBeInTheDocument();
@@ -450,25 +449,41 @@ describe('the overview page', () => {
 
     const models = screen.getByRole('region', { name: 'Latest models' });
     expect(within(models).getByRole('link', { name: 'yolov8n' })).toBeInTheDocument();
-
-    // The Overview has no job cards and no upload button; New job is in the sidebar.
-    expect(screen.queryByRole('article')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Upload a video' })).toBeNull();
   });
 
-  it('opens the job from a row of the recent jobs table', async () => {
+  it('opens the job from a card in Recent jobs', async () => {
     const { router } = await renderApp('/', homeServer());
     const recent = await screen.findByRole('region', { name: 'Recent jobs' });
-    await userEvent.click(within(recent).getByRole('link', { name: 'Street cars' }));
+    await userEvent.click(within(recent).getByRole('article', { name: 'Street cars' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1/annotate'));
   });
 
-  it('points to New job in the sidebar when there are no jobs', async () => {
+  it('opens the New job dialog from the upload tile and from the page header', async () => {
+    await renderApp('/', homeServer());
+    const recent = await screen.findByRole('region', { name: 'Recent jobs' });
+    await userEvent.click(within(recent).getByRole('button', { name: 'Upload a new video' }));
+    expect(await screen.findByRole('dialog', { name: 'New job' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'New job' }));
+    expect(await screen.findByRole('dialog', { name: 'New job' })).toBeInTheDocument();
+  });
+
+  it('keeps the upload tile and the New job button when there are no jobs', async () => {
     const mock = mockApi();
     await renderApp('/', mock);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
-    expect(screen.getByText(/No jobs yet/)).toBeInTheDocument();
-    expect(screen.getByText(/New job/, { selector: 'strong' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Recent jobs' })).toBeNull();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' })).toBeInTheDocument();
+    const recent = screen.getByRole('region', { name: 'Recent jobs' });
+    expect(within(recent).getByRole('button', { name: 'Upload a new video' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New job' })).toBeInTheDocument();
+    expect(within(recent).queryByRole('article')).toBeNull();
+  });
+});
+
+describe('the jobs page header', () => {
+  it('has its own New job button that opens the dialog', async () => {
+    await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
+    await screen.findByRole('row', { name: /street/ });
+    await userEvent.click(screen.getByRole('button', { name: 'New job' }));
+    expect(await screen.findByRole('dialog', { name: 'New job' })).toBeInTheDocument();
   });
 });
