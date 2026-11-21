@@ -16,6 +16,7 @@ import { HomePage } from '@/features/jobs/HomePage.tsx';
 import { STEPS, STEP_LABELS, type Step } from '@/features/jobs/paths.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { AnnotatePage } from '@/features/annotate/AnnotatePage.tsx';
+import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
 import { ReviewPage } from '@/features/review/ReviewStep.tsx';
 import { DatasetPage } from '@/features/published/DatasetPage.tsx';
@@ -246,6 +247,7 @@ function SettingsRoute() {
   const navigate = useNavigate();
   return (
     <ViewSlot>
+      <PageHeader title="Settings" />
       <SettingsPanel onClose={() => void navigate({ to: '/' })} />
     </ViewSlot>
   );

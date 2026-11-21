@@ -22,3 +22,4 @@
   .settings-layout { grid-template-columns: minmax(0, 1fr); }
   .settings-nav { grid-auto-flow: column; }
 }
+.settings { max-width: 980px; }

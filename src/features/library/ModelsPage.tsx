@@ -7,6 +7,7 @@ import { Boxes, Download, ExternalLink } from 'lucide-react';
 import { EmptyState } from '@/shared/ui/EmptyState.tsx';
 import { SearchInput } from '@/shared/ui/Field.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
+import '@/shared/ui/Table.css';
 import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
@@ -66,14 +67,14 @@ export function ModelsPage() {
           {models.data?.length ? 'No model matches that search.' : 'Train a model from a dataset to see it here.'}
         </EmptyState>
       ) : (
-        <div className="library-table-wrap">
-          <table className="library-table">
+        <div className="box"><div className="dt-wrap">
+          <table className="dt">
             <thead>
               <tr>
                 <th scope="col">Model</th>
                 <th scope="col">Trained on</th>
-                <th scope="col">Finished</th>
                 <th scope="col">mAP50</th>
+                <th scope="col" className="num">Finished</th>
                 <th scope="col">
                   <span className="visually-hidden">Actions</span>
                 </th>
@@ -92,9 +93,16 @@ export function ModelsPage() {
                       {m.datasetName} {m.versionName}
                     </Link>
                   </td>
-                  <td>{relativeTime(m.finishedAt ?? m.startedAt)}</td>
-                  <td>{metricText(m.finalMetrics)}</td>
-                  <td className="library-actions">
+                  <td style={{ width: 180 }}>
+                    <div className="dt-bar">
+                      <span className="dt-bar-track">
+                        <i style={{ width: `${(Number(metricText(m.finalMetrics)) || 0) * 100}%` }} />
+                      </span>
+                      <span className="mono">{metricText(m.finalMetrics)}</span>
+                    </div>
+                  </td>
+                  <td className="num muted">{relativeTime(m.finishedAt ?? m.startedAt)}</td>
+                  <td className="actions">
                     <Tooltip content="Open">
                       <Link to="/models/$runId" params={{ runId: m.runId }} aria-label="Open" className="icon-btn icon-btn-sm">
                         <ExternalLink />
@@ -108,7 +116,7 @@ export function ModelsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </div></div>
       )}
     </section>
   );

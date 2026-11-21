@@ -1,10 +1,8 @@
-import { Outlet, useRouterState } from '@tanstack/react-router';
+import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { SessionExpiredDialog } from '@/features/auth/SessionExpiredDialog.tsx';
 import { ThemeApplier } from '@/features/settings/ThemeApplier.tsx';
 import { Onboarding, shouldShowOnboarding } from '@/features/settings/Onboarding.tsx';
-import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
-import { Modal } from '@/shared/ui/Modal.tsx';
 import { TooltipProvider } from '@/shared/ui/Tooltip.tsx';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary.tsx';
 import { ToastViewport } from '@/shared/ui/ToastViewport.tsx';
@@ -28,7 +26,8 @@ function readCollapsed(): boolean {
  */
 export function AppShell() {
   const [tour, setTour] = useState(shouldShowOnboarding);
-  const [settings, setSettings] = useState(false);
+  const navigate = useNavigate();
+  const openSettings = () => void navigate({ to: '/settings' });
   const [search, setSearch] = useState(false);
   const [collapsedPref, setCollapsedPref] = useState(readCollapsed);
   const [openInJob, setOpenInJob] = useState(false);
@@ -64,18 +63,13 @@ export function AppShell() {
   return (
     <TooltipProvider>
       <div className="app-shell">
-        <Sidebar collapsed={collapsed} onToggle={toggle} onSearch={() => setSearch(true)} onSettings={() => setSettings(true)} onHelp={() => setTour(true)} />
+        <Sidebar collapsed={collapsed} onToggle={toggle} onSearch={() => setSearch(true)} onSettings={openSettings} onHelp={() => setTour(true)} />
         <div className="app-main">
           <ErrorBoundary>
             <Outlet />
           </ErrorBoundary>
         </div>
-        <CommandPalette open={search} onOpenChange={setSearch} onSettings={() => setSettings(true)} />
-        {settings ? (
-          <Modal title="Settings" size="wide" onClose={() => setSettings(false)}>
-            <SettingsPanel onClose={() => setSettings(false)} />
-          </Modal>
-        ) : null}
+        <CommandPalette open={search} onOpenChange={setSearch} onSettings={openSettings} />
         {tour ? <Onboarding onClose={() => setTour(false)} /> : null}
         <ThemeApplier />
         <ToastViewport />
