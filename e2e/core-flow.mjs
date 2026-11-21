@@ -147,7 +147,7 @@ await page.goto(`${APP}/datasets/ds_1/dsv_1/experiment`);
 check(await page.getByRole('button', { name: 'Start' }).isDisabled(), 'a mocked option cannot be started');
 await page.screenshot({ path: 'e2e/out/option-preview.png' });
 await page.goto(`${APP}/datasets/ds_1/dsv_1/train`);
-await page.waitForSelector('.train-view-body', { timeout: 15000 });
+await page.waitForSelector('.train-layout', { timeout: 15000 });
 check((await page.getByRole('navigation', { name: 'You are here' }).innerText()).replace(/\s+/g, ' ').includes('Datasets › clip › first cut › Train a model'), 'an option page shows where it sits: Datasets › clip › first cut › Train a model');
 await page.screenshot({ path: 'e2e/out/train-option.png' });
 

@@ -76,14 +76,14 @@ const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) 
 
 
 await page.goto((process.env.APP ?? 'http://localhost:5173') + '/datasets/ds_1/dsv_1/train');
-await page.waitForSelector('.train-view-body', { timeout: 15000 });
+await page.waitForSelector('.train-layout', { timeout: 15000 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: 'e2e/out/train.png' });
 check((await page.getByText('Dataset files').count()) === 0, 'no dataset file tree on the Train page');
 check((await page.locator('.training-chart-svg').count()) === 1, 'the chart is drawn');
 const box = await page.locator('.training-chart').boundingBox();
-const next = await page.locator('.step-nav').boundingBox();
-check(box.y + box.height <= next.y + 1, 'the chart does not overlap the buttons below it');
+const panel = await page.getByRole('region', { name: 'Training run' }).boundingBox();
+check(box.y + box.height <= panel.y + panel.height + 1, 'the chart stays inside its panel');
 console.log('chart height', box.height);
 await browser.close();
 process.exit(fail.length ? 1 : 0);
