@@ -5418,7 +5418,9 @@ input[type='color'] {
 .opt-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; }
 .opt-card.soon { opacity: 0.8; }
 .opt-card-top { display: flex; align-items: center; justify-content: space-between; align-self: stretch; }
-.opt-card-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--bg-sunken); color: var(--accent); font-weight: 700; font-size: 13px; }
+.opt-card-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-text); }
+.opt-card-icon svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.opt-card.soon .opt-card-icon { background: var(--sunken); color: var(--muted); }
 .opt-card-start { margin-top: auto; padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 500; }
 .opt-card-start:hover { border-color: var(--accent); }
 .opt-card > button { margin-top: auto; }
@@ -5432,3 +5434,12 @@ input[type='color'] {
 .model-panel { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
 .model-trained-on { margin: 0; }
 .model-panel .train-result-actions { align-self: flex-start; }
+
+/* Dataset page figures and version rows (UI redesign). */
+.pd-figures { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.pd-figures b { color: var(--text); font-size: var(--text-xl); font-weight: 600; margin-right: 2px; font-variant-numeric: tabular-nums; }
+.dataset-ws-version { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.dataset-ws-version > svg { width: 16px; height: 16px; color: var(--faint); }
+.dataset-ws-version.selected > svg { color: var(--accent-text); }
+.dataset-ws-version .muted { flex-basis: 100%; padding-left: 24px; font-size: var(--text-xs); }
+.dataset-ws-output-actions { display: flex; align-items: center; gap: 2px; }

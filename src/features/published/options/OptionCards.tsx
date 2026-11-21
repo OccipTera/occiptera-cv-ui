@@ -21,7 +21,9 @@ export function OptionCards({ datasetId, versionId, versionName, used }: { datas
             {OPTIONS.filter((option) => option.group === group.id).map((option) => (
               <li key={option.id} className={`panel opt-card${option.status === 'soon' ? ' soon' : ''}`}>
                 <div className="opt-card-top">
-                  <span className="opt-card-icon" aria-hidden="true">{option.icon}</span>
+                  <span className="opt-card-icon" aria-hidden="true">
+                    <option.icon />
+                  </span>
                   {option.status === 'soon' ? (
                     <Badge tone="neutral">Coming soon</Badge>
                   ) : used.has(option.id) ? (

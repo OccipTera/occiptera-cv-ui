@@ -1,10 +1,14 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Download, ExternalLink, GitCommitVertical, Pencil, RotateCw } from 'lucide-react';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
-import { Badge, type Tone } from '@/shared/ui/Badge.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
+import { Field, TextInput } from '@/shared/ui/Field.tsx';
+import { IconButton } from '@/shared/ui/IconButton.tsx';
+import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
+import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
@@ -12,8 +16,9 @@ import { OptionCards } from './options/OptionCards.tsx';
 import { findOption } from './options/registry.ts';
 import { datasetOptions, datasetOutputsOptions, datasetVersionsOptions, openLink } from './queries.ts';
 
-const STATE_TONE: Record<string, Tone> = { COMPLETED: 'success', FAILED: 'danger', CANCELLED: 'warn' };
+const STATE_STATUS = { COMPLETED: 'ready', FAILED: 'failed', CANCELLED: 'stopped' } as const;
 const STATE_LABEL: Record<string, string> = { COMPLETED: 'Done', FAILED: 'Failed', CANCELLED: 'Stopped' };
+
 
 /** A short line about the settings an output used, for its row. */
 function settingsLine(tool: string, settings: Record<string, unknown>): string {
@@ -28,9 +33,6 @@ function settingsLine(tool: string, settings: Record<string, unknown>): string {
   return '';
 }
 
-function classWord(n: number): string {
-  return `${n} ${n === 1 ? 'class' : 'classes'}`;
-}
 
 function splitText(split: Record<string, unknown>): string {
   const train = Number(split.train ?? 0);
@@ -127,6 +129,7 @@ export function DatasetPage() {
             aria-current={version.versionId === selected?.versionId ? 'true' : undefined}
             onClick={() => pick(version.versionId)}
           >
+            <GitCommitVertical aria-hidden="true" />
             <strong>{version.name}</strong>
             <span className="muted">{version.state === 'publishing' ? 'publishing…' : version.state === 'failed' ? 'failed' : relativeTime(version.createdAt)}</span>
           </button>
@@ -139,9 +142,9 @@ export function DatasetPage() {
           {renaming === null ? (
             <h2 className="dataset-path-title">
               {d.name}{' '}
-              <Button size="sm" variant="ghost" onClick={() => setRenaming(d.name)}>
-                Rename
-              </Button>
+              <IconButton label="Rename" size="sm" onClick={() => setRenaming(d.name)}>
+                <Pencil />
+              </IconButton>
             </h2>
           ) : (
             <form
@@ -151,7 +154,9 @@ export function DatasetPage() {
                 if (renaming.trim()) rename.mutate(renaming.trim());
               }}
             >
-              <input type="text" aria-label="Dataset name" value={renaming} maxLength={80} autoFocus onChange={(event) => setRenaming(event.target.value)} />
+              <Field label="Dataset name">
+                <TextInput value={renaming} maxLength={80} autoFocus onChange={(event) => setRenaming(event.target.value)} />
+              </Field>
               <Button size="sm" variant="primary" type="submit" busy={rename.isPending} disabled={!renaming.trim()}>
                 Save
               </Button>
@@ -167,8 +172,14 @@ export function DatasetPage() {
             <span className="dataset-ws-label">What is in {selected.name}</span>
             {ready ? (
               <div className="panel pd-contents" aria-label={`Contents of ${selected.name}`}>
-                <p className="muted">
-                  {selected.frameCount} frames · {classWord(Object.keys(selected.classCounts ?? {}).length)} · {splitText(selected.split ?? {})}
+                <p className="pd-figures">
+                  <span>
+                    <b>{selected.frameCount}</b> frames
+                  </span>
+                  <span>
+                    <b>{Object.keys(selected.classCounts ?? {}).length}</b> {Object.keys(selected.classCounts ?? {}).length === 1 ? 'class' : 'classes'}
+                  </span>
+                  <span>{splitText(selected.split ?? {})}</span>
                 </p>
                 <ClassBalance counts={selected.classCounts ?? {}} />
               </div>
@@ -190,26 +201,40 @@ export function DatasetPage() {
             {outputs.map((output) => {
               const state = output.state.toUpperCase();
               const option = findOption(output.tool);
-              const active = !STATE_TONE[state] && state !== 'COMPLETED';
+              const active = !(state in STATE_STATUS);
               return (
                 <li key={output.outputId} className="dataset-ws-output">
-                  {active ? <RunProgress run={{ state, percent: output.percent }} variant="compact" /> : <Badge tone={STATE_TONE[state] ?? 'info'}>{STATE_LABEL[state] ?? state}</Badge>}
+                  {active ? <RunProgress run={{ state, percent: output.percent }} variant="compact" /> : <StatusBadge status={STATE_STATUS[state as keyof typeof STATE_STATUS] ?? 'draft'} label={STATE_LABEL[state] ?? state} />}
                   <span className="dataset-ws-output-title">
                     <strong>{option?.title ?? output.tool}</strong> <span className="muted">on {versionName.get(output.versionId) ?? output.versionId}</span>{' '}
                     <span className="muted">{settingsLine(output.tool, output.settings ?? {})}</span>
                     {output.error ? <span role="alert" className="dataset-ws-error"> {output.error}</span> : null}
                   </span>
                   <span className="dataset-ws-output-actions">
-                    {output.tool === 'train' && state === 'COMPLETED' ? <Link to="/models/$runId" params={{ runId: output.outputId }}>Open</Link> : null}
+                    {output.tool === 'train' && state === 'COMPLETED' ? (
+                      <Tooltip content="Open">
+                        <Link to="/models/$runId" params={{ runId: output.outputId }} aria-label="Open" className="icon-btn icon-btn-sm">
+                          <ExternalLink />
+                        </Link>
+                      </Tooltip>
+                    ) : null}
                     {output.tool === 'export' && output.result?.downloadPath ? (
-                      <button type="button" className="dataset-ws-link" disabled={download.isPending} onClick={() => download.mutate(output.outputId)}>
-                        Download
-                      </button>
+                      <IconButton label="Download" size="sm" disabled={download.isPending} onClick={() => download.mutate(output.outputId)}>
+                        <Download />
+                      </IconButton>
                     ) : null}
                     {option ? (
-                      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId: output.versionId, optionId: option.id }} search={{ from: output.outputId }}>
-                        Run again
-                      </Link>
+                      <Tooltip content="Run again">
+                        <Link
+                          to="/datasets/$datasetId/$versionId/$optionId"
+                          params={{ datasetId, versionId: output.versionId, optionId: option.id }}
+                          search={{ from: output.outputId }}
+                          aria-label="Run again"
+                          className="icon-btn icon-btn-sm"
+                        >
+                          <RotateCw />
+                        </Link>
+                      </Tooltip>
                     ) : null}
                   </span>
                 </li>
