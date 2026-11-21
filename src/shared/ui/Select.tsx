@@ -16,16 +16,18 @@ interface Props {
   options: SelectOption[];
   placeholder?: string;
   disabled?: boolean;
+  /** Set by Field when it shows an error. */
+  invalid?: boolean;
   /** Names the control when there is no visible label. */
   'aria-label'?: string;
   'aria-describedby'?: string;
 }
 
 /** A list of a few to a few dozen choices. Keyboard: Enter or arrows open it, type to jump, Escape closes it. */
-export function Select({ id, value, onChange, options, placeholder = 'Choose…', disabled, ...aria }: Props) {
+export function Select({ id, value, onChange, options, placeholder = 'Choose…', disabled, invalid, ...aria }: Props) {
   return (
     <RadixSelect.Root value={value} onValueChange={onChange} {...(disabled === undefined ? {} : { disabled })}>
-      <RadixSelect.Trigger id={id} className="select-trigger" {...aria}>
+      <RadixSelect.Trigger id={id} className="select-trigger" aria-invalid={invalid || undefined} {...aria}>
         <RadixSelect.Value placeholder={placeholder} />
         <RadixSelect.Icon>
           <ChevronDown />

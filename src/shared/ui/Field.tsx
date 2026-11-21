@@ -19,7 +19,7 @@ export function Field({ label, hint, error, children }: FieldProps) {
       <label className="field-label" htmlFor={id}>
         {label}
       </label>
-      {cloneElement(children, { id, 'aria-describedby': describedBy, invalid: Boolean(error) })}
+      {cloneElement(children, { id, 'aria-describedby': describedBy, ...(error ? { invalid: true } : {}) })}
       {hint ? (
         <span id={`${id}-hint`} className="field-hint">
           {hint}

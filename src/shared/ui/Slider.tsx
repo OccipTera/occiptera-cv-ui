@@ -9,12 +9,14 @@ interface Props {
   max: number;
   step?: number;
   disabled?: boolean;
+  /** Set by Field when it shows an error; a slider has nothing to mark. */
+  invalid?: boolean;
   'aria-label'?: string;
   'aria-describedby'?: string;
 }
 
 /** A number in a range. Arrow keys change it by one step, Home and End jump to the ends. */
-export function Slider({ id, value, onChange, min, max, step = 1, disabled, ...aria }: Props) {
+export function Slider({ id, value, onChange, min, max, step = 1, disabled, invalid: _invalid, ...aria }: Props) {
   return (
     <RadixSlider.Root
       className="slider"

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
+import { ArrowRight, CircleCheck, Package, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { jobKeys } from '@/features/jobs/queries.ts';
@@ -7,9 +8,14 @@ import { STEP_LABELS } from '@/features/jobs/paths.ts';
 import { libraryKeys } from '@/features/library/queries.ts';
 import { versionsKey, versionsOptions } from './versions.ts';
 import { Button } from '@/shared/ui/Button.tsx';
+import { Field, TextInput } from '@/shared/ui/Field.tsx';
+import { PageHeader } from '@/shared/ui/PageHeader.tsx';
+import { RadioCards } from '@/shared/ui/RadioCards.tsx';
+import { Slider } from '@/shared/ui/Slider.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { isApiError } from '@/shared/api/problem.ts';
+import './PublishPage.css';
 
 /** The step a blocker points at, and where that step lives in the job's pages. */
 const STEP_ROUTES: Record<string, { to: '/jobs/$jobId/annotate' | '/jobs/$jobId/track' | '/jobs/$jobId/review'; label: string }> = {
@@ -106,26 +112,25 @@ export function PublishPage() {
   const buttonTitle = canPublish ? undefined : check.isPending ? 'Checking…' : (blockerTitle ?? splitError ?? (needsName ? 'Name the new dataset.' : undefined));
 
   return (
-    <section className="view" aria-label="Publish a version">
-      <div className="dataset-path-toolbar">
-        <div>
-          <p className="dataset-path-eyebrow">PUBLISH</p>
-          <h2 className="dataset-path-title">Publish a version</h2>
-        </div>
-      </div>
+    <section className="view publish-page" aria-label="Publish a version">
+      <PageHeader title="Publish a version" />
 
       {versions.data && newest && newest.state === 'ready' && ownDataset ? (
         <p className="publish-banner" role="status">
-          Published as {ownDataset.name} {newest.name}.{draftChangedSince ? ' The draft has changed since.' : ' Nothing has changed since.'}{' '}
+          <CircleCheck aria-hidden="true" />
+          <span>
+            Published as {ownDataset.name} {newest.name}.{draftChangedSince ? ' The draft has changed since.' : ' Nothing has changed since.'}
+          </span>
           <Link to="/datasets/$datasetId" params={{ datasetId: ownDataset.id }} search={{ version: newest.versionId }}>
             Open dataset
+            <ArrowRight aria-hidden="true" />
           </Link>
         </p>
       ) : null}
 
-      <div className="publish-body">
+      <div className="publish-column">
         <div className="panel publish-card" aria-label="Publish checklist">
-          <div className="train-card-title">Checklist</div>
+          <h2 className="publish-card-title">Before you publish</h2>
           {check.isPending ? (
             <Skeleton shape="lines" count={3} label="Loading checklist" />
           ) : publishing ? (
@@ -133,17 +138,22 @@ export function PublishPage() {
               Publishing {publishing.name}…
             </p>
           ) : blockers.length === 0 ? (
-            <p className="muted">Everything is ready to publish.</p>
+            <p className="publish-check ok">
+              <CircleCheck aria-hidden="true" />
+              Everything is ready to publish.
+            </p>
           ) : (
             <ul className="publish-checklist">
               {blockers.map((blocker) => {
                 const step = STEP_ROUTES[blocker.step];
                 return (
-                  <li key={blocker.code} className="publish-checklist-item">
+                  <li key={blocker.code} className="publish-check warn">
+                    <TriangleAlert aria-hidden="true" />
                     <span className="publish-checklist-message">{blocker.message}</span>
                     {step ? (
                       <Link to={step.to} params={{ jobId }} className="publish-checklist-link">
                         {step.label}
+                        <ArrowRight aria-hidden="true" />
                       </Link>
                     ) : null}
                   </li>
@@ -154,93 +164,61 @@ export function PublishPage() {
         </div>
 
         <div className="panel publish-card" aria-label="Version details">
-          <div className="train-card-title">Version</div>
-          <div className="settings-grid">
+          <h2 className="publish-card-title">Version</h2>
+          <div className="publish-fields">
             {ownDataset ? (
-              <fieldset className="settings-field publish-target" disabled={fieldsDisabled}>
-                <legend>Publish to</legend>
-                <label>
-                  <input type="radio" name="publish-target" checked={where === 'same'} onChange={() => setWhere('same')} /> {ownDataset.name} (next version)
-                </label>
-                <label>
-                  <input type="radio" name="publish-target" checked={where === 'new'} onChange={() => setWhere('new')} /> A new dataset
-                </label>
-              </fieldset>
+              <div className="field">
+                <span className="field-label" id="publish-to-label">
+                  Publish to
+                </span>
+                <RadioCards
+                  label="Publish to"
+                  value={where}
+                  onChange={(value) => !fieldsDisabled && setWhere(value as 'same' | 'new')}
+                  cards={[
+                    { value: 'same', title: `${ownDataset.name} (next version)`, description: 'Earlier versions stay as they are.' },
+                    { value: 'new', title: 'A new dataset', description: "This job's data becomes its first version." },
+                  ]}
+                />
+              </div>
             ) : null}
             {makesNew ? (
-              <label className="settings-field">
-                <span>Dataset name</span>
-                <input
-                  type="text"
+              <Field label="Dataset name">
+                <TextInput
                   value={datasetName}
                   maxLength={80}
                   disabled={fieldsDisabled}
-                  aria-label="Dataset name"
                   placeholder={ownDataset ? '' : 'Named after the video'}
                   onChange={(event) => setDatasetName(event.target.value)}
                 />
-              </label>
+              </Field>
             ) : null}
-            <label className="settings-field">
-              <span>Name</span>
-              <input
-                type="text"
-                value={nameValue}
-                disabled={fieldsDisabled}
-                aria-label="Name"
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
-            <label className="settings-field">
-              <span>Validation share</span>
-              <input
-                type="number"
-                inputMode="numeric"
+            <Field label="Name">
+              <TextInput value={nameValue} disabled={fieldsDisabled} onChange={(event) => setName(event.target.value)} />
+            </Field>
+            <Field
+              label={`Validation share · ${Number.isFinite(splitNum) ? splitNum : SPLIT_DEFAULT}%`}
+              hint={`${SPLIT_MIN} to ${SPLIT_MAX}% of the frames are kept for validation; the rest train.`}
+              error={splitError}
+            >
+              <Slider
+                value={Number.isFinite(splitNum) ? Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, splitNum)) : SPLIT_DEFAULT}
                 min={SPLIT_MIN}
                 max={SPLIT_MAX}
-                value={split}
                 disabled={fieldsDisabled}
                 aria-label="Validation share"
-                aria-invalid={splitError ? true : undefined}
-                onChange={(event) => setSplit(event.target.value)}
+                onChange={(value) => setSplit(String(value))}
               />
-              {splitError ? (
-                <span role="alert" style={{ color: 'var(--danger)' }}>
-                  {splitError}
-                </span>
-              ) : (
-                <span className="muted">
-                  {SPLIT_MIN} to {SPLIT_MAX}%
-                </span>
-              )}
-            </label>
-            <label className="settings-field publish-notes-field">
-              <span>Notes</span>
-              <input
-                type="text"
-                value={notes}
-                disabled={fieldsDisabled}
-                aria-label="Notes"
-                placeholder="Optional"
-                onChange={(event) => setNotes(event.target.value)}
-              />
-            </label>
+            </Field>
+            <Field label="Notes">
+              <TextInput value={notes} disabled={fieldsDisabled} placeholder="Optional" onChange={(event) => setNotes(event.target.value)} />
+            </Field>
           </div>
-          <div className="train-run-actions">
-            <Button
-              variant="primary"
-              busy={publish.isPending || Boolean(publishing)}
-              disabled={!canPublish}
-              title={buttonTitle}
-              onClick={() => publish.mutate()}
-            >
+          <div className="publish-actions">
+            <Button variant="primary" icon={<Package />} busy={publish.isPending || Boolean(publishing)} disabled={!canPublish} title={buttonTitle} onClick={() => publish.mutate()}>
               Publish
             </Button>
-            {blockerTitle && !check.isPending && !publish.isPending && !publishing ? (
-              <span className="muted" style={{ alignSelf: 'center', fontSize: 13 }}>
-                {blockerTitle}
-              </span>
-            ) : null}
+            {blockerTitle && !check.isPending && !publish.isPending && !publishing ? <span className="muted publish-why">{blockerTitle}</span> : null}
           </div>
         </div>
       </div>

@@ -1,0 +1,19 @@
+/* Publish: one readable column. */
+.publish-column { display: grid; gap: var(--space-4); max-width: 560px; }
+.publish-card { display: grid; gap: var(--space-3); align-content: start; padding: 14px 16px; }
+.publish-card-title { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.publish-fields { display: grid; gap: var(--space-4); }
+.publish-actions { display: flex; align-items: center; gap: var(--space-3); }
+.publish-why { font-size: var(--text-xs); }
+.publish-checklist { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.publish-check { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-sm); }
+.publish-check svg { width: 16px; height: 16px; flex: none; }
+.publish-check.ok svg { color: var(--success); }
+.publish-check.warn svg { color: var(--warn); }
+.publish-checklist-message { flex: 1; min-width: 0; }
+.publish-checklist-link, .publish-banner a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-text); font-weight: 500; text-decoration: none; }
+.publish-checklist-link svg, .publish-banner a svg { width: 14px; height: 14px; }
+.publish-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: 560px; margin: 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--success-soft); color: var(--success); font-size: var(--text-sm); }
+.publish-banner svg { width: 16px; height: 16px; flex: none; }
+.publish-banner span { color: var(--text); }
+.publish-banner a { margin-left: auto; }

@@ -166,13 +166,13 @@ check(true, 'the old /jobs/1001/train address lands on the dataset');
 await page.goto(`${APP}/datasets/ds_1`);
 const trigger = page.getByRole('button', { name: /^Activity/ });
 await trigger.waitFor({ timeout: 8000 });
-check((await trigger.locator('.activity-dot.unseen').count()) === 1, 'results nobody has seen show a dot');
+check((await trigger.locator('.activity-unseen, .activity-count').count()) === 1, 'results nobody has seen show a mark on the bell');
 await trigger.click();
 const panel = page.getByRole('region', { name: 'Activity' });
 await panel.waitFor();
 check((await panel.getByRole('region', { name: 'Running' }).count()) === 1 && (await panel.getByRole('region', { name: 'While you were away' }).count()) === 1 && (await panel.getByRole('region', { name: 'Earlier' }).count()) === 1, 'the panel has Running, While you were away and Earlier');
 check((await panel.getByText('Out of memory.').count()) === 1, 'a failed run shows why it failed');
-await page.waitForFunction(() => document.querySelector('.activity-dot')?.className.includes('unseen') === false, null, { timeout: 5000 });
+await page.waitForFunction(() => !document.querySelector('.activity-unseen'), null, { timeout: 5000 });
 check(state.seenMarks === 1, 'opening the panel recorded that it was seen (once, on the server)');
 await page.screenshot({ path: 'e2e/out/activity.png' });
 

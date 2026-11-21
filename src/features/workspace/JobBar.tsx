@@ -68,6 +68,7 @@ export function JobBar({ jobId, name, frames, workflow, place, unsaved = false }
                 type="button"
                 className={classes}
                 aria-current={state.active ? 'step' : undefined}
+                aria-label={`Step ${index + 1}: ${step.label}${count ? `, ${count}` : ''}`}
                 aria-disabled={locked || undefined}
                 title={count ? `${step.label}: ${count}` : step.label}
                 onClick={() => {
