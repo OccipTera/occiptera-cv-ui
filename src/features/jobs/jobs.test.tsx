@@ -468,6 +468,39 @@ describe('the overview page', () => {
     expect(await screen.findByRole('dialog', { name: 'New job' })).toBeInTheDocument();
   });
 
+  it('shows a running publish with a badge and no bar, and keeps the five newest ended under Recently finished', async () => {
+    const mock = homeServer();
+    // A publish is running, and seven pieces of work have ended: only the five newest may show.
+    const ended = Array.from({ length: 7 }, (_, i) => ({
+      jobId: `j${i}`, jobName: `Job ${i}`, kind: i % 2 ? 'training' : 'tracking', state: 'COMPLETED', percent: 100,
+      runId: `end-${i}`, ended: true, finishedAt: `2026-11-20T1${i}:00:00+00:00`,
+    }));
+    mock.on('GET', '/api/v1/me/activity', (request) =>
+      new URL(request.url).searchParams.get('include') === 'recent'
+        ? {
+            items: [{ jobId: '1', jobName: 'Street cars', kind: 'publish', state: 'PUBLISHING', percent: 50, runId: 'pub-1', ended: false, datasetName: 'Street cars', versionName: 'v2' }],
+            recent: ended,
+            activitySeenAt: null,
+          }
+        : { items: [] },
+    );
+    await renderApp('/', mock);
+    const running = await screen.findByRole('region', { name: 'Running now' });
+    // The publish is named by its dataset and version, with a badge and no progress bar.
+    expect(within(running).getByText('Publish Street cars v2 · Street cars')).toBeInTheDocument();
+    expect(within(running).getByText('Publishing')).toBeInTheDocument();
+    expect(within(running).queryByRole('progressbar')).toBeNull();
+    // The sub-list is "Recently finished" and holds the five newest ended entries.
+    const finished = within(running).getByRole('list', { name: 'Recently finished' });
+    const rows = within(finished).getAllByRole('listitem');
+    expect(rows).toHaveLength(5);
+    // The two oldest ended (Job 0, Job 1) are dropped; the rest, newest first, remain.
+    expect(finished).toHaveTextContent('Job 6');
+    expect(finished).toHaveTextContent('Job 2');
+    expect(finished).not.toHaveTextContent('Job 0');
+    expect(finished).not.toHaveTextContent('Job 1');
+  });
+
   it('keeps the upload tile and the New job button when there are no jobs', async () => {
     const mock = mockApi();
     await renderApp('/', mock);

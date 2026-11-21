@@ -143,6 +143,19 @@ describe('the dataset page', () => {
     expect(screen.queryByRole('link', { name: 'Export on v1' })).toBeNull();
   });
 
+  it('shows a queued version as Queued, in the header, the body and the version list', async () => {
+    await renderApp('/datasets/ds_1', server({ versions: [version(1, { state: 'queued', frameCount: 0 })] }));
+    // The header badge says Queued, the body explains it waits for the earlier one.
+    expect(await screen.findByText('Queued')).toBeInTheDocument();
+    expect(await screen.findByText('Queued: it publishes when your earlier one finishes.')).toBeInTheDocument();
+    // The version list names the state of the queued version.
+    const versions = screen.getByRole('region', { name: 'Versions' });
+    expect(within(versions).getByRole('button', { name: /v1/ })).toHaveTextContent('queued');
+    // Nothing can be done with a version that is not ready yet.
+    expect(screen.queryByRole('link', { name: 'Train a model on v1' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Export on v1' })).toBeNull();
+  });
+
   it('says so when the dataset is not there or not yours', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/datasets/:id', () => json({ code: 'dataset.not_found', detail: 'Dataset not found.' }, 404));

@@ -1,10 +1,15 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp, workspace } from '@/test/renderApp.tsx';
 import { useToasts } from '@/shared/ui/toast.ts';
-import { awaySummary, groupActivity, tabTitle } from './model.ts';
+import { createApi } from '@/shared/api/client.ts';
+import { versionsOptions } from '@/features/publish/versions.ts';
+import { workspaceOptions } from '@/features/jobs/queries.ts';
+import { libraryDatasetsOptions } from '@/features/library/queries.ts';
+import { awaySummary, groupActivity, openTarget, tabTitle } from './model.ts';
 import { readNotifyPreference, writeNotifyPreference } from './notifyPreference.ts';
 
 const entry = (over: Record<string, unknown> = {}) => ({
@@ -58,6 +63,19 @@ describe('grouping', () => {
     expect(tabTitle('Foundry', 'Job#1002', running, '1002')).toBe('(34%) Tracking · Job#1002');
     expect(tabTitle('Foundry', 'Job#7', running, '7')).toBe('Foundry');
     expect(tabTitle('Foundry', '', running, null)).toBe('Foundry');
+  });
+
+  it('names a running publish in the tab title without a percent', () => {
+    const running = [entry({ runId: 'p', kind: 'publish', state: 'PUBLISHING', ended: false, percent: 50 })] as never;
+    expect(tabTitle('Foundry', 'Job#1002', running, '1002')).toBe('Publish · Job#1002');
+    expect(tabTitle('Foundry', 'Job#7', running, '7')).toBe('Foundry');
+  });
+
+  it('sends a finished publish to its dataset and anything else to Review', () => {
+    expect(openTarget({ kind: 'publish', state: 'COMPLETED', runId: 'p', datasetId: 'ds_1', versionId: 'dsv_2' })).toEqual({ to: 'dataset', datasetId: 'ds_1', versionId: 'dsv_2' });
+    expect(openTarget({ kind: 'publish', state: 'PUBLISHING', runId: 'p', datasetId: 'ds_1', versionId: 'dsv_2' })).toEqual({ to: 'review' });
+    expect(openTarget({ kind: 'publish', state: 'QUEUED', runId: 'p', datasetId: null, versionId: null })).toEqual({ to: 'review' });
+    expect(openTarget({ kind: 'publish', state: 'FAILED', runId: 'p', datasetId: 'ds_1', versionId: 'dsv_2' })).toEqual({ to: 'review' });
   });
 });
 
@@ -119,12 +137,85 @@ describe('the Activity center', () => {
     expect(useToasts.getState().toasts.some((t) => t.message.includes('While you were away'))).toBe(false);
   });
 
+  it('shows a publishing and a queued publish with a badge and no progress bar, named by dataset and version', async () => {
+    const s = server({
+      items: [
+        entry({ runId: 'P1', kind: 'publish', state: 'PUBLISHING', ended: false, percent: 50, datasetName: 'Street cars', versionName: 'v2', jobId: '1001', jobName: 'Street cars' }),
+        entry({ runId: 'P2', kind: 'publish', state: 'QUEUED', ended: false, percent: 0, datasetName: 'Street cars', versionName: 'v3', jobId: '1001', jobName: 'Street cars' }),
+      ],
+    });
+    await renderApp('/', s.mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Activity' }));
+    const panel = await screen.findByRole('region', { name: 'Activity' });
+    const running = within(panel).getByRole('region', { name: 'Running' });
+    expect(within(running).getByText('Publish Street cars v2 · Street cars')).toBeInTheDocument();
+    expect(within(running).getByText('Publish Street cars v3 · Street cars')).toBeInTheDocument();
+    // A badge says the state; a publish never gets a progress bar.
+    expect(within(running).getByText('Publishing')).toBeInTheDocument();
+    expect(within(running).getByText('Queued')).toBeInTheDocument();
+    expect(within(running).queryByRole('progressbar')).toBeNull();
+    // Neither is finished: both "Open" links go to Review with the dialog open.
+    const opens = within(running).getAllByRole('link', { name: 'Open' });
+    expect(opens).toHaveLength(2);
+    for (const link of opens) expect(link).toHaveAttribute('href', '/jobs/1001/review?publish=true');
+  });
+
+  it('sends the "Open" of a finished publish to its dataset version', async () => {
+    const s = server({
+      recent: [entry({ runId: 'P1', kind: 'publish', state: 'COMPLETED', datasetId: 'ds_1', versionId: 'dsv_2', datasetName: 'Street cars', versionName: 'v2', jobId: '1001', jobName: 'Street cars', finishedAt: '2026-11-19T10:00:00+00:00' })],
+      activitySeenAt: SEEN,
+    });
+    await renderApp('/', s.mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Activity' }));
+    const away = await screen.findByRole('region', { name: 'While you were away' });
+    expect(within(away).getByText('Publish Street cars v2 · Street cars')).toBeInTheDocument();
+    expect(within(away).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_2');
+  });
+
   it('closes with Escape', async () => {
     await renderApp('/', server().mock);
     await userEvent.click(await screen.findByRole('button', { name: /^Activity/ }));
     await screen.findByRole('region', { name: 'Activity' });
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('region', { name: 'Activity' })).toBeNull();
+  });
+
+  it('refetches the versions, the workspace and the dataset lists when a publish ends', async () => {
+    const mock = mockApi();
+    let recent: unknown[] = [];
+    mock.on('GET', '/api/v1/me/activity', () => ({ items: [], recent, activitySeenAt: SEEN }));
+    mock.on('GET', '/api/v1/jobs/1001/versions', () => ({ items: [], draftChangedSince: false }));
+    mock.on('GET', '/api/v1/jobs/1001', () => workspace());
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
+    const { queryClient } = await renderApp('/', mock);
+    // The lists are observed, as they are on the pages that show them; an unobserved cache entry is not refetched.
+    const api = createApi({ baseUrl: 'http://api.test', fetch: mock.fetch as typeof fetch });
+    function Observer() {
+      useQuery(versionsOptions(api, '1001'));
+      useQuery(workspaceOptions(api, '1001'));
+      useQuery(libraryDatasetsOptions(api));
+      return null;
+    }
+    // Same query client as the app shell: the Activity center's effect invalidates on it.
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Observer />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(mock.callsTo('/api/v1/jobs/1001/versions').length).toBe(1));
+    const before = {
+      versions: mock.callsTo('/api/v1/jobs/1001/versions').length,
+      workspace: mock.callsTo('/api/v1/jobs/1001').length,
+      datasets: mock.callsTo('/api/v1/datasets').length,
+    };
+    // The publish ends: the activity data gains it, and the stale lists are read again.
+    recent = [entry({ runId: 'P1', kind: 'publish', state: 'COMPLETED', datasetId: 'ds_1', versionId: 'dsv_2', datasetName: 'Street cars', versionName: 'v2', jobId: '1001', jobName: 'Street cars', finishedAt: '2026-11-19T10:00:00+00:00' })];
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['activity', 'center'] });
+    });
+    await waitFor(() => expect(mock.callsTo('/api/v1/jobs/1001/versions').length).toBeGreaterThan(before.versions));
+    await waitFor(() => expect(mock.callsTo('/api/v1/jobs/1001').length).toBeGreaterThan(before.workspace));
+    await waitFor(() => expect(mock.callsTo('/api/v1/datasets').length).toBeGreaterThan(before.datasets));
   });
 });
 

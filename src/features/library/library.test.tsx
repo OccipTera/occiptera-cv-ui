@@ -46,6 +46,25 @@ describe('the Datasets library', () => {
     expect(within(rows[1]!).getByRole('link', { name: 'harbour' })).toHaveAttribute('href', '/datasets/ds_2');
   });
 
+  it('marks a dataset whose newest version is queued or publishing, and not one that is ready', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({
+      items: [
+        dataset({ datasetId: 'ds_1', name: 'street', newestVersion: { versionId: 'dsv_3', jobId: '1001', datasetId: 'ds_1', number: 3, name: 'v3', state: 'queued', createdAt: '2026-11-19T10:00:00+00:00' } }),
+        dataset({ datasetId: 'ds_2', name: 'harbour', newestVersion: { versionId: 'dsv_7', jobId: '1002', datasetId: 'ds_2', number: 1, name: 'v1', state: 'publishing', createdAt: '2026-11-19T10:00:00+00:00' } }),
+        dataset({ datasetId: 'ds_3', name: 'bridge', newestVersion: { versionId: 'dsv_9', jobId: '1003', datasetId: 'ds_3', number: 1, name: 'v1', state: 'ready', createdAt: '2026-11-19T10:00:00+00:00' } }),
+      ],
+    }));
+    await renderApp('/datasets', mock);
+    const table = await screen.findByRole('table');
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(within(rows[0]!).getByText('Queued')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Publishing')).toBeInTheDocument();
+    // A ready dataset carries no badge at all.
+    expect(within(rows[2]!).queryByText('Queued')).toBeNull();
+    expect(within(rows[2]!).queryByText('Publishing')).toBeNull();
+  });
+
   it('says so when the job a dataset came from has been deleted', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/datasets', () => ({ items: [dataset({ jobDeleted: true, sourceVideo: null })] }));
