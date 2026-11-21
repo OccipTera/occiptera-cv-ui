@@ -102,7 +102,8 @@ const open = async () => {
 await open();
 check(await page.getByRole('button', { name: 'Track 0 objects' }).isDisabled(), 'with every object tracked, "Track 0 objects" is not available');
 check((await page.locator('.track-objects-table tbody tr').count()) === 2, 'both objects are listed with their state');
-await page.getByRole('button', { name: /Re-track everything/ }).click();
+await page.getByRole('button', { name: 'More ways to track' }).click();
+await page.getByRole('menuitem', { name: /Re-track everything/ }).click();
 const dialog = page.getByRole('dialog', { name: 'Re-track everything?' });
 await dialog.waitFor({ timeout: 5000 });
 await dialog.getByText(/corrections will be dropped/).waitFor({ timeout: 5000 }); // the count arrives after the dialog opens
@@ -111,7 +112,8 @@ check(/37 corrections/.test(text) && /Published versions are not affected/.test(
 await dialog.getByRole('button', { name: 'Cancel' }).click();
 await page.waitForTimeout(300);
 check(state.starts.length === 0, 'cancelling the warning starts nothing');
-await page.getByRole('button', { name: /Re-track everything/ }).click();
+await page.getByRole('button', { name: 'More ways to track' }).click();
+await page.getByRole('menuitem', { name: /Re-track everything/ }).click();
 await dialog.getByRole('button', { name: 'Re-track everything' }).click();
 await page.waitForSelector('.run-progress [role="progressbar"]', { timeout: 8000 });
 check(state.starts.length === 1 && state.starts[0].scope === 'all', 'confirming starts exactly one run, for everything');

@@ -74,5 +74,12 @@ await page.keyboard.press('Control+k');
 await page.waitForTimeout(500);
 await page.screenshot({ path: 'e2e/out/screen-search.png' });
 
+// The Activity panel and the dataset page in dark.
+await page.goto(`${APP}/`);
+await page.waitForLoadState('networkidle').catch(() => undefined);
+await page.getByRole('button', { name: 'Activity' }).click();
+await page.waitForTimeout(400);
+await page.screenshot({ path: 'e2e/out/screen-activity.png' });
+
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
 await browser.close();

@@ -150,6 +150,9 @@ await page.goto(`${APP}/datasets/ds_1/dsv_1/train`);
 await page.waitForSelector('.train-layout', { timeout: 15000 });
 check((await page.getByRole('navigation', { name: 'You are here' }).innerText()).replace(/\s+/g, ' ').includes('Datasets › clip › first cut › Train a model'), 'an option page shows where it sits: Datasets › clip › first cut › Train a model');
 await page.screenshot({ path: 'e2e/out/train-option.png' });
+await page.goto(`${APP}/datasets/ds_1/dsv_1/export`);
+await page.waitForTimeout(1200);
+await page.screenshot({ path: 'e2e/out/export-option.png' });
 
 // The Datasets and Models pages open the dataset and the model.
 await page.goto(`${APP}/datasets`);
@@ -169,6 +172,7 @@ check(true, 'the old /jobs/1001/train address lands on the dataset');
 await page.goto(`${APP}/datasets/ds_1`);
 const trigger = page.getByRole('button', { name: /^Activity/ });
 await trigger.waitFor({ timeout: 8000 });
+await trigger.locator('.activity-unseen, .sidebar-count').first().waitFor({ timeout: 8000 }).catch(() => undefined);
 check((await trigger.locator('.activity-unseen, .sidebar-count').count()) === 1, 'results nobody has seen show a mark on the bell');
 await trigger.click();
 const panel = page.getByRole('region', { name: 'Activity' });

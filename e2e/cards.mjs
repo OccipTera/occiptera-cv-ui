@@ -13,7 +13,10 @@ const json = (route, body, status = 200) =>
 
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
-await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
+await page.addInitScript(() => {
+  localStorage.setItem('onboarding_done', '1');
+  localStorage.setItem('cvf.jobsView', 'grid');
+});
 const problems = [];
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 

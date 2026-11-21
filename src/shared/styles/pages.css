@@ -124,3 +124,4 @@
 .create-job-class-color { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; }
 .create-job-error:empty, .create-job-classes:empty, .create-job-video-row:empty { display: none; }
 .create-job-section { display: grid; gap: 8px; }
+.activity-group-title { margin: 0 0 6px; text-transform: none; letter-spacing: 0; font-size: var(--text-xs); font-weight: 600; color: var(--muted); }
