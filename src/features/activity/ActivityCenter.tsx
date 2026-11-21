@@ -92,7 +92,7 @@ function Group({ title, entries, onStop, stopping }: { title: string; entries: A
  * The Activity center: always in the top bar. It shows what is running, what ended while the person was away and
  * what ended earlier this week, from the server, so closing the browser loses nothing. A dot says there is something new.
  */
-export function ActivityCenter({ collapsed = false }: { collapsed?: boolean }) {
+export function ActivityCenter() {
   const api = useApi();
   const queryClient = useQueryClient();
   const { jobId } = useParams({ strict: false }) as { jobId?: string };
@@ -149,19 +149,18 @@ export function ActivityCenter({ collapsed = false }: { collapsed?: boolean }) {
     <div className="activity-center" ref={root}>
       <button
         type="button"
-        className="sidebar-item activity-trigger"
+        className="topbar-pill activity-trigger"
         aria-label="Activity"
         aria-haspopup="true"
         aria-expanded={open}
-        title={collapsed ? 'Activity' : undefined}
         onClick={() => {
           if (!open) setSeenWhenOpened(data?.activitySeenAt ?? null);
           setOpen((value) => !value);
         }}
       >
         <Bell aria-hidden="true" />
-        {collapsed ? null : <span>Activity</span>}
-        {running ? <span className="sidebar-count" aria-hidden="true">{running}</span> : unseen ? <span className="sidebar-dot activity-unseen" aria-hidden="true" /> : null}
+        <span>Activity</span>
+        {running ? <span className="activity-count" aria-hidden="true">{running}</span> : unseen ? <span className="activity-unseen" aria-hidden="true" /> : null}
         {running ? <span className="visually-hidden">{running} running</span> : null}
         {unseen ? <span className="visually-hidden"> (new results)</span> : null}
       </button>

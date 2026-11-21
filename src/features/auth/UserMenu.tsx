@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, LogOut, Monitor, Moon, Sun, User } from 'lucide-react';
+import { Check, ChevronDown, LogOut, Monitor, Moon, Sun, User } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useApi, useServices } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -21,7 +21,7 @@ function initials(name: string): string {
  * Who is signed in: an avatar that opens a menu with Profile, the theme (match the device, light or dark) and Sign out. A failed
  * `/me` shows a quiet notice; it never signs anyone out.
  */
-export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
+export function UserMenu() {
   const api = useApi();
   const { session } = useServices();
   const me = useQuery(meOptions(api));
@@ -47,18 +47,14 @@ export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <>
       <Menu
-        align="start"
+        align="end"
         trigger={
-          <button type="button" className="sidebar-account-button" aria-label={`Account: ${me.data.displayName}`}>
+          <button type="button" className="topbar-pill account-pill" aria-label={`Account: ${me.data.displayName}`}>
             <span className="avatar" aria-hidden="true">
               {initials(me.data.displayName)}
             </span>
-            {collapsed ? null : (
-              <span className="sidebar-account-name" aria-hidden="true">
-                <span>{me.data.displayName}</span>
-                <small>Account and theme</small>
-              </span>
-            )}
+            <span className="account-name">{me.data.displayName}</span>
+            <ChevronDown aria-hidden="true" />
           </button>
         }
         items={[

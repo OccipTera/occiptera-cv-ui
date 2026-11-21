@@ -24,7 +24,6 @@ import { ModelPage } from '@/features/published/models/ModelPage.tsx';
 import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
 import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
 import { ModelsPage } from '@/features/library/ModelsPage.tsx';
-import { PublishPage } from '@/features/publish/PublishPage.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
 import { JobLayout } from '@/features/workspace/JobLayout.tsx';
 import { readLastStep } from '@/features/workspace/lastStep.ts';
@@ -130,11 +129,11 @@ const STEP_PAGES: Record<Step, RouteComponent> = {
   annotate: AnnotatePage,
   track: TrackPage,
   review: ReviewPage,
-  publish: PublishPage,
+  publish: ReviewPage,
 };
 
 /** Step routes. Review has a search parameter, so it is written out. */
-const stepRoutes = STEPS.filter((step) => step !== 'review').map((step) =>
+const stepRoutes = STEPS.filter((step) => step !== 'review' && step !== 'publish').map((step) =>
   createRoute({
     getParentRoute: () => jobRoute,
     path: step,
@@ -148,9 +147,20 @@ const reviewRoute = createRoute({
   getParentRoute: () => jobRoute,
   path: 'review',
   beforeLoad: unlockGuard('review', STEP_LABELS.review),
-  validateSearch: (search: Record<string, unknown>): { filter?: 'flagged' | 'all' } =>
-    search.filter === 'flagged' || search.filter === 'all' ? { filter: search.filter } : {},
+  validateSearch: (search: Record<string, unknown>): { filter?: 'flagged' | 'all'; publish?: boolean } => ({
+    ...(search.filter === 'flagged' || search.filter === 'all' ? { filter: search.filter } : {}),
+    ...(search.publish === true || search.publish === 'true' ? { publish: true } : {}),
+  }),
   component: ReviewPage,
+});
+
+/** Publishing is a dialog on Review now; the old Publish address opens Review with it open. */
+const publishRoute = createRoute({
+  getParentRoute: () => jobRoute,
+  path: 'publish',
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/jobs/$jobId/review', params: { jobId: params.jobId }, search: { publish: true } });
+  },
 });
 
 /** Fix is part of Review now (its Flagged view); the old address still works. */
@@ -173,7 +183,7 @@ async function toPublished(
 ): Promise<never> {
   const { data } = await context.api.GET('/api/v1/jobs/{job_id}/versions', { params: { path: { job_id: jobId } } });
   const datasetId = data?.items.find((v) => v.datasetId)?.datasetId;
-  if (!datasetId) throw redirect({ to: '/jobs/$jobId/publish', params: { jobId } });
+  if (!datasetId) throw redirect({ to: '/jobs/$jobId/review', params: { jobId }, search: { publish: true } });
   throw redirect(where(datasetId) as never);
 }
 
@@ -276,7 +286,7 @@ const devUiRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   homeRoute,
   jobsRoute,
-  jobRoute.addChildren([jobIndexRoute, ...stepRoutes, reviewRoute, fixRoute, oldDatasetRoute, oldToolRoute, oldTrainRoute]),
+  jobRoute.addChildren([jobIndexRoute, ...stepRoutes, reviewRoute, publishRoute, fixRoute, oldDatasetRoute, oldToolRoute, oldTrainRoute]),
   datasetsRoute,
   datasetRoute,
   useRoute,

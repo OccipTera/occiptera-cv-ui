@@ -3,19 +3,19 @@
 :root,
 [data-theme='light'] {
   color-scheme: light;
-  --bg: #f5f5f9;
+  --bg: #f6f7f9;
   --surface: #ffffff;
-  --sunken: #efeff5;
-  --hover: #f3f2fa;
-  --border: #e3e2ec;
-  --border-strong: #cfcedc;
-  --text: #16152b;
-  --muted: #5d5c76;
-  --faint: #8b8aa3;
-  --accent: #6440e6;
-  --accent-hover: #5633d3;
-  --accent-soft: #efebfe;
-  --accent-text: #5530d6;
+  --sunken: #eceef1;
+  --hover: #f3f4f6;
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --text: #111827;
+  --muted: #5b6472;
+  --faint: #8b93a1;
+  --accent: #4f5df0;
+  --accent-hover: #4350d6;
+  --accent-soft: #eef0fe;
+  --accent-text: #3f4bd0;
   --on-accent: #ffffff;
   --teal: #0f9fa8;
   --teal-soft: #e3f6f6;
@@ -27,7 +27,7 @@
   --danger: #c62828;
   --danger-soft: #fdecec;
   --canvas: #1d1c2b;
-  --overlay: 0 12px 32px rgba(22, 21, 43, 0.16), 0 2px 6px rgba(22, 21, 43, 0.08);
+  --overlay: 0 12px 32px rgba(17, 24, 39, 0.16), 0 2px 6px rgba(17, 24, 39, 0.08);
   --terminal-bg: #12111d;
   --terminal-text: #d7d6e4;
 
@@ -62,7 +62,7 @@
   --page-pad: 20px;
 
   /* Old names, kept until the clean-up step. */
-  --accent-bg: rgba(100, 64, 230, 0.1);
+  --accent-bg: rgba(79, 93, 240, 0.1);
   --bg-elevated: var(--surface);
   --bg-sunken: var(--sunken);
   --text-muted: var(--muted);
@@ -75,20 +75,20 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0e0e16;
-  --surface: #161622;
-  --sunken: #11111a;
-  --hover: #1c1c2b;
-  --border: #252536;
-  --border-strong: #34344a;
-  --text: #e9e8f2;
-  --muted: #a3a2bb;
-  --faint: #73728c;
-  --accent: #9a7cff;
-  --accent-hover: #ab92ff;
-  --accent-soft: #241f45;
-  --accent-text: #b4a0ff;
-  --on-accent: #12101f;
+  --bg: #14161c;
+  --surface: #1c1f27;
+  --sunken: #10121a;
+  --hover: #232733;
+  --border: #2c3140;
+  --border-strong: #3b4154;
+  --text: #e7e9ee;
+  --muted: #9aa2b1;
+  --faint: #6f7787;
+  --accent: #7c88f5;
+  --accent-hover: #8f99f7;
+  --accent-soft: #23264a;
+  --accent-text: #a5aef9;
+  --on-accent: #0f1220;
   --teal: #2dd4cc;
   --teal-soft: #0f2a2c;
   --amber: #ffc448;
@@ -98,7 +98,7 @@
   --warn-soft: #2b2113;
   --danger: #f87171;
   --danger-soft: #2e1717;
-  --canvas: #08080d;
+  --canvas: #0a0c11;
   --overlay: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
   --terminal-bg: #09090f;
   --terminal-text: #d7d6e4;
@@ -108,5 +108,5 @@
   --nav-text: #a8a6c8;
   --nav-text-strong: #ffffff;
   --nav-active: rgba(154, 124, 255, 0.18);
-  --accent-bg: rgba(154, 124, 255, 0.16);
+  --accent-bg: rgba(124, 136, 245, 0.16);
 }

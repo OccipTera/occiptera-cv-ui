@@ -1,4 +1,4 @@
-import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Outlet, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { SessionExpiredDialog } from '@/features/auth/SessionExpiredDialog.tsx';
 import { ThemeApplier } from '@/features/settings/ThemeApplier.tsx';
@@ -9,30 +9,14 @@ import { ToastViewport } from '@/shared/ui/ToastViewport.tsx';
 import { useFocusOnNavigation } from '@/shared/a11y/useFocusOnNavigation.ts';
 import { CommandPalette } from './CommandPalette.tsx';
 import { Sidebar } from './Sidebar.tsx';
+import { Topbar } from './Topbar.tsx';
 
-const COLLAPSED_KEY = 'cvf.sidebarCollapsed';
-
-function readCollapsed(): boolean {
-  try {
-    return window.localStorage.getItem(COLLAPSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The frame around every page: the branded sidebar and the page. Inside a job the sidebar folds to icons so the work gets the width;
- * elsewhere it stays as the person left it. Ctrl K opens search from anywhere.
- */
+/** The frame around every page: the icon rail, the top bar (logo, connection, Activity, account) and the page. Ctrl K opens search. */
 export function AppShell() {
   const [tour, setTour] = useState(shouldShowOnboarding);
   const navigate = useNavigate();
   const openSettings = () => void navigate({ to: '/settings' });
   const [search, setSearch] = useState(false);
-  const [collapsedPref, setCollapsedPref] = useState(readCollapsed);
-  const [openInJob, setOpenInJob] = useState(false);
-  const inJob = useRouterState({ select: (s) => /^\/jobs\/[^/]+/.test(s.location.pathname) });
-  const collapsed = inJob ? !openInJob : collapsedPref;
   useFocusOnNavigation();
 
   useEffect(() => {
@@ -46,25 +30,12 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  function toggle() {
-    if (inJob) {
-      setOpenInJob((value) => !value);
-      return;
-    }
-    const next = !collapsedPref;
-    setCollapsedPref(next);
-    try {
-      window.localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0');
-    } catch {
-      /* not remembered */
-    }
-  }
-
   return (
     <TooltipProvider>
       <div className="app-shell">
-        <Sidebar collapsed={collapsed} onToggle={toggle} onSearch={() => setSearch(true)} onSettings={openSettings} onHelp={() => setTour(true)} />
+        <Sidebar onSettings={openSettings} onHelp={() => setTour(true)} />
         <div className="app-main">
+          <Topbar />
           <ErrorBoundary>
             <Outlet />
           </ErrorBoundary>
