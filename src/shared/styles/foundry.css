@@ -5455,3 +5455,4 @@ input[type='color'] {
 .library-table tbody tr:last-child th, .library-table tbody tr:last-child td { border-bottom: 0; }
 .library-table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-panel); overflow: hidden; }
 .library-actions { display: flex; gap: 2px; justify-content: flex-end; }
+.video-rates .select-trigger { min-width: 76px; }

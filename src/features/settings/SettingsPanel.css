@@ -1,0 +1,24 @@
+.settings { display: grid; gap: var(--space-3); min-width: 0; }
+.settings-head { display: flex; justify-content: flex-end; min-height: 18px; }
+.settings-state { color: var(--faint); font-size: var(--text-xs); }
+.settings-layout { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.settings-nav { display: grid; gap: 2px; }
+.settings-nav button { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--muted); font-size: var(--text-sm); font-weight: 500; text-align: left; cursor: pointer; }
+.settings-nav button svg { width: 16px; height: 16px; }
+.settings-nav button:hover { color: var(--text); background: var(--sunken); }
+.settings-nav button.on { background: var(--sunken); color: var(--text); }
+.settings-body { padding: 4px 18px; display: grid; }
+.settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4); align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.settings-row:last-child { border-bottom: 0; }
+.settings-row b { display: block; font-size: var(--text-sm); font-weight: 500; }
+.settings-row small { display: block; color: var(--muted); font-size: var(--text-xs); }
+.settings-row-control { display: grid; gap: 8px; justify-items: end; }
+.settings-colours { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 10px; max-width: 360px; margin: 0; padding: 0; list-style: none; }
+.settings-colours li { display: inline-flex; align-items: center; gap: 2px; }
+.settings-colours input[type='color'] { width: 32px; height: 26px; padding: 0; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--surface); cursor: pointer; }
+.settings-colour-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.settings-note { margin: 12px 0 8px; font-size: var(--text-xs); }
+@media (max-width: 700px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  .settings-nav { grid-auto-flow: column; }
+}
