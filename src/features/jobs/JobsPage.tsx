@@ -1,6 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { LayoutGrid, List, Upload } from 'lucide-react';
+import { LayoutGrid, List, Plus, Upload } from 'lucide-react';
 import { useEffect, useState, type DragEvent } from 'react';
+import { Button } from '@/shared/ui/Button.tsx';
 import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { SearchInput } from '@/shared/ui/Field.tsx';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
@@ -29,7 +30,7 @@ function readView(): 'grid' | 'list' {
 
 /**
  * All jobs, as a table (or cards). The filters live in the URL, so a filtered list can be reloaded or shared. A video dropped anywhere on
- * the page starts a new job with it; the New job button is in the sidebar.
+ * the page starts a new job with it; the New job button starts one without a video.
  */
 export function JobsPage() {
   const { status = 'all', q = '' } = route.useSearch();
@@ -37,6 +38,7 @@ export function JobsPage() {
   const [text, setText] = useState(q);
   const [total, setTotal] = useState(0);
   const [dropped, setDropped] = useState<File | null>(null);
+  const [creating, setCreating] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [view, setView] = useState<'grid' | 'list'>(readView);
   const chooseView = (next: 'grid' | 'list') => {
@@ -89,6 +91,9 @@ export function JobsPage() {
             { value: 'grid', label: 'Cards', icon: <LayoutGrid /> },
           ]}
         />
+        <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>
+          New job
+        </Button>
       </PageHeader>
       <div id="jobs-results">
         <JobGrid filters={{ status, search: q }} emptyText="No jobs match your search. Drop a video here to start one." onTotal={setTotal} view={view} />
@@ -100,6 +105,7 @@ export function JobsPage() {
         </div>
       ) : null}
       {dropped ? <CreateJobDialog initialFile={dropped} onClose={() => setDropped(null)} /> : null}
+      {creating ? <CreateJobDialog onClose={() => setCreating(false)} /> : null}
     </div>
   );
 }

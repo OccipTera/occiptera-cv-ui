@@ -103,31 +103,35 @@ const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
 const noScroll = async (what) => check(!(await page.evaluate(() => { const s = document.querySelector('.view-slot'); return s ? s.scrollHeight > s.clientHeight + 1 : false; })), 'no scrollbar on ' + what);
 
-// A. Publish is blocked: the checklist says why and links to the step that fixes it; the button waits.
-await page.goto(`${APP}/jobs/1001/publish`);
-await page.getByRole('heading', { name: 'Publish a version' }).waitFor({ timeout: 15000 });
-await page.getByText('2 flagged frames need a decision.').first().waitFor({ timeout: 8000 });
-check(await page.getByRole('button', { name: 'Publish', exact: true }).isDisabled(), 'while frames are flagged, Publish is not available');
-check((await page.getByRole('link', { name: 'Review' }).count()) >= 1, 'the checklist links to the Review step');
-await noScroll('Publish');
+// A. Publish is blocked: the dialog on Review says why and links to the step that fixes it; the button waits.
+await page.goto(`${APP}/jobs/1001/review?filter=all`);
+const publishButton = page.getByRole('button', { name: /^Publish/ });
+await publishButton.waitFor({ timeout: 15000 });
+check((await page.getByRole('navigation', { name: 'Workflow steps' }).getByRole('button').count()) === 3, 'the job has three steps: Publish is a dialog on Review');
+await publishButton.click();
+const dialog = page.getByRole('dialog');
+await dialog.getByRole('heading', { name: 'Publish a version' }).waitFor({ timeout: 8000 });
+await dialog.getByText('2 flagged frames need a decision.').first().waitFor({ timeout: 8000 });
+check(await dialog.getByRole('button', { name: 'Publish', exact: true }).isDisabled(), 'while frames are flagged, Publish is not available');
+check((await dialog.getByRole('link', { name: 'Review' }).count()) >= 1, 'the checklist links to the Review step');
 await page.screenshot({ path: 'e2e/out/publish-blocked.png' });
+await page.keyboard.press('Escape');
 
-// B. Ready: publishing sends the dataset name, the version name and the split; the job stays on Publish and says what it was published as.
+// B. Ready: publishing sends the dataset name, the version name and the split; the dialog says what it was published as.
 state.blocked = false;
 await page.goto(`${APP}/jobs/1001/publish`);
-await page.getByText('Everything is ready to publish.').waitFor({ timeout: 8000 });
-await page.getByLabel('Dataset name').fill('clip');
-await page.getByLabel('Name', { exact: true }).fill('first cut');
-await page.getByRole('button', { name: 'Publish', exact: true }).click();
-await page.getByText(/Published as clip first cut/).waitFor({ timeout: 8000 });
+await page.waitForURL('**/jobs/1001/review?publish=true', { timeout: 8000 });
+const ready = page.getByRole('dialog');
+await ready.getByText('Everything is ready to publish.').waitFor({ timeout: 8000 });
+await ready.getByLabel('Dataset name').fill('clip');
+await ready.getByLabel('Name', { exact: true }).fill('first cut');
+await ready.getByRole('button', { name: 'Publish', exact: true }).click();
+await ready.getByText(/Published as clip first cut/).waitFor({ timeout: 8000 });
 check(state.publishes.length === 1 && state.publishes[0].name === 'first cut' && state.publishes[0].target.newDataset === 'clip' && state.publishes[0].split.val === 0.2, 'publishing sent the dataset name, the version name and a 20% validation share');
-check((await page.getByRole('navigation', { name: 'Workflow steps' }).getByRole('button').count()) === 4, 'the job has four steps: it ends at Publish');
-check(new URL(page.url()).pathname === '/jobs/1001/publish', 'the job stays on Publish');
-await noScroll('Publish (published)');
 await page.screenshot({ path: 'e2e/out/publish-published.png' });
 
 // C. Datasets, then the dataset page: the version, what is in it, and what was made from it.
-await page.getByRole('link', { name: 'Open dataset' }).click();
+await page.getByRole('dialog').getByRole('link', { name: 'Open dataset' }).click();
 await page.waitForURL('**/datasets/ds_1?version=dsv_1', { timeout: 8000 });
 await page.getByRole('list', { name: 'Contents of first cut' }).waitFor({ timeout: 8000 });
 check((await page.getByRole('list', { name: 'Class balance' }).count()) === 1, 'the dataset page shows the class balance');
@@ -136,13 +140,10 @@ await made.getByRole('table').waitFor({ timeout: 8000 });
 check((await made.getByRole('row').count()) === 3, 'the dataset lists the two things made from it');
 check((await page.getByRole('link', { name: 'Run again' }).count()) === 2, 'each output has Run again');
 check((await page.getByLabel('Where it came from').getByRole('link', { name: 'fix them in the job' }).count()) === 1, 'it links back to the job to fix labels');
-check((await page.getByRole('link', { name: /^Train a model on/ }).count()) === 1, 'the header offers Train a model on the version');
-await page.screenshot({ path: 'e2e/out/dataset-page.png' });
-
-await page.getByRole('button', { name: 'More things to do with this version' }).click();
-check((await page.getByRole('menuitem').count()) >= 4, 'the More menu lists the four options that are not built yet');
-await page.screenshot({ path: 'e2e/out/dataset-options.png' });
-await page.keyboard.press('Escape');
+check((await page.getByRole('link', { name: /^Train a model on/ }).count()) === 1 && (await page.getByRole('link', { name: /^Export on/ }).count()) === 1, 'the cards offer Train a model and Export on the version');
+check((await page.getByRole('list', { name: 'Try and measure' }).getByRole('listitem').count()) === 4, 'four more options are shown as coming soon');
+check((await page.getByRole('combobox', { name: 'Version' }).count()) === 0, 'there is no version list: the Versions card picks the version');
+await page.screenshot({ path: 'e2e/out/dataset-page.png', fullPage: true });
 await page.goto(`${APP}/datasets/ds_1/dsv_1/experiment`);
 check(await page.getByRole('button', { name: 'Start' }).isDisabled(), 'a mocked option cannot be started');
 await page.screenshot({ path: 'e2e/out/option-preview.png' });
@@ -172,8 +173,8 @@ check(true, 'the old /jobs/1001/train address lands on the dataset');
 await page.goto(`${APP}/datasets/ds_1`);
 const trigger = page.getByRole('button', { name: /^Activity/ });
 await trigger.waitFor({ timeout: 8000 });
-await trigger.locator('.activity-unseen, .sidebar-count').first().waitFor({ timeout: 8000 }).catch(() => undefined);
-check((await trigger.locator('.activity-unseen, .sidebar-count').count()) === 1, 'results nobody has seen show a mark on the bell');
+await trigger.locator('.activity-unseen, .activity-count').first().waitFor({ timeout: 8000 }).catch(() => undefined);
+check((await trigger.locator('.activity-unseen, .activity-count').count()) === 1, 'results nobody has seen show a mark on the bell');
 await trigger.click();
 const panel = page.getByRole('region', { name: 'Activity' });
 await panel.waitFor();
