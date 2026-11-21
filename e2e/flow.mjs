@@ -71,12 +71,12 @@ await page.route('http://api.test/**', async (route) => {
 const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
 
-// 1. a job opens without covering the page with the logo: the step strip is there while the job loads, and only the area shows a placeholder
+// 1. a job shows the logo over its page area while it loads (the top bar and the rail stay usable)
 state.delay = 1200;
 const noScroll = async (what) => check(!(await page.evaluate(() => { const s = document.querySelector('.view-slot'); return s ? s.scrollHeight > s.clientHeight + 1 : false; })), 'no scrollbar on ' + what);
 await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/track');
 await page.waitForTimeout(700);
-check((await page.locator('.page-loader').count()) === 0, 'no logo cover while the job loads');
+check((await page.locator('.page-loader').count()) === 1, 'the OccipTera logo covers the page area while the job loads');
 state.delay = 0;
 await page.waitForSelector('.trackfix-view', { timeout: 15000 });
 await page.waitForTimeout(500);

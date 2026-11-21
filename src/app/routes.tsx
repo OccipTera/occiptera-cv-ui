@@ -19,7 +19,8 @@ import { AnnotatePage } from '@/features/annotate/AnnotatePage.tsx';
 import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
 import { ReviewPage } from '@/features/review/ReviewStep.tsx';
-import { LOADER_DELAY_MS, PageLoader } from '@/shared/ui/PageLoader.tsx';
+import { markJobOpening } from '@/features/workspace/jobLoading.ts';
+import { PageLoader } from '@/shared/ui/PageLoader.tsx';
 import { DatasetPage } from '@/features/published/DatasetPage.tsx';
 import { ModelPage } from '@/features/published/models/ModelPage.tsx';
 import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
@@ -77,9 +78,12 @@ const jobsRoute = createRoute({
 const jobRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'jobs/$jobId',
-  loader: ({ context, params }) => context.queryClient.ensureQueryData(workspaceOptions(context.api, params.jobId)),
-  // While the job's data loads the OccipTera logo covers the page, but only if that takes longer than the loader delay.
-  pendingMs: LOADER_DELAY_MS,
+  loader: ({ context, params }) => {
+    markJobOpening(params.jobId);
+    return context.queryClient.ensureQueryData(workspaceOptions(context.api, params.jobId));
+  },
+  // While the job's data loads the OccipTera logo covers the page; the job layout keeps it up for at least the loader time.
+  pendingMs: 0,
   pendingMinMs: 0,
   pendingComponent: JobPending,
   errorComponent: JobError,

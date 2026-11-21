@@ -9,6 +9,7 @@ import { PageLoader } from '@/shared/ui/PageLoader.tsx';
 import { TerminalDock } from '@/features/terminal/TerminalDock.tsx';
 import { type Place } from './displaySteps.ts';
 import { JobBar } from './JobBar.tsx';
+import { useLoaderHold } from './jobLoading.ts';
 import { NextActionProvider } from './nextAction.tsx';
 import { writeLastStep } from './lastStep.ts';
 import { parseWorkflow } from './workflow.ts';
@@ -58,10 +59,15 @@ function JobFrame({ jobId, workflow }: { jobId: string; workflow: ReturnType<typ
  */
 export function JobLayout() {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
+  return <OpenJob key={jobId} jobId={jobId} />;
+}
+
+/** One job, from the moment it starts opening: the loader holds for its minimum time, then the job shows. */
+function OpenJob({ jobId }: { jobId: string }) {
   const api = useApi();
   const { data: workspace } = useQuery(workspaceOptions(api, jobId));
-
-  if (!workspace) return <PageLoader />;
+  const holding = useLoaderHold(jobId);
+  if (!workspace || holding) return <PageLoader delayMs={0} />;
   return (
     // A new editor (boxes, undo history, selection) for every job; nothing carries over.
     <EditorProvider key={jobId} objects={workspace.objects} classes={workspace.classes}>
