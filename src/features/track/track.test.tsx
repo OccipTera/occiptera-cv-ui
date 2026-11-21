@@ -59,6 +59,7 @@ interface Server {
 function server(initialRuns: Array<Record<string, unknown>> = [], ws: unknown = workspace()): Server {
   const mock = mockApi();
   const s: Server = { mock, runs: [...initialRuns], starts: [], cancels: [] };
+  mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/jobs/:id', () => ws);
   mock.on('GET', '/api/v1/catalog/tracking-models', () => models);

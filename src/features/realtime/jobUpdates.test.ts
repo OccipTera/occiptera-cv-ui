@@ -1,7 +1,9 @@
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
+import { activityKey } from '@/features/jobs/activity.ts';
 import { jobKeys } from '@/features/jobs/queries.ts';
-import { followJobUpdates, parseCardUpdate } from './jobUpdates.ts';
+import { notificationsKey, type Notification } from '@/features/notifications/queries.ts';
+import { followJobUpdates, parseCardUpdate, parseKind } from './jobUpdates.ts';
 
 const sse = (...frames: string[]) =>
   new Response(
@@ -44,7 +46,130 @@ describe('parsing a card update', () => {
   });
 });
 
+const notificationFrame = (over: Record<string, unknown> = {}) =>
+  JSON.stringify({ kind: 'notification', notification: { id: 'n1', type: 'tracking.completed', level: 'success', title: 'Tracking finished', body: '', createdAt: '2026-11-21T09:00:00+00:00', readAt: null, source: { jobId: '1' }, ...over } });
+
+describe('parsing the other kinds of stream event', () => {
+  it('accepts a notification with its id, type and title', () => {
+    const parsed = parseKind(notificationFrame());
+    expect(parsed).toMatchObject({ kind: 'notification', notification: { id: 'n1', type: 'tracking.completed', title: 'Tracking finished' } });
+    // The wire may omit the optional fields; the cache fills them in.
+    const bare = parseKind(JSON.stringify({ kind: 'notification', notification: { id: 'n2', type: 'export.failed', title: 'Export failed' } }));
+    expect(bare).toMatchObject({ kind: 'notification', notification: { id: 'n2', level: 'info', readAt: null } });
+  });
+
+  it('accepts an activity change', () => {
+    expect(parseKind(JSON.stringify({ kind: 'activity.changed' }))).toEqual({ kind: 'activity.changed' });
+  });
+
+  it('rejects a notification without its id, type or title', () => {
+    expect(parseKind(JSON.stringify({ kind: 'notification', notification: { type: 'x', title: 'y' } }))).toBeNull();
+    expect(parseKind(JSON.stringify({ kind: 'notification', notification: { id: 'n', title: 'y' } }))).toBeNull();
+    expect(parseKind(JSON.stringify({ kind: 'notification', notification: { id: 'n', type: 'x' } }))).toBeNull();
+    expect(parseKind(JSON.stringify({ kind: 'notification' }))).toBeNull();
+  });
+
+  it('rejects card updates and anything it does not know', () => {
+    expect(parseKind(JSON.stringify({ jobId: '7', percent: 12.5 }))).toBeNull();
+    expect(parseKind(JSON.stringify({ kind: 'job.update', data: { jobId: '7' } }))).toBeNull();
+    expect(parseKind(JSON.stringify({ kind: 'nope' }))).toBeNull();
+    expect(parseKind('not json')).toBeNull();
+  });
+});
+
 describe('following the job-updates stream', () => {
+  it('puts a stream notification at the top of the panel and counts it unread', async () => {
+    const client = new QueryClient();
+    client.setQueryData(notificationsKey, {
+      pageParams: [undefined],
+      pages: [{ items: [{ id: 'old', type: 't', level: 'info', title: 'Old', body: '', createdAt: '2026-11-20T09:00:00+00:00', readAt: '2026-11-20T10:00:00+00:00', source: {} }], unreadCount: 0, nextCursor: null }],
+    });
+    const controller = new AbortController();
+    let calls = 0;
+    await followJobUpdates({
+      baseUrl: 'http://api.test',
+      auth: { getToken: async () => null },
+      queryClient: client,
+      signal: controller.signal,
+      fetch: (async () => {
+        calls += 1;
+        if (calls > 1) controller.abort(); // the stream ended once; stop on the reconnect
+        return sse(`id: 1-0\nevent: update\ndata: ${notificationFrame()}\n\n`);
+      }) as typeof fetch,
+      reconnectMs: 5,
+    });
+    const page = client.getQueryData<{ pages: Array<{ items: Notification[]; unreadCount: number }> }>(notificationsKey)?.pages[0];
+    expect(page?.items.map((n) => n.id)).toEqual(['n1', 'old']);
+    expect(page?.unreadCount).toBe(1);
+  });
+
+  it('re-reads what is running when the stream says it changed', async () => {
+    const client = new QueryClient();
+    const keys: Array<readonly unknown[]> = [];
+    const controller = new AbortController();
+    client.invalidateQueries = (async (options) => {
+      keys.push(options?.queryKey ?? []);
+      controller.abort();
+    }) as typeof client.invalidateQueries;
+    await followJobUpdates({
+      baseUrl: 'http://api.test',
+      auth: { getToken: async () => null },
+      queryClient: client,
+      signal: controller.signal,
+      fetch: (async () => sse('id: 1-0\nevent: update\ndata: {"kind":"activity.changed"}\n\n')) as typeof fetch,
+      reconnectMs: 5,
+    });
+    controller.abort();
+    expect(keys).toContainEqual(activityKey);
+  });
+
+  it('re-reads the lists, the running work and the notifications on a gap', async () => {
+    const client = new QueryClient();
+    const keys: Array<readonly unknown[]> = [];
+    const controller = new AbortController();
+    client.invalidateQueries = (async (options) => {
+      keys.push(options?.queryKey ?? []);
+      controller.abort();
+    }) as typeof client.invalidateQueries;
+    await followJobUpdates({
+      baseUrl: 'http://api.test',
+      auth: { getToken: async () => null },
+      queryClient: client,
+      signal: controller.signal,
+      fetch: (async () => sse('event: gap\ndata: {}\n\n')) as typeof fetch,
+      reconnectMs: 5,
+    });
+    expect(keys).toContainEqual(activityKey);
+    expect(keys).toContainEqual(notificationsKey);
+    expect(keys.some((key) => key[0] === 'jobs')).toBe(true);
+  });
+
+  it('re-reads the notifications when the stream opens again after a drop', async () => {
+    const client = new QueryClient();
+    const keys: string[][] = [];
+    const controller = new AbortController();
+    client.invalidateQueries = (async (options) => {
+      keys.push((options?.queryKey ?? []) as string[]);
+      if (keys.length > 2) controller.abort(); // the reopen happened; stop
+    }) as typeof client.invalidateQueries;
+    let calls = 0;
+    await followJobUpdates({
+      baseUrl: 'http://api.test',
+      auth: { getToken: async () => null },
+      queryClient: client,
+      signal: controller.signal,
+      fetch: (async () => {
+        calls += 1;
+        if (calls > 2) controller.abort();
+        return sse('id: 1-0\nevent: update\ndata: {"jobId":"1","percent":50}\n\n');
+      }) as typeof fetch,
+      reconnectMs: 5,
+    });
+    // The first open re-reads the lists (a job no list shows); the reopen re-reads the notifications.
+    expect(keys[0]).toEqual(['jobs', 'list']);
+    expect(keys).toContainEqual(['notifications']);
+  });
+
   it('patches the cached lists as events arrive, with the token in a header', async () => {
     const client = new QueryClient();
     client.setQueryData(jobKeys.list({ status: 'all', search: '' }, 20), listWith({ jobId: '1', percent: 5 }, { jobId: '2', percent: 9 }));

@@ -401,15 +401,17 @@ describe('the overview page', () => {
         stats: { jobs: 2, objectsLabeled: 12, framesReviewed: 30 },
       };
     });
-    mock.on('GET', '/api/v1/me/activity', (request) =>
-      new URL(request.url).searchParams.get('include') === 'recent'
-        ? {
-            items: [{ jobId: '2', jobName: 'Harbour', kind: 'tracking', state: 'RUNNING', percent: 42, runId: 'run-1', ended: false, cancellable: true }],
-            recent: [{ jobId: '1', jobName: 'Street cars', kind: 'training', state: 'COMPLETED', percent: 100, runId: 'run-2', ended: true, finishedAt: '2026-11-20T09:00:00+00:00' }],
-            activitySeenAt: null,
-          }
-        : { items: [] },
-    );
+    mock.on('GET', '/api/v1/me/activity', () => ({
+      items: [{ jobId: '2', jobName: 'Harbour', kind: 'tracking', state: 'RUNNING', percent: 42, runId: 'run-1', ended: false, cancellable: true }],
+    }));
+    mock.on('GET', '/api/v1/me/notifications', () => ({
+      items: [
+        { id: 'n1', type: 'training.completed', level: 'success', title: 'Training finished', body: '', createdAt: '2026-11-20T09:00:00+00:00', readAt: null, source: { jobId: '1' } },
+        { id: 'n2', type: 'tracking.failed', level: 'error', title: 'Tracking failed', body: 'Out of memory.', createdAt: '2026-11-19T09:00:00+00:00', readAt: '2026-11-19T10:00:00+00:00', source: { jobId: '1' } },
+      ],
+      unreadCount: 1,
+      nextCursor: null,
+    }));
     mock.on('GET', '/api/v1/datasets', () => ({
       items: [
         {
@@ -442,7 +444,12 @@ describe('the overview page', () => {
 
     const running = screen.getByRole('region', { name: 'Running now' });
     expect(within(running).getByText('Harbour')).toBeInTheDocument();
-    expect(within(running).getByText('42%')).toBeInTheDocument();
+    // A badge says the state; the list is not a progress list.
+    expect(within(running).getByText('Tracking')).toBeInTheDocument();
+    expect(within(running).queryByRole('progressbar')).toBeNull();
+    // What ended is a notification: the newest ones sit under Recently finished.
+    expect(within(running).getByText('Training finished')).toBeInTheDocument();
+    expect(within(running).getByText('Tracking failed')).toBeInTheDocument();
 
     const datasets = screen.getByRole('region', { name: 'Latest datasets' });
     expect(within(datasets).getByRole('link', { name: 'Street' })).toBeInTheDocument();
@@ -470,31 +477,27 @@ describe('the overview page', () => {
 
   it('shows a running publish with a badge and no bar, and keeps the five newest ended under Recently finished', async () => {
     const mock = homeServer();
-    // A publish is running, and seven pieces of work have ended: only the five newest may show.
+    // A publish is running, and seven notifications have arrived: only the five newest may show.
+    // Newest first, as the server sends them: Job 6 is the newest, Job 0 the oldest.
     const ended = Array.from({ length: 7 }, (_, i) => ({
-      jobId: `j${i}`, jobName: `Job ${i}`, kind: i % 2 ? 'training' : 'tracking', state: 'COMPLETED', percent: 100,
-      runId: `end-${i}`, ended: true, finishedAt: `2026-11-20T1${i}:00:00+00:00`,
+      id: `end-${i}`, type: i % 2 ? 'training.completed' : 'tracking.completed', level: 'success', title: `Job ${6 - i}`,
+      body: '', createdAt: `2026-11-20T1${6 - i}:00:00+00:00`, readAt: null, source: { jobId: `j${6 - i}` },
     }));
-    mock.on('GET', '/api/v1/me/activity', (request) =>
-      new URL(request.url).searchParams.get('include') === 'recent'
-        ? {
-            items: [{ jobId: '1', jobName: 'Street cars', kind: 'publish', state: 'PUBLISHING', percent: 50, runId: 'pub-1', ended: false, datasetName: 'Street cars', versionName: 'v2' }],
-            recent: ended,
-            activitySeenAt: null,
-          }
-        : { items: [] },
-    );
+    mock.on('GET', '/api/v1/me/activity', () => ({
+      items: [{ jobId: '1', jobName: 'Street cars', kind: 'publish', state: 'PUBLISHING', percent: 50, runId: 'pub-1', ended: false, datasetName: 'Street cars', versionName: 'v2' }],
+    }));
+    mock.on('GET', '/api/v1/me/notifications', () => ({ items: ended, unreadCount: ended.length, nextCursor: null }));
     await renderApp('/', mock);
     const running = await screen.findByRole('region', { name: 'Running now' });
     // The publish is named by its dataset and version, with a badge and no progress bar.
-    expect(within(running).getByText('Publish Street cars v2 · Street cars')).toBeInTheDocument();
-    expect(within(running).getByText('Publishing')).toBeInTheDocument();
+    expect(within(running).getByText('Street cars v2 · Street cars')).toBeInTheDocument();
+    expect(within(running).getByText('Publish')).toBeInTheDocument();
     expect(within(running).queryByRole('progressbar')).toBeNull();
-    // The sub-list is "Recently finished" and holds the five newest ended entries.
+    // The sub-list is "Recently finished" and holds the five newest notifications.
     const finished = within(running).getByRole('list', { name: 'Recently finished' });
     const rows = within(finished).getAllByRole('listitem');
     expect(rows).toHaveLength(5);
-    // The two oldest ended (Job 0, Job 1) are dropped; the rest, newest first, remain.
+    // The two oldest (Job 0, Job 1) are dropped; the rest, newest first, remain.
     expect(finished).toHaveTextContent('Job 6');
     expect(finished).toHaveTextContent('Job 2');
     expect(finished).not.toHaveTextContent('Job 0');

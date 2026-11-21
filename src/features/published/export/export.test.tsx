@@ -26,6 +26,7 @@ function exportOutput(id: string, over: Record<string, unknown> = {}) {
 function server(opts: { outputs?: Record<string, unknown[]> } = {}) {
   const mock = mockApi();
   const started: Array<{ body: { format: string; includeFrames: boolean } | null; idempotencyKey: string | null }> = [];
+  mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false }));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid', (_request, params) => version(params.vid === 'dsv_1' ? 1 : 2));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', (_request, params) => ({ items: opts.outputs?.[params.vid!] ?? [] }));

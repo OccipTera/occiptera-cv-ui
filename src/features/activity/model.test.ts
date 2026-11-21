@@ -1,18 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { openTarget } from './model.ts';
+import { tabTitle } from './model.ts';
 
-describe('where Open goes for training and export', () => {
-  const base = { runId: 'R', datasetId: 'ds_1', versionId: 'dsv_1' };
-  it('opens a finished model on its page, and a running or failed training run on the version\'s Train page', () => {
-    expect(openTarget({ ...base, kind: 'training', state: 'COMPLETED' })).toEqual({ to: 'model', runId: 'R' });
-    expect(openTarget({ ...base, kind: 'training', state: 'FAILED' })).toEqual({ to: 'option', datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'train' });
+const entry = (over: Record<string, unknown> = {}) => ({
+  runId: 'R1', jobId: '1002', kind: 'tracking', state: 'RUNNING', percent: 34, ended: false, ...over,
+});
+
+describe('the tab title', () => {
+  it('puts the percent of the run on the open job in the tab title, and nothing for other jobs', () => {
+    const running = [entry({ percent: 34 })] as never;
+    expect(tabTitle('Foundry', 'Job#1002', running, '1002')).toBe('(34%) Tracking · Job#1002');
+    expect(tabTitle('Foundry', 'Job#7', running, '7')).toBe('Foundry');
+    expect(tabTitle('Foundry', '', running, null)).toBe('Foundry');
   });
-  it('opens an export on the version\'s Export page, and falls back to the Datasets page when the dataset is not known', () => {
-    expect(openTarget({ ...base, kind: 'export', state: 'COMPLETED' })).toEqual({ to: 'option', datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'export' });
-    expect(openTarget({ runId: 'R', kind: 'export', state: 'COMPLETED' })).toEqual({ to: 'datasets' });
+
+  it('names a running publish in the tab title without a percent', () => {
+    const running = [entry({ kind: 'publish', state: 'PUBLISHING', percent: 50 })] as never;
+    expect(tabTitle('Foundry', 'Job#1002', running, '1002')).toBe('Publish · Job#1002');
+    expect(tabTitle('Foundry', 'Job#7', running, '7')).toBe('Foundry');
   });
-  it('keeps tracking and quality on the job', () => {
-    expect(openTarget({ runId: 'R', kind: 'tracking', state: 'FAILED' })).toEqual({ to: 'track' });
-    expect(openTarget({ runId: 'R', kind: 'quality', state: 'COMPLETED' })).toEqual({ to: 'review' });
+
+  it('keeps the percent between 0 and 99', () => {
+    expect(tabTitle('Foundry', 'Job#1002', [entry({ percent: 140 })] as never, '1002')).toBe('(99%) Tracking · Job#1002');
+    expect(tabTitle('Foundry', 'Job#1002', [entry({ percent: -5 })] as never, '1002')).toBe('(0%) Tracking · Job#1002');
   });
 });

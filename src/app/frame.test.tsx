@@ -4,14 +4,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp, workspace } from '@/test/renderApp.tsx';
 
-const runningEntry = {
-  runId: 'R1', jobId: '1002', kind: 'tracking', state: 'RUNNING', percent: 40, stage: 'tracking', queuePosition: null,
-  finishedAt: null, error: null, ended: false, cancellable: false,
-};
-
-function server(over: { items?: unknown[] } = {}) {
+function server(over: { notifications?: Array<Record<string, unknown>> } = {}) {
   const mock = mockApi();
-  mock.on('GET', '/api/v1/me/activity', () => ({ items: over.items ?? [], recent: [], activitySeenAt: null }));
+  const items = over.notifications ?? [];
+  mock.on('GET', '/api/v1/me/notifications', () => ({ items, unreadCount: items.filter((n) => !n.readAt).length, nextCursor: null }));
   return mock;
 }
 
@@ -52,12 +48,20 @@ describe('the icon rail', () => {
     expect(within(rail).getByRole('link', { name: 'Datasets' })).not.toHaveAttribute('aria-current');
   });
 
-  it('shows the running count on the Activity button in the top bar', async () => {
-    await renderApp('/', server({ items: [runningEntry] }));
-    const trigger = await screen.findByRole('button', { name: 'Activity' });
-    await waitFor(() => expect(trigger).toHaveTextContent('1 running'));
-    // The count is a small badge, not part of the button's name.
-    expect(trigger.querySelector('.activity-count')).toHaveTextContent('1');
+  it('shows the unread count on the Notifications button in the top bar', async () => {
+    await renderApp(
+      '/',
+      server({
+        notifications: [
+          { id: 'n1', type: 'tracking.completed', level: 'success', title: 'Tracking finished', body: '', createdAt: '2026-11-21T09:00:00+00:00', readAt: null, source: { jobId: '1002' } },
+          { id: 'n2', type: 'publish.completed', level: 'success', title: 'Published', body: '', createdAt: '2026-11-21T08:00:00+00:00', readAt: '2026-11-21T08:30:00+00:00', source: { jobId: '1001' } },
+        ],
+      }),
+    );
+    const trigger = await screen.findByRole('button', { name: /Notifications/ });
+    await waitFor(() => expect(trigger.querySelector('.notification-count')).not.toBeNull());
+    // The count is a small badge of the unread ones, not of everything.
+    expect(trigger.querySelector('.notification-count')).toHaveTextContent('1');
   });
 
   it('says the backend is offline when the health check fails', async () => {
