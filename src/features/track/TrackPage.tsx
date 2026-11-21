@@ -198,6 +198,7 @@ export function TrackPage() {
     <section className="view trackfix-view">
       <div className="trackfix-content">
         <div className="trackfix-main">
+        <div className="track-col">
           <div className="panel trackfix-card">
             <div className="trackfix-card-title">Objects</div>
             {objects.length > 0 ? (
@@ -266,8 +267,27 @@ export function TrackPage() {
             )}
           </div>
 
-          <div className="panel trackfix-card">
-            <div className="trackfix-card-title">TRACKING MODEL</div>
+          <div className="panel trackfix-card" aria-label="Tracking runs so far">
+            <div className="trackfix-card-title">Runs so far</div>
+            {history.length === 0 ? (
+              <p className="muted">Nothing has been tracked yet.</p>
+            ) : (
+              <ul className="track-history">
+                {history.map((run) => (
+                  <li key={run.runId}>
+                    <StatusBadge status={RUN_STATUS[run.state.toUpperCase()] ?? 'running'} label={RUN_LABEL[run.state.toUpperCase()] ?? run.state} />
+                    <span className="muted">{run.startedAt ? relativeTime(run.startedAt) : run.queuedAt ? relativeTime(run.queuedAt) : ''}</span>
+                    {run.error ? <span className="track-history-error">{run.error}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <div className="track-col">
+          <div className="panel trackfix-card" aria-label="Tracking run">
+            <div className="trackfix-card-title">Run tracking</div>
             <Field label="Model" hint={modelList.find((m) => m.id === chosen)?.description ?? undefined}>
               <Select
                 value={chosen}
@@ -276,10 +296,7 @@ export function TrackPage() {
                 options={modelList.map((model) => ({ value: model.id, label: model.name, ...(model.description ? { description: model.description } : {}) }))}
               />
             </Field>
-          </div>
-
-          <div className="panel trackfix-card" aria-label="Tracking run">
-            <div className="trackfix-card-title">RUN</div>
+            <div className="track-divider" />
             {session ? (
               <RunProgress run={session} variant="full" title="Tracking" />
             ) : (
@@ -316,28 +333,9 @@ export function TrackPage() {
                 Stop
               </Button>
               {blocker && !sessionActive ? <span className="muted" style={{ alignSelf: 'center', fontSize: 13 }}>{blocker}</span> : null}
-              <Button size="sm" onClick={() => void navigate({ to: '/jobs/$jobId/review', params: { jobId }, search: { filter: 'flagged' } })}>
-                Review flagged frames
-              </Button>
             </div>
           </div>
-
-          <div className="panel trackfix-card" aria-label="Tracking runs so far">
-            <div className="trackfix-card-title">Runs so far</div>
-            {history.length === 0 ? (
-              <p className="muted">Nothing has been tracked yet.</p>
-            ) : (
-              <ul className="track-history">
-                {history.map((run) => (
-                  <li key={run.runId}>
-                    <StatusBadge status={RUN_STATUS[run.state.toUpperCase()] ?? 'running'} label={RUN_LABEL[run.state.toUpperCase()] ?? run.state} />
-                    <span className="muted">{run.startedAt ? relativeTime(run.startedAt) : run.queuedAt ? relativeTime(run.queuedAt) : ''}</span>
-                    {run.error ? <span className="track-history-error">{run.error}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+        </div>
         </div>
       </div>
 

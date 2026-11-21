@@ -167,3 +167,27 @@
 .trackfix-flagged-layout .reannotate-image-panel { display: flex; flex-direction: column; height: 100%; min-height: 360px; }
 .trackfix-flagged-layout .reannotate-image-stage { flex: 1; min-height: 0; }
 .trackfix-flagged-body > .issue-strip { align-content: start; grid-auto-rows: min-content; }
+
+/* ---------- Track: objects and their runs on the left, tracking on the right ---------- */
+.trackfix-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: 12px; align-items: start; }
+.trackfix-main > :first-child { grid-row: auto; }
+.track-col { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.track-divider { height: 1px; background: var(--border); margin: 4px -16px; }
+.trackfix-card { padding: 14px 16px; display: grid; gap: 10px; }
+.trackfix-card .track-objects-table { width: 100%; }
+@media (max-width: 1000px) { .trackfix-main { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Review: all frames ---------- */
+.review-figures { display: flex; gap: 16px; margin-left: auto; color: var(--muted); font-size: var(--text-xs); }
+.review-figures b { color: var(--text); font-size: var(--text-md); font-weight: 600; font-variant-numeric: tabular-nums; margin-right: 3px; }
+.review-figures b.good { color: var(--success); }
+.review-view-body { gap: 12px; }
+.review-image-panel { padding: 0; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+.review-image-stage { flex: 1; background: var(--canvas); border-radius: 0; }
+.review-zoom-controls { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); box-shadow: var(--overlay); }
+.review-playback-bar { border-radius: var(--r-panel); }
+.review-right-rail { width: 280px; gap: 12px; }
+.review-rail-card { padding: 12px 14px; }
+.review-save { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.review-unsaved-badge { color: var(--warn); font-size: var(--text-xs); }
+.review-unsaved-badge.hidden { visibility: hidden; }

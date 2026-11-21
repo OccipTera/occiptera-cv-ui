@@ -208,7 +208,23 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
 
   return (
     <section ref={region} className="view review-view" tabIndex={0} aria-label="Review">
-      {lead ? <div className="view-toolbar review-toolbar">{lead}</div> : null}
+      <div className="view-toolbar review-toolbar">
+        {lead}
+        <span className="review-figures" aria-label="Dataset summary">
+          <span>
+            <b>{total}</b> frames
+          </span>
+          <span>
+            <b className="good">{includedCount}</b> included
+          </span>
+          <span>
+            <b>{excluded.size}</b> left out
+          </span>
+          <span>
+            <b>{reviewedCount}</b> looked at
+          </span>
+        </span>
+      </div>
       <div className="review-view-body">
         <div className="review-main-column">
           <section className="panel review-image-panel">
@@ -339,25 +355,6 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
 
         <div className="review-right-rail">
           <div className="panel review-rail-card">
-            <div className="review-card-title">Dataset summary</div>
-            <div className="review-stats">
-              <div className="review-stat">
-                <span className="review-stat-value">{total}</span>
-                <span className="review-stat-label">Frames</span>
-              </div>
-              <div className="review-stat">
-                <span className="review-stat-value review-stat-good">{includedCount}</span>
-                <span className="review-stat-label">Included</span>
-              </div>
-              <div className="review-stat">
-                <span className="review-stat-value">{excluded.size}</span>
-                <span className="review-stat-label">Excluded</span>
-              </div>
-            </div>
-            <p className="review-summary-hint">Step through frames and exclude any you do not want in the dataset.</p>
-          </div>
-
-          <div className="panel review-rail-card">
             <div className="review-card-title">This frame</div>
             <div className="review-include">
               <span>
@@ -396,23 +393,20 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
               >
                 <Route />
               </IconButton>
+              <span className="review-save">
+                <span className={`review-unsaved-badge${dirty || save.isPending ? '' : ' hidden'}`} aria-hidden="true">
+                  {save.isPending ? 'Saving…' : dirty ? 'Unsaved' : ''}
+                </span>
+                <span className="visually-hidden" role="status">
+                  {save.isPending ? 'Saving…' : dirty ? 'Unsaved edits' : 'All edits saved'}
+                </span>
+                <Button variant="primary" size="sm" className="review-save-btn" title="Save box overrides (Ctrl+S)" disabled={!dirty} busy={save.isPending} onClick={() => void saveNow().catch(() => undefined)}>
+                  Save
+                </Button>
+              </span>
             </div>
           </div>
 
-          <div className="review-save-group">
-            <Button variant="primary" className="review-save-btn" title="Save box overrides to the backend" disabled={!dirty} busy={save.isPending} onClick={() => void saveNow().catch(() => undefined)}>
-              Save
-            </Button>
-            <span className={`review-unsaved-badge${dirty || save.isPending ? '' : ' hidden'}`} aria-hidden="true">
-              {save.isPending ? 'Saving…' : dirty ? '⚠ Unsaved changes' : ''}
-            </span>
-            <span className="visually-hidden" role="status">
-              {save.isPending ? 'Saving…' : dirty ? 'Unsaved edits' : 'All edits saved'}
-            </span>
-          </div>
-          <p className="muted review-finish-status">
-            {excluded.size} frame{excluded.size === 1 ? '' : 's'} left out · {reviewedCount} looked at
-          </p>
         </div>
       </div>
 

@@ -85,7 +85,7 @@ check((await page.getByRole('navigation', { name: 'Workflow steps' }).getByText(
 await noScroll('Track');
 
 // 2. the fix page: re-anchor frame 10, it leaves the to-check list
-await page.getByRole('button', { name: 'Review flagged frames' }).click();
+await page.getByRole('button', { name: /^Step 3: Review/ }).click();
 await page.waitForSelector('.trackfix-flagged-layout', { timeout: 10000 });
 await page.waitForTimeout(800);
 await page.screenshot({ path: 'e2e/out/fix.png' });
@@ -112,7 +112,7 @@ check((await page.locator('.issue-thumb').count()) === 2 && (await page.locator(
 await page.getByRole('button', { name: /^Step 2: Track/ }).click();
 await page.waitForSelector('.trackfix-view');
 await page.waitForTimeout(800);
-check((await page.getByRole('button', { name: 'Review flagged frames' }).count()) === 1, 'back on Track, with the way back to the flagged frames');
+check((await page.getByRole('button', { name: /^Step 3: Review/ }).count()) === 1, 'back on Track, with the Review step one click away');
 await page.screenshot({ path: 'e2e/out/track2.png' });
 
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
