@@ -60,7 +60,7 @@ export function Topbar() {
 
   return (
     <header className="topbar">
-      {title ? <h1 className="topbar-title">{title}</h1> : null}
+      {title ? <span className="topbar-title">{title}</span> : null}
       <span className="topbar-spacer" />
       <div className="topbar-right">
         <ActivityCenter />
