@@ -177,12 +177,16 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
                     </Button>
                   </div>
                 ) : null}
-                <FrameStrip jobId={jobId} issues={list} selected={chosen} active={activeId} onPick={pick} />
-                {issues.hasNextPage ? (
-                  <Button size="sm" busy={issues.isFetchingNextPage} onClick={() => void issues.fetchNextPage()}>
-                    Load more frames
-                  </Button>
-                ) : null}
+                <FrameStrip
+                  jobId={jobId}
+                  issues={list}
+                  selected={chosen}
+                  active={activeId}
+                  onPick={pick}
+                  hasMore={Boolean(issues.hasNextPage)}
+                  loadingMore={issues.isFetchingNextPage}
+                  onEnd={() => void issues.fetchNextPage()}
+                />
                 <div className="reannotate-selection-bar" role="group" aria-label="Pick frames">
                   <Button size="sm" disabled={pendingCount === 0} onClick={() => setSelected(list.filter((i) => i.status === 'pending').map((i) => i.frameId))}>
                     Select all to check

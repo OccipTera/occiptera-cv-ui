@@ -75,7 +75,12 @@ const strip = () => screen.getByRole('group', { name: 'Flagged frames' });
 describe('the fix step', () => {
   it('lists the flagged frames with their pictures and the totals', async () => {
     await open(server());
-    expect(screen.getByText('2 of 40 frames flagged')).toBeInTheDocument();
+    // The totals sit in the Flagged frames card beside the frame, not in the toolbar.
+    const summary = screen.getByLabelText('Flagged frames summary');
+    expect(within(summary).getByText('2')).toBeInTheDocument();
+    expect(within(summary).getByText('40')).toBeInTheDocument();
+    expect(within(summary).getByText('flagged')).toBeInTheDocument();
+    expect(within(summary).getByText('frames in all')).toBeInTheDocument();
     const frames = within(strip()).getAllByRole('button');
     expect(frames.map((f) => f.getAttribute('aria-label'))).toEqual(['Frame 0', 'Frame 20']);
     await waitFor(() => expect(strip().querySelectorAll('img')).toHaveLength(2));
@@ -92,10 +97,71 @@ describe('the fix step', () => {
 
   it('says so in place when nothing is flagged, inside Review, and does not leave the page', async () => {
     const empty = { items: [], summary: null, total: 0, nextCursor: null };
-    const { router } = await renderApp('/jobs/1001/fix', server(empty).mock);
-    expect(await screen.findByText(/No frame is waiting for a decision/)).toBeInTheDocument();
+    const s = server(empty);
+    // Hold the flagged list open so the in-place empty state can be seen before the Flagged switch turns off.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', async () => {
+      await gate;
+      return empty;
+    });
+    // Inside Review the flagged view is embedded: the empty state is said in place, and the Flagged switch is turned off.
+    const { router } = await renderApp('/jobs/1001/review?filter=flagged', s.mock);
+    expect(await screen.findByRole('button', { name: 'Run the check again' })).toBeInTheDocument();
+    // The empty state lives only a moment (the Flagged switch turns off right after it is said), so catch it at the
+    // instant it is put in the document.
+    let saidInPlace = false;
+    const originalAppend = Node.prototype.appendChild;
+    Node.prototype.appendChild = function <T extends Node>(node: T): T {
+      if (node.nodeType === 1 && (node as unknown as Element).textContent?.includes('No frame is waiting for a decision')) saidInPlace = true;
+      return originalAppend.call(this, node) as T;
+    };
+    release();
+    // The Flagged switch is off and All frames stays in view.
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Flagged' })).toBeDisabled());
+    expect(screen.getByRole('radio', { name: 'All frames' })).toBeEnabled();
+    Node.prototype.appendChild = originalAppend;
+    expect(saidInPlace).toBe(true); // said in place on the review page, not with a redirect
     expect(router.state.location.pathname).toBe('/jobs/1001/review');
-    expect(router.state.location.search).toMatchObject({ filter: 'flagged' });
+  });
+
+  it('loads the next page of frames as the strip is scrolled to its end, with no Load more button', async () => {
+    const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'pending' });
+    const pageOne = { items: [frame('000000')], summary: { flaggedFrames: 2, goodFrames: 38, totalFrames: 40 }, total: 2, nextCursor: 'c1' };
+    const pageTwo = { items: [frame('000020')], summary: { flaggedFrames: 2, goodFrames: 38, totalFrames: 40 }, total: 2, nextCursor: null };
+    const s = server(pageOne);
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => {
+      s.issueRequests.push(new URL(request.url).searchParams);
+      return new URL(request.url).searchParams.get('cursor') === 'c1' ? pageTwo : pageOne;
+    });
+    // The test setup leaves IntersectionObserver off; stand one up that reports the watched node as visible.
+    // The classes of the nodes watched with the strip as root (the strip's own sentinel; the pictures use a rootMargin).
+    const watched: string[] = [];
+    class FakeObserver {
+      callback: (entries: Array<{ isIntersecting: boolean }>) => void;
+      options?: { root?: Element | null };
+      constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void, options?: { root?: Element | null }) {
+        this.callback = callback;
+        this.options = options;
+      }
+      observe(node: Element) {
+        if (this.options?.root) watched.push(node.className);
+        this.callback([{ isIntersecting: true }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    await open(s);
+    expect(within(strip()).getByRole('button', { name: 'Frame 0' })).toBeInTheDocument();
+    // There is no Load more button any more; the end of the strip is watched instead, and it coming into
+    // view brings the second page in.
+    expect(screen.queryByRole('button', { name: 'Load more frames' })).toBeNull();
+    await waitFor(() => expect(watched).toContain('issue-strip-end'));
+    await waitFor(() => expect(within(strip()).getByRole('button', { name: 'Frame 20' })).toBeInTheDocument());
+    await waitFor(() => expect(s.issueRequests.some((q) => q.get('cursor') === 'c1')).toBe(true));
   });
 
   it('shows a check that is running, with its percent, after a reload', async () => {

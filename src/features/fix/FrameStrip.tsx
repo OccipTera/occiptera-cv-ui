@@ -1,4 +1,4 @@
-import { useRef, type MouseEvent, type WheelEvent } from 'react';
+import { useEffect, useRef, type MouseEvent, type WheelEvent } from 'react';
 import { datasetImagePath } from '@/features/dataset/datasetImage.ts';
 import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { frameNumber, type Issue } from './issues.ts';
@@ -11,6 +11,12 @@ interface Props {
   /** The one frame being edited, when exactly one is picked. */
   active: string | null;
   onPick: (frameId: string, mode: 'single' | 'toggle' | 'range') => void;
+  /** More frames exist beyond the ones shown. */
+  hasMore?: boolean;
+  /** The next page is on its way. */
+  loadingMore?: boolean;
+  /** The end of the strip came into view (or the scroll reached it): bring the next page in. */
+  onEnd?: () => void;
 }
 
 const EyeOffIcon = () => (
@@ -31,8 +37,34 @@ const FrameOffIcon = () => (
  * icon for frames that were ignored or marked not visible, and a check once looked at. The mouse wheel
  * scrolls the row sideways. Click picks a frame, Ctrl+click adds or removes one, Shift+click picks a range.
  */
-export function FrameStrip({ jobId, issues, selected, active, onPick }: Props) {
+export function FrameStrip({ jobId, issues, selected, active, onPick, hasMore, loadingMore, onEnd }: Props) {
   const row = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+
+  // The next page comes in on its own when the end of the strip is reached.
+  useEffect(() => {
+    const strip = row.current;
+    if (!strip || !hasMore || loadingMore || !onEnd) return;
+    const nearEnd = () => {
+      if (strip.scrollHeight > strip.clientHeight) return strip.scrollHeight - strip.scrollTop - strip.clientHeight < 200;
+      return strip.scrollWidth - strip.scrollLeft - strip.clientWidth < 200;
+    };
+    if (typeof IntersectionObserver === 'undefined') {
+      const onScroll = () => {
+        if (nearEnd()) onEnd();
+      };
+      strip.addEventListener('scroll', onScroll);
+      return () => strip.removeEventListener('scroll', onScroll);
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) onEnd();
+      },
+      { root: strip },
+    );
+    if (end.current) observer.observe(end.current);
+    return () => observer.disconnect();
+  }, [hasMore, loadingMore, onEnd]);
 
   function onWheel(event: WheelEvent) {
     if (!row.current || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
@@ -49,6 +81,13 @@ export function FrameStrip({ jobId, issues, selected, active, onPick }: Props) {
         <Thumb key={issue.frameId} jobId={jobId} issue={issue} selected={selected.includes(issue.frameId)} active={active === issue.frameId} onClick={onClick} />
       ))}
       {issues.length === 0 ? <div className="empty-hint">No flagged frames.</div> : null}
+      {hasMore ? (loadingMore ? (
+        <div className="issue-strip-loading" role="status">
+          Loading more frames…
+        </div>
+      ) : (
+        <div ref={end} className="issue-strip-end" aria-hidden="true" />
+      )) : null}
     </div>
   );
 }

@@ -18,7 +18,11 @@ const issue = (frameId: string, over: Partial<Issue> = {}): Issue => ({
   ...over,
 });
 
-function mount(issues: Issue[], onPick: (frameId: string, mode: 'single' | 'toggle' | 'range') => void = vi.fn()) {
+function mount(
+  issues: Issue[],
+  onPick: (frameId: string, mode: 'single' | 'toggle' | 'range') => void = vi.fn(),
+  extra: { hasMore?: boolean; loadingMore?: boolean; onEnd?: () => void } = {},
+) {
   const mock = mockApi();
   mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 }));
   const api = createApi({ baseUrl: 'http://api.test', fetch: mock.fetch as typeof fetch });
@@ -27,11 +31,33 @@ function mount(issues: Issue[], onPick: (frameId: string, mode: 'single' | 'togg
   const view = render(
     <ServicesProvider services={{ api, config: { apiBaseUrl: 'http://api.test' }, auth: noAuth, session: null, streamFetch: ((input, init) => mock.fetch(new Request(input as Request | string, init))) as typeof fetch }}>
       <QueryClientProvider client={queryClient}>
-        <FrameStrip jobId="1001" issues={issues} selected={['000000', '000002']} active="000002" onPick={onPick} />
+        <FrameStrip jobId="1001" issues={issues} selected={['000000', '000002']} active="000002" onPick={onPick} {...extra} />
       </QueryClientProvider>
     </ServicesProvider>,
   );
   return { ...view, onPick, mock };
+}
+
+// The test setup leaves IntersectionObserver off; this stands one up that reports the watched node as visible.
+// The strip's own observer is the one built with the strip as its root (the pictures use a rootMargin instead).
+function watchSentinel() {
+  const observed: Element[] = [];
+  class FakeObserver {
+    callback: (entries: Array<{ isIntersecting: boolean }>) => void;
+    options?: { root?: Element | null };
+    constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void, options?: { root?: Element | null }) {
+      this.callback = callback;
+      this.options = options;
+    }
+    observe(node: Element) {
+      if (this.options?.root) observed.push(node);
+      this.callback([{ isIntersecting: true }]);
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal('IntersectionObserver', FakeObserver);
+  return observed;
 }
 
 describe('the flagged-frames strip', () => {
@@ -118,5 +144,54 @@ describe('the flagged-frames strip', () => {
     expect(screen.getByRole('button', { name: /^Frame 0, ignored$/ }).querySelector('.issue-thumb-status-ignored')).not.toBeNull();
     expect(screen.getByRole('button', { name: /^Frame 10, not visible$/ }).querySelector('.issue-thumb-status-notvisible')).not.toBeNull();
     expect(screen.getByRole('button', { name: /^Frame 20, accepted$/ }).querySelector('.issue-thumb-check')!.textContent).toBe('✓');
+  });
+
+  it('asks for the next page once when the end of the strip comes into view', () => {
+    const onEnd = vi.fn();
+    const observed = watchSentinel();
+    mount([issue('000000')], vi.fn(), { hasMore: true, onEnd });
+    expect(observed).toHaveLength(1); // the sentinel is watched, with the strip as its root
+    expect(observed[0]).toHaveClass('issue-strip-end');
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask again while the next page is on its way', () => {
+    const onEnd = vi.fn();
+    watchSentinel();
+    mount([issue('000000')], vi.fn(), { hasMore: true, loadingMore: true, onEnd });
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
+  it('says the frames are on their way while the next page loads', () => {
+    mount([issue('000000')], vi.fn(), { hasMore: true, loadingMore: true });
+    const loading = screen.getByRole('status');
+    expect(loading).toHaveClass('issue-strip-loading');
+    expect(loading.textContent).toBe('Loading more frames…');
+  });
+
+  it('watches nothing and renders no sentinel when there is no next page', () => {
+    const instances = watchSentinel();
+    const onEnd = vi.fn();
+    mount([issue('000000')], vi.fn(), { hasMore: false, onEnd });
+    expect(instances).toHaveLength(0);
+    expect(screen.getByRole('group', { name: 'Flagged frames' }).querySelector('.issue-strip-end')).toBeNull();
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the scroll position when the browser has no IntersectionObserver', () => {
+    vi.stubGlobal('IntersectionObserver', undefined); // the setup default: prove the fallback, not the observer
+    const onEnd = vi.fn();
+    mount([issue('000000')], vi.fn(), { hasMore: true, onEnd });
+    const strip = screen.getByRole('group', { name: 'Flagged frames' });
+    Object.defineProperties(strip, {
+      scrollHeight: { value: 1000, configurable: true },
+      clientHeight: { value: 100, configurable: true },
+      scrollTop: { value: 100, configurable: true }, // 1000 - 100 - 100 = 800 left: not near the end
+    });
+    fireEvent.scroll(strip);
+    expect(onEnd).not.toHaveBeenCalled();
+    Object.defineProperty(strip, 'scrollTop', { value: 850, configurable: true }); // 1000 - 850 - 100 = 50 left: within 200
+    fireEvent.scroll(strip);
+    expect(onEnd).toHaveBeenCalledTimes(1);
   });
 });
