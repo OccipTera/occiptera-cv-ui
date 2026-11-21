@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useApi } from '@/app/services.tsx';
 import { FixPage } from '@/features/fix/FixPage.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
-import { useNextAction } from '@/features/workspace/nextAction.tsx';
+import { PublishButton } from '@/features/publish/PublishButton.tsx';
 import { parseWorkflow } from '@/features/workspace/workflow.ts';
 import { Flag } from 'lucide-react';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
@@ -24,8 +24,6 @@ export function ReviewPage() {
   const workflow = parseWorkflow(useQuery(workspaceOptions(api, jobId)).data?.workflow);
   const filter: ReviewFilter = search.filter ?? (workflow.flaggedPending > 0 ? 'flagged' : 'all');
 
-  useNextAction(filter === 'flagged' ? { label: 'Continue to Publish', onClick: () => void navigate({ to: '/jobs/$jobId/publish', params: { jobId } }) } : null);
-
   const show = (next: ReviewFilter) => void navigate({ to: '/jobs/$jobId/review', params: { jobId }, search: { filter: next }, replace: true });
 
   const filterControl = (
@@ -40,9 +38,11 @@ export function ReviewPage() {
     />
   );
 
+  const publish = <PublishButton jobId={jobId} />;
+
   return (
     <section className="view review-step" aria-label="Review step">
-      <div className="review-step-body">{filter === 'flagged' ? <FixPage embedded lead={filterControl} /> : <FrameReview lead={filterControl} />}</div>
+      <div className="review-step-body">{filter === 'flagged' ? <FixPage embedded lead={filterControl} trail={publish} /> : <FrameReview lead={filterControl} trail={publish} />}</div>
     </section>
   );
 }

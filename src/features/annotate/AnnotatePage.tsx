@@ -11,8 +11,8 @@ import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Menu } from '@/shared/ui/Menu.tsx';
+import { PageLoader } from '@/shared/ui/PageLoader.tsx';
 import { Select } from '@/shared/ui/Select.tsx';
-import { ObjectLanes, type LaneObject } from './ObjectLanes.tsx';
 import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { clearDraft, readDraft, writeDraft, type Draft } from './draftBackup.ts';
@@ -86,6 +86,13 @@ export function AnnotatePage() {
   const navigate = useNavigate();
   const onFrame = useCallback((f: number) => store.getState().setFrame(f), [store]);
   const player = useVideoFrame(video, facts?.fps ?? 0, onFrame);
+  // The logo shows until the video has told its length. If it never does (a broken file), stop waiting after a while.
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setGaveUp(true), 20_000);
+    return () => window.clearTimeout(id);
+  }, []);
+  const loadingVideo = Boolean(videoUrl) && player.duration === 0 && !gaveUp;
   const saver = useSaveAnnotations(jobId);
 
   useAutosave(() => saver.save({}), saver.saving, saver.conflict);
@@ -269,6 +276,7 @@ export function AnnotatePage() {
 
   return (
     <section ref={region} className="view annotate-view" tabIndex={0} aria-label="Annotation editor">
+      {loadingVideo ? <PageLoader overlay label="Loading the video" /> : null}
       <div className="visually-hidden" role="status">
         {saver.saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'All changes saved'}
       </div>
@@ -407,13 +415,6 @@ export function AnnotatePage() {
               />
             </div>
           </div>
-          <ObjectLanes
-            objects={(workspace.objects ?? []) as LaneObject[]}
-            classes={classes}
-            frames={(workspace.video as { frameCount?: number | null } | undefined)?.frameCount ?? 0}
-            frame={frame}
-            onSeek={(target) => player.seekToFrame(target)}
-          />
         </div>
 
         <div className="right-panel annotate-rail">

@@ -1,4 +1,5 @@
-/* Publish: one readable column. */
+/* Publish dialog: the form beside what the version will contain. */
+.publish-page { display: grid; gap: var(--space-3); }
 .publish-column { display: grid; gap: var(--space-4); }
 .publish-card { display: grid; gap: var(--space-3); align-content: start; padding: 14px 16px; }
 .publish-card-title { margin: 0; font-size: var(--text-sm); font-weight: 600; }

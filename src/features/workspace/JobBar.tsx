@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, ArrowRight, ChevronRight, CircleCheck, ListChecks, Package, Pencil, Route, SquareDashedMousePointer } from 'lucide-react';
-import { useState, type ComponentType } from 'react';
+import { ArrowLeft, ArrowRight, Check, Pencil } from 'lucide-react';
+import { useState } from 'react';
 import { RenameJobDialog } from '@/features/jobs/RenameJobDialog.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
@@ -9,8 +9,6 @@ import { DISPLAY_STEPS, displayState, type Place } from './displaySteps.ts';
 import { useCurrentNextAction } from './nextAction.tsx';
 import type { Workflow } from './workflow.ts';
 import './JobBar.css';
-
-const STEP_ICON: Record<string, ComponentType> = { Annotate: SquareDashedMousePointer, Track: Route, Review: ListChecks, Publish: Package };
 
 interface Props {
   jobId: string;
@@ -24,8 +22,8 @@ interface Props {
 }
 
 /**
- * The one bar at the top of a job: back to Jobs, the job's name (renamable) with its id and frame count, the four steps with what the
- * server reports for each, the button to the next step, then Activity and the account. Everything about the steps comes from the
+ * The one bar at the top of a job: back to Jobs, the job's name (renamable) with its id and frame count, the three steps with what the
+ * server reports for each, and the button to the next step. Everything about the steps comes from the
  * server's workflow; nothing about them is kept in the browser.
  */
 export function JobBar({ jobId, name, frames, workflow, place, unsaved = false }: Props) {
@@ -56,7 +54,6 @@ export function JobBar({ jobId, name, frames, workflow, place, unsaved = false }
           const state = displayState(step, workflow, place);
           const locked = state.locked || (unsaved && index > 0);
           const count = step.count(workflow);
-          const Icon = STEP_ICON[step.label]!;
           const classes = ['job-step', state.active ? 'active' : '', state.completed ? 'done' : '', state.attention ? 'attention' : '', locked ? 'locked' : '']
             .filter(Boolean)
             .join(' ');
@@ -74,11 +71,11 @@ export function JobBar({ jobId, name, frames, workflow, place, unsaved = false }
                   void navigate({ to: step.entry, params: { jobId } });
                 }}
               >
-                {state.completed ? <CircleCheck aria-hidden="true" /> : <Icon aria-hidden="true" />}
-                <span>{step.label}</span>
+                <span className="job-step-number">{state.completed ? <Check aria-hidden="true" /> : index + 1}</span>
+                <span className="job-step-label">{step.label}</span>
                 {count ? <em>{count}</em> : null}
               </button>
-              {index < DISPLAY_STEPS.length - 1 ? <ChevronRight className="job-step-chevron" aria-hidden="true" /> : null}
+              {index < DISPLAY_STEPS.length - 1 ? <span className="job-step-connector" aria-hidden="true" /> : null}
             </span>
           );
         })}

@@ -6,6 +6,7 @@ import { EditorProvider, useEditor } from '@/features/annotate/EditorProvider.ts
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { STEPS, type Step } from '@/features/jobs/paths.ts';
 import { jobDisplayName } from '@/shared/lib/format.ts';
+import { PageLoader } from '@/shared/ui/PageLoader.tsx';
 import { TerminalDock } from '@/features/terminal/TerminalDock.tsx';
 import { type Place } from './displaySteps.ts';
 import { JobBar } from './JobBar.tsx';
@@ -61,7 +62,7 @@ export function JobLayout() {
   const api = useApi();
   const { data: workspace } = useQuery(workspaceOptions(api, jobId));
 
-  if (!workspace) return null;
+  if (!workspace) return <PageLoader />;
   return (
     // A new editor (boxes, undo history, selection) for every job; nothing carries over.
     <EditorProvider key={jobId} objects={workspace.objects} classes={workspace.classes}>

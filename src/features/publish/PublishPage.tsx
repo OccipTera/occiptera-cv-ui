@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { ArrowRight, CircleCheck, Package, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
@@ -9,7 +9,7 @@ import { libraryKeys } from '@/features/library/queries.ts';
 import { versionsKey, versionsOptions } from './versions.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Field, TextInput } from '@/shared/ui/Field.tsx';
-import { PageHeader } from '@/shared/ui/PageHeader.tsx';
+import { Modal } from '@/shared/ui/Modal.tsx';
 import { RadioCards } from '@/shared/ui/RadioCards.tsx';
 import { Slider } from '@/shared/ui/Slider.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
@@ -29,12 +29,11 @@ const SPLIT_MAX = 45;
 const SPLIT_DEFAULT = 20;
 
 /**
- * The Publish step, where a job ends: the checklist of what blocks a publish (with a link to the step that fixes each
- * blocker), which dataset it goes to, the version's name and notes, the train/validation split, and the publish button.
- * After a publish the page says what it was published as and links to the dataset, where it is used.
+ * Publishing, which ends a job: a dialog opened from the Review step. It holds the checklist of what blocks a publish (with a link to
+ * the step that fixes each blocker), which dataset it goes to, the version's name and notes, the train/validation split, and the
+ * publish button. After a publish it says what it was published as and links to the dataset, where it is used.
  */
-export function PublishPage() {
-  const { jobId } = useParams({ strict: false }) as { jobId: string };
+export function PublishDialog({ jobId, onClose }: { jobId: string; onClose: () => void }) {
   const api = useApi();
   const queryClient = useQueryClient();
 
@@ -115,17 +114,26 @@ export function PublishPage() {
   const canPublish = !check.isPending && !blocked && !splitError && !needsName;
   const buttonTitle = canPublish ? undefined : check.isPending ? 'Checking…' : (blockerTitle ?? splitError ?? (needsName ? 'Name the new dataset.' : undefined));
 
-  return (
-    <section className="view publish-page" aria-label="Publish a version">
-      <PageHeader title="Publish a version" />
+  const footer = (
+    <>
+      {blockerTitle && !check.isPending && !publish.isPending && !publishing ? <span className="muted publish-why">{blockerTitle}</span> : null}
+      <Button onClick={onClose}>Close</Button>
+      <Button variant="primary" icon={<Package />} busy={publish.isPending || Boolean(publishing)} disabled={!canPublish} title={buttonTitle} onClick={() => publish.mutate()}>
+        Publish
+      </Button>
+    </>
+  );
 
+  return (
+    <Modal title="Publish a version" size="xwide" onClose={onClose} footer={footer}>
+    <div className="publish-page" aria-label="Publish a version">
       {versions.data && newest && newest.state === 'ready' && ownDataset ? (
         <p className="publish-banner" role="status">
           <CircleCheck aria-hidden="true" />
           <span>
             Published as {ownDataset.name} {newest.name}.{draftChangedSince ? ' The draft has changed since.' : ' Nothing has changed since.'}
           </span>
-          <Link to="/datasets/$datasetId" params={{ datasetId: ownDataset.id }} search={{ version: newest.versionId }}>
+          <Link to="/datasets/$datasetId" params={{ datasetId: ownDataset.id }} search={{ version: newest.versionId }} onClick={onClose}>
             Open dataset
             <ArrowRight aria-hidden="true" />
           </Link>
@@ -156,7 +164,7 @@ export function PublishPage() {
                     <TriangleAlert aria-hidden="true" />
                     <span className="publish-checklist-message">{blocker.message}</span>
                     {step ? (
-                      <Link to={step.to} params={{ jobId }} className="publish-checklist-link">
+                      <Link to={step.to} params={{ jobId }} className="publish-checklist-link" onClick={onClose}>
                         {step.label}
                         <ArrowRight aria-hidden="true" />
                       </Link>
@@ -219,12 +227,6 @@ export function PublishPage() {
               <TextInput value={notes} disabled={fieldsDisabled} placeholder="Optional" onChange={(event) => setNotes(event.target.value)} />
             </Field>
           </div>
-          <div className="publish-actions">
-            <Button variant="primary" icon={<Package />} busy={publish.isPending || Boolean(publishing)} disabled={!canPublish} title={buttonTitle} onClick={() => publish.mutate()}>
-              Publish
-            </Button>
-            {blockerTitle && !check.isPending && !publish.isPending && !publishing ? <span className="muted publish-why">{blockerTitle}</span> : null}
-          </div>
         </div>
       </div>
 
@@ -263,6 +265,7 @@ export function PublishPage() {
         </p>
       </aside>
       </div>
-    </section>
+    </div>
+    </Modal>
   );
 }

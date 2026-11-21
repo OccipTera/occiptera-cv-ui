@@ -34,7 +34,7 @@ const FILTERS: Array<[IssueStatus | 'all', string]> = [
  * it, or skip it). Several frames can be picked to skip them together. Everything shown comes from the
  * server, so a refresh keeps the list, the filter and a check that is still running.
  */
-export function FixPage({ embedded = false, lead }: { embedded?: boolean; lead?: ReactNode } = {}) {
+export function FixPage({ embedded = false, lead, trail }: { embedded?: boolean; lead?: ReactNode; trail?: ReactNode } = {}) {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
   const navigate = useNavigate();
@@ -161,6 +161,7 @@ export function FixPage({ embedded = false, lead }: { embedded?: boolean; lead?:
                   ? `${picked.length} selected`
                   : ''}
             </span>
+            {trail ? <span className="toolbar-trail">{trail}</span> : null}
           </div>
 
           {quality.checking ? (

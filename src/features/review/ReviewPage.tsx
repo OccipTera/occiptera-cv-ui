@@ -1,6 +1,6 @@
 import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useBlocker, useNavigate, useParams } from '@tanstack/react-router';
+import { useBlocker, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { AnnotationStage, type BoxChange, type StageBox } from '@/features/annotate/AnnotationStage.tsx';
@@ -8,13 +8,11 @@ import { useEditor } from '@/features/annotate/EditorProvider.tsx';
 import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
 import { qualityKeys } from '@/features/fix/issues.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
-import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { useHotkeys, type KeyEvent } from '@/shared/hooks/useHotkeys.ts';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Maximize, Route, RotateCcw, SkipBack, SkipForward, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Switch } from '@/shared/ui/Switch.tsx';
 import { frameNumber, issuesOptions } from '@/features/fix/issues.ts';
-import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
@@ -32,21 +30,14 @@ const NO_FRAMES: ReadonlySet<number> = new Set();
  * and its boxes always match even when you scrub fast; edits are kept together and saved in one
  * request.
  */
-export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
+export function FrameReview({ lead, trail }: { lead?: ReactNode; trail?: ReactNode } = {}) {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const workspace = useQuery(workspaceOptions(api, jobId)).data;
   // Where the quality check wants a decision, shown on the timeline.
   const flagged = useInfiniteQuery(issuesOptions(api, jobId, 'pending'));
   const flagFrames = (flagged.data?.pages.flatMap((page) => page.items) ?? []).map((issue) => frameNumber(issue.frameId));
-  useNextAction({
-    label: 'Continue to Publish',
-    onClick: () => void navigate({ to: '/jobs/$jobId/publish', params: { jobId } }),
-    disabled: !isUnlocked(parseWorkflow(workspace?.workflow), 'publish'),
-    reason: 'Decide the flagged frames first.',
-  });
   const video = (workspace?.video ?? {}) as { width?: number | null; height?: number | null; frameCount?: number | null };
   const total = video.frameCount ?? 0;
   const width = video.width ?? 0;
@@ -224,6 +215,7 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
             <b>{reviewedCount}</b> looked at
           </span>
         </span>
+        {trail ? <span className="toolbar-trail">{trail}</span> : null}
       </div>
       <div className="review-view-body">
         <div className="review-main-column">

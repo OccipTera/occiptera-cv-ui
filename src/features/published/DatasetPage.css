@@ -8,7 +8,7 @@
 .ds-actions .btn { text-decoration: none; }
 .ds-when { font-size: 16px; }
 .ds-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 14px; align-items: start; }
-.ds-side { display: grid; gap: 14px; }
+.ds-side, .ds-main { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .ds-versions { margin: 0; padding: 6px; list-style: none; display: grid; gap: 2px; max-height: 240px; overflow-y: auto; }
 .ds-version { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--text); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
 .ds-version:hover { background: var(--hover); }
@@ -30,3 +30,25 @@
 .tool-breadcrumb { font-size: var(--text-xs); color: var(--muted); }
 .tool-breadcrumb a { color: var(--muted); text-decoration: none; }
 .tool-breadcrumb a:hover { color: var(--accent-text); }
+
+/* The things to do with a version: cards, at the foot of the page. */
+.opt-section { display: grid; gap: var(--space-4); }
+.opt-group { display: grid; gap: var(--space-2); }
+.opt-group-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.opt-group-title { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.opt-group-head .muted { font-size: var(--text-xs); }
+.opt-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.opt-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface); }
+.opt-card.soon { background: var(--sunken); }
+.opt-card-top { display: flex; align-items: center; justify-content: space-between; align-self: stretch; gap: 8px; }
+.opt-card-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); }
+.opt-card-icon svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.opt-card.soon .opt-card-icon { background: var(--border); color: var(--muted); }
+.opt-card-title { font-size: var(--text-md); font-weight: 600; }
+.opt-card-description { font-size: var(--text-xs); flex: 1; }
+.opt-card-start { margin-top: 6px; }
+.opt-card-start.disabled { opacity: 0.5; cursor: not-allowed; }
+.opt-badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--sunken); color: var(--muted); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.opt-card.soon .opt-badge { background: var(--surface); border: 1px dashed var(--border-strong); }
+.opt-badge.used { background: var(--success-soft); color: var(--success); }
+.opt-badge svg { width: 12px; height: 12px; }
