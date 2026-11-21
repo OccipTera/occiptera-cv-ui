@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Activity, ArrowRight, Boxes, CircleAlert, CircleCheck, Clapperboard, Layers, Plus, ScanEye, Shapes, Upload } from 'lucide-react';
+import { Activity, ArrowRight, Boxes, CircleAlert, CircleCheck, Clapperboard, ExternalLink, Layers, Plus, ScanEye, Shapes, Upload } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { activityCenterOptions, type ActivityEntry } from '@/features/activity/queries.ts';
@@ -8,6 +8,7 @@ import { useNotifications } from '@/features/notifications/queries.ts';
 import { libraryDatasetsOptions, libraryModelsOptions } from '@/features/library/queries.ts';
 import { relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
+import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import '@/shared/ui/Table.css';
@@ -26,8 +27,41 @@ function entryTitle(entry: ActivityEntry): string {
   return entry.kind === 'publish' ? `${[entry.datasetName, entry.versionName].filter(Boolean).join(' ')} · ${job}` : job;
 }
 
+/** Where a running entry is worked on: its page for tracking, review or a dataset tool, else the job. */
+function OpenEntry({ entry }: { entry: ActivityEntry }) {
+  const label = `Open ${entryTitle(entry)}`;
+  const common = { 'aria-label': label, className: 'icon-btn icon-btn-sm' } as const;
+  let link;
+  if (entry.kind === 'publish' && entry.datasetId) {
+    link = (
+      <Link to="/datasets/$datasetId" params={{ datasetId: entry.datasetId }} {...(entry.versionId ? { search: { version: entry.versionId } } : {})} {...common}>
+        <ExternalLink />
+      </Link>
+    );
+  } else if ((entry.kind === 'training' || entry.kind === 'export') && entry.datasetId && entry.versionId) {
+    link = (
+      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: entry.datasetId, versionId: entry.versionId, optionId: entry.kind === 'training' ? 'train' : 'export' }} {...common}>
+        <ExternalLink />
+      </Link>
+    );
+  } else if (entry.kind === 'quality' || entry.kind === 'reanchor') {
+    link = (
+      <Link to="/jobs/$jobId/review" params={{ jobId: entry.jobId }} {...common}>
+        <ExternalLink />
+      </Link>
+    );
+  } else {
+    link = (
+      <Link to="/jobs/$jobId/track" params={{ jobId: entry.jobId }} {...common}>
+        <ExternalLink />
+      </Link>
+    );
+  }
+  return <Tooltip content="Open">{link}</Tooltip>;
+}
+
 function map50(metrics: Record<string, unknown> | null | undefined): number | null {
-  const value = metrics?.map50 ?? metrics?.['metrics/mAP50(B)'];
+  const value = metrics?.map50 ?? metrics?.val_mAP50 ?? metrics?.['metrics/mAP50(B)'];
   return typeof value === 'number' ? value : null;
 }
 
@@ -80,6 +114,7 @@ export function HomePage() {
                   <span className="home-strong home-ellipsis">{entryTitle(entry)}</span>
                   <span className="home-right">
                     <StatusBadge status={entry.state === 'QUEUED' ? 'queued' : 'running'} label={entry.state === 'QUEUED' ? `${activityLabel(entry.kind)}: waiting` : activityLabel(entry.kind)} />
+                    <OpenEntry entry={entry} />
                   </span>
                 </li>
               ))}

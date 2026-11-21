@@ -7,7 +7,7 @@ import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { statusOf } from '@/shared/ui/status.ts';
 import { JobMenu } from './JobMenu.tsx';
 import { activityText, parseActivities } from './activity.ts';
-import { ACTIVE_STATUSES, parseLive, shownPercent, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
+import { ACTIVE_STATUSES, parseLive, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
 import './JobCard.css';
 
 /** The one status a card shows: running work first (with its percent), then how far the job got. */
@@ -35,9 +35,9 @@ export function cardStatus(card: Card) {
 export const JobCard = memo(function JobCard({ card }: { card: Card }) {
   const navigate = useNavigate();
   const name = jobDisplayName(card);
-  const { live, running, status } = cardStatus(card);
+  const { running, status } = cardStatus(card);
   const [thumbFailed, setThumbFailed] = useState(false);
-  // Work running on the job besides what the progress bar already shows (tracking is that bar while the job tracks).
+  // Work running on the job besides what the status already shows (tracking is the status badge while the job tracks).
   const background = parseActivities(card.activity).filter((entry) => !(running && entry.kind === 'tracking'));
 
   const open = () => void navigate({ to: '/jobs/$jobId', params: { jobId: card.jobId } });
@@ -66,11 +66,6 @@ export const JobCard = memo(function JobCard({ card }: { card: Card }) {
           <JobMenu jobId={card.jobId} name={name} hasVideo={Boolean(card.videoFile)} />
         </div>
         <StatusBadge status={status.key} label={status.label} />
-        {running ? (
-          <div className="jc-bar" role="progressbar" aria-label={`${name} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(shownPercent(live?.percent ?? 0, false))}>
-            <i style={{ width: `${shownPercent(live?.percent ?? 0, false)}%` }} />
-          </div>
-        ) : null}
         {background.length > 0 ? (
           <ul className="jc-activity" aria-label="Running in the background">
             {background.map((entry) => (

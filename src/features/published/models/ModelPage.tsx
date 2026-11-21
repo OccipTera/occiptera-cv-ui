@@ -100,11 +100,11 @@ export function ModelPage() {
       <div className="kpis" role="list" aria-label="Scores">
         <div className="kpi" role="listitem">
           <span className="kpi-label">mAP50</span>
-          <span className="kpi-value">{score(metrics, 'map50', 'metrics/mAP50(B)')}</span>
+          <span className="kpi-value">{score(metrics, 'map50', 'val_mAP50', 'metrics/mAP50(B)')}</span>
         </div>
         <div className="kpi" role="listitem">
           <span className="kpi-label">mAP50-95</span>
-          <span className="kpi-value">{score(metrics, 'map5095', 'map50_95', 'metrics/mAP50-95(B)')}</span>
+          <span className="kpi-value">{score(metrics, 'map5095', 'val_mAP50_95', 'map50_95', 'metrics/mAP50-95(B)')}</span>
         </div>
         <div className="kpi" role="listitem">
           <span className="kpi-label">Epochs</span>

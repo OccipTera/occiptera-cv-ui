@@ -1,8 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router';
-import { Boxes, CircleHelp, Database, House, Moon, Settings, Sun } from 'lucide-react';
+import { Boxes, CircleHelp, Database, House, Settings } from 'lucide-react';
 import type { ComponentType } from 'react';
-import { useUpdatePreferences } from '@/features/settings/preferences.ts';
-import { useThemeState } from '@/features/settings/themeState.ts';
 import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import './Shell.css';
 
@@ -14,13 +12,11 @@ const NAV: { to: NavTarget; label: string; Icon: ComponentType; match: (path: st
 ];
 
 /**
- * The icon rail on the left: Home, Datasets and Models at the top; Settings, the theme switch and the guided tour at the foot. All jobs
+ * The icon rail on the left: Home, Datasets and Models at the top; Settings and the guided tour at the foot. All jobs
  * are reached from Home. It is always this narrow: the work gets the width.
  */
 export function Sidebar({ onSettings, onHelp }: { onSettings: () => void; onHelp: () => void }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const theme = useThemeState((s) => s.effective);
-  const savePreference = useUpdatePreferences();
   const onSettingsPage = path === '/settings';
 
   return (
@@ -41,11 +37,6 @@ export function Sidebar({ onSettings, onHelp }: { onSettings: () => void; onHelp
         <Tooltip content="Settings" side="right">
           <button type="button" className={`rail-item${onSettingsPage ? ' active' : ''}`} aria-label="Settings" onClick={onSettings}>
             <Settings aria-hidden="true" />
-          </button>
-        </Tooltip>
-        <Tooltip content={theme === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'} side="right">
-          <button type="button" className="rail-item" aria-label="Toggle theme" onClick={() => savePreference.mutate({ theme: theme === 'dark' ? 'light' : 'dark' })}>
-            {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
           </button>
         </Tooltip>
         <Tooltip content="Guided tour" side="right">

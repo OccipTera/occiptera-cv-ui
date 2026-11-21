@@ -302,6 +302,9 @@ export function AnnotatePage() {
                 <IconButton label="Redo" shortcut="Ctrl+Shift+Z" disabled={!canRedo} onClick={() => store.getState().redo()}>
                   <Redo2 />
                 </IconButton>
+                <span className={`annotate-save-state${dirty || saver.saving ? ' pending' : ''}`} aria-hidden="true">
+                  {saver.saving || dirty ? 'Saving…' : 'Saved'}
+                </span>
                 <IconButton label="Save" shortcut="Ctrl+S" className={dirty ? 'save-dirty' : ''} disabled={!dirty || saver.saving} onClick={() => void saver.save({}).catch(() => undefined)}>
                   <SaveIcon />
                 </IconButton>
@@ -321,13 +324,6 @@ export function AnnotatePage() {
             </div>
 
             <div className="canvas-wrapper">
-              {/* Messages float over the picture, so showing or hiding one never resizes the video or its neighbours. */}
-              {dirty ? (
-                <div className="unsaved-changes-banner" aria-hidden="true">
-                  <span className="unsaved-changes-banner-icon">&#9888;</span>
-                  <span>Unsaved changes. Click Save to keep them.</span>
-                </div>
-              ) : null}
               <div
                 className="canvas-host"
                 style={{ containerType: 'size', display: 'grid', placeItems: 'center', cursor: pan ? 'grab' : undefined, overflow: 'hidden' }}

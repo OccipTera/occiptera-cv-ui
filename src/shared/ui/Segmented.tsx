@@ -7,6 +7,8 @@ export interface Segment<T extends string> {
   label: string;
   icon?: ReactNode;
   count?: number;
+  /** Not choosable (it would show nothing). */
+  disabled?: boolean;
 }
 
 /** A choice between a few options, one always chosen. Arrow keys move, and the chosen one stays chosen when clicked again. */
@@ -33,7 +35,7 @@ export function Segmented<T extends string>({
       }}
     >
       {segments.map((segment) => (
-        <ToggleGroup.Item key={segment.value} value={segment.value} className="segmented-item">
+        <ToggleGroup.Item key={segment.value} value={segment.value} className="segmented-item" disabled={segment.disabled ?? false}>
           {segment.icon}
           {segment.label}
           {segment.count !== undefined ? <span className="segmented-count">{segment.count}</span> : null}

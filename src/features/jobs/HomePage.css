@@ -6,7 +6,7 @@
 .home-row { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); min-width: 0; }
 .home-strong { font-weight: 600; }
 .home-ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-right { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-right { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-small { font-size: var(--text-2xs); }
 .home-icon { width: 15px; height: 15px; flex: none; }
 .home-icon.ok { color: var(--success); }

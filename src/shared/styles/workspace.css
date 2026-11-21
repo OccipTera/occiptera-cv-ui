@@ -86,7 +86,7 @@
 .annotate-rail .object-meta strong { font-size: var(--text-sm); font-weight: 500; }
 .annotate-rail .object-meta small { font-family: var(--mono); font-size: 10px; color: var(--faint); }
 .annotate-rail .object-meta .status-badge { height: 18px; font-size: 10px; padding: 0 6px; justify-self: start; }
-.annotate-rail .object-meta select { height: 24px; font-size: var(--text-xs); }
+.annotate-rail .object-meta select { height: 30px; line-height: 1.3; padding-block: 0; font-size: var(--text-sm); }
 .annotate-rail .object-item .icon-btn { opacity: 0; }
 .annotate-rail .object-item:hover .icon-btn, .annotate-rail .object-item.selected .icon-btn, .annotate-rail .object-item .icon-btn:focus-visible { opacity: 1; }
 
@@ -205,3 +205,8 @@
 .export-tool-formats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 1000px) { .export-tool-formats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+
+/* Saving is automatic: the toolbar only says where the work stands. */
+.annotate-save-state { align-self: center; padding: 0 8px; font-size: var(--text-xs); color: var(--muted); white-space: nowrap; }
+.annotate-save-state.pending { color: var(--accent-text); }
+.reannotate-image-panel { position: relative; }

@@ -34,7 +34,7 @@ const FILTERS: Array<[IssueStatus | 'all', string]> = [
  * it, or skip it). Several frames can be picked to skip them together. Everything shown comes from the
  * server, so a refresh keeps the list, the filter and a check that is still running.
  */
-export function FixPage({ embedded = false, lead }: { embedded?: boolean; lead?: ReactNode } = {}) {
+export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded?: boolean; lead?: ReactNode; onNothingFlagged?: () => void } = {}) {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
   const navigate = useNavigate();
@@ -96,8 +96,9 @@ export function FixPage({ embedded = false, lead }: { embedded?: boolean; lead?:
   // as a page of its own it goes back to Track, where the check is run and its result shown.
   const nothingToFix = !issues.isPending && !quality.checking && list.length === 0 && (filter === 'all' || !summary);
   useEffect(() => {
+    if (nothingToFix && embedded) onNothingFlagged?.(); // Review then shows All frames, with the Flagged switch off
     if (nothingToFix && !embedded) void navigate({ to: '/jobs/$jobId/track', params: { jobId }, replace: true });
-  }, [nothingToFix, embedded, navigate, jobId]);
+  }, [nothingToFix, embedded, navigate, jobId, onNothingFlagged]);
   useNextAction(embedded ? null : { label: 'Continue to Review', onClick: () => void navigate({ to: '/jobs/$jobId/review', params: { jobId } }), disabled: !isUnlocked(workflow, 'review'), reason: 'Decide the flagged frames first.' });
   const acting = quality.act.isPending;
   const pendingCount = list.filter((i) => i.status === 'pending').length;
@@ -115,12 +116,6 @@ export function FixPage({ embedded = false, lead }: { embedded?: boolean; lead?:
       <div className="trackfix-content">
         <div className="trackfix-flagged-mode">
           <div className="view-toolbar trackfix-flagged-toolbar" role="toolbar" aria-label="Flagged frames">
-            {lead ? (
-              <>
-                {lead}
-                <span className="toolbar-sep" aria-hidden="true" />
-              </>
-            ) : null}
             <IconButton label="Previous flagged frame" shortcut="[" disabled={position <= 0} onClick={() => step(-1)}>
               <ArrowUp />
             </IconButton>
@@ -128,11 +123,6 @@ export function FixPage({ embedded = false, lead }: { embedded?: boolean; lead?:
             <IconButton label="Next flagged frame" shortcut="]" disabled={position < 0 || position >= list.length - 1} onClick={() => step(1)}>
               <ArrowDown />
             </IconButton>
-            {summary ? (
-              <span className="muted trackfix-flagged-progress">
-                {summary.flaggedFrames} of {summary.totalFrames} frames flagged
-              </span>
-            ) : null}
             <label className="muted" style={{ marginLeft: 'auto' }}>
               Show{' '}
               <select value={filter} onChange={(event) => setFilter(event.target.value as IssueStatus | 'all')}>
@@ -209,6 +199,8 @@ export function FixPage({ embedded = false, lead }: { embedded?: boolean; lead?:
                     selectedCount={chosen.length}
                     acting={acting}
                     onSkip={skip}
+                    {...(lead ? { lead } : {})}
+                    stats={summary ? { flagged: summary.flaggedFrames, total: summary.totalFrames } : null}
                   />
                 ) : null}
               </>

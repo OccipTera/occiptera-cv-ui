@@ -19,11 +19,8 @@
 .jc-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .jc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-md); font-weight: 600; }
 .jc-body .status-badge { justify-self: start; }
-.jc-bar { height: 4px; border-radius: 2px; background: var(--sunken); overflow: hidden; }
-.jc-bar > i { display: block; height: 100%; background: var(--accent); transition: width 0.3s; }
 .jc-activity { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; color: var(--muted); font-size: var(--text-xs); }
 .jc-meta { color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: reduce) { .jc-bar > i { transition: none; } }
 
 /* The tile that leads the grid: drop a video here, or start a job. */
 .jc-drop {
@@ -49,7 +46,6 @@
 .jobs-search { width: 260px; max-width: 100%; }
 .jt-id { font-size: var(--text-xs); font-weight: 400; font-variant-numeric: tabular-nums; }
 .jt-num { font-variant-numeric: tabular-nums; }
-.jt-bar { margin-top: 6px; width: 120px; }
 .jt-status { display: grid; gap: 4px; justify-items: start; }
 .jobs-view { position: relative; min-height: 100%; }
 .jobs-drop { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 10px; border: 2px dashed var(--accent); border-radius: var(--r-panel); background: color-mix(in srgb, var(--accent-soft) 85%, transparent); color: var(--accent-text); font-size: var(--text-md); font-weight: 600; pointer-events: none; }

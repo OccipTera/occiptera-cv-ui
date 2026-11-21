@@ -25,7 +25,7 @@ function openLink(url: string) {
 
 /** The main number of a finished run, if it reported one. */
 function metricText(metrics: Record<string, unknown> | null | undefined): string {
-  const value = metrics?.map50 ?? metrics?.map5095 ?? metrics?.['metrics/mAP50(B)'] ?? metrics?.['metrics/mAP50-95(B)'];
+  const value = metrics?.map50 ?? metrics?.val_mAP50 ?? metrics?.map5095 ?? metrics?.['metrics/mAP50(B)'] ?? metrics?.['metrics/mAP50-95(B)'];
   return typeof value === 'number' ? value.toFixed(2) : '–';
 }
 

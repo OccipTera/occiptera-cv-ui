@@ -67,7 +67,17 @@ function OpenJob({ jobId }: { jobId: string }) {
   const api = useApi();
   const { data: workspace } = useQuery(workspaceOptions(api, jobId));
   const holding = useLoaderHold(jobId);
-  if (!workspace || holding) return <PageLoader delayMs={0} />;
+  // Only the step area waits; the page around it (the terminal) is there from the start.
+  if (!workspace || holding) {
+    return (
+      <div className="job-frame">
+        <div className="view-slot">
+          <PageLoader delayMs={0} />
+        </div>
+        <TerminalDock key={jobId} jobId={jobId} />
+      </div>
+    );
+  }
   return (
     // A new editor (boxes, undo history, selection) for every job; nothing carries over.
     <EditorProvider key={jobId} objects={workspace.objects} classes={workspace.classes}>

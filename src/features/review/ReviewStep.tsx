@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useApi } from '@/app/services.tsx';
 import { FixPage } from '@/features/fix/FixPage.tsx';
@@ -22,7 +23,10 @@ export function ReviewPage() {
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { filter?: ReviewFilter };
   const workflow = parseWorkflow(useQuery(workspaceOptions(api, jobId)).data?.workflow);
-  const filter: ReviewFilter = search.filter ?? (workflow.flaggedPending > 0 ? 'flagged' : 'all');
+  // The flagged view found nothing to show (no check run, or no frame flagged): the switch to it is off and All frames stays in view.
+  const [reportedEmpty, setReportedEmpty] = useState(false);
+  const noFlagged = reportedEmpty && workflow.flaggedPending === 0;
+  const filter: ReviewFilter = noFlagged ? 'all' : (search.filter ?? (workflow.flaggedPending > 0 ? 'flagged' : 'all'));
 
   const show = (next: ReviewFilter) => void navigate({ to: '/jobs/$jobId/review', params: { jobId }, search: { filter: next }, replace: true });
 
@@ -32,7 +36,7 @@ export function ReviewPage() {
       value={filter}
       onChange={show}
       segments={[
-        { value: 'flagged', label: 'Flagged', icon: <Flag />, ...(workflow.flaggedPending > 0 ? { count: workflow.flaggedPending } : {}) },
+        { value: 'flagged', label: 'Flagged', icon: <Flag />, disabled: noFlagged, ...(workflow.flaggedPending > 0 ? { count: workflow.flaggedPending } : {}) },
         { value: 'all', label: 'All frames' },
       ]}
     />
@@ -42,7 +46,7 @@ export function ReviewPage() {
 
   return (
     <section className="view review-step" aria-label="Review step">
-      <div className="review-step-body">{filter === 'flagged' ? <FixPage embedded lead={filterControl} /> : <FrameReview lead={filterControl} />}</div>
+      <div className="review-step-body">{filter === 'flagged' ? <FixPage embedded lead={filterControl} onNothingFlagged={() => setReportedEmpty(true)} /> : <FrameReview lead={filterControl} />}</div>
       {publishDialog}
     </section>
   );

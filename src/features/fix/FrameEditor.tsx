@@ -1,6 +1,6 @@
 import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { AnnotationStage, type BoxChange, type StageBox } from '@/features/annotate/AnnotationStage.tsx';
 import { useEditor } from '@/features/annotate/EditorProvider.tsx';
@@ -50,6 +50,10 @@ interface Props {
   acting: boolean;
   /** Ignore / not visible / restore / accept on the selected frames; `objectId` is the object chosen in the FIX card. */
   onSkip: (action: 'accept' | 'ignore' | 'mark-not-visible' | 'restore', objectId: number | null) => void;
+  /** The Flagged / All frames switch, shown over the picture. */
+  lead?: ReactNode;
+  /** How many frames the check flagged, of how many; shown as the first card beside the picture. */
+  stats?: { flagged: number; total: number } | null;
 }
 
 /**
@@ -58,7 +62,7 @@ interface Props {
  * cards beside the picture are FRAME (what was found), FIX (which object, re-annotate) and OR SKIP THIS
  * FRAME (ignore, mark an object not visible, restore).
  */
-export function FrameEditor({ jobId, issue, frame, width, height, selectedCount, acting, onSkip }: Props) {
+export function FrameEditor({ jobId, issue, frame, width, height, selectedCount, acting, onSkip, lead, stats }: Props) {
   const api = useApi();
   const queryClient = useQueryClient();
   const objects = useEditor((s) => s.objects);
@@ -147,7 +151,12 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
   return (
     <div className="trackfix-flagged-layout">
       <div className="panel reannotate-image-panel">
-        <div className="reannotate-image-stage" style={{ containerType: 'size', overflow: 'hidden' }}>
+        {lead ? <div className="review-lead">{lead}</div> : null}
+        <div
+          className="reannotate-image-stage"
+          style={{ containerType: 'size', overflow: 'hidden' }}
+          onWheel={(event) => setZoom((z) => Math.min(6, Math.max(1, event.deltaY < 0 ? z * 1.2 : z / 1.2)))}
+        >
           <div
             className="reannotate-image-box"
             aria-label={`Frame ${frame}`}
@@ -189,7 +198,7 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
             </div>
           </div>
           <div className="reannotate-zoom-controls">
-            <IconButton label="Zoom out" shortcut="−" onClick={() => setZoom((z) => Math.max(0.5, z / 1.2))}>
+            <IconButton label="Zoom out" shortcut="−" onClick={() => setZoom((z) => Math.max(1, z / 1.2))} disabled={zoom <= 1}>
               <ZoomOut />
             </IconButton>
             <span className="reannotate-zoom-level" aria-label="Zoom level">
@@ -210,6 +219,19 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
       </div>
 
       <div className="trackfix-flagged-cards">
+        {stats ? (
+          <div className="panel trackfix-frame-card">
+            <div className="trackfix-card-title">Flagged frames</div>
+            <span className="review-figures" aria-label="Flagged frames summary">
+              <span>
+                <b>{stats.flagged}</b> flagged
+              </span>
+              <span>
+                <b>{stats.total}</b> frames in all
+              </span>
+            </span>
+          </div>
+        ) : null}
         <div className="panel trackfix-frame-card">
           <div className="trackfix-card-title">Frame <span className="mono">{issue.fileName}</span></div>
           <div className="issue-findings">

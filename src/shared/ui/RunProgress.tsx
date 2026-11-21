@@ -1,3 +1,5 @@
+import { StatusBadge } from './StatusBadge.tsx';
+import type { StatusKey } from './status.ts';
 import { formatEta } from '@/shared/lib/format.ts';
 
 /** The part of a run this component reads. A run from `useJobRuns` fits, and so does the joined tracking session. */
@@ -60,6 +62,13 @@ export function runStatusText(run: RunProgressRun): string {
   return run.percent > 0 ? `${label} · ${percent}%` : `${label}…`;
 }
 
+/** The badge a run wears: what it is doing now, or how it ended. */
+function badgeOf(state: string, ended: boolean, run: RunProgressRun): StatusKey {
+  if (ended) return state === 'COMPLETED' ? 'ready' : state === 'FAILED' ? 'failed' : 'stopped';
+  const waiting = state === 'QUEUED' || state === 'RETRYING' || (run.stage ?? '').toLowerCase() === 'queued';
+  return waiting ? 'queued' : 'running';
+}
+
 /** The time left, only once it can be trusted. */
 export function runTimeLeft(run: RunProgressRun, now: number = Date.now()): string | null {
   if (run.etaSeconds == null || run.ended) return null;
@@ -88,7 +97,7 @@ export function RunProgress({ run, variant = 'full', title, now }: Props) {
       {variant === 'full' ? (
         <div className="run-progress-head">
           {title ? <span className="run-progress-title">{title}</span> : null}
-          <span className="run-progress-status">{status}</span>
+          <StatusBadge status={badgeOf(state, ended, run)} label={status} />
         </div>
       ) : null}
       <div
