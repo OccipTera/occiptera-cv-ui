@@ -89,11 +89,12 @@ function server(initial: Array<Record<string, unknown>> = [], prefs: Record<stri
   return s;
 }
 
-/** The dataset tree opens from a job card's Export button (it is not on the Train page). */
+/** The dataset tree opens from the job's menu on the Jobs page (it is not on the Train page). */
 async function openExport(s: Server) {
   s.mock.on('GET', '/api/v1/jobs', () => ({ items: [{ jobId: '1001', status: 'COMPLETED', draft: false, objectsCount: 1, videoFile: 'clip.mp4', thumbnailUrl: null, live: null }], total: 1, nextCursor: null }));
   const view = await renderApp('/jobs', s.mock);
-  await userEvent.click(await screen.findByRole('button', { name: 'Export clip' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'More actions for clip' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Export files' }));
   await screen.findByRole('dialog', { name: /Export dataset/ });
   return view;
 }
@@ -118,20 +119,17 @@ afterEach(() => {
 describe('the train page', () => {
   it('shows what will be trained on', async () => {
     await open(server());
-    const check = screen.getByLabelText('Dataset check');
-    expect(within(check).getByText('300')).toBeInTheDocument(); // frames
-    expect(within(check).getByText('240 / 60')).toBeInTheDocument(); // training / validation
-    await waitFor(() => expect(within(check).getByText('2')).toBeInTheDocument()); // classes
+    // The dataset and version arrive separately from the heading.
+    await screen.findByText('on Street v2 · 300 frames · 240 train / 60 validation · 2 classes');
   });
 
   it('starts a run with the chosen model and settings, once, with an idempotency key', async () => {
     const s = server();
     await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Change' }));
-    await userEvent.selectOptions(await screen.findByLabelText('Base model'), 'yolo26s');
-    await userEvent.click(screen.getByRole('button', { name: 'Edit settings' }));
-    await userEvent.clear(screen.getByLabelText(/^Epochs/));
-    await userEvent.type(screen.getByLabelText(/^Epochs/), '30');
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'yolo26s' }));
+    await userEvent.clear(screen.getByRole('spinbutton', { name: 'Epochs' }));
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Epochs' }), '30');
     await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
     expect(s.starts[0]!.body).toEqual({ modelId: 'yolo26s', epochs: 30, batchSize: 16, imageSize: 640 });
@@ -150,9 +148,11 @@ describe('the train page', () => {
     await renderApp('/datasets/ds_1/dsv_2/train?from=train-old', s.mock);
     await screen.findByRole('heading', { name: 'Train a model' });
     expect(await screen.findByRole('navigation', { name: 'You are here' })).toHaveTextContent('Datasets › Street › v2 › Train a model');
-    await waitFor(() => expect(screen.getByText('30 epochs')).toBeInTheDocument());
-    expect(screen.getByText('Batch 8')).toBeInTheDocument();
-    expect(screen.getByText('512 px')).toBeInTheDocument();
+    // The earlier output's settings fill the form that is always visible.
+    expect(await screen.findByRole('combobox', { name: 'Base model' })).toHaveTextContent('yolo26s');
+    expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toHaveValue(30);
+    expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(8);
+    expect(screen.getByRole('spinbutton', { name: 'Image size (px)' })).toHaveValue(512);
     await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
     // The version is in the address, not in the body.
@@ -162,22 +162,17 @@ describe('the train page', () => {
 
   it('fills the form from the saved defaults', async () => {
     await open(server([], { trainingDefaults: { epochs: 120, batchSize: 8, imageSize: 512 } }));
-    // Shown as chips, as in the first client; "Edit settings" opens the fields.
-    await waitFor(() => expect(screen.getByText('120 epochs')).toBeInTheDocument());
-    expect(screen.getByText('Batch 8')).toBeInTheDocument();
-    expect(screen.getByText('512 px')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Edit settings' }));
-    expect(screen.getByLabelText(/^Epochs/)).toHaveValue(120);
-    expect(screen.getByLabelText(/^Batch size/)).toHaveValue(8);
-    expect(screen.getByLabelText(/^Image size/)).toHaveValue(512);
+    // The fields are always visible; the saved defaults fill them.
+    expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toHaveValue(120);
+    expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(8);
+    expect(screen.getByRole('spinbutton', { name: 'Image size (px)' })).toHaveValue(512);
   });
 
   it('will not start with settings the server would refuse', async () => {
     const s = server();
     await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Edit settings' }));
-    await userEvent.clear(screen.getByLabelText(/^Epochs/));
-    await userEvent.type(screen.getByLabelText(/^Epochs/), '0');
+    await userEvent.clear(screen.getByRole('spinbutton', { name: 'Epochs' }));
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Epochs' }), '0');
     expect(await screen.findByText('Enter a whole number from 1 to 1000.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
     expect(s.starts).toHaveLength(0);
@@ -186,15 +181,19 @@ describe('the train page', () => {
   it('links an invalid field to its error message with aria-describedby', async () => {
     const s = server();
     await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Edit settings' }));
-    const epochs = screen.getByLabelText(/^Epochs/);
-    // A valid value: no error, no describedby.
-    expect(epochs).not.toHaveAttribute('aria-describedby');
+    const epochs = screen.getByRole('spinbutton', { name: 'Epochs' });
+    // A valid value: no error; the description is only the hint.
+    expect(epochs).not.toHaveAttribute('aria-invalid');
+    expect(epochs.getAttribute('aria-describedby')?.endsWith('-hint')).toBe(true);
     await userEvent.clear(epochs);
     await userEvent.type(epochs, '0');
     const error = await screen.findByText('Enter a whole number from 1 to 1000.');
     expect(epochs).toHaveAttribute('aria-invalid', 'true');
-    expect(epochs).toHaveAttribute('aria-describedby', error.id);
+    // The description now names the hint and the error.
+    const describedBy = (epochs.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(describedBy).toHaveLength(2);
+    expect(describedBy[1]).toBe(error.id);
+    expect(document.getElementById(describedBy[0]!)).toHaveTextContent('1 to 1000');
     expect(error).toHaveAttribute('role', 'alert');
   });
 
@@ -205,7 +204,7 @@ describe('the train page', () => {
     const panel = await screen.findByLabelText('Training run');
     expect(within(panel).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
     await waitFor(() => expect(within(panel).getByRole('img', { name: /Box loss: 1\.2, 0\.9; mAP50-95: 0\.1, 0\.25/ })).toBeInTheDocument());
-    expect(within(panel).getByText('Epoch 2 / 50')).toBeInTheDocument();
+    expect(within(panel).getByText('Epoch 2 / 50 · Running')).toBeInTheDocument();
     expect(within(panel).getByText('Final: Box loss 0.90 · mAP50-95 0.25')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Stop training' }));
@@ -228,7 +227,8 @@ describe('the train page', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Download model' })).toBeEnabled(), { timeout: 3000 });
     expect(screen.getByText('Training complete.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Open the model' })).toBeEnabled();
+    // The finished banner's link to the model page.
+    expect(screen.getByRole('link', { name: 'Open the model' })).toHaveAttribute('href', '/models/run-1');
   });
 
   it('downloads the weights through a short-lived link', async () => {
@@ -267,15 +267,8 @@ describe('the train page', () => {
   it('shows no run panel for a version that was never trained on', async () => {
     await open(server());
     expect(screen.queryByText('Dataset files')).toBeNull(); // there is no file tree on the Train page
-    expect(screen.getByText('Not started')).toBeInTheDocument();
-    expect(screen.getByText('The trained model appears here when a run finishes.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open the model' })).toBeDisabled();
-  });
-
-  it('shows the dataset and the chips as the first client did', async () => {
-    await open(server());
-    expect(screen.getByText('Street v2 · 300 frames')).toBeInTheDocument();
-    expect(screen.getByText('50 epochs')).toBeInTheDocument();
+    expect(screen.getByText('Epoch 0 / 50 · Not started')).toBeInTheDocument();
+    expect(screen.getByText('No run yet. Choose the settings and start training.')).toBeInTheDocument();
   });
 
   it('zooms the chart to the latest epochs', async () => {
@@ -283,8 +276,8 @@ describe('the train page', () => {
     s.epochs = Array.from({ length: 30 }, (_, i) => ({ epoch: i + 1, boxLoss: 1 - i / 40, map5095: i / 60 }));
     await open(s);
     await screen.findByText(/Final: Box loss/);
-    await userEvent.click(screen.getByRole('button', { name: 'Last 10' }));
-    expect(screen.getByRole('button', { name: 'Last 10' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('radio', { name: 'Last 10' }));
+    expect(screen.getByRole('radio', { name: 'Last 10' })).toHaveAttribute('aria-checked', 'true');
     const chart = screen.getByRole('img', { name: /Box loss/ });
     expect(chart.getAttribute('aria-label')!.split(';')[0]!.split(',')).toHaveLength(10);
   });

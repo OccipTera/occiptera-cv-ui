@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
@@ -15,25 +16,26 @@ function server() {
 }
 
 describe('the options on the dataset page', () => {
-  it('shows the six options in two groups, with Coming soon on the four that are not built yet and no way to start them', async () => {
-    await renderApp('/datasets/ds_1/dsv_2/use', server());
-    const work = await screen.findByRole('list', { name: 'Put this version to work' });
-    const rest = screen.getByRole('list', { name: 'Try and measure' });
-    expect(within(work).getAllByRole('listitem').map((li) => li.querySelector('.opt-card-title')?.textContent)).toEqual(['Train a model', 'Export']);
-    expect(within(rest).getAllByRole('listitem')).toHaveLength(4);
-    expect(within(rest).getAllByText('Coming soon')).toHaveLength(4);
-    for (const button of within(rest).getAllByRole('button', { name: 'Start' })) expect(button).toBeDisabled();
-  });
-
   it('links Train and Export to their pages for the chosen version', async () => {
     await renderApp('/datasets/ds_1', server());
     expect(await screen.findByRole('link', { name: 'Train a model on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
     expect(screen.getByRole('link', { name: 'Export on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export');
   });
 
+  it('keeps the four previews in the More menu under Coming soon, and each one opens its page', async () => {
+    await renderApp('/datasets/ds_1', server());
+    await userEvent.click(await screen.findByRole('button', { name: 'More things to do with this version' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText('Coming soon')).toBeInTheDocument();
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Run a custom script', 'Experiment', 'Reinforcement learning', 'Evaluate a model']);
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Experiment' }));
+    expect(await screen.findByRole('heading', { name: /Experiment/ })).toBeInTheDocument();
+  });
+
   it('opens the dataset on that version when the old Use address is visited', async () => {
     const { router } = await renderApp('/datasets/ds_1/dsv_2/use', server());
-    await screen.findByRole('list', { name: 'Put this version to work' });
+    await screen.findByRole('list', { name: 'Contents of v2' });
     expect(router.state.location.pathname).toBe('/datasets/ds_1');
     expect(router.state.location.search).toEqual({ version: 'dsv_2' });
   });

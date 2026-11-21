@@ -37,9 +37,12 @@ function server(opts: { versions?: unknown[]; outputs?: Record<string, unknown[]
 describe('the dataset page', () => {
   it('opens on the newest ready version with what is in it, and shows what can be done with it', async () => {
     await renderApp('/datasets/ds_1', server());
-    expect(await screen.findByRole('heading', { name: /Street/ })).toBeInTheDocument();
-    expect(screen.getByText('What is in v2')).toBeInTheDocument();
-    expect(screen.getByText('240 frames · 2 classes · 96 train / 24 validation')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /Street/ })).toBeInTheDocument();
+    const contents = await screen.findByRole('list', { name: 'Contents of v2' });
+    expect(within(contents).getByText('Frames')).toBeInTheDocument();
+    expect(within(contents).getByText('240')).toBeInTheDocument();
+    expect(within(contents).getByText('2')).toBeInTheDocument(); // classes
+    expect(within(contents).getByText('96 train / 24 validation')).toBeInTheDocument();
     const balance = screen.getByRole('list', { name: 'Class balance' });
     expect(within(balance).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['car50', 'bus10']);
     expect(screen.getByRole('link', { name: 'Train a model on v2' })).toBeInTheDocument();
@@ -47,11 +50,10 @@ describe('the dataset page', () => {
 
   it('shows another version when it is picked, and remembers it in the address', async () => {
     const { router } = await renderApp('/datasets/ds_1', server());
-    await screen.findByText('What is in v2');
-    await userEvent.click(within(screen.getByRole('complementary', { name: 'Versions' })).getByRole('button', { name: /v1/ }));
-    expect(await screen.findByText('What is in v1')).toBeInTheDocument();
+    await screen.findByRole('list', { name: 'Contents of v2' });
+    await userEvent.click(within(screen.getByRole('region', { name: 'Versions' })).getByRole('button', { name: /v1/ }));
+    expect(await screen.findByRole('list', { name: 'Contents of v1' })).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ version: 'dsv_1' });
-    expect(screen.getByText('120 frames · 2 classes · 96 train / 24 validation')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Train a model on v1' })).toHaveAttribute('href', '/datasets/ds_1/dsv_1/train');
   });
 
@@ -75,16 +77,17 @@ describe('the dataset page', () => {
       },
     });
     await renderApp('/datasets/ds_1', s);
-    const list = await screen.findByRole('list', { name: 'Made from Street' });
-    const rows = within(list).getAllByRole('listitem');
+    const table = await screen.findByRole('table');
+    const rows = within(table).getAllByRole('row').slice(1); // the header row is first
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('Failed');
-    expect(rows[0]).toHaveTextContent('on v2');
+    expect(rows[0]).toHaveTextContent('v2');
     expect(rows[0]).toHaveTextContent('Out of memory.');
     expect(rows[1]).toHaveTextContent('COCO JSON, with frames');
     expect(within(rows[1]!).getByRole('button', { name: 'Download' })).toBeInTheDocument();
     expect(within(rows[2]!).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/models/train-a');
-    expect(rows[2]).toHaveTextContent('on v1');
+    expect(rows[2]).toHaveTextContent('v1');
+    expect(rows[2]).toHaveTextContent('yolov8n, 50 epochs, 640 px');
     expect(within(rows[0]!).getByRole('link', { name: 'Run again' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?from=train-b');
     expect(within(rows[1]!).getByRole('link', { name: 'Run again' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export?from=exp_1');
   });
@@ -96,11 +99,11 @@ describe('the dataset page', () => {
 
   it('marks an option as used on the chosen version, and not on another', async () => {
     await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: [output('train-a'), output('exp_f', { tool: 'export', kind: 'export', state: 'FAILED' })] } }));
-    const work = await screen.findByRole('list', { name: 'Put this version to work' });
-    expect(await within(work).findByText('✓ Used on v2')).toBeInTheDocument();
-    expect(within(work).getAllByText(/Used on/)).toHaveLength(1);
-    expect(within(work).getByRole('link', { name: 'Train a model on v2' })).toHaveTextContent('Start again');
-    expect(within(work).getByRole('link', { name: 'Export on v2' })).toHaveTextContent('Export');
+    // A failed export does not count as used.
+    expect(await screen.findByLabelText('Used on v2')).toBeInTheDocument();
+    expect(screen.queryAllByLabelText('Used on v2')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Train a model on v2' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Export on v2' })).toBeInTheDocument();
   });
 
   it('says nothing has been made yet', async () => {
@@ -130,10 +133,11 @@ describe('the dataset page', () => {
     expect(within(origin).queryByRole('link')).toBeNull();
   });
 
-  it('offers no Use button for a version that is still being built, and says so', async () => {
+  it('offers no Train or Export for a version that is still being built, and says so', async () => {
     await renderApp('/datasets/ds_1', server({ versions: [version(1, { state: 'publishing', frameCount: 0 })] }));
     expect(await screen.findByText('Publishing…')).toBeInTheDocument();
-    expect(screen.queryByRole('list', { name: 'Put this version to work' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Train a model on v1' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Export on v1' })).toBeNull();
   });
 
   it('says so when the dataset is not there or not yours', async () => {

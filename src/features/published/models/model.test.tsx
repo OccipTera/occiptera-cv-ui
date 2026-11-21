@@ -31,11 +31,12 @@ describe('the model page', () => {
     expect(screen.getByRole('navigation', { name: 'You are here' })).toHaveTextContent('Models › yolov8n');
     const trained = screen.getByLabelText('Trained on');
     expect(within(trained).getByRole('link', { name: 'Street v2' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_2');
-    expect(within(trained).getByText('50 epochs')).toBeInTheDocument();
-    expect(within(trained).getByText('Batch 16')).toBeInTheDocument();
-    expect(within(trained).getByText('640 px')).toBeInTheDocument();
-    const scores = screen.getByLabelText('Scores');
-    expect(within(scores).getByText('0.87')).toBeInTheDocument();
+    const scores = screen.getByRole('list', { name: 'Scores' });
+    expect(within(scores).getByText('0.87')).toBeInTheDocument(); // mAP50
+    expect(within(scores).getByText('0.61')).toBeInTheDocument(); // mAP50-95
+    expect(within(scores).getByText('50')).toBeInTheDocument(); // epochs
+    expect(within(scores).getByText('16')).toBeInTheDocument(); // batch
+    expect(within(scores).getByText('640 px')).toBeInTheDocument(); // image size
   });
 
   it('draws the epoch chart when the run has per-epoch results', async () => {
@@ -43,18 +44,13 @@ describe('the model page', () => {
     expect(await screen.findByRole('img', { name: /Box loss: 1\.2, 0\.9; mAP50-95: 0\.1, 0\.25/ })).toBeInTheDocument();
   });
 
-  it('marks the not-built options as coming soon, with no links and a Start that cannot start', async () => {
+  it('keeps the not-built options in the More menu, under Coming soon, and none of them starts anything', async () => {
     await renderApp('/models/train-a', server());
-    const cards = await screen.findByRole('list', { name: 'Use this model' });
-    const items = within(cards).getAllByRole('listitem');
-    expect(items.map((li) => li.textContent)).toEqual([
-      'Evaluate on another datasetComing soonStart',
-      'Test on a videoComing soonStart',
-      'Auto-label new videosComing soonStart',
-    ]);
-    for (const item of items) {
-      expect(within(item).queryByRole('link')).toBeNull();
-      expect(within(item).getByRole('button', { name: 'Start' })).toBeDisabled();
+    await userEvent.click(await screen.findByRole('button', { name: 'More things to do with this model' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText('Coming soon')).toBeInTheDocument();
+    for (const name of ['Evaluate on another dataset', 'Test on a video', 'Auto-label new videos']) {
+      expect(within(menu).getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true');
     }
   });
 
