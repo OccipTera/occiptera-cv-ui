@@ -9,8 +9,13 @@ import { isActiveRun, refreshRuns, useJobRuns } from '@/features/runs/jobRuns.ts
 import { trackingSession } from '@/features/runs/session.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { formatEta } from '@/shared/lib/format.ts';
-import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
-import { Badge, type Tone } from '@/shared/ui/Badge.tsx';
+import { Ellipsis, RotateCw, Square } from 'lucide-react';
+import { Field } from '@/shared/ui/Field.tsx';
+import { IconButton } from '@/shared/ui/IconButton.tsx';
+import { Menu } from '@/shared/ui/Menu.tsx';
+import { Select } from '@/shared/ui/Select.tsx';
+import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
+import type { StatusKey } from '@/shared/ui/status.ts';
 import { useNextAction } from '@/features/workspace/nextAction.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
@@ -53,11 +58,11 @@ type WorkspaceObject = {
 };
 
 /** Where an object is in tracking, as the server reports it: its label and the badge tone. */
-const TRACK_STATES: Record<string, { label: string; tone: Tone }> = {
-  new: { label: 'New', tone: 'neutral' },
-  tracking: { label: 'Tracking', tone: 'info' },
-  tracked: { label: 'Tracked', tone: 'success' },
-  stale: { label: 'Stale', tone: 'warn' },
+const TRACK_STATES: Record<string, { label: string; status: StatusKey }> = {
+  new: { label: 'New', status: 'draft' },
+  tracking: { label: 'Tracking', status: 'running' },
+  tracked: { label: 'Tracked', status: 'ready' },
+  stale: { label: 'Stale', status: 'needs-you' },
 };
 
 /**
@@ -110,14 +115,6 @@ export function TrackPage() {
 
   // Radio pattern: one tab stop on the checked card; the arrows move the checked state.
   const modelList = models.data ?? [];
-  const modelIndex = Math.max(0, modelList.findIndex((m) => m.id === chosen));
-  const { setItemRef: setModelRef, onKeyDown: onModelKeyDown } = useRovingFocus({
-    direction: 'horizontal',
-    count: modelList.length,
-    activeIndex: modelIndex,
-    onMove: (index) => setModelId(modelList[index]!.id),
-    disabled: sessionActive ? modelList.map((_, i) => i) : [],
-  });
 
   // One key per attempt: retrying a request that may or may not have arrived cannot start a second run.
   const attemptKey = useRef<string | null>(null);
@@ -227,7 +224,7 @@ export function TrackPage() {
                         <td>{object.class_name ?? '—'}</td>
                         <td>{typeof object.start_frame === 'number' ? object.start_frame : '—'}</td>
                         <td>
-                          <Badge tone={stateInfo.tone}>{stateInfo.label}</Badge>
+                          <StatusBadge status={stateInfo.status} label={stateInfo.label} />
                         </td>
                         <td>{tracked ?? '—'}</td>
                       </tr>
@@ -240,24 +237,14 @@ export function TrackPage() {
 
           <div className="panel trackfix-card">
             <div className="trackfix-card-title">TRACKING MODEL</div>
-            <div className="model-cards" role="radiogroup" aria-label="Tracking model" onKeyDown={onModelKeyDown}>
-              {modelList.map((model, index) => (
-                <button
-                  key={model.id}
-                  ref={setModelRef(index)}
-                  type="button"
-                  role="radio"
-                  aria-checked={model.id === chosen}
-                  tabIndex={index === modelIndex ? 0 : -1}
-                  disabled={sessionActive}
-                  className={`model-card${model.id === chosen ? ' selected' : ''}`}
-                  onClick={() => setModelId(model.id)}
-                >
-                  <span className="model-card-name">{model.name}</span>
-                  <span className="model-card-desc">{model.description ?? ''}</span>
-                </button>
-              ))}
-            </div>
+            <Field label="Model" hint={modelList.find((m) => m.id === chosen)?.description ?? undefined}>
+              <Select
+                value={chosen}
+                onChange={setModelId}
+                disabled={sessionActive}
+                options={modelList.map((model) => ({ value: model.id, label: model.name, ...(model.description ? { description: model.description } : {}) }))}
+              />
+            </Field>
           </div>
 
           <div className="panel trackfix-card" aria-label="Tracking run">
@@ -281,10 +268,16 @@ export function TrackPage() {
               <Button variant="primary" busy={start.isPending} disabled={Boolean(blocker) || toTrack === 0} title={blocker ?? (toTrack === 0 ? 'Nothing to track' : undefined)} onClick={() => start.mutate({ scope: 'changed' })}>
                 Track {toTrack} object{toTrack === 1 ? '' : 's'}
               </Button>
-              <Button disabled={Boolean(blocker) || objects.length === 0} onClick={() => setConfirmRetrack(true)}>
-                Re-track everything…
-              </Button>
+              <Menu
+                trigger={
+                  <IconButton label="More ways to track" bordered disabled={Boolean(blocker) || objects.length === 0}>
+                    <Ellipsis />
+                  </IconButton>
+                }
+                items={[{ label: 'Re-track everything…', icon: <RotateCw />, onSelect: () => setConfirmRetrack(true) }]}
+              />
               <Button
+                icon={<Square />}
                 disabled={!trackingActive || state === 'CANCELLING' || !trackingRun}
                 busy={cancel.isPending}
                 onClick={() => trackingRun && cancel.mutate(trackingRun.runId)}
