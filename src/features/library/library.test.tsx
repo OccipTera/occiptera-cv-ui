@@ -68,7 +68,7 @@ describe('the Datasets library', () => {
     const mock = server();
     mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
     await renderApp('/datasets', mock);
-    expect(await screen.findByText(/Nothing published yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/Publish a job to make your first dataset/)).toBeInTheDocument();
   });
 
   it('marks the sidebar entry as the current page', async () => {
@@ -106,6 +106,6 @@ describe('the Models library', () => {
     const mock = server();
     mock.on('GET', '/api/v1/models', () => []);
     await renderApp('/models', mock);
-    expect(await screen.findByText(/No model has been trained yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/Train a model from a dataset to see it here/)).toBeInTheDocument();
   });
 });

@@ -3,7 +3,12 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
-import { Button } from '@/shared/ui/Button.tsx';
+import { Boxes, Download, ExternalLink } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/EmptyState.tsx';
+import { SearchInput } from '@/shared/ui/Field.tsx';
+import { IconButton } from '@/shared/ui/IconButton.tsx';
+import { PageHeader } from '@/shared/ui/PageHeader.tsx';
+import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { libraryModelsOptions } from './queries.ts';
 
@@ -48,14 +53,18 @@ export function ModelsPage() {
 
   return (
     <section className="view library-view" aria-label="Models">
-      <div className="library-head">
-        <h2 className="panel-heading">Models</h2>
-        <input type="search" aria-label="Search models" placeholder="Search by dataset, base model or version" value={search} onChange={(event) => setSearch(event.target.value)} />
-      </div>
+      <PageHeader title="Models" count={models.data?.length}>
+        <SearchInput aria-label="Search models" placeholder="Search by dataset, base model or version" value={search} onChange={(event) => setSearch(event.target.value)} />
+      </PageHeader>
       {models.isPending ? (
         <Skeleton shape="lines" count={4} label="Loading models" />
       ) : items.length === 0 ? (
-        <p className="empty-hint">{models.data?.length ? 'No model matches that search.' : 'No model has been trained yet. Open a dataset and choose Train a model.'}</p>
+        <EmptyState
+          icon={<Boxes />}
+          {...(models.data?.length ? {} : { action: <Link to="/datasets" className="btn btn-primary">Open Datasets</Link> })}
+        >
+          {models.data?.length ? 'No model matches that search.' : 'Train a model from a dataset to see it here.'}
+        </EmptyState>
       ) : (
         <div className="library-table-wrap">
           <table className="library-table">
@@ -86,12 +95,14 @@ export function ModelsPage() {
                   <td>{relativeTime(m.finishedAt ?? m.startedAt)}</td>
                   <td>{metricText(m.finalMetrics)}</td>
                   <td className="library-actions">
-                    <Link to="/models/$runId" params={{ runId: m.runId }}>
-                      Open
-                    </Link>
-                    <Button size="sm" busy={download.isPending && download.variables === m.runId} onClick={() => download.mutate(m.runId)}>
-                      Download
-                    </Button>
+                    <Tooltip content="Open">
+                      <Link to="/models/$runId" params={{ runId: m.runId }} aria-label="Open" className="icon-btn icon-btn-sm">
+                        <ExternalLink />
+                      </Link>
+                    </Tooltip>
+                    <IconButton label="Download" size="sm" disabled={download.isPending && download.variables === m.runId} onClick={() => download.mutate(m.runId)}>
+                      <Download />
+                    </IconButton>
                   </td>
                 </tr>
               ))}

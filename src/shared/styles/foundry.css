@@ -5446,3 +5446,12 @@ input[type='color'] {
 .review-include { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--text-sm); }
 .review-include span { display: grid; gap: 2px; }
 .review-include small { font-size: var(--text-xs); }
+.library-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.library-table th { text-align: left; font-weight: 500; }
+.library-table thead th { font-size: var(--text-xs); color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--border); background: transparent; text-transform: none; letter-spacing: 0; }
+.library-table tbody th, .library-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-weight: 400; }
+.library-table tbody th a { font-weight: 600; color: var(--text); text-decoration: none; }
+.library-table tbody th a:hover { color: var(--accent-text); }
+.library-table tbody tr:last-child th, .library-table tbody tr:last-child td { border-bottom: 0; }
+.library-table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-panel); overflow: hidden; }
+.library-actions { display: flex; gap: 2px; justify-content: flex-end; }

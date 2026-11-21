@@ -3,7 +3,11 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
-import { Badge } from '@/shared/ui/Badge.tsx';
+import { Database } from 'lucide-react';
+import { EmptyState } from '@/shared/ui/EmptyState.tsx';
+import { SearchInput } from '@/shared/ui/Field.tsx';
+import { PageHeader } from '@/shared/ui/PageHeader.tsx';
+import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { libraryDatasetsOptions } from './queries.ts';
 
@@ -17,16 +21,20 @@ export function DatasetsPage() {
 
   return (
     <section className="view library-view" aria-label="Datasets">
-      <div className="library-head">
-        <h2 className="panel-heading">Datasets</h2>
-        <input type="search" aria-label="Search datasets" placeholder="Search by name or video" value={search} onChange={(event) => setSearch(event.target.value)} />
-      </div>
+      <PageHeader title="Datasets" count={datasets.data?.length}>
+        <SearchInput aria-label="Search datasets" placeholder="Search by name or video" value={search} onChange={(event) => setSearch(event.target.value)} />
+      </PageHeader>
       {datasets.isPending ? (
         <Skeleton shape="lines" count={4} label="Loading datasets" />
       ) : items.length === 0 ? (
-        <p className="empty-hint">
-          {datasets.data?.length ? 'No dataset matches that search.' : 'Nothing published yet. Track a video, review it, then publish it from its job to make a dataset.'}
-        </p>
+        <EmptyState
+          icon={<Database />}
+          {...(datasets.data?.length
+            ? {}
+            : { action: <Link to="/jobs" search={{ status: 'all', q: '' }} className="btn btn-primary">Open Jobs</Link> })}
+        >
+          {datasets.data?.length ? 'No dataset matches that search.' : 'Publish a job to make your first dataset.'}
+        </EmptyState>
       ) : (
         <div className="library-table-wrap">
           <table className="library-table">
@@ -49,7 +57,7 @@ export function DatasetsPage() {
                       {d.name}
                     </Link>{' '}
                     {d.newestVersion && d.newestVersion.state !== 'ready' ? (
-                      <Badge tone={d.newestVersion.state === 'failed' ? 'danger' : 'info'}>{d.newestVersion.state === 'failed' ? 'Failed' : 'Publishing'}</Badge>
+                      <StatusBadge status={d.newestVersion.state === 'failed' ? 'failed' : 'running'} label={d.newestVersion.state === 'failed' ? 'Failed' : 'Publishing'} />
                     ) : null}
                   </th>
                   <td>{d.newestVersion?.name ?? '—'}</td>
