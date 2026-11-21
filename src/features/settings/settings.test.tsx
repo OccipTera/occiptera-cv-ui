@@ -110,15 +110,15 @@ describe('the settings dialog', () => {
   });
 });
 
-describe('the theme switch in the side rail', () => {
-  it('flips between light and dark and saves the choice', async () => {
+describe('the theme choice in the account menu', () => {
+  it('paints the chosen theme and saves the choice', async () => {
     const s = server({ theme: 'light' });
     await renderApp('/', s.mock);
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Toggle theme' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Account: Test User' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Dark' }));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
     expect(s.patches).toEqual([{ theme: 'dark' }]);
-    expect(screen.getByAltText('OccipTera Foundry')).toHaveAttribute('src', '/occiptera-logo-dark.png');
   });
 });
 
@@ -140,9 +140,9 @@ describe('the guided tour', () => {
     expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
   });
 
-  it('can be opened again from the ? button', async () => {
+  it('can be opened again from the Help button', async () => {
     await renderApp('/', server().mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Guided tour' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
     expect(await screen.findByRole('dialog', { name: 'Guided tour' })).toBeInTheDocument();
   });
 });

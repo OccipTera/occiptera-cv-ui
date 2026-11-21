@@ -71,7 +71,8 @@ describe('the Activity center', () => {
     const s = server({ items: [entry({ runId: 'RUN', state: 'RUNNING', ended: false, cancellable: true, percent: 40, stage: 'tracking' })] });
     s.mock.on('POST', '/api/v1/jobs/:id/tracking-runs/:rid/cancel', () => json({}, 202));
     await renderApp('/', s.mock);
-    const trigger = await screen.findByRole('button', { name: /Activity · 1 running/ });
+    const trigger = await screen.findByRole('button', { name: 'Activity' });
+    await waitFor(() => expect(trigger).toHaveTextContent('1 running'));
     await userEvent.click(trigger);
     const panel = await screen.findByRole('region', { name: 'Activity' });
     expect(within(panel).getByRole('region', { name: 'Running' })).toBeInTheDocument();
@@ -102,11 +103,12 @@ describe('the Activity center', () => {
   it('shows a dot for results nobody has seen, and opening the panel records that they were seen', async () => {
     const s = server({ recent: [entry()], activitySeenAt: SEEN });
     await renderApp('/', s.mock);
-    const trigger = await screen.findByRole('button', { name: /\(new results\)/ });
-    expect(trigger.querySelector('.activity-dot.unseen')).not.toBeNull();
+    const trigger = await screen.findByRole('button', { name: 'Activity' });
+    await waitFor(() => expect(trigger).toHaveTextContent('(new results)'));
+    expect(trigger.querySelector('.activity-unseen')).not.toBeNull();
     await userEvent.click(trigger);
     await waitFor(() => expect(s.marks).toHaveLength(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Activity/ }).querySelector('.activity-dot.unseen')).toBeNull());
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Activity/ }).querySelector('.activity-unseen')).toBeNull());
   });
 
   it('says once, quietly, what ended while the person was away', async () => {
