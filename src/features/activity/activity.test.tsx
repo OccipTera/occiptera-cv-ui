@@ -62,7 +62,7 @@ describe('grouping', () => {
 });
 
 describe('the Activity center', () => {
-  it('is in the top bar even when nothing is running', async () => {
+  it('is in the sidebar even when nothing is running', async () => {
     await renderApp('/', server().mock);
     expect(await screen.findByRole('button', { name: /^Activity/ })).toBeInTheDocument();
   });
@@ -111,16 +111,11 @@ describe('the Activity center', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /^Activity/ }).querySelector('.activity-unseen')).toBeNull());
   });
 
-  it('says once, quietly, what ended while the person was away', async () => {
+  it('says nothing on arrival: the unseen dot on the Activity button is the message now', async () => {
     const s = server({ recent: [entry(), entry({ runId: 'b', state: 'FAILED' })], activitySeenAt: SEEN });
     await renderApp('/', s.mock);
-    expect(await screen.findByText(/While you were away: 1 finished, 1 failed/)).toBeInTheDocument();
-    expect(useToasts.getState().toasts.filter((t) => t.message.includes('While you were away'))).toHaveLength(1);
-  });
-
-  it('has nothing to say when nothing ended since the last visit', async () => {
-    await renderApp('/', server({ recent: [entry({ finishedAt: '2026-11-19T07:00:00+00:00' })], activitySeenAt: SEEN }).mock);
-    await screen.findByRole('button', { name: /^Activity/ });
+    const trigger = await screen.findByRole('button', { name: 'Activity' });
+    await waitFor(() => expect(trigger.querySelector('.activity-unseen')).not.toBeNull());
     expect(useToasts.getState().toasts.some((t) => t.message.includes('While you were away'))).toBe(false);
   });
 

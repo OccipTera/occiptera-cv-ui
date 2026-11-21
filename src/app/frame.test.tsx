@@ -27,23 +27,39 @@ function jobMock() {
 
 beforeEach(() => window.localStorage.clear());
 
-describe('the rail', () => {
-  it('links Home, Jobs, Datasets and Models, and offers Settings and Help as buttons', async () => {
+describe('the sidebar', () => {
+  it('links Overview, Jobs, Datasets and Models, and offers Search, New job, Settings and Help as buttons', async () => {
     await renderApp('/', server());
-    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'OccipTera Foundry home' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Jobs' })).toHaveAttribute('href', '/jobs');
     expect(screen.getByRole('link', { name: 'Datasets' })).toHaveAttribute('href', '/datasets');
     expect(screen.getByRole('link', { name: 'Models' })).toHaveAttribute('href', '/models');
+    expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New job' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Collapse the sidebar' })).toBeInTheDocument();
   });
-});
 
-describe('the top bar', () => {
+  it('remembers that the person collapsed it, and expands it again', async () => {
+    await renderApp('/', server());
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse the sidebar' }));
+    expect(screen.getByRole('button', { name: 'Expand the sidebar' })).toBeInTheDocument();
+    // The links keep their names as tooltips, so the navigation still works collapsed.
+    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/');
+    expect(window.localStorage.getItem('cvf.sidebarCollapsed')).toBe('1');
+    await userEvent.click(screen.getByRole('button', { name: 'Expand the sidebar' }));
+    expect(screen.getByRole('button', { name: 'Collapse the sidebar' })).toBeInTheDocument();
+    expect(window.localStorage.getItem('cvf.sidebarCollapsed')).toBe('0');
+  });
+
   it('shows the running count on the Activity button', async () => {
     await renderApp('/', server({ items: [runningEntry] }));
     const trigger = await screen.findByRole('button', { name: 'Activity' });
     await waitFor(() => expect(trigger).toHaveTextContent('1 running'));
+    // The count is a small badge, not part of the button's name.
+    expect(trigger.querySelector('.sidebar-count')).toHaveTextContent('1');
   });
 
   it('says the backend is offline when the health check fails', async () => {
@@ -67,11 +83,23 @@ describe('the top bar', () => {
     await waitFor(() => expect(patches).toEqual([{ theme: 'dark' }]));
   });
 
-  it('is replaced by the job bar inside a job', async () => {
+  it('navigates to the Settings page when its button is pressed', async () => {
+    const { router } = await renderApp('/', server());
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+  });
+
+  it('is collapsed inside a job, and its toggle expands it', async () => {
     await renderApp('/jobs/1001/annotate', jobMock());
-    // The job bar (with the output dock) is in view, and the top bar's connection status is not.
+    // The job bar (with the output dock) is in view, and the sidebar is folded to icons.
     expect(await screen.findByRole('region', { name: 'Backend output' })).toBeInTheDocument();
-    expect(screen.queryByRole('status', { name: /Backend/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Expand the sidebar' })).toBeInTheDocument();
+    // The items keep their accessible names while collapsed.
+    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('button', { name: 'Activity' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Expand the sidebar' }));
+    expect(screen.getByRole('button', { name: 'Collapse the sidebar' })).toBeInTheDocument();
   });
 });
 
