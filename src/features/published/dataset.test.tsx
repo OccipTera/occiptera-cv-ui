@@ -94,6 +94,15 @@ describe('the dataset page', () => {
     expect(await screen.findByRole('progressbar')).toHaveAttribute('aria-valuenow', '34');
   });
 
+  it('marks an option as used on the chosen version, and not on another', async () => {
+    await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: [output('train-a'), output('exp_f', { tool: 'export', kind: 'export', state: 'FAILED' })] } }));
+    const work = await screen.findByRole('list', { name: 'Put this version to work' });
+    expect(await within(work).findByText('✓ Used on v2')).toBeInTheDocument();
+    expect(within(work).getAllByText(/Used on/)).toHaveLength(1);
+    expect(within(work).getByRole('link', { name: 'Train a model on v2' })).toHaveTextContent('Start again');
+    expect(within(work).getByRole('link', { name: 'Export on v2' })).toHaveTextContent('Export');
+  });
+
   it('says nothing has been made yet', async () => {
     await renderApp('/datasets/ds_1', server());
     expect(await screen.findByText(/Nothing has been made from this dataset yet/)).toBeInTheDocument();

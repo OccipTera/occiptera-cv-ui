@@ -5,9 +5,10 @@ import { OPTION_GROUPS, OPTIONS } from './registry.ts';
 
 /**
  * What can be done with a version, as cards in groups. It sits on the dataset page and follows the chosen version. A card for an
- * option that is not built yet says so and cannot start anything; the others open their page.
+ * option that is not built yet says so and cannot start anything; the others open their page, and show a tick when they have
+ * already been used on this version.
  */
-export function OptionCards({ datasetId, versionId, versionName }: { datasetId: string; versionId: string; versionName: string }) {
+export function OptionCards({ datasetId, versionId, versionName, used }: { datasetId: string; versionId: string; versionName: string; used: ReadonlySet<string> }) {
   return (
     <section className="opt-section" aria-label={`Use ${versionName}`}>
       {OPTION_GROUPS.map((group) => (
@@ -21,7 +22,13 @@ export function OptionCards({ datasetId, versionId, versionName }: { datasetId: 
               <li key={option.id} className={`panel opt-card${option.status === 'soon' ? ' soon' : ''}`}>
                 <div className="opt-card-top">
                   <span className="opt-card-icon" aria-hidden="true">{option.icon}</span>
-                  {option.status === 'soon' ? <Badge tone="neutral">Coming soon</Badge> : option.tag ? <Badge tone="info">{option.tag}</Badge> : null}
+                  {option.status === 'soon' ? (
+                    <Badge tone="neutral">Coming soon</Badge>
+                  ) : used.has(option.id) ? (
+                    <Badge tone="success">✓ Used on {versionName}</Badge>
+                  ) : option.tag ? (
+                    <Badge tone="info">{option.tag}</Badge>
+                  ) : null}
                 </div>
                 <span className="opt-card-title">{option.title}</span>
                 <span className="muted opt-card-description">{option.description}</span>
@@ -31,10 +38,10 @@ export function OptionCards({ datasetId, versionId, versionName }: { datasetId: 
                   <Link
                     to="/datasets/$datasetId/$versionId/$optionId"
                     params={{ datasetId, versionId, optionId: option.id }}
-                    className={`opt-card-start${option.tag === 'Recommended' ? ' primary' : ''}`}
+                    className="opt-card-start"
                     aria-label={`${option.title} on ${versionName}`}
                   >
-                    {option.id === 'export' ? 'Export' : 'Start'}
+                    {option.id === 'export' ? (used.has(option.id) ? 'Export again' : 'Export') : used.has(option.id) ? 'Start again' : 'Start'}
                   </Link>
                 )}
               </li>

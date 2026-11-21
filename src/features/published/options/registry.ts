@@ -18,7 +18,7 @@ export interface DatasetOption {
   group: 'work' | 'try';
   /** Two letters in the tile on its card. */
   icon: string;
-  /** A small tag on the card, e.g. Recommended. */
+  /** A small tag on the card, e.g. Advanced. */
   tag?: string;
 }
 
@@ -28,7 +28,7 @@ export const OPTION_GROUPS: readonly { id: DatasetOption['group']; title: string
 ];
 
 export const OPTIONS: readonly DatasetOption[] = [
-  { id: 'train', title: 'Train a model', description: 'Fine-tune a YOLO model on this version.', status: 'live', needs: ['A base model', 'Epochs, batch and image size'], outputKind: 'training', group: 'work', icon: 'Tr', tag: 'Recommended' },
+  { id: 'train', title: 'Train a model', description: 'Fine-tune a YOLO model on this version.', status: 'live', needs: ['A base model', 'Epochs, batch and image size'], outputKind: 'training', group: 'work', icon: 'Tr' },
   { id: 'export', title: 'Export', description: 'YOLO, COCO JSON, Pascal VOC or mask PNGs.', status: 'live', needs: ['A format'], outputKind: 'export', group: 'work', icon: 'Ex' },
   { id: 'custom-script', title: 'Run a custom script', description: 'Run your own Python against the version and keep what it makes.', status: 'soon', needs: ['A script', 'A Python environment'], group: 'try', icon: 'Py' },
   { id: 'experiment', title: 'Experiment', description: 'Try a recipe on the data and compare the results side by side.', status: 'soon', needs: ['A recipe', 'One or more settings to vary'], group: 'try', icon: 'Xp' },

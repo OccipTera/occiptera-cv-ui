@@ -80,6 +80,8 @@ export function DatasetPage() {
   const outputs = outputQueries
     .flatMap((q) => q.data?.items ?? [])
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+  // The options already used on the chosen version: it has a run or an export that did not fail or get stopped.
+  const usedOptions = new Set(outputs.filter((o) => o.versionId === selected?.versionId && !['FAILED', 'CANCELLED'].includes(o.state.toUpperCase())).map((o) => o.tool));
   const outputsLoading = outputQueries.some((q) => q.isPending);
 
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -178,8 +180,6 @@ export function DatasetPage() {
           <p className="empty-hint">Nothing is published in this dataset yet.</p>
         )}
 
-        {selected && ready ? <OptionCards datasetId={datasetId} versionId={selected.versionId} versionName={selected.name} /> : null}
-
         <span className="dataset-ws-label">Made from {d.name}</span>
         {outputsLoading ? (
           <Skeleton shape="lines" count={2} label="Loading outputs" />
@@ -232,6 +232,8 @@ export function DatasetPage() {
             </p>
           )}
         </div>
+
+        {selected && ready ? <OptionCards datasetId={datasetId} versionId={selected.versionId} versionName={selected.name} used={usedOptions} /> : null}
       </div>
     </section>
   );

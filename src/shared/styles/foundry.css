@@ -5791,7 +5791,6 @@ input[type='color'] {
 .opt-card-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--bg-sunken); color: var(--accent); font-weight: 700; font-size: 13px; }
 .opt-card-start { margin-top: auto; padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 500; }
 .opt-card-start:hover { border-color: var(--accent); }
-.opt-card-start.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .opt-card > button { margin-top: auto; }
 .opt-card-title { font-weight: 600; }
 .opt-card-description { font-size: 13px; }
