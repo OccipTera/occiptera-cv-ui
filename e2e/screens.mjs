@@ -62,5 +62,17 @@ for (const theme of ['light', 'dark']) {
   }
 }
 
+// The New job dialog and the search palette, in light.
+await page.emulateMedia({ colorScheme: 'light' });
+await page.goto(`${APP}/jobs`);
+await page.waitForLoadState('networkidle').catch(() => undefined);
+await page.getByRole('button', { name: 'New job' }).click();
+await page.waitForTimeout(500);
+await page.screenshot({ path: 'e2e/out/screen-new-job.png' });
+await page.keyboard.press('Escape');
+await page.keyboard.press('Control+k');
+await page.waitForTimeout(500);
+await page.screenshot({ path: 'e2e/out/screen-search.png' });
+
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
 await browser.close();

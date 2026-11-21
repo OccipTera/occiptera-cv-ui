@@ -106,3 +106,21 @@
 .review-flag-marks { position: absolute; left: 0; right: 0; bottom: -2px; height: 8px; pointer-events: none; }
 .review-flag-marks i { position: absolute; bottom: 0; width: 3px; height: 8px; margin-left: -1px; border-radius: 1px; background: var(--warn); }
 .review-flag-marks i.here { background: var(--danger); height: 10px; }
+
+/* New job dialog. */
+.create-job-form { gap: 16px; }
+.create-job-section-head { display: flex; align-items: center; justify-content: space-between; }
+.create-job-section-title { margin: 0; }
+.create-job-video-zone { display: grid; justify-items: center; gap: 6px; padding: 22px 16px; border: 1.5px dashed var(--border-strong); border-radius: var(--r-panel); background: var(--sunken); text-align: center; }
+.create-job-video-zone--dragover { border-color: var(--accent); background: var(--accent-soft); }
+.create-job-video-icon { width: 24px; height: 24px; color: var(--accent-text); }
+.create-job-video-hint { margin: 0; font-weight: 600; }
+.create-job-video-formats { margin: 0; font-size: var(--text-xs); }
+.create-job-video-attached { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-control); font-size: var(--text-sm); }
+.create-job-video-thumb { width: 16px; height: 16px; color: var(--muted); }
+.create-job-classes { display: flex; flex-wrap: wrap; gap: 6px; }
+.create-job-class-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 2px 2px 6px; border: 1px solid var(--border-strong); border-radius: var(--r-control); background: var(--surface); }
+.create-job-class-chip input[type='text'] { width: 120px; height: 26px; border: 0; background: transparent; padding: 0 4px; outline: none; }
+.create-job-class-color { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; }
+.create-job-error:empty, .create-job-classes:empty, .create-job-video-row:empty { display: none; }
+.create-job-section { display: grid; gap: 8px; }

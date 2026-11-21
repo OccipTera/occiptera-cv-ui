@@ -204,7 +204,7 @@ select {
 .step-strip-item.active .step-strip-number {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 /* The "Use dataset" fork step is purple when active; all other steps keep
@@ -714,7 +714,7 @@ select {
 .btn-toggle.active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .button-group {
@@ -981,7 +981,7 @@ input[type='color'] {
 .video-rates .active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .frame-strip {
@@ -3258,7 +3258,7 @@ input[type='color'] {
 
 .btn-group .btn.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .btn-group .btn:disabled {
@@ -3272,7 +3272,7 @@ input[type='color'] {
 .btn-group .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .btn-group .btn-primary:hover {
   background: var(--accent-hover);

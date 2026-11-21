@@ -5,7 +5,9 @@ import { useApi } from '@/app/services.tsx';
 import { usePreferences } from '@/features/settings/preferences.ts';
 import { useVideoUpload } from '@/features/uploads/useVideoUpload.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
+import { FileVideo, Plus, Upload, X } from 'lucide-react';
 import { Button } from '@/shared/ui/Button.tsx';
+import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
 import { jobKeys } from './queries.ts';
@@ -110,7 +112,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   const locked = working || Boolean(jobId);
   return (
     <Modal
-      title="Create job"
+      title="New job"
       dismissible={!working}
       onClose={onClose}
       footer={
@@ -129,17 +131,61 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
       }
     >
       <div className="create-job-form">
-        <div className="create-job-id-row">
-          <label className="create-job-id-label" htmlFor="create-job-id">
-            Job ID
-          </label>
-          <input id="create-job-id" type="text" className="create-job-id-input" value={jobId ? `#${jobId}` : 'Assigned on create'} disabled aria-label="Job ID (read-only)" />
+        <div className={`create-job-section${errors.video ? ' create-job-section--invalid' : ''}`}>
+          <div
+            className={`create-job-video-zone${dragging ? ' create-job-video-zone--dragover' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+          >
+            <Upload className="create-job-video-icon" aria-hidden="true" />
+            <p className="create-job-video-hint">Drop a video here</p>
+            <p className="create-job-video-formats muted">MP4, WebM, MOV · one video per job</p>
+            <Button size="sm" className="create-job-choose-file" disabled={working} onClick={() => picker.current?.click()}>
+              Choose file
+            </Button>
+          </div>
+          <div className="create-job-video-row">
+            {file ? (
+              <div className="create-job-video-attached">
+                <FileVideo className="create-job-video-thumb" aria-hidden="true" />
+                <span className="create-job-video-name">
+                  {file.name} ({sizeText(file.size)})
+                </span>
+                {!working ? (
+                  <Button variant="ghost" size="xs" className="create-job-video-remove" aria-label="Remove video" onClick={() => setFile(null)}>
+                    &times;
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+          <div className="create-job-error" role="alert" aria-live="polite">
+            {errors.video ? <span className="create-job-error-item">&#10005; {errors.video}</span> : null}
+          </div>
+          {state.phase === 'uploading' ? (
+            <ProgressBar percent={(100 * state.sent) / Math.max(1, state.total)} label={`Uploading ${sizeText(state.sent)} of ${sizeText(state.total)}`} />
+          ) : null}
+          {state.phase === 'verifying' ? <ProgressBar percent={100} label="Checking the video…" /> : null}
+          {state.phase === 'error' ? (
+            <div className="create-job-error" role="alert">
+              <span className="create-job-error-item">&#10005; {state.message}</span>
+            </div>
+          ) : null}
+          <input ref={picker} type="file" accept="video/*" aria-label="Video file" className="create-job-file-input" hidden onChange={(e) => choose(e.target.files?.[0])} />
         </div>
-
         <div className={`create-job-section${errors.labels ? ' create-job-section--invalid' : ''}`}>
-          <h3 className="create-job-section-title">
-            Labels <span className="create-job-required">*</span>
-          </h3>
+          <div className="create-job-section-head">
+            <h3 className="create-job-section-title">
+              Labels <span className="create-job-required">*</span>
+            </h3>
+            <Button size="sm" variant="ghost" icon={<Plus />} className="create-job-add-class" disabled={locked} onClick={addLabel}>
+              Add label
+            </Button>
+          </div>
           <div className="create-job-classes classes-list">
             {labels.map((row, index) => (
               <div key={row.key} className="class-row create-job-class-chip" style={{ ['--chip-color' as string]: row.color }}>
@@ -167,75 +213,18 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
                     if (e.key === 'Enter') e.preventDefault();
                   }}
                 />
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  className="create-job-class-remove"
-                  disabled={locked}
-                  aria-label={`Remove class ${row.name || index + 1}`}
-                  onClick={() => setLabels((all) => all.filter((r) => r.key !== row.key))}
-                >
-                  &times;
-                </Button>
+                <IconButton label={`Remove class ${row.name || index + 1}`} size="sm" disabled={locked} onClick={() => setLabels((all) => all.filter((r) => r.key !== row.key))}>
+                  <X />
+                </IconButton>
               </div>
             ))}
           </div>
-          {labels.length === 0 ? <p className="create-job-class-hint muted">No labels yet — add the objects you want to track.</p> : null}
+          {labels.length === 0 ? <p className="create-job-class-hint muted">Add a label for each kind of object you will box (car, person…).</p> : null}
           <div className="create-job-error" role="alert" aria-live="polite">
             {errors.labels ? <span className="create-job-error-item">&#10005; {errors.labels}</span> : null}
           </div>
-          <Button size="sm" className="create-job-add-class" disabled={locked} onClick={addLabel}>
-            + Add label
-          </Button>
         </div>
 
-        <div className={`create-job-section${errors.video ? ' create-job-section--invalid' : ''}`}>
-          <div
-            className={`create-job-video-zone${dragging ? ' create-job-video-zone--dragover' : ''}`}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={onDrop}
-          >
-            <p className="create-job-video-hint">Drop a video here</p>
-            <p className="create-job-video-formats muted">MP4, WebM, MOV · one video per job</p>
-            <Button size="sm" className="create-job-choose-file" disabled={working} onClick={() => picker.current?.click()}>
-              Choose file
-            </Button>
-          </div>
-          <div className="create-job-video-row">
-            {file ? (
-              <div className="create-job-video-attached">
-                <span className="create-job-video-thumb" aria-hidden="true">
-                  &#9635;
-                </span>
-                <span className="create-job-video-name">
-                  {file.name} ({sizeText(file.size)})
-                </span>
-                {!working ? (
-                  <Button variant="ghost" size="xs" className="create-job-video-remove" aria-label="Remove video" onClick={() => setFile(null)}>
-                    &times;
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-          <div className="create-job-error" role="alert" aria-live="polite">
-            {errors.video ? <span className="create-job-error-item">&#10005; {errors.video}</span> : null}
-          </div>
-          {state.phase === 'uploading' ? (
-            <ProgressBar percent={(100 * state.sent) / Math.max(1, state.total)} label={`Uploading ${sizeText(state.sent)} of ${sizeText(state.total)}`} />
-          ) : null}
-          {state.phase === 'verifying' ? <ProgressBar percent={100} label="Checking the video…" /> : null}
-          {state.phase === 'error' ? (
-            <div className="create-job-error" role="alert">
-              <span className="create-job-error-item">&#10005; {state.message}</span>
-            </div>
-          ) : null}
-          <input ref={picker} type="file" accept="video/*" aria-label="Video file" className="create-job-file-input" hidden onChange={(e) => choose(e.target.files?.[0])} />
-        </div>
       </div>
     </Modal>
   );
