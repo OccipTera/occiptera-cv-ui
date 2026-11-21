@@ -162,11 +162,12 @@ The dataset page shows the dataset and its versions.
   Labels are only ever changed in the job, never on the dataset. If the job was deleted, it
   says so instead — the dataset and its models are kept.
 - **Rename** changes the dataset's name and nothing else.
-- **Use this dataset** opens the options for the selected version.
+- Under the contents, the **options** for the selected version are cards in two groups, and
+  they change when you pick another version.
 
-### Use this dataset
+### What you can do with a version
 
-One card per thing you can do with the version. Two work today, four are previews marked
+One card per thing you can do. Two work today, four are previews marked
 **Coming soon** that cannot start anything:
 
 - **Train a model** — fine-tune a YOLO model on this version.

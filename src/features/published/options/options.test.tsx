@@ -6,33 +6,36 @@ import { OPTIONS } from './registry.ts';
 
 function server() {
   const mock = mockApi();
-  mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false }));
-  mock.on('GET', '/api/v1/datasets/:id/versions/:vid', () => ({ versionId: 'dsv_2', jobId: '1001', datasetId: 'ds_1', number: 2, name: 'v2', state: 'ready' }));
+  const v2 = { versionId: 'dsv_2', jobId: '1001', datasetId: 'ds_1', number: 2, name: 'v2', state: 'ready', createdAt: '2026-11-18T10:00:00+00:00', frameCount: 10, classCounts: { car: 1 }, split: { train: 8, val: 2 } };
+  mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false, versionCount: 1, newestVersion: v2 }));
+  mock.on('GET', '/api/v1/datasets/:id/versions', () => ({ items: [v2] }));
+  mock.on('GET', '/api/v1/datasets/:id/versions/:vid', () => v2);
+  mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({ items: [] }));
   return mock;
 }
 
-describe('the options page', () => {
-  it('lists the six options in registry order, with a Coming soon badge on the four that are not built yet', async () => {
+describe('the options on the dataset page', () => {
+  it('shows the six options in two groups, with Coming soon on the four that are not built yet and no way to start them', async () => {
     await renderApp('/datasets/ds_1/dsv_2/use', server());
-    const cards = await screen.findByRole('list', { name: 'Options' });
-    const links = within(cards).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(OPTIONS.map((option) => option.title + option.description + (option.status === 'soon' ? 'Coming soon' : '')));
-    const soon = links.filter((link) => link.textContent?.includes('Coming soon'));
-    expect(soon).toHaveLength(4);
+    const work = await screen.findByRole('list', { name: 'Put this version to work' });
+    const rest = screen.getByRole('list', { name: 'Try and measure' });
+    expect(within(work).getAllByRole('listitem').map((li) => li.querySelector('.opt-card-title')?.textContent)).toEqual(['Train a model', 'Export']);
+    expect(within(rest).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(rest).getAllByText('Coming soon')).toHaveLength(4);
+    for (const button of within(rest).getAllByRole('button', { name: 'Start' })) expect(button).toBeDisabled();
   });
 
-  it('titles the page with the dataset and version names', async () => {
-    await renderApp('/datasets/ds_1/dsv_2/use', server());
-    expect(await screen.findByRole('heading', { name: 'Use Street v2' })).toBeInTheDocument();
+  it('links Train and Export to their pages for the chosen version', async () => {
+    await renderApp('/datasets/ds_1', server());
+    expect(await screen.findByRole('link', { name: 'Train a model on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
+    expect(screen.getByRole('link', { name: 'Export on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export');
   });
 
-  it('links each card to its option page, so Train opens the train page', async () => {
-    await renderApp('/datasets/ds_1/dsv_2/use', server());
-    const cards = await screen.findByRole('list', { name: 'Options' });
-    const links = within(cards).getAllByRole('link');
-    expect(links[0]).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
-    expect(links[1]).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export');
-    expect(links[2]).toHaveAttribute('href', '/datasets/ds_1/dsv_2/custom-script');
+  it('opens the dataset on that version when the old Use address is visited', async () => {
+    const { router } = await renderApp('/datasets/ds_1/dsv_2/use', server());
+    await screen.findByRole('list', { name: 'Put this version to work' });
+    expect(router.state.location.pathname).toBe('/datasets/ds_1');
+    expect(router.state.location.search).toEqual({ version: 'dsv_2' });
   });
 
   it('shows the preview of a mocked option: heading, what it will need, and a Start that cannot start anything', async () => {

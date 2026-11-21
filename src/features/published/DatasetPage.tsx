@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
+import { OptionCards } from './options/OptionCards.tsx';
 import { findOption } from './options/registry.ts';
 import { datasetOptions, datasetOutputsOptions, datasetVersionsOptions, openLink } from './queries.ts';
 
@@ -59,7 +60,7 @@ function ClassBalance({ counts }: { counts: Record<string, number> }) {
 
 /**
  * A published dataset: its versions, what is in the chosen one, everything made from it, and where it came from.
- * "Use this dataset" opens the page of things to do with the chosen version. Labels are not edited here: they are fixed in the
+ * The things to do with the chosen version are cards on this page and change with the version. Labels are not edited here: they are fixed in the
  * job the dataset came from, and publishing again makes the next version.
  */
 export function DatasetPage() {
@@ -157,11 +158,6 @@ export function DatasetPage() {
               </Button>
             </form>
           )}
-          {selected && ready ? (
-            <Button variant="primary" onClick={() => void navigate({ to: '/datasets/$datasetId/$versionId/use', params: { datasetId, versionId: selected.versionId } })}>
-              Use this dataset
-            </Button>
-          ) : null}
         </div>
 
         {selected ? (
@@ -182,11 +178,13 @@ export function DatasetPage() {
           <p className="empty-hint">Nothing is published in this dataset yet.</p>
         )}
 
+        {selected && ready ? <OptionCards datasetId={datasetId} versionId={selected.versionId} versionName={selected.name} /> : null}
+
         <span className="dataset-ws-label">Made from {d.name}</span>
         {outputsLoading ? (
           <Skeleton shape="lines" count={2} label="Loading outputs" />
         ) : outputs.length === 0 ? (
-          <p className="empty-hint">Nothing has been made from this dataset yet. Choose Use this dataset, then Train or Export.</p>
+          <p className="empty-hint">Nothing has been made from this dataset yet. Pick Train or Export above.</p>
         ) : (
           <ul className="dataset-ws-outputs" aria-label={`Made from ${d.name}`}>
             {outputs.map((output) => {

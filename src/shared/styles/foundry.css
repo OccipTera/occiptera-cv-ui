@@ -5779,10 +5779,20 @@ input[type='color'] {
 .publish-target { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; grid-column: 1 / -1; }
 .publish-target legend { padding: 0; margin-bottom: 4px; }
 
-/* Options page ("Use this dataset"): one card per option, and the preview of an option that is not built yet. */
+/* Options on the dataset page: cards in groups, and the preview of an option that is not built yet. */
+.opt-section { display: flex; flex-direction: column; gap: 16px; }
+.opt-group { display: flex; flex-direction: column; gap: 8px; }
+.opt-group-head { display: flex; flex-direction: column; gap: 2px; }
+.opt-group-hint { font-size: 13px; }
 .opt-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.opt-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-sunken); color: var(--text); text-decoration: none; }
-.opt-card:hover { border-color: var(--accent); }
+.opt-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; }
+.opt-card.soon { opacity: 0.8; }
+.opt-card-top { display: flex; align-items: center; justify-content: space-between; align-self: stretch; }
+.opt-card-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--bg-sunken); color: var(--accent); font-weight: 700; font-size: 13px; }
+.opt-card-start { margin-top: auto; padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 500; }
+.opt-card-start:hover { border-color: var(--accent); }
+.opt-card-start.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.opt-card > button { margin-top: auto; }
 .opt-card-title { font-weight: 600; }
 .opt-card-description { font-size: 13px; }
 .opt-preview { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }

@@ -135,16 +135,12 @@ await page.getByRole('list', { name: 'Made from clip' }).waitFor({ timeout: 8000
 check((await page.getByRole('list', { name: 'Made from clip' }).getByRole('listitem').count()) === 2, 'the dataset lists the two things made from it');
 check((await page.getByRole('link', { name: 'Run again' }).count()) === 2, 'each output has Run again');
 check((await page.getByLabel('Where it came from').getByRole('link', { name: 'fix them in the job' }).count()) === 1, 'it links back to the job to fix labels');
-await noScroll('the dataset page');
 await page.screenshot({ path: 'e2e/out/dataset-page.png' });
 
-await page.getByRole('button', { name: 'Use this dataset' }).click();
-await page.waitForURL('**/datasets/ds_1/dsv_1/use', { timeout: 8000 });
-await page.getByRole('link', { name: /^Train a model/ }).waitFor({ timeout: 8000 });
-check((await page.getByText('Coming soon').count()) >= 4, 'the options page marks the four options that are not built yet as Coming soon');
+await page.getByRole('link', { name: /^Train a model on/ }).waitFor({ timeout: 8000 });
+check((await page.getByText('Coming soon').count()) >= 4, 'the dataset page marks the four options that are not built yet as Coming soon');
 await page.screenshot({ path: 'e2e/out/dataset-options.png' });
-await page.getByRole('link', { name: /^Experiment/ }).click();
-await page.waitForURL('**/datasets/ds_1/dsv_1/experiment', { timeout: 8000 });
+await page.goto(`${APP}/datasets/ds_1/dsv_1/experiment`);
 check(await page.getByRole('button', { name: 'Start' }).isDisabled(), 'a mocked option cannot be started');
 await page.screenshot({ path: 'e2e/out/option-preview.png' });
 await page.goto(`${APP}/datasets/ds_1/dsv_1/train`);

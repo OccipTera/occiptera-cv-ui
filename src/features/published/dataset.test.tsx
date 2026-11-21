@@ -35,15 +35,14 @@ function server(opts: { versions?: unknown[]; outputs?: Record<string, unknown[]
 }
 
 describe('the dataset page', () => {
-  it('opens on the newest ready version with what is in it, and offers Use this dataset', async () => {
-    const { router } = await renderApp('/datasets/ds_1', server());
+  it('opens on the newest ready version with what is in it, and shows what can be done with it', async () => {
+    await renderApp('/datasets/ds_1', server());
     expect(await screen.findByRole('heading', { name: /Street/ })).toBeInTheDocument();
     expect(screen.getByText('What is in v2')).toBeInTheDocument();
     expect(screen.getByText('240 frames · 2 classes · 96 train / 24 validation')).toBeInTheDocument();
     const balance = screen.getByRole('list', { name: 'Class balance' });
     expect(within(balance).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['car50', 'bus10']);
-    await userEvent.click(screen.getByRole('button', { name: 'Use this dataset' }));
-    expect(router.state.location.pathname).toBe('/datasets/ds_1/dsv_2/use');
+    expect(screen.getByRole('link', { name: 'Train a model on v2' })).toBeInTheDocument();
   });
 
   it('shows another version when it is picked, and remembers it in the address', async () => {
@@ -53,6 +52,7 @@ describe('the dataset page', () => {
     expect(await screen.findByText('What is in v1')).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ version: 'dsv_1' });
     expect(screen.getByText('120 frames · 2 classes · 96 train / 24 validation')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Train a model on v1' })).toHaveAttribute('href', '/datasets/ds_1/dsv_1/train');
   });
 
   it('renames the dataset in place', async () => {
@@ -124,7 +124,7 @@ describe('the dataset page', () => {
   it('offers no Use button for a version that is still being built, and says so', async () => {
     await renderApp('/datasets/ds_1', server({ versions: [version(1, { state: 'publishing', frameCount: 0 })] }));
     expect(await screen.findByText('Publishing…')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Use this dataset' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Put this version to work' })).toBeNull();
   });
 
   it('says so when the dataset is not there or not yours', async () => {

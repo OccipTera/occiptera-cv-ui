@@ -26,7 +26,7 @@ export function Breadcrumb({ datasetId, versionId, label }: { datasetId: string;
         <>
           <span aria-hidden="true"> › </span>
           {label ? (
-            <Link to="/datasets/$datasetId/$versionId/use" params={{ datasetId, versionId }}>
+            <Link to="/datasets/$datasetId" params={{ datasetId }} search={{ version: versionId }}>
               {version?.name ?? versionId}
             </Link>
           ) : (

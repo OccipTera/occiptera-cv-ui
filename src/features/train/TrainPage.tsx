@@ -348,7 +348,7 @@ export function TrainPage() {
       </div>
 
       <div className="step-nav">
-        <Button className="next-button-back" onClick={() => void navigate({ to: '/datasets/$datasetId/$versionId/use', params: { datasetId, versionId } })}>
+        <Button className="next-button-back" onClick={() => void navigate({ to: '/datasets/$datasetId', params: { datasetId }, search: { version: versionId } })}>
           Back
         </Button>
         <Button variant="primary" className="next-button" disabled={!finished} onClick={() => void navigate({ to: '/models/$runId', params: { runId: shown?.runId ?? '' } })}>

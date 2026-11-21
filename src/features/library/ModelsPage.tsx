@@ -55,7 +55,7 @@ export function ModelsPage() {
       {models.isPending ? (
         <Skeleton shape="lines" count={4} label="Loading models" />
       ) : items.length === 0 ? (
-        <p className="empty-hint">{models.data?.length ? 'No model matches that search.' : 'No model has been trained yet. Open a dataset, choose Use this dataset, then Train.'}</p>
+        <p className="empty-hint">{models.data?.length ? 'No model matches that search.' : 'No model has been trained yet. Open a dataset and choose Train a model.'}</p>
       ) : (
         <div className="library-table-wrap">
           <table className="library-table">

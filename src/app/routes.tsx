@@ -20,7 +20,6 @@ import { ReviewPage } from '@/features/review/ReviewStep.tsx';
 import { DatasetPage } from '@/features/published/DatasetPage.tsx';
 import { ModelPage } from '@/features/published/models/ModelPage.tsx';
 import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
-import { OptionsPage } from '@/features/published/options/OptionsPage.tsx';
 import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
 import { ModelsPage } from '@/features/library/ModelsPage.tsx';
 import { PublishPage } from '@/features/publish/PublishPage.tsx';
@@ -210,11 +209,13 @@ const datasetRoute = createRoute({
   component: () => <ViewSlot><DatasetPage /></ViewSlot>,
 });
 
-/** What can be done with a version of the dataset. */
+/** The options are on the dataset page now; this old address opens it on that version. */
 const useRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'datasets/$datasetId/$versionId/use',
-  component: () => <ViewSlot><OptionsPage /></ViewSlot>,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/datasets/$datasetId', params: { datasetId: params.datasetId }, search: { version: params.versionId } });
+  },
 });
 
 /** One option on a version (Train, Export, or the preview of one that is not built yet). ?from=<output id> repeats an earlier run's settings. */
