@@ -103,6 +103,7 @@ const settle = (ms = 700) => page.waitForTimeout(ms);
 
 // 1. Job A shows its own lines (the latest page), nothing from B.
 await page.goto(`${APP}/jobs/1001/annotate`);
+await page.getByRole('button', { name: 'Expand backend output' }).click();
 await page.waitForSelector('.log-line', { timeout: 15000 });
 await settle();
 let seen = await lines();

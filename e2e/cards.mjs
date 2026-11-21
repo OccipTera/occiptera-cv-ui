@@ -1,4 +1,4 @@
-// Real-browser check of live job cards (plan 04): a running job's card moves on Home and on All jobs without a refresh.
+// Real-browser check of live job cards (plan 04): a running job's card moves on All jobs without a refresh. (Home shows running work from Activity, not cards.)
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
 
@@ -38,21 +38,19 @@ await page.route('http://api.test/**', async (route) => {
 
 const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
-const width = () => page.locator('.job-card', { hasText: 'clip-1002.mp4' }).first().locator('.job-progress-fill').evaluate((e) => parseFloat(e.style.width));
+const width = () => page.locator('.jc', { hasText: 'clip-1002' }).first().locator('.jc-bar > i').evaluate((e) => parseFloat(e.style.width));
 
 async function moves(where) {
-  await page.waitForSelector('.job-card', { timeout: 15000 });
+  await page.waitForSelector('.jc', { timeout: 15000 });
   const first = await width();
   await page.waitForFunction((start) => {
-    const fill = [...document.querySelectorAll('.job-card')].find((c) => c.textContent.includes('clip-1002.mp4'))?.querySelector('.job-progress-fill');
+    const fill = [...document.querySelectorAll('.jc')].find((c) => c.textContent.includes('clip-1002'))?.querySelector('.jc-bar > i');
     return fill && parseFloat(fill.style.width) > start + 15;
   }, first, { timeout: 15000 }).catch(() => undefined);
   const later = await width();
   check(later > first, `${where}: the running job's card moved from ${first}% to ${later}% without a refresh`);
 }
 
-await page.goto(`${APP}/`);
-await moves('Home');
 await page.goto(`${APP}/jobs`);
 await moves('All jobs');
 

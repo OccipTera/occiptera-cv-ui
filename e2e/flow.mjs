@@ -109,7 +109,7 @@ check(state.patches.some((p) => p.action === 'mark-reannotated' && p.frameIds[0]
 check((await page.locator('.issue-thumb').count()) === 2 && (await page.locator('.issue-thumb.reviewed').count()) === 1, 'the re-annotated frame stays in the list, marked as dealt with (' + (await page.locator('.issue-thumb.reviewed').count()) + ' marked)');
 
 // 3. back on Track
-await page.getByRole('button', { name: 'Back', exact: true }).click();
+await page.getByRole('button', { name: /^Step 2: Track/ }).click();
 await page.waitForSelector('.trackfix-view');
 await page.waitForTimeout(800);
 check((await page.getByRole('button', { name: 'Review flagged frames' }).count()) === 1, 'back on Track, with the way back to the flagged frames');

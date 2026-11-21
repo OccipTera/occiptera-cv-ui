@@ -27,7 +27,7 @@ const page = await browser.newPage({ viewport: { width: vw, height: vh } });
 await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
 const problems = [];
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-page.on('console', (m) => m.type() === 'error' && problems.push('console: ' + m.text()));
+page.on('console', (m) => m.type() === 'error' && problems.push('console: ' + m.text() + ' ' + (m.location()?.url ?? '')));
 
 await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
 const puts = [];
