@@ -1,19 +1,22 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { Download, ExternalLink, GitCommitVertical, Pencil, RotateCw } from 'lucide-react';
+import { Boxes, BrainCircuit, ChartBar, CircleCheck, Clapperboard, Download, Ellipsis, ExternalLink, GitCommitVertical, Package, Pencil, RotateCw } from 'lucide-react';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Field, TextInput } from '@/shared/ui/Field.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
+import { Menu } from '@/shared/ui/Menu.tsx';
+import { Select } from '@/shared/ui/Select.tsx';
+import '@/shared/ui/Table.css';
+import './DatasetPage.css';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
-import { OptionCards } from './options/OptionCards.tsx';
-import { findOption } from './options/registry.ts';
+import { findOption, OPTIONS } from './options/registry.ts';
 import { datasetOptions, datasetOutputsOptions, datasetVersionsOptions, openLink } from './queries.ts';
 
 const STATE_STATUS = { COMPLETED: 'ready', FAILED: 'failed', CANCELLED: 'stopped' } as const;
@@ -82,8 +85,6 @@ export function DatasetPage() {
   const outputs = outputQueries
     .flatMap((q) => q.data?.items ?? [])
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
-  // The options already used on the chosen version: it has a run or an export that did not fail or get stopped.
-  const usedOptions = new Set(outputs.filter((o) => o.versionId === selected?.versionId && !['FAILED', 'CANCELLED'].includes(o.state.toUpperCase())).map((o) => o.tool));
   const outputsLoading = outputQueries.some((q) => q.isPending);
 
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -117,35 +118,25 @@ export function DatasetPage() {
   const jobId = d.sourceJobIds[0];
   const pick = (versionId: string) => void navigate({ to: '/datasets/$datasetId', params: { datasetId }, search: { version: versionId } });
 
-  return (
-    <section className="view dataset-ws" aria-label="Dataset">
-      <aside className="dataset-ws-side" aria-label="Versions">
-        <span className="dataset-ws-label">Versions</span>
-        {items.map((version) => (
-          <button
-            key={version.versionId}
-            type="button"
-            className={`dataset-ws-version${version.versionId === selected?.versionId ? ' selected' : ''}`}
-            aria-current={version.versionId === selected?.versionId ? 'true' : undefined}
-            onClick={() => pick(version.versionId)}
-          >
-            <GitCommitVertical aria-hidden="true" />
-            <strong>{version.name}</strong>
-            <span className="muted">{version.state === 'publishing' ? 'publishing…' : version.state === 'failed' ? 'failed' : relativeTime(version.createdAt)}</span>
-          </button>
-        ))}
-      </aside>
+  const soon = OPTIONS.filter((option) => option.status === 'soon');
+  const versionOutputs = outputs.filter((o) => o.versionId === selected?.versionId);
+  const classCount = Object.keys(selected?.classCounts ?? {}).length;
+  // Whether Train or Export was already used on this version (a run that did not fail or get stopped).
+  const used = (tool: string) => versionOutputs.some((o) => o.tool === tool && !['FAILED', 'CANCELLED'].includes(o.state.toUpperCase()));
+  const split = (selected?.split ?? {}) as Record<string, unknown>;
 
-      <div className="dataset-ws-main">
-        <Breadcrumb datasetId={datasetId} />
-        <div className="dataset-ws-head">
+  return (
+    <section className="view ds" aria-label="Dataset">
+      <Breadcrumb datasetId={datasetId} />
+      <header className="ds-head">
+        <div className="ds-title">
           {renaming === null ? (
-            <h2 className="dataset-path-title">
-              {d.name}{' '}
+            <h1 className="ds-name">
+              {d.name}
               <IconButton label="Rename" size="sm" onClick={() => setRenaming(d.name)}>
                 <Pencil />
               </IconButton>
-            </h2>
+            </h1>
           ) : (
             <form
               className="pd-rename"
@@ -165,108 +156,233 @@ export function DatasetPage() {
               </Button>
             </form>
           )}
+          {items.length > 0 ? (
+            <Select
+              aria-label="Version"
+              value={selected?.versionId}
+              onChange={pick}
+              options={items.map((version) => ({
+                value: version.versionId,
+                label: `${version.name}${version.state === 'publishing' ? ' (publishing…)' : version.state === 'failed' ? ' (failed)' : ''}`,
+                description: `${version.frameCount} frames · ${relativeTime(version.createdAt)}`,
+              }))}
+            />
+          ) : null}
+          {selected ? <StatusBadge status={ready ? 'ready' : selected.state === 'failed' ? 'failed' : 'running'} label={ready ? 'Ready' : selected.state === 'failed' ? 'Failed' : 'Publishing'} /> : null}
         </div>
-
-        <div className="pd-top">
-          <section aria-label="Contents">
-        {selected ? (
-            <>
-              <span className="dataset-ws-label">What is in {selected.name}</span>
-              {ready ? (
-                <div className="panel pd-contents" aria-label={`Contents of ${selected.name}`}>
-                  <p className="pd-figures">
-                    <span>
-                      <b>{selected.frameCount}</b> frames
-                    </span>
-                    <span>
-                      <b>{Object.keys(selected.classCounts ?? {}).length}</b> {Object.keys(selected.classCounts ?? {}).length === 1 ? 'class' : 'classes'}
-                    </span>
-                    <span>{splitText(selected.split ?? {})}</span>
-                  </p>
-                  <ClassBalance counts={selected.classCounts ?? {}} />
-                </div>
-              ) : (
-                <p className="empty-hint">{selected.state === 'publishing' ? 'Publishing…' : (selected.error ?? 'This version could not be built.')}</p>
-              )}
-            </>
-          ) : (
-            <p className="empty-hint">Nothing is published in this dataset yet.</p>
-          )}
-
-          </section>
-          <section aria-label="Origin">
-        <span className="dataset-ws-label">Where it came from</span>
-          <div className="panel pd-origin" aria-label="Where it came from">
-            {d.jobDeleted || !jobId ? (
-              <p className="muted">The job this dataset was made in has been deleted. The dataset and its models are kept.</p>
-            ) : (
-              <p>
-                Made in{' '}
-                <Link to="/jobs/$jobId" params={{ jobId }}>
-                  {d.sourceVideo ? `the job for ${d.sourceVideo}` : `job ${jobId}`}
-                </Link>
-                . To change labels, <Link to="/jobs/$jobId/review" params={{ jobId }}>fix them in the job</Link> and publish again: that makes the next version.
-              </p>
-            )}
+        {selected && ready ? (
+          <div className="ds-actions">
+            <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId: selected.versionId, optionId: 'train' }} className="btn btn-primary" aria-label={`Train a model on ${selected.name}`}>
+              <BrainCircuit aria-hidden="true" />
+              Train a model
+              {used('train') ? <CircleCheck className="ds-used" aria-label={`Used on ${selected.name}`} /> : null}
+            </Link>
+            <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId: selected.versionId, optionId: 'export' }} className="btn" aria-label={`Export on ${selected.name}`}>
+              <Package aria-hidden="true" />
+              Export
+              {used('export') ? <CircleCheck className="ds-used" aria-label={`Used on ${selected.name}`} /> : null}
+            </Link>
+            <Menu
+              trigger={
+                <IconButton label="More things to do with this version" bordered>
+                  <Ellipsis />
+                </IconButton>
+              }
+              items={[
+                { heading: 'Coming soon' },
+                ...soon.map((option) => ({
+                  label: option.title,
+                  icon: <option.icon />,
+                  onSelect: () => void navigate({ to: '/datasets/$datasetId/$versionId/$optionId', params: { datasetId, versionId: selected.versionId, optionId: option.id } }),
+                })),
+              ]}
+            />
           </div>
+        ) : null}
+      </header>
+
+      {selected ? (
+        ready ? (
+          <div className="kpis" role="list" aria-label={`Contents of ${selected.name}`}>
+            <div className="kpi" role="listitem">
+              <span className="kpi-label">Frames</span>
+              <span className="kpi-value">{selected.frameCount}</span>
+            </div>
+            <div className="kpi" role="listitem">
+              <span className="kpi-label">Classes</span>
+              <span className="kpi-value">{classCount}</span>
+            </div>
+            <div className="kpi" role="listitem">
+              <span className="kpi-label">Train / validation</span>
+              <span className="kpi-value">{splitText(split)}</span>
+            </div>
+            <div className="kpi" role="listitem">
+              <span className="kpi-label">Made from it</span>
+              <span className="kpi-value">{versionOutputs.length}</span>
+              <span className="kpi-note">on {selected.name}</span>
+            </div>
+            <div className="kpi" role="listitem">
+              <span className="kpi-label">Published</span>
+              <span className="kpi-value ds-when">{relativeTime(selected.createdAt)}</span>
+              {selected.notes ? <span className="kpi-note">{selected.notes}</span> : null}
+            </div>
+          </div>
+        ) : (
+          <p className="box-empty">{selected.state === 'publishing' ? 'Publishing…' : (selected.error ?? 'This version could not be built.')}</p>
+        )
+      ) : (
+        <p className="box-empty">Nothing is published in this dataset yet.</p>
+      )}
+
+      <div className="ds-grid">
+        <section className="box" aria-label="Class balance of the version">
+          <div className="box-head">
+            <h2 className="box-title">
+              <ChartBar aria-hidden="true" /> Class balance
+            </h2>
+            <span className="box-count">{selected?.name}</span>
+          </div>
+          <div className="box-body">{ready ? <ClassBalance counts={selected?.classCounts ?? {}} /> : <p className="muted">Shown once the version is ready.</p>}</div>
+        </section>
+
+        <div className="ds-side">
+          <section className="box" aria-label="Versions">
+            <div className="box-head">
+              <h2 className="box-title">
+                <GitCommitVertical aria-hidden="true" /> Versions
+              </h2>
+              <span className="box-count">{items.length}</span>
+            </div>
+            <ul className="ds-versions">
+              {items.map((version) => (
+                <li key={version.versionId}>
+                  <button
+                    type="button"
+                    className={`ds-version${version.versionId === selected?.versionId ? ' selected' : ''}`}
+                    aria-current={version.versionId === selected?.versionId ? 'true' : undefined}
+                    onClick={() => pick(version.versionId)}
+                  >
+                    <strong>{version.name}</strong>
+                    <span className="mono">{version.frameCount} fr</span>
+                    <span className="muted">{version.state === 'publishing' ? 'publishing…' : version.state === 'failed' ? 'failed' : relativeTime(version.createdAt)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="box" aria-label="Where it came from">
+            <div className="box-head">
+              <h2 className="box-title">
+                <Clapperboard aria-hidden="true" /> Source
+              </h2>
+            </div>
+            <div className="box-body">
+              {d.jobDeleted || !jobId ? (
+                <p className="muted">The job this dataset was made in has been deleted. The dataset and its models are kept.</p>
+              ) : (
+                <>
+                  <p className="ds-source">
+                    Made in{' '}
+                    <Link to="/jobs/$jobId" params={{ jobId }}>
+                      {d.sourceVideo ? `the job for ${d.sourceVideo}` : `job ${jobId}`}
+                    </Link>
+                  </p>
+                  <p className="muted ds-small">
+                    Labels are changed in the job: <Link to="/jobs/$jobId/review" params={{ jobId }}>fix them in the job</Link> and publish again to make the next version.
+                  </p>
+                </>
+              )}
+            </div>
           </section>
         </div>
-
-        <span className="dataset-ws-label">Made from {d.name}</span>
-        {outputsLoading ? (
-          <Skeleton shape="lines" count={2} label="Loading outputs" />
-        ) : outputs.length === 0 ? (
-          <p className="empty-hint">Nothing has been made from this dataset yet. Pick Train or Export above.</p>
-        ) : (
-          <ul className="dataset-ws-outputs" aria-label={`Made from ${d.name}`}>
-            {outputs.map((output) => {
-              const state = output.state.toUpperCase();
-              const option = findOption(output.tool);
-              const active = !(state in STATE_STATUS);
-              return (
-                <li key={output.outputId} className="dataset-ws-output">
-                  {active ? <RunProgress run={{ state, percent: output.percent }} variant="compact" /> : <StatusBadge status={STATE_STATUS[state as keyof typeof STATE_STATUS] ?? 'draft'} label={STATE_LABEL[state] ?? state} />}
-                  <span className="dataset-ws-output-title">
-                    <strong>{option?.title ?? output.tool}</strong> <span className="muted">on {versionName.get(output.versionId) ?? output.versionId}</span>{' '}
-                    <span className="muted">{settingsLine(output.tool, output.settings ?? {})}</span>
-                    {output.error ? <span role="alert" className="dataset-ws-error"> {output.error}</span> : null}
-                  </span>
-                  <span className="dataset-ws-output-actions">
-                    {output.tool === 'train' && state === 'COMPLETED' ? (
-                      <Tooltip content="Open">
-                        <Link to="/models/$runId" params={{ runId: output.outputId }} aria-label="Open" className="icon-btn icon-btn-sm">
-                          <ExternalLink />
-                        </Link>
-                      </Tooltip>
-                    ) : null}
-                    {output.tool === 'export' && output.result?.downloadPath ? (
-                      <IconButton label="Download" size="sm" disabled={download.isPending} onClick={() => download.mutate(output.outputId)}>
-                        <Download />
-                      </IconButton>
-                    ) : null}
-                    {option ? (
-                      <Tooltip content="Run again">
-                        <Link
-                          to="/datasets/$datasetId/$versionId/$optionId"
-                          params={{ datasetId, versionId: output.versionId, optionId: option.id }}
-                          search={{ from: output.outputId }}
-                          aria-label="Run again"
-                          className="icon-btn icon-btn-sm"
-                        >
-                          <RotateCw />
-                        </Link>
-                      </Tooltip>
-                    ) : null}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-
-        {selected && ready ? <OptionCards datasetId={datasetId} versionId={selected.versionId} versionName={selected.name} used={usedOptions} /> : null}
       </div>
+
+      <section className="box" aria-label={`Made from ${d.name}`}>
+        <div className="box-head">
+          <h2 className="box-title">
+            <Boxes aria-hidden="true" /> Made from {d.name}
+          </h2>
+          <span className="box-count">{outputs.length}</span>
+        </div>
+        {outputsLoading ? (
+          <div className="box-body">
+            <Skeleton shape="lines" count={2} label="Loading outputs" />
+          </div>
+        ) : outputs.length === 0 ? (
+          <p className="box-empty">Nothing has been made from this dataset yet. Use Train a model or Export above.</p>
+        ) : (
+          <div className="dt-wrap">
+            <table className="dt">
+              <thead>
+                <tr>
+                  <th>Status</th>
+                  <th>What</th>
+                  <th>Version</th>
+                  <th>Settings</th>
+                  <th className="num">Started</th>
+                  <th className="actions">
+                    <span className="visually-hidden">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {outputs.map((output) => {
+                  const state = output.state.toUpperCase();
+                  const option = findOption(output.tool);
+                  const active = !(state in STATE_STATUS);
+                  return (
+                    <tr key={output.outputId}>
+                      <td className="shrink">
+                        {active ? <RunProgress run={{ state, percent: output.percent }} variant="compact" /> : <StatusBadge status={STATE_STATUS[state as keyof typeof STATE_STATUS] ?? 'draft'} label={STATE_LABEL[state] ?? state} />}
+                      </td>
+                      <td>
+                        <span className="dt-strong">{option?.title ?? output.tool}</span>
+                        {output.error ? (
+                          <span role="alert" className="ds-error">
+                            {' '}
+                            {output.error}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="mono">{versionName.get(output.versionId) ?? output.versionId}</td>
+                      <td className="muted">{settingsLine(output.tool, output.settings ?? {})}</td>
+                      <td className="num muted">{relativeTime(output.createdAt)}</td>
+                      <td className="actions">
+                        {output.tool === 'train' && state === 'COMPLETED' ? (
+                          <Tooltip content="Open">
+                            <Link to="/models/$runId" params={{ runId: output.outputId }} aria-label="Open" className="icon-btn icon-btn-sm">
+                              <ExternalLink />
+                            </Link>
+                          </Tooltip>
+                        ) : null}
+                        {output.tool === 'export' && output.result?.downloadPath ? (
+                          <IconButton label="Download" size="sm" disabled={download.isPending} onClick={() => download.mutate(output.outputId)}>
+                            <Download />
+                          </IconButton>
+                        ) : null}
+                        {option ? (
+                          <Tooltip content="Run again">
+                            <Link
+                              to="/datasets/$datasetId/$versionId/$optionId"
+                              params={{ datasetId, versionId: output.versionId, optionId: option.id }}
+                              search={{ from: output.outputId }}
+                              aria-label="Run again"
+                              className="icon-btn icon-btn-sm"
+                            >
+                              <RotateCw />
+                            </Link>
+                          </Tooltip>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </section>
   );
 }

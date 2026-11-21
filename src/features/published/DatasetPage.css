@@ -1,0 +1,26 @@
+/* A dataset: a header with the version and what to do with it, the figures, class balance beside versions and source, and what was made. */
+.ds { display: grid; gap: 14px; align-content: start; height: auto; }
+.ds-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.ds-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
+.ds-name { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.ds-title .select-trigger { min-width: 120px; height: 28px; }
+.ds-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.ds-actions .btn { text-decoration: none; }
+.ds-when { font-size: 16px; }
+.ds-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 14px; align-items: start; }
+.ds-side { display: grid; gap: 14px; }
+.ds-versions { margin: 0; padding: 6px; list-style: none; display: grid; gap: 2px; max-height: 240px; overflow-y: auto; }
+.ds-version { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--text); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
+.ds-version:hover { background: var(--hover); }
+.ds-version.selected { background: var(--accent-soft); color: var(--accent-text); }
+.ds-version .muted { font-size: var(--text-xs); }
+.ds-source { margin: 0; font-size: var(--text-sm); }
+.ds-small { margin: 0; font-size: var(--text-xs); }
+.ds-error { color: var(--danger); font-size: var(--text-xs); }
+.ds .pd-balance { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ds .pd-balance-row { display: grid; grid-template-columns: minmax(80px, 180px) minmax(0, 1fr) 56px; align-items: center; gap: 12px; font-size: var(--text-sm); }
+.ds .pd-balance-bar { height: 10px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.ds .pd-balance-bar > span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 70%, var(--teal))); }
+.ds .pd-balance-count { text-align: right; font-family: var(--mono); font-size: var(--text-2xs); }
+@media (max-width: 1100px) { .ds-grid { grid-template-columns: minmax(0, 1fr); } }
+.ds-actions .btn .ds-used { width: 14px; height: 14px; opacity: 0.9; }

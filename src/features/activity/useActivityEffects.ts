@@ -3,8 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { jobLabel } from '@/shared/lib/format.ts';
 import { activityLabel } from '@/features/jobs/activity.ts';
-import { toast } from '@/shared/ui/toast.ts';
-import { awaySummary, groupActivity, tabTitle } from './model.ts';
+import { tabTitle } from './model.ts';
 import { readNotifyPreference } from './notifyPreference.ts';
 import { activityCenterOptions } from './queries.ts';
 
@@ -15,16 +14,7 @@ import { activityCenterOptions } from './queries.ts';
 export function useActivityEffects(jobId: string | null): void {
   const api = useApi();
   const data = useQuery(activityCenterOptions(api)).data;
-  const greeted = useRef(false);
   const known = useRef<Set<string> | null>(null);
-
-  // On arrival: one message for everything that ended since the person last looked.
-  useEffect(() => {
-    if (!data || greeted.current) return;
-    greeted.current = true;
-    const summary = awaySummary(groupActivity(data).away);
-    if (summary) toast.info(`While you were away: ${summary}. Open Activity in the top bar to see them.`, 'activity-away');
-  }, [data]);
 
   // The tab title follows the run on the open job and goes back when it ends.
   useEffect(() => {
