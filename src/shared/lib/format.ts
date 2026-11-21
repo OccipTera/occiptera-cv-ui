@@ -28,3 +28,6 @@ export function formatEta(seconds: number | null | undefined): string {
   if (minutes < 60) return `${minutes} min left`;
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min left`;
 }
+
+/** "Job 1002" for numeric ids, the id itself otherwise: only where no name is known. */
+export const jobLabel = (jobId: string): string => (/^\d+$/.test(jobId) ? `Job ${jobId}` : jobId);

@@ -50,3 +50,8 @@
 .jt-id { font-size: var(--text-xs); font-weight: 400; font-variant-numeric: tabular-nums; }
 .jt-num { font-variant-numeric: tabular-nums; }
 .jt-bar { margin-top: 6px; width: 120px; }
+.jt-status { display: grid; gap: 4px; justify-items: start; }
+.jobs-view { position: relative; min-height: 100%; }
+.jobs-drop { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 10px; border: 2px dashed var(--accent); border-radius: var(--r-panel); background: color-mix(in srgb, var(--accent-soft) 85%, transparent); color: var(--accent-text); font-size: var(--text-md); font-weight: 600; pointer-events: none; }
+.jobs-drop svg { width: 28px; height: 28px; }
+.job-grid-cards { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3); }

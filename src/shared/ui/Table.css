@@ -1,0 +1,53 @@
+/* Dense data tables and boxed sections, shared by every list in the app. */
+.box { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface); }
+.box-head { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-bottom: 1px solid var(--border); }
+.box-title { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text); display: inline-flex; align-items: center; gap: 8px; }
+.box-title svg { width: 15px; height: 15px; color: var(--muted); }
+.box-count { color: var(--faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.box-link { margin-left: auto; color: var(--accent-text); font-size: var(--text-xs); font-weight: 500; text-decoration: none; }
+.box-link:hover { text-decoration: underline; }
+.box-body { padding: 12px 14px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.box-body.flush { padding: 0; }
+.box-empty { padding: 18px 14px; color: var(--muted); font-size: var(--text-sm); }
+
+.dt-wrap { overflow: auto; min-width: 0; }
+.dt { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.dt th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+.dt td { height: 42px; padding: 4px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.dt tbody tr:last-child td { border-bottom: 0; }
+.dt tbody tr:hover td { background: var(--hover); }
+.dt tbody tr.clickable { cursor: pointer; }
+.dt .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dt .mono, .mono { font-family: var(--mono); font-size: var(--text-2xs); color: var(--muted); }
+.dt .shrink { width: 1%; white-space: nowrap; }
+.dt .actions { width: 1%; white-space: nowrap; text-align: right; }
+.dt-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dt-name > span { display: grid; min-width: 0; line-height: 1.25; }
+.dt-name a, .dt-strong { color: var(--text); font-weight: 600; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-name a:hover { color: var(--accent-text); }
+.dt-thumb { width: 56px; height: 32px; flex: none; border-radius: 4px; object-fit: cover; background: var(--sunken); display: grid; place-items: center; color: var(--faint); }
+.dt-thumb svg { width: 14px; height: 14px; }
+.dt-bar { display: flex; align-items: center; gap: 8px; min-width: 90px; }
+.dt-bar-track { flex: 1; height: 5px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.dt-bar-track > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+
+/* A row of figures at the top of a page. */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface); overflow: hidden; }
+.kpi { display: grid; gap: 2px; padding: 10px 14px; border-left: 1px solid var(--border); min-width: 0; }
+.kpi:first-child { border-left: 0; }
+.kpi-label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--text-xs); }
+.kpi-label svg { width: 14px; height: 14px; }
+.kpi-value { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--text); }
+.kpi-note { color: var(--faint); font-size: var(--text-2xs); }

@@ -21,7 +21,7 @@ function initials(name: string): string {
  * Who is signed in: an avatar that opens a menu with Profile, the theme (match the device, light or dark) and Sign out. A failed
  * `/me` shows a quiet notice; it never signs anyone out.
  */
-export function UserMenu() {
+export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
   const api = useApi();
   const { session } = useServices();
   const me = useQuery(meOptions(api));
@@ -47,9 +47,18 @@ export function UserMenu() {
   return (
     <>
       <Menu
+        align="start"
         trigger={
-          <button type="button" className="avatar-button" aria-label={`Account: ${me.data.displayName}`}>
-            {initials(me.data.displayName)}
+          <button type="button" className="sidebar-account-button" aria-label={`Account: ${me.data.displayName}`}>
+            <span className="avatar" aria-hidden="true">
+              {initials(me.data.displayName)}
+            </span>
+            {collapsed ? null : (
+              <span className="sidebar-account-name" aria-hidden="true">
+                <span>{me.data.displayName}</span>
+                <small>Account and theme</small>
+              </span>
+            )}
           </button>
         }
         items={[

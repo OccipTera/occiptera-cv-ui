@@ -1,34 +1,47 @@
-/* Design tokens (design contract: docs/design/ui-redesign). Theme with [data-theme]. The old names at the end of each block are aliases
-   that go in the last step of the redesign. */
+/* Design tokens (design contract: docs/design/ui-redesign). The palette comes from the OccipTera mark: violet, teal and amber on navy.
+   Theme with [data-theme]. The old names at the end of each block are aliases that go in the clean-up step. */
 :root,
 [data-theme='light'] {
   color-scheme: light;
-  --bg: #f7f8fa;
+  --bg: #f5f5f9;
   --surface: #ffffff;
-  --sunken: #f1f3f6;
-  --border: #e3e6eb;
-  --border-strong: #cfd4dc;
-  --text: #151821;
-  --muted: #5d6472;
-  --faint: #8b92a0;
-  --accent: #4f5df0;
-  --accent-hover: #4350d6;
-  --accent-soft: #eef0fe;
-  --accent-text: #3f4cd4;
+  --sunken: #efeff5;
+  --hover: #f3f2fa;
+  --border: #e3e2ec;
+  --border-strong: #cfcedc;
+  --text: #16152b;
+  --muted: #5d5c76;
+  --faint: #8b8aa3;
+  --accent: #6440e6;
+  --accent-hover: #5633d3;
+  --accent-soft: #efebfe;
+  --accent-text: #5530d6;
   --on-accent: #ffffff;
+  --teal: #0f9fa8;
+  --teal-soft: #e3f6f6;
+  --amber: #f5a524;
   --success: #15803d;
-  --success-soft: #e8f5ec;
+  --success-soft: #e7f5ec;
   --warn: #b45309;
-  --warn-soft: #fdf3e4;
+  --warn-soft: #fdf1e1;
   --danger: #c62828;
   --danger-soft: #fdecec;
-  --canvas: #2a2d35;
-  --overlay: 0 10px 30px rgba(17, 24, 39, 0.14), 0 2px 6px rgba(17, 24, 39, 0.08);
-  --terminal-bg: #10131a;
-  --terminal-text: #d7dbe4;
+  --canvas: #1d1c2b;
+  --overlay: 0 12px 32px rgba(22, 21, 43, 0.16), 0 2px 6px rgba(22, 21, 43, 0.08);
+  --terminal-bg: #12111d;
+  --terminal-text: #d7d6e4;
+
+  /* The navigation is navy in both themes: it carries the brand. */
+  --nav-bg: #16152b;
+  --nav-surface: #201f3a;
+  --nav-border: #2c2b48;
+  --nav-text: #b9b7d6;
+  --nav-text-strong: #ffffff;
+  --nav-active: rgba(155, 125, 255, 0.16);
 
   --sans: 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, 'SFMono-Regular', monospace;
+  --mono: ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
+  --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 14px;
@@ -43,49 +56,57 @@
   --space-6: 32px;
   --space-7: 48px;
   --r-control: 6px;
-  --r-panel: 10px;
-  --control-h: 32px;
-  --control-h-sm: 28px;
+  --r-panel: 8px;
+  --control-h: 30px;
+  --control-h-sm: 26px;
+  --page-pad: 20px;
 
-  /* Old names, kept until the last step. */
-  --accent-bg: rgba(79, 93, 240, 0.1);
+  /* Old names, kept until the clean-up step. */
+  --accent-bg: rgba(100, 64, 230, 0.1);
   --bg-elevated: var(--surface);
   --bg-sunken: var(--sunken);
   --text-muted: var(--muted);
   --shadow: var(--overlay);
-  --radius: 12px;
-  --card-surface: color-mix(in srgb, var(--surface) 78%, transparent);
-  --card-glow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent), 0 4px 16px rgba(15, 23, 42, 0.12);
-  --card-glow-hover: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 6px 22px rgba(15, 23, 42, 0.16);
+  --radius: 8px;
+  --card-surface: var(--surface);
+  --card-glow: 0 0 0 1px var(--border);
+  --card-glow-hover: 0 0 0 1px var(--border-strong);
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #111318;
-  --surface: #191c23;
-  --sunken: #14171d;
-  --border: #2a2f3a;
-  --border-strong: #3a404d;
-  --text: #e8eaef;
-  --muted: #a0a7b4;
-  --faint: #737b89;
-  --accent: #7c88f5;
-  --accent-hover: #929cf7;
-  --accent-soft: #23264a;
-  --accent-text: #9aa4f8;
-  --on-accent: #10121a;
+  --bg: #0e0e16;
+  --surface: #161622;
+  --sunken: #11111a;
+  --hover: #1c1c2b;
+  --border: #252536;
+  --border-strong: #34344a;
+  --text: #e9e8f2;
+  --muted: #a3a2bb;
+  --faint: #73728c;
+  --accent: #9a7cff;
+  --accent-hover: #ab92ff;
+  --accent-soft: #241f45;
+  --accent-text: #b4a0ff;
+  --on-accent: #12101f;
+  --teal: #2dd4cc;
+  --teal-soft: #0f2a2c;
+  --amber: #ffc448;
   --success: #4ade80;
-  --success-soft: #14271b;
-  --warn: #f0a654;
-  --warn-soft: #2b2216;
+  --success-soft: #11261a;
+  --warn: #f6b14f;
+  --warn-soft: #2b2113;
   --danger: #f87171;
   --danger-soft: #2e1717;
-  --canvas: #0b0c10;
-  --overlay: 0 10px 30px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
-  --terminal-bg: #0a0c11;
-  --terminal-text: #d7dbe4;
-  --accent-bg: rgba(124, 136, 245, 0.16);
-  --card-surface: color-mix(in srgb, var(--surface) 62%, transparent);
-  --card-glow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 14%, transparent), 0 4px 16px rgba(0, 0, 0, 0.4);
-  --card-glow-hover: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent), 0 0 26px color-mix(in srgb, var(--accent) 26%, transparent), 0 6px 22px rgba(0, 0, 0, 0.5);
+  --canvas: #08080d;
+  --overlay: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --terminal-bg: #09090f;
+  --terminal-text: #d7d6e4;
+  --nav-bg: #0a0a12;
+  --nav-surface: #15152a;
+  --nav-border: #1f1f33;
+  --nav-text: #a8a6c8;
+  --nav-text-strong: #ffffff;
+  --nav-active: rgba(154, 124, 255, 0.18);
+  --accent-bg: rgba(154, 124, 255, 0.16);
 }

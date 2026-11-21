@@ -1,8 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, ArrowRight, ChevronRight, CircleCheck, ListChecks, Package, Pencil, Route, SquareDashedMousePointer } from 'lucide-react';
 import { useState, type ComponentType } from 'react';
-import { ActivityCenter } from '@/features/activity/ActivityCenter.tsx';
-import { UserMenu } from '@/features/auth/UserMenu.tsx';
 import { RenameJobDialog } from '@/features/jobs/RenameJobDialog.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
@@ -103,8 +101,6 @@ export function JobBar({ jobId, name, frames, workflow, place, unsaved = false }
             </Button>
           )
         ) : null}
-        <ActivityCenter />
-        <UserMenu />
       </div>
       {renaming ? <RenameJobDialog jobId={jobId} name={name} onClose={() => setRenaming(false)} /> : null}
     </header>

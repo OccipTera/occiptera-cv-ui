@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { jobLabel } from '@/app/Topbar.tsx';
+import { jobLabel } from '@/shared/lib/format.ts';
 import { activityLabel } from '@/features/jobs/activity.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { awaySummary, groupActivity, tabTitle } from './model.ts';

@@ -1,12 +1,11 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { LayoutGrid, List, Upload } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type DragEvent } from 'react';
 import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { SearchInput } from '@/shared/ui/Field.tsx';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { CreateJobDialog } from './CreateJobDialog.tsx';
 import { JobGrid } from './JobGrid.tsx';
-import { NewJobButton } from './NewJobButton.tsx';
 
 const SEARCH_DEBOUNCE_MS = 300;
 type StatusValue = 'all' | 'progress' | 'completed' | 'draft';
@@ -22,42 +21,23 @@ const route = getRouteApi('/jobs');
 const VIEW_KEY = 'cvf.jobsView';
 function readView(): 'grid' | 'list' {
   try {
-    return window.localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid';
+    return window.localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'list';
   } catch {
-    return 'grid';
+    return 'list';
   }
 }
 
-/** The tile that leads the grid: a way to start a new job without going back Home. */
-function NewJobTile({ onStart }: { onStart: () => void }) {
-  return (
-    <div
-      className="jc-drop"
-      role="button"
-      tabIndex={0}
-      aria-label="Start a new job"
-      onClick={onStart}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onStart();
-        }
-      }}
-    >
-      <Upload aria-hidden="true" />
-      <p className="jc-drop-title">Start a new job</p>
-      <p>Upload a video and label the objects to track</p>
-    </div>
-  );
-}
-
-/** All jobs. The filters live in the URL, so a filtered list can be reloaded or shared. */
+/**
+ * All jobs, as a table (or cards). The filters live in the URL, so a filtered list can be reloaded or shared. A video dropped anywhere on
+ * the page starts a new job with it; the New job button is in the sidebar.
+ */
 export function JobsPage() {
   const { status = 'all', q = '' } = route.useSearch();
   const navigate = route.useNavigate();
   const [text, setText] = useState(q);
   const [total, setTotal] = useState(0);
-  const [creating, setCreating] = useState(false);
+  const [dropped, setDropped] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [view, setView] = useState<'grid' | 'list'>(readView);
   const chooseView = (next: 'grid' | 'list') => {
     setView(next);
@@ -76,10 +56,28 @@ export function JobsPage() {
   }, [text, q, status, navigate]);
 
   const current: StatusValue = STATUS_SEGMENTS.some((segment) => segment.value === status) ? (status as StatusValue) : 'all';
+  const isFile = (event: DragEvent) => Array.from(event.dataTransfer.types).includes('Files');
 
   return (
-    <div className="jobs-view">
-      <PageHeader title="All jobs" count={total}>
+    <div
+      className={`jobs-view${dragging ? ' dragging' : ''}`}
+      onDragOver={(event) => {
+        if (!isFile(event)) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget === event.target) setDragging(false);
+      }}
+      onDrop={(event) => {
+        if (!isFile(event)) return;
+        event.preventDefault();
+        setDragging(false);
+        const file = event.dataTransfer.files[0];
+        if (file) setDropped(file);
+      }}
+    >
+      <PageHeader title="Jobs" count={total}>
         <SearchInput className="jobs-search" placeholder="Search by name or id" aria-label="Search jobs" value={text} onChange={(event) => setText(event.target.value)} />
         <Segmented label="Status" value={current} onChange={(value) => void navigate({ search: { status: value, q } })} segments={STATUS_SEGMENTS} />
         <Segmented
@@ -87,16 +85,21 @@ export function JobsPage() {
           value={view}
           onChange={chooseView}
           segments={[
-            { value: 'grid', label: 'Grid', icon: <LayoutGrid /> },
-            { value: 'list', label: 'List', icon: <List /> },
+            { value: 'list', label: 'Table', icon: <List /> },
+            { value: 'grid', label: 'Cards', icon: <LayoutGrid /> },
           ]}
         />
-        <NewJobButton />
       </PageHeader>
       <div id="jobs-results">
-        <JobGrid filters={{ status, search: q }} emptyText="No jobs match your search." leading={<NewJobTile onStart={() => setCreating(true)} />} onTotal={setTotal} view={view} />
+        <JobGrid filters={{ status, search: q }} emptyText="No jobs match your search. Drop a video here to start one." onTotal={setTotal} view={view} />
       </div>
-      {creating ? <CreateJobDialog onClose={() => setCreating(false)} /> : null}
+      {dragging ? (
+        <div className="jobs-drop" aria-hidden="true">
+          <Upload />
+          Drop the video to start a new job
+        </div>
+      ) : null}
+      {dropped ? <CreateJobDialog initialFile={dropped} onClose={() => setDropped(null)} /> : null}
     </div>
   );
 }

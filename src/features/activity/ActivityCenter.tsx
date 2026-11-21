@@ -3,13 +3,12 @@ import { Link, useParams } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { jobLabel } from '@/app/Topbar.tsx';
+import { jobLabel } from '@/shared/lib/format.ts';
 import { activityLabel } from '@/features/jobs/activity.ts';
 import { refreshRuns } from '@/features/runs/jobRuns.ts';
 import { relativeTime } from '@/shared/lib/format.ts';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
-import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { groupActivity, openTarget, STOPPABLE } from './model.ts';
@@ -93,7 +92,7 @@ function Group({ title, entries, onStop, stopping }: { title: string; entries: A
  * The Activity center: always in the top bar. It shows what is running, what ended while the person was away and
  * what ended earlier this week, from the server, so closing the browser loses nothing. A dot says there is something new.
  */
-export function ActivityCenter() {
+export function ActivityCenter({ collapsed = false }: { collapsed?: boolean }) {
   const api = useApi();
   const queryClient = useQueryClient();
   const { jobId } = useParams({ strict: false }) as { jobId?: string };
@@ -148,21 +147,24 @@ export function ActivityCenter() {
   const running = groups?.running.length ?? 0;
   return (
     <div className="activity-center" ref={root}>
-      <IconButton
-        label="Activity"
-        className="activity-trigger"
+      <button
+        type="button"
+        className="sidebar-item activity-trigger"
+        aria-label="Activity"
         aria-haspopup="true"
         aria-expanded={open}
+        title={collapsed ? 'Activity' : undefined}
         onClick={() => {
           if (!open) setSeenWhenOpened(data?.activitySeenAt ?? null);
           setOpen((value) => !value);
         }}
       >
-        <Bell />
-        {running ? <span className="activity-count" aria-hidden="true">{running}</span> : unseen ? <span className="activity-unseen" aria-hidden="true" /> : null}
+        <Bell aria-hidden="true" />
+        {collapsed ? null : <span>Activity</span>}
+        {running ? <span className="sidebar-count" aria-hidden="true">{running}</span> : unseen ? <span className="sidebar-dot activity-unseen" aria-hidden="true" /> : null}
         {running ? <span className="visually-hidden">{running} running</span> : null}
         {unseen ? <span className="visually-hidden"> (new results)</span> : null}
-      </IconButton>
+      </button>
       {open ? (
         <div className="activity-panel" role="region" aria-label="Activity">
           {!groups ? (
