@@ -1,8 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { jobLabel } from '@/shared/lib/format.ts';
 import { activityLabel } from '@/features/jobs/activity.ts';
+import { jobKeys } from '@/features/jobs/queries.ts';
+import { libraryKeys } from '@/features/library/queries.ts';
+import { versionsKey } from '@/features/publish/versions.ts';
 import { tabTitle } from './model.ts';
 import { readNotifyPreference } from './notifyPreference.ts';
 import { activityCenterOptions } from './queries.ts';
@@ -13,8 +16,25 @@ import { activityCenterOptions } from './queries.ts';
  */
 export function useActivityEffects(jobId: string | null): void {
   const api = useApi();
+  const queryClient = useQueryClient();
   const data = useQuery(activityCenterOptions(api)).data;
   const known = useRef<Set<string> | null>(null);
+  const publishesSeen = useRef<Set<string> | null>(null);
+
+  // A publish that ended since the last look: the job's versions, its workspace and the dataset lists are out of date.
+  useEffect(() => {
+    if (!data) return;
+    const ended = (data.recent ?? []).filter((entry) => entry.kind === 'publish');
+    const before = publishesSeen.current;
+    publishesSeen.current = new Set(ended.map((entry) => entry.runId));
+    if (before === null) return;
+    for (const entry of ended.filter((e) => !before.has(e.runId))) {
+      void queryClient.invalidateQueries({ queryKey: versionsKey(entry.jobId) });
+      void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(entry.jobId) });
+      void queryClient.invalidateQueries({ queryKey: libraryKeys.datasets });
+      void queryClient.invalidateQueries({ queryKey: ['datasets'] });
+    }
+  }, [data, queryClient]);
 
   // The tab title follows the run on the open job and goes back when it ends.
   useEffect(() => {

@@ -27,7 +27,7 @@ function OpenLink({ entry, children }: { entry: ActivityEntry; children: string 
   const target = openTarget(entry);
   switch (target.to) {
     case 'review':
-      return <Link to="/jobs/$jobId/review" params={{ jobId }} search={{ filter: 'flagged' }}>{children}</Link>;
+      return entry.kind === 'publish' ? <Link to="/jobs/$jobId/review" params={{ jobId }} search={{ publish: true }}>{children}</Link> : <Link to="/jobs/$jobId/review" params={{ jobId }} search={{ filter: 'flagged' }}>{children}</Link>;
     case 'model':
       return <Link to="/models/$runId" params={{ runId: target.runId }}>{children}</Link>;
     case 'option':
@@ -36,6 +36,8 @@ function OpenLink({ entry, children }: { entry: ActivityEntry; children: string 
           {children}
         </Link>
       );
+    case 'dataset':
+      return <Link to="/datasets/$datasetId" params={{ datasetId: target.datasetId }} search={{ version: target.versionId }}>{children}</Link>;
     case 'datasets':
       return <Link to="/datasets">{children}</Link>;
     default:
@@ -49,7 +51,7 @@ function Row({ entry, onStop, stopping }: { entry: ActivityEntry; onStop: (entry
     <li className="activity-row">
       <div className="activity-row-main">
         <strong>
-          {entry.jobName ?? jobLabel(entry.jobId)} · {activityLabel(entry.kind)}
+          {entry.kind === 'publish' ? `Publish ${[entry.datasetName, entry.versionName].filter(Boolean).join(' ')} · ${entry.jobName ?? jobLabel(entry.jobId)}` : `${entry.jobName ?? jobLabel(entry.jobId)} · ${activityLabel(entry.kind)}`}
         </strong>
         {outcome ? <StatusBadge status={outcome.status} label={outcome.label} /> : null}
       </div>
@@ -58,6 +60,8 @@ function Row({ entry, onStop, stopping }: { entry: ActivityEntry; onStop: (entry
           {entry.error ? `${entry.error} · ` : ''}
           {relativeTime(entry.finishedAt)}
         </span>
+      ) : entry.kind === 'publish' ? (
+        <StatusBadge status={entry.state === 'QUEUED' ? 'queued' : 'running'} label={entry.state === 'QUEUED' ? 'Queued' : 'Publishing'} />
       ) : (
         <RunProgress run={entry} variant="compact" />
       )}

@@ -18,3 +18,4 @@
 .publish-banner svg { width: 16px; height: 16px; flex: none; }
 .publish-banner span { color: var(--text); }
 .publish-banner a { margin-left: auto; }
+.publish-banner--pending { background: var(--bg-elevated); color: var(--accent-text); border-color: var(--border); }

@@ -36,6 +36,9 @@ function server(over: Partial<Pick<Server, 'check' | 'versions'>> = {}): Server 
   mock.on('GET', '/api/v1/jobs/:id', () => workspace({ workflow: openWorkflow }));
   mock.on('GET', '/api/v1/jobs/:id/publish-check', () => s.check);
   mock.on('GET', '/api/v1/jobs/:id/versions', () => ({ items: s.versions, draftChangedSince: s.versions.length > 0 }));
+  mock.on('GET', '/api/v1/jobs/:id/versions/:versionId', (_request, params) =>
+    s.versions.find((v) => v.versionId === params.versionId) ?? json({ code: 'http.404', detail: 'Version not found.' }, 404),
+  );
   mock.on('POST', '/api/v1/jobs/:id/versions', async (request) => {
     const body = (await request.json()) as { name?: string | null };
     s.publishes.push({ key: request.headers.get('Idempotency-Key'), body: body as Record<string, unknown> });

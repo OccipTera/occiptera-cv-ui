@@ -35,6 +35,7 @@ export function awaySummary(away: readonly ActivityEntry[]): string {
 export function tabTitle(base: string, jobLabel: string, running: readonly ActivityEntry[], jobId: string | null): string {
   const mine = jobId ? running.find((entry) => entry.jobId === jobId) : undefined;
   if (!mine) return base;
+  if (mine.kind === 'publish') return `${activityLabel(mine.kind)} · ${jobLabel}`;
   const percent = Math.round(Math.max(0, Math.min(99, mine.percent)));
   return `(${percent}%) ${activityLabel(mine.kind)} · ${jobLabel}`;
 }
@@ -44,13 +45,17 @@ export type OpenTarget =
   | { to: 'track' | 'review' }
   | { to: 'model'; runId: string }
   | { to: 'option'; datasetId: string; versionId: string; optionId: 'train' | 'export' }
-  | { to: 'datasets' };
+  | { to: 'datasets' }
+  | { to: 'dataset'; datasetId: string; versionId: string };
 
 export function openTarget(entry: Pick<ActivityEntry, 'kind' | 'state' | 'runId' | 'datasetId' | 'versionId'>): OpenTarget {
   switch (entry.kind) {
     case 'quality':
     case 'reanchor':
       return { to: 'review' };
+    case 'publish':
+      // A finished publish opens its dataset; one that failed opens Review, where the dialog can try again.
+      return entry.state === 'COMPLETED' && entry.datasetId && entry.versionId ? { to: 'dataset', datasetId: entry.datasetId, versionId: entry.versionId } : { to: 'review' };
     case 'training':
       if (entry.state === 'COMPLETED' && entry.runId) return { to: 'model', runId: entry.runId };
       return entry.datasetId && entry.versionId ? { to: 'option', datasetId: entry.datasetId, versionId: entry.versionId, optionId: 'train' } : { to: 'datasets' };

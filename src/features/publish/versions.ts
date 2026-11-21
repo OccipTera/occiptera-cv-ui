@@ -8,8 +8,8 @@ export function versionsOptions(api: Api, jobId: string) {
   return queryOptions({
     queryKey: versionsKey(jobId),
     queryFn: async () => (await api.GET('/api/v1/jobs/{job_id}/versions', { params: { path: { job_id: jobId } } })).data!,
-    // A version that is still being built is read again until it ends.
-    refetchInterval: (query) => (query.state.data?.items.some((v) => v.state === 'publishing') ? 2000 : false),
+    // A version that is waiting or being built is read again until it ends.
+    refetchInterval: (query) => (query.state.data?.items.some((v) => v.state === 'publishing' || v.state === 'queued') ? 2000 : false),
     refetchOnMount: 'always',
   });
 }

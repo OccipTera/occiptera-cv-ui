@@ -10,6 +10,8 @@ interface Props {
   footer?: ReactNode;
   /** Wider panels for settings and forms with columns. */
   size?: 'wide' | 'xwide';
+  /** While true a transparent OccipTera loader covers the panel (the work is finishing in the background). */
+  loading?: boolean;
 }
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -18,7 +20,7 @@ const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabi
  * An in-app dialog (never `confirm()`). Focus moves into it when it opens, Tab stays
  * inside it, Escape closes it when it may be closed, and focus returns to where it was.
  */
-export function Modal({ title, onClose, dismissible = true, children, footer, size }: Props) {
+export function Modal({ title, onClose, dismissible = true, children, footer, size, loading = false }: Props) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
 
@@ -74,6 +76,11 @@ export function Modal({ title, onClose, dismissible = true, children, footer, si
           {children}
           {footer ? <div className="modal-actions">{footer}</div> : null}
         </div>
+        {loading ? (
+          <div className="modal-loading" role="status" aria-label="Working">
+            <img className="modal-loading-logo" src="/occiptera_loader.svg" alt="" draggable={false} />
+          </div>
+        ) : null}
       </div>
     </div>,
     document.body,

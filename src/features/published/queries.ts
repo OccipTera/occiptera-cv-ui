@@ -30,7 +30,7 @@ export function datasetVersionsOptions(api: Api, datasetId: string) {
     queryKey: publishedKeys.versions(datasetId),
     queryFn: async ({ signal }) =>
       (await api.GET('/api/v1/datasets/{dataset_id}/versions', { params: { path: { dataset_id: datasetId } }, signal })).data!,
-    refetchInterval: (query) => (query.state.data?.items.some((v) => v.state === 'publishing') ? 2000 : false),
+    refetchInterval: (query) => (query.state.data?.items.some((v) => v.state === 'publishing' || v.state === 'queued') ? 2000 : false),
     refetchOnMount: 'always',
   });
 }

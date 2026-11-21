@@ -126,13 +126,13 @@ await ready.getByText('Everything is ready to publish.').waitFor({ timeout: 8000
 await ready.getByLabel('Dataset name').fill('clip');
 await ready.getByLabel('Name', { exact: true }).fill('first cut');
 await ready.getByRole('button', { name: 'Publish', exact: true }).click();
-await ready.getByText(/Published as clip first cut/).waitFor({ timeout: 8000 });
+await page.getByText(/in the background/).first().waitFor({ timeout: 8000 });
+check((await page.getByRole('dialog').count()) === 0, 'the dialog lets go once the publish is accepted');
 check(state.publishes.length === 1 && state.publishes[0].name === 'first cut' && state.publishes[0].target.newDataset === 'clip' && state.publishes[0].split.val === 0.2, 'publishing sent the dataset name, the version name and a 20% validation share');
 await page.screenshot({ path: 'e2e/out/publish-published.png' });
 
 // C. Datasets, then the dataset page: the version, what is in it, and what was made from it.
-await page.getByRole('dialog').getByRole('link', { name: 'Open dataset' }).click();
-await page.waitForURL('**/datasets/ds_1?version=dsv_1', { timeout: 8000 });
+await page.goto(`${APP}/datasets/ds_1?version=dsv_1`);
 await page.getByRole('list', { name: 'Contents of first cut' }).waitFor({ timeout: 8000 });
 check((await page.getByRole('list', { name: 'Class balance' }).count()) === 1, 'the dataset page shows the class balance');
 const made = page.getByRole('region', { name: 'Made from clip' });

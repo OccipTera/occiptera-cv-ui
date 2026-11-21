@@ -1004,7 +1004,7 @@ export interface paths {
         };
         /**
          * Everything of yours that is running in the background
-         * @description One entry per waiting or running piece of work (tracking, training, quality check, re-anchor, export), across all your jobs.
+         * @description One entry per waiting or running piece of work (tracking, training, quality check, re-anchor, export, publish), across all your jobs.
          *
          *     ``?include=recent`` adds the work that ended in the last 7 days and ``activitySeenAt``, the time you last opened the
          *     Activity center: what ended after it is what happened while you were away.
@@ -1266,6 +1266,8 @@ export interface components {
             currentFrame?: number | null;
             /** Datasetid */
             datasetId?: string | null;
+            /** Datasetname */
+            datasetName?: string | null;
             /**
              * Ended
              * @default false
@@ -1305,6 +1307,8 @@ export interface components {
             totalFrames?: number | null;
             /** Versionid */
             versionId?: string | null;
+            /** Versionname */
+            versionName?: string | null;
         };
         /** ActivityList */
         ActivityList: {

@@ -51,9 +51,11 @@ export function PublishDialog({ jobId, onClose }: { jobId: string; onClose: () =
 
   const items = versions.data?.items ?? [];
   const newest = items[0] ?? null;
-  const publishing = items.find((v) => v.state === 'publishing') ?? null;
   const nextNumber = (newest?.number ?? 0) + 1;
   const draftChangedSince = versions.data?.draftChangedSince ?? false;
+
+  // A build waiting or running for this job: the dialog says so when it is opened again.
+  const inFlight = items.find((v) => v.state === 'publishing' || v.state === 'queued') ?? null;
 
   // The checklist comes from the server's publish-check; the workflow carries the same shape.
   const blockers = check.data?.blockers ?? [];
@@ -93,9 +95,15 @@ export function PublishDialog({ jobId, onClose }: { jobId: string; onClose: () =
       void queryClient.invalidateQueries({ queryKey: libraryKeys.datasets });
       // The step strip reads the server's workflow: bring it up to date.
       await queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
-      toast.success(`Published ${version.datasetName ? `${version.datasetName} ` : ''}${version.name}.`, `published-${version.versionId}`);
-      setName(null);
-      setWhere('same');
+      // The build runs in the background: say so, and let go of the dialog so the person can keep working.
+      const label = version.datasetName ? `${version.datasetName} ` : '';
+      toast.success(
+        version.state === 'queued'
+          ? `Queued ${label}${version.name}. It will publish when your earlier one finishes.`
+          : `Publishing ${label}${version.name} in the background. Activity will tell you when it is done.`,
+        `published-${version.versionId}`,
+      );
+      onClose();
     },
     onError: (error) => {
       // The app-wide mutation handler toasts the error; here we only reset the key and, when the
@@ -107,33 +115,46 @@ export function PublishDialog({ jobId, onClose }: { jobId: string; onClose: () =
     },
   });
 
-  // The fields are editable until a version is publishing; the button also waits for the check and the split.
-  const fieldsDisabled = Boolean(publishing) || publish.isPending;
-  const blocked = !ready || Boolean(publishing);
-  const blockerTitle = blockers[0]?.message ?? (publishing ? 'A version is still being published.' : null);
+  // A build in flight does not block the form: the user can queue more publishes or keep working.
+  // The fields are only frozen while the request itself is in flight.
+  const fieldsDisabled = publish.isPending;
+  const blocked = !ready;
+  const blockerTitle = blockers[0]?.message ?? null;
   const canPublish = !check.isPending && !blocked && !splitError && !needsName;
   const buttonTitle = canPublish ? undefined : check.isPending ? 'Checking…' : (blockerTitle ?? splitError ?? (needsName ? 'Name the new dataset.' : undefined));
 
   const footer = (
     <>
-      {blockerTitle && !check.isPending && !publish.isPending && !publishing ? <span className="muted publish-why">{blockerTitle}</span> : null}
+      {blockerTitle && !check.isPending && !publish.isPending ? <span className="muted publish-why">{blockerTitle}</span> : null}
       <Button onClick={onClose}>Close</Button>
-      <Button variant="primary" icon={<Package />} busy={publish.isPending || Boolean(publishing)} disabled={!canPublish} title={buttonTitle} onClick={() => publish.mutate()}>
+      <Button variant="primary" icon={<Package />} busy={publish.isPending} disabled={!canPublish} title={buttonTitle} onClick={() => publish.mutate()}>
         Publish
       </Button>
     </>
   );
 
+  // What the banner points at: the newest ready version from the list.
+  const publishedView = newest?.state === 'ready' ? newest : null;
+
   return (
-    <Modal title="Publish a version" size="xwide" onClose={onClose} footer={footer}>
+    <Modal title="Publish a version" size="xwide" onClose={onClose} footer={footer} loading={publish.isPending}>
     <div className="publish-page" aria-label="Publish a version">
-      {versions.data && newest && newest.state === 'ready' && ownDataset ? (
+      {inFlight ? (
+        <p className="publish-banner publish-banner--pending" role="status">
+          <Package aria-hidden="true" />
+          <span>
+            {inFlight.state === 'queued'
+              ? `${inFlight.name} is queued. It publishes when your earlier one finishes; Activity will tell you.`
+              : `${inFlight.name} is publishing in the background; Activity will tell you when it is done.`}
+          </span>
+        </p>
+      ) : versions.data && publishedView && ownDataset ? (
         <p className="publish-banner" role="status">
           <CircleCheck aria-hidden="true" />
           <span>
-            Published as {ownDataset.name} {newest.name}.{draftChangedSince ? ' The draft has changed since.' : ' Nothing has changed since.'}
+            Published as {ownDataset.name} {publishedView.name}.{draftChangedSince ? ' The draft has changed since.' : ' Nothing has changed since.'}
           </span>
-          <Link to="/datasets/$datasetId" params={{ datasetId: ownDataset.id }} search={{ version: newest.versionId }} onClick={onClose}>
+          <Link to="/datasets/$datasetId" params={{ datasetId: ownDataset.id }} search={{ version: publishedView.versionId }} onClick={onClose}>
             Open dataset
             <ArrowRight aria-hidden="true" />
           </Link>
@@ -146,10 +167,6 @@ export function PublishDialog({ jobId, onClose }: { jobId: string; onClose: () =
           <h2 className="publish-card-title">Before you publish</h2>
           {check.isPending ? (
             <Skeleton shape="lines" count={3} label="Loading checklist" />
-          ) : publishing ? (
-            <p className="muted" role="status">
-              Publishing {publishing.name}…
-            </p>
           ) : blockers.length === 0 ? (
             <p className="publish-check ok">
               <CircleCheck aria-hidden="true" />

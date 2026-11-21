@@ -77,7 +77,7 @@ export function DatasetsPage() {
                       {d.name}
                     </Link>{' '}
                     {d.newestVersion && d.newestVersion.state !== 'ready' ? (
-                      <StatusBadge status={d.newestVersion.state === 'failed' ? 'failed' : 'running'} label={d.newestVersion.state === 'failed' ? 'Failed' : 'Publishing'} />
+                      <StatusBadge status={d.newestVersion.state === 'failed' ? 'failed' : d.newestVersion.state === 'queued' ? 'queued' : 'running'} label={d.newestVersion.state === 'failed' ? 'Failed' : d.newestVersion.state === 'queued' ? 'Queued' : 'Publishing'} />
                     ) : null}
                   </th>
                   <td className="mono">{d.newestVersion?.name ?? '—'}</td>

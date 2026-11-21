@@ -31,7 +31,18 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
   if (p === '/api/v1/me/preferences') return json(route, {});
   if (p === '/health/ready') return json(route, { status: 'ready' });
-  if (p === '/api/v1/me/activity') return json(route, { items: [{ runId: 'r1', jobId: '1002', jobName: 'harbour-boats', kind: 'tracking', state: 'RUNNING', percent: 42, ended: false, cancellable: true }], recent: [], activitySeenAt: null });
+  if (p === '/api/v1/me/activity') return json(route, {
+    items: [
+      { runId: 'r1', jobId: '1002', jobName: 'harbour-boats', kind: 'tracking', state: 'RUNNING', percent: 42, ended: false, cancellable: true },
+      { runId: 'dsv_a', jobId: '1001', jobName: 'street-cars', kind: 'publish', state: 'RUNNING', percent: 0, ended: false, cancellable: false, datasetId: 'ds_1', versionId: 'dsv_a', datasetName: 'Street cars', versionName: 'v2' },
+      { runId: 'dsv_b', jobId: '1001', jobName: 'street-cars', kind: 'publish', state: 'QUEUED', stage: 'queued', percent: 0, ended: false, cancellable: false, datasetId: 'ds_1', versionId: 'dsv_b', datasetName: 'Street cars', versionName: 'v3' },
+    ],
+    recent: [
+      { runId: 'dsv_0', jobId: '1001', jobName: 'street-cars', kind: 'publish', state: 'COMPLETED', percent: 0, ended: true, cancellable: false, finishedAt: new Date(Date.now() - 600000).toISOString(), datasetId: 'ds_1', versionId: 'dsv_0', datasetName: 'Street cars', versionName: 'v1' },
+      { runId: 'r0', jobId: '1002', jobName: 'harbour-boats', kind: 'quality', state: 'FAILED', percent: 0, ended: true, cancellable: false, error: 'Out of memory.', finishedAt: new Date(Date.now() - 3600000).toISOString() },
+    ],
+    activitySeenAt: null,
+  });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { ...list, nextCursor: null });
   if (p === '/api/v1/jobs/1001' && m === 'GET') return json(route, fx('job-workspace-annotated.json'), 200, { etag: '"x"' });
   if (p === '/api/v1/datasets') return json(route, { items: [dataset] });

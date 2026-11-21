@@ -24,6 +24,7 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   quality: 'Quality check',
   reanchor: 'Re-annotating',
   export: 'Export',
+  publish: 'Publish',
 };
 
 export const activityKey = ['activity'] as const;

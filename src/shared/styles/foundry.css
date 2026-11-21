@@ -2133,6 +2133,27 @@ input[type='color'] {
   overflow-y: auto;
 }
 
+/* ---------- Modal loading overlay ---------- */
+/* Covers the whole dialog panel while a background action (e.g. a publish build) finishes.
+   A theme-matched veil (the panel's own background, mostly opaque) so the form is dimmed but
+   still visible beneath; the small logo is the only thing drawn on top. */
+.modal-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg-elevated) 82%, transparent);
+  pointer-events: none;
+}
+
+.modal-loading-logo {
+  width: 96px;
+  height: 96px;
+  pointer-events: none;
+}
+
 .confirm-dialog {
   display: grid;
   grid-template-columns: 36px 1fr;
