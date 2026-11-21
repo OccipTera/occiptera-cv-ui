@@ -43,9 +43,8 @@ describe('against real API responses', () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs/:id', () => workspaceFixture);
     const { router } = await renderApp('/jobs/1001/review', mock);
-    // The job record has job_id / video_file / name; the job bar shows the name and the id as small print.
-    expect(await screen.findByText('clip-1001')).toBeInTheDocument();
-    expect(screen.getByText('#1001')).toBeInTheDocument();
+    // The job record has job_id / video_file / name; the job bar is the back arrow, the steps and the next step (no name any more).
+    expect(await screen.findByRole('navigation', { name: 'Workflow steps' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/jobs/1001/review');
     // The server says this job has a tracked object, so Track and Review are open.
     const strip = screen.getByRole('navigation', { name: 'Workflow steps' });
