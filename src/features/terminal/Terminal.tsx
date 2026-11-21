@@ -1,7 +1,9 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { ChevronDown, ChevronUp, SquareTerminal } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
+import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { LEVELS, useLogStore, type Level, type LogEvent } from './logStore.ts';
 import { loadOlder } from './useJobLogs.ts';
@@ -119,6 +121,24 @@ export function Terminal({
   }
 
   const last = log?.entries[log.entries.length - 1];
+  if (collapsed) {
+    const latest = lines[lines.length - 1];
+    const dot = connection === 'live' ? 'online' : connection === 'offline' ? 'offline' : '';
+    return (
+      <section className="terminal" aria-label="Backend output">
+        <button type="button" className="terminal-bar" aria-expanded={false} aria-label="Expand backend output" onClick={onToggle}>
+          <SquareTerminal aria-hidden="true" />
+          <span className="terminal-bar-label">Output</span>
+          <span className="terminal-bar-line">{latest ? `${clock(latest.ts)} ${latest.level.toLowerCase().padEnd(5)} ${latest.message}` : STATUS[connection]}</span>
+          <span className="connection">
+            <span className={`connection-dot ${dot}`} aria-hidden="true" />
+            {STATUS[connection]}
+          </span>
+          <ChevronUp aria-hidden="true" />
+        </button>
+      </section>
+    );
+  }
   return (
     <section className="terminal" aria-label="Backend output">
       <div className="terminal-toolbar">
@@ -172,17 +192,9 @@ export function Terminal({
         <Button variant="ghost" size="sm" onClick={() => setClearedAt(last?.id ?? null)}>
           Clear
         </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="terminal-collapse-btn"
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? 'Expand backend output' : 'Collapse backend output'}
-          title={collapsed ? 'Expand backend output' : 'Collapse backend output'}
-          onClick={onToggle}
-        >
-          {collapsed ? '▾' : '▴'}
-        </Button>
+        <IconButton label="Collapse backend output" shortcut="`" size="sm" aria-expanded onClick={onToggle}>
+          <ChevronDown />
+        </IconButton>
       </div>
 
       <div ref={scroller} className="terminal-log" onScroll={onScroll} role="log" aria-live="off" tabIndex={0}>

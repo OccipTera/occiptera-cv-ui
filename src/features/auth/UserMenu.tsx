@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Check, LogOut, Monitor, Moon, Sun, User } from 'lucide-react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useApi, useServices } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
+import { usePreferences, useUpdatePreferences } from '@/features/settings/preferences.ts';
+import { Menu, type MenuEntry } from '@/shared/ui/Menu.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { meOptions, meKeys } from './queries.ts';
@@ -15,100 +18,53 @@ function initials(name: string): string {
 }
 
 /**
- * Who is signed in: a chip with the initials and name that opens Profile and Sign out. A failed
+ * Who is signed in: an avatar that opens a menu with Profile, the theme (match the device, light or dark) and Sign out. A failed
  * `/me` shows a quiet notice; it never signs anyone out.
  */
 export function UserMenu() {
   const api = useApi();
   const { session } = useServices();
   const me = useQuery(meOptions(api));
-  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const chip = useRef<HTMLButtonElement>(null);
-
-  // A click anywhere else closes the menu.
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent) => {
-      if (!wrap.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('click', close);
-    return () => document.removeEventListener('click', close);
-  }, [open]);
+  const theme = usePreferences().theme ?? 'system';
+  const savePreference = useUpdatePreferences();
 
   if (me.isError) {
     return (
-      <span className="backend-pill" title="Your profile could not be loaded">
+      <span className="connection" title="Your profile could not be loaded">
         Profile unavailable
       </span>
     );
   }
   if (!me.data) return null;
 
-  const closeAndReturnFocus = () => {
-    setOpen(false);
-    chip.current?.focus();
-  };
-
-  // Menu keyboard behaviour: Escape closes and returns focus to the chip; the arrows (and Home/End)
-  // move between the items; Tab leaves the menu as usual.
-  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closeAndReturnFocus();
-      return;
-    }
-    const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-    if (items.length === 0) return;
-    const index = items.indexOf(event.target as HTMLButtonElement);
-    let next: number | null = null;
-    if (event.key === 'ArrowDown') next = (index + 1) % items.length;
-    else if (event.key === 'ArrowUp') next = (index - 1 + items.length) % items.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = items.length - 1;
-    if (next !== null) {
-      event.preventDefault();
-      items[next]!.focus();
-    }
-  };
+  const themeItem = (value: 'system' | 'light' | 'dark', label: string, icon: ReactNode): MenuEntry => ({
+    label,
+    icon: theme === value ? <Check /> : icon,
+    onSelect: () => savePreference.mutate({ theme: value }),
+  });
 
   return (
-    <div className="user-menu-wrap" ref={wrap} onKeyDown={open ? onMenuKeyDown : undefined}>
-      <button
-        ref={chip}
-        type="button"
-        className="user-chip"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="user-avatar" aria-hidden="true">{initials(me.data.displayName)}</span>
-        <span className="user-name">{me.data.displayName}</span>
-        <span className="user-caret" aria-hidden="true">▾</span>
-      </button>
-      {open ? (
-        <div className="user-menu" role="menu">
-          <button
-            type="button"
-            role="menuitem"
-            className="user-menu-item"
-            onClick={() => {
-              setOpen(false);
-              setEditing(true);
-            }}
-          >
-            Profile
+    <>
+      <Menu
+        trigger={
+          <button type="button" className="avatar-button" aria-label={`Account: ${me.data.displayName}`}>
+            {initials(me.data.displayName)}
           </button>
-          {session ? (
-            <button type="button" role="menuitem" className="user-menu-item" onClick={() => void session.signOut()}>
-              Sign out
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+        }
+        items={[
+          { heading: me.data.displayName },
+          { label: 'Profile', icon: <User />, onSelect: () => setEditing(true) },
+          null,
+          { heading: 'Theme' },
+          themeItem('system', 'Match my device', <Monitor />),
+          themeItem('light', 'Light', <Sun />),
+          themeItem('dark', 'Dark', <Moon />),
+          ...(session ? [null, { label: 'Sign out', icon: <LogOut />, onSelect: () => void session.signOut() }] : []),
+        ]}
+      />
       {editing ? <ProfileDialog me={me.data} onClose={() => setEditing(false)} /> : null}
-    </div>
+    </>
   );
 }
 

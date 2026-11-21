@@ -1,0 +1,134 @@
+/* The frame around every page (design contract section 4): a 72 px rail, a 52 px top bar, and the output bar. */
+.app-shell { display: flex; height: 100vh; overflow: hidden; background: var(--bg); }
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 72px;
+  flex: none;
+  padding: 12px 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+.rail-logo { display: block; width: 32px; height: 32px; margin: 2px 0 12px; }
+.rail-logo img { width: 100%; height: 100%; display: block; }
+.rail-nav { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.rail-footer { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: auto; }
+.rail-item {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 60px;
+  padding: 7px 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.1;
+  text-decoration: none;
+  cursor: pointer;
+}
+.rail-item svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.rail-item:hover { background: var(--sunken); color: var(--text); }
+.rail-item.active { background: var(--accent-soft); color: var(--accent-text); }
+
+.app-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  min-height: 52px;
+  padding: 0 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.topbar-title { margin: 0; font-size: var(--text-lg); font-weight: 600; white-space: nowrap; }
+.topbar-job-id { font-size: var(--text-sm); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.topbar-spacer { flex: 1; }
+.topbar-right { display: flex; align-items: center; gap: 6px; }
+
+.connection { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--text-xs); }
+.connection-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+.connection-dot.online { background: var(--success); }
+.connection-dot.offline { background: var(--danger); }
+.connection-wrap { display: inline-flex; align-items: center; padding: 0 6px; }
+
+.activity-center { position: relative; }
+.activity-trigger { position: relative; }
+.activity-count {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  text-align: center;
+}
+.activity-unseen { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.activity-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  width: 360px;
+  max-width: calc(100vw - 24px);
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  box-shadow: var(--overlay);
+}
+
+.avatar-button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.avatar-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The output bar: 30 px, the latest line, the connection; the full output opens in place above it. */
+.terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-align: left;
+  cursor: pointer;
+}
+.terminal-bar:hover { background: var(--sunken); }
+.terminal-bar svg { width: 14px; height: 14px; flex: none; }
+.terminal-bar-label { font-weight: 500; color: var(--text); }
+.terminal-bar-line { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--mono); font-size: 11px; color: var(--faint); }

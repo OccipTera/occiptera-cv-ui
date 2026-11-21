@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { useParams, useRouterState } from '@tanstack/react-router';
 import { useServices } from '@/app/services.tsx';
 import { ActivityCenter } from '@/features/activity/ActivityCenter.tsx';
 import { UserMenu } from '@/features/auth/UserMenu.tsx';
-import { useThemeState } from '@/features/settings/themeState.ts';
+import { Tooltip } from '@/shared/ui/Tooltip.tsx';
+import './Frame.css';
 
 /** True while the API answers its readiness probe; null until the first answer. Checked now and then. */
 function useBackendOnline(): boolean | null {
@@ -27,27 +28,42 @@ function useBackendOnline(): boolean | null {
 /** "Job#1002" for numeric ids, the id itself otherwise. */
 export const jobLabel = (jobId: string): string => (/^\d+$/.test(jobId) ? `Job#${jobId}` : jobId);
 
-/** The bar across the top: logo, the job being worked on, whether the backend answers, and who is signed in. */
-export function Topbar() {
-  const theme = useThemeState((s) => s.effective);
-  const online = useBackendOnline();
-  const { jobId } = useParams({ strict: false }) as { jobId?: string };
+const TITLES: Record<string, string> = { '/': 'Home', '/jobs': 'Jobs', '/datasets': 'Datasets', '/models': 'Models', '/settings': 'Settings' };
+
+/**
+ * The connection as a dot: green when the backend answers, with its state in the tooltip. Only when something is wrong does it say
+ * so in words.
+ */
+function Connection({ online }: { online: boolean | null }) {
   const state = online === null ? 'unknown' : online ? 'online' : 'offline';
+  const words = state === 'unknown' ? 'Checking backend…' : state === 'online' ? 'Backend connected' : 'Backend offline';
+  return (
+    <Tooltip content={words}>
+      <span className="connection-wrap" role="status" aria-label={words} tabIndex={0}>
+        <span className="connection">
+          <span className={`connection-dot ${state}`} />
+          {state === 'offline' ? <span>Offline</span> : null}
+        </span>
+      </span>
+    </Tooltip>
+  );
+}
+
+/** The bar across the top: where you are on the left; Activity, the connection and your account on the right. */
+export function Topbar() {
+  const online = useBackendOnline();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const { jobId } = useParams({ strict: false }) as { jobId?: string };
+  const title = TITLES[path];
 
   return (
     <header className="topbar">
-      <div className="topbar-left">
-        <Link to="/">
-          <img className="topbar-logo" src={theme === 'dark' ? '/occiptera-logo-dark.png' : '/occiptera-logo-light.png'} alt="OccipTera Foundry" />
-        </Link>
-      </div>
+      {title ? <h1 className="topbar-title">{title}</h1> : null}
+      {jobId ? <span className="topbar-job-id">{jobLabel(jobId)}</span> : null}
+      <span className="topbar-spacer" />
       <div className="topbar-right">
-        {jobId ? <span className="topbar-job-id">{jobLabel(jobId)}</span> : null}
-        <span className={`backend-pill backend-pill--${state}`}>
-          <span className={`status-dot status-${state}`} />
-          <span className="backend-pill-label">{state === 'unknown' ? 'Checking backend…' : state === 'online' ? 'Backend connected' : 'Backend offline'}</span>
-        </span>
         <ActivityCenter />
+        <Connection online={online} />
         <UserMenu />
       </div>
     </header>

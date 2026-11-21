@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
+import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { jobLabel } from '@/app/Topbar.tsx';
@@ -8,6 +9,7 @@ import { refreshRuns } from '@/features/runs/jobRuns.ts';
 import { relativeTime } from '@/shared/lib/format.ts';
 import { Badge, type Tone } from '@/shared/ui/Badge.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
+import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { groupActivity, openTarget, STOPPABLE } from './model.ts';
@@ -146,14 +148,21 @@ export function ActivityCenter() {
   const running = groups?.running.length ?? 0;
   return (
     <div className="activity-center" ref={root}>
-      <button type="button" className="activity-trigger" aria-haspopup="true" aria-expanded={open} onClick={() => {
+      <IconButton
+        label="Activity"
+        className="activity-trigger"
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => {
           if (!open) setSeenWhenOpened(data?.activitySeenAt ?? null);
           setOpen((value) => !value);
-        }}>
-        <span className={`activity-dot${unseen ? ' unseen' : running ? ' running' : ''}`} aria-hidden="true" />
-        Activity{running ? ` · ${running} running` : ''}
+        }}
+      >
+        <Bell />
+        {running ? <span className="activity-count" aria-hidden="true">{running}</span> : unseen ? <span className="activity-unseen" aria-hidden="true" /> : null}
+        {running ? <span className="visually-hidden">{running} running</span> : null}
         {unseen ? <span className="visually-hidden"> (new results)</span> : null}
-      </button>
+      </IconButton>
       {open ? (
         <div className="activity-panel" role="region" aria-label="Activity">
           {!groups ? (

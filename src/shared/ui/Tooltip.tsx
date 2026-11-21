@@ -15,14 +15,17 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
 /** A label that shows on hover and on keyboard focus. `children` is the one element that triggers it. */
 export function Tooltip({ content, shortcut, children }: { content: ReactNode; shortcut?: string | undefined; children: ReactNode }) {
   return (
-    <RadixTooltip.Root>
-      <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
-      <RadixTooltip.Portal>
-        <RadixTooltip.Content className="tooltip" side="bottom" sideOffset={6}>
-          {content}
-          {shortcut ? <Kbd>{shortcut}</Kbd> : null}
-        </RadixTooltip.Content>
-      </RadixTooltip.Portal>
-    </RadixTooltip.Root>
+    // Its own provider, so a tooltip works anywhere; the one near the root (TooltipProvider) shares the delay between tooltips.
+    <RadixTooltip.Provider delayDuration={400} skipDelayDuration={200}>
+      <RadixTooltip.Root>
+        <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
+        <RadixTooltip.Portal>
+          <RadixTooltip.Content className="tooltip" side="bottom" sideOffset={6}>
+            {content}
+            {shortcut ? <Kbd>{shortcut}</Kbd> : null}
+          </RadixTooltip.Content>
+        </RadixTooltip.Portal>
+      </RadixTooltip.Root>
+    </RadixTooltip.Provider>
   );
 }

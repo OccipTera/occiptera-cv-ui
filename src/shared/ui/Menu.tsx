@@ -11,8 +11,13 @@ export interface MenuItem {
   onSelect: () => void;
 }
 
-/** One entry of a menu: an action, or null for a separator. */
-export type MenuEntry = MenuItem | null;
+/** A small title above a group of items. */
+export interface MenuHeading {
+  heading: string;
+}
+
+/** One entry of a menu: an action, a heading, or null for a separator. */
+export type MenuEntry = MenuItem | MenuHeading | null;
 
 /**
  * A list of occasional actions behind a trigger (usually an IconButton "More actions"). Opens with click, Enter or Space, moves with
@@ -27,6 +32,10 @@ export function Menu({ trigger, items, align = 'end' }: { trigger: ReactNode; it
           {items.map((item, index) =>
             item === null ? (
               <DropdownMenu.Separator key={`sep-${index}`} className="menu-separator" />
+            ) : 'heading' in item ? (
+              <DropdownMenu.Label key={`h-${item.heading}`} className="menu-heading">
+                {item.heading}
+              </DropdownMenu.Label>
             ) : (
               <DropdownMenu.Item
                 key={item.label}
