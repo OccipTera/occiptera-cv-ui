@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { libraryKeys } from '@/features/library/queries.ts';
@@ -190,12 +191,7 @@ export function TrainPage() {
 
   return (
     <section className="view train-view">
-      <div className="dataset-path-toolbar">
-        <div>
-          <p className="dataset-path-eyebrow">USE DATASET</p>
-          <h2 className="dataset-path-title">Train a model</h2>
-        </div>
-      </div>
+      <PageHeader title={`Train a model on ${[dataset?.name, version?.name].filter(Boolean).join(' ')}`.trim()} />
 
       <div className="train-view-body">
         <div className="train-main-column">
@@ -322,7 +318,13 @@ export function TrainPage() {
               {shownStatus === 'COMPLETED' ? (
                 <div className="train-result-success">
                   <strong>Training complete.</strong>
-                  <p className="muted train-result-path">Model: {metrics.data?.modelPath ?? 'see server logs'}</p>
+                  {shown?.runId ? (
+                    <p className="muted train-result-path">
+                      <Link to="/models/$runId" params={{ runId: shown.runId }}>
+                        Open the model
+                      </Link>
+                    </p>
+                  ) : null}
                 </div>
               ) : shownStatus === 'CANCELLED' ? (
                 <div className="train-result-error">

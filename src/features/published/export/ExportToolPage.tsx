@@ -8,7 +8,8 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { toast } from '@/shared/ui/toast.ts';
-import { datasetOutputsOptions, openLink, publishedKeys } from '../queries.ts';
+import { PageHeader } from '@/shared/ui/PageHeader.tsx';
+import { datasetOptions, datasetOutputsOptions, datasetVersionOptions, openLink, publishedKeys } from '../queries.ts';
 import type { components } from '@/shared/api/schema';
 
 type ExportFormat = components['schemas']['StartExport']['format'];
@@ -37,6 +38,8 @@ export function ExportToolPage() {
   const api = useApi();
   const queryClient = useQueryClient();
 
+  const dataset = useQuery(datasetOptions(api, datasetId)).data;
+  const version = useQuery(datasetVersionOptions(api, datasetId, versionId)).data;
   const outputs = useQuery(datasetOutputsOptions(api, datasetId, versionId));
   const items = outputs.data?.items ?? [];
   // This version's exports, newest first (the list is already newest first).
@@ -107,12 +110,7 @@ export function ExportToolPage() {
 
   return (
     <section className="view export-tool-view" aria-label="Export">
-      <div className="dataset-path-toolbar">
-        <div>
-          <p className="dataset-path-eyebrow">TAKE IT OUT</p>
-          <h2 className="dataset-path-title">Export</h2>
-        </div>
-      </div>
+      <PageHeader title={`Export ${[dataset?.name, version?.name].filter(Boolean).join(' ')}`.trim()} />
 
       <div className="export-tool-body">
         <div className="panel publish-card" aria-label="Format">

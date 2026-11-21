@@ -2,14 +2,15 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
-import { Badge, type Tone } from '@/shared/ui/Badge.tsx';
+import { PageHeader } from '@/shared/ui/PageHeader.tsx';
+import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { TrainingChart, seriesFrom, windowSeries } from '@/features/train/TrainingChart.tsx';
 import { trainingRunOptions } from '@/features/train/runs.ts';
 import { modelOptions, openLink } from '../queries.ts';
 
-const STATE_TONE: Record<string, Tone> = { COMPLETED: 'success', FAILED: 'danger', CANCELLED: 'warn' };
+const STATE_STATUS: Record<string, 'ready' | 'failed' | 'stopped'> = { COMPLETED: 'ready', FAILED: 'failed', CANCELLED: 'stopped' };
 const STATE_LABEL: Record<string, string> = { COMPLETED: 'Done', FAILED: 'Failed', CANCELLED: 'Stopped' };
 
 /** The main number of a finished run, if it reported one: the same reading the Models library shows. */
@@ -56,16 +57,10 @@ export function ModelPage() {
         <span aria-hidden="true"> › </span>
         <span aria-current="page">{m.modelId ?? m.runId}</span>
       </nav>
-      <div className="dataset-path-toolbar">
-        <div>
-          <p className="dataset-path-eyebrow">MODEL</p>
-          <h2 className="dataset-path-title">{m.modelId ?? m.runId}</h2>
-        </div>
-        <div className="model-head-right">
-          <Badge tone={STATE_TONE[status] ?? 'info'}>{STATE_LABEL[status] ?? 'Running'}</Badge>
-          {m.finishedAt ? <span className="muted">Finished {relativeTime(m.finishedAt)}</span> : null}
-        </div>
-      </div>
+      <PageHeader title={m.modelId ?? m.runId}>
+        <StatusBadge status={STATE_STATUS[status] ?? 'running'} label={STATE_LABEL[status] ?? 'Running'} />
+        {m.finishedAt ? <span className="muted">Finished {relativeTime(m.finishedAt)}</span> : null}
+      </PageHeader>
 
       <div className="panel model-panel" aria-label="Trained on">
         <div className="train-card-title">Trained on</div>
@@ -100,7 +95,7 @@ export function ModelPage() {
         {['Evaluate on another dataset', 'Test on a video', 'Auto-label new videos'].map((title) => (
           <li key={title} className="panel opt-card">
             <span className="opt-card-title">{title}</span>
-            <Badge tone="neutral">Coming soon</Badge>
+            <StatusBadge status="queued" label="Coming soon" />
             <Button variant="primary" disabled title="Coming soon">
               Start
             </Button>

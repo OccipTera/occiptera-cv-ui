@@ -7,7 +7,7 @@ import { jobLabel } from '@/app/Topbar.tsx';
 import { activityLabel } from '@/features/jobs/activity.ts';
 import { refreshRuns } from '@/features/runs/jobRuns.ts';
 import { relativeTime } from '@/shared/lib/format.ts';
-import { Badge, type Tone } from '@/shared/ui/Badge.tsx';
+import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
@@ -16,11 +16,11 @@ import { groupActivity, openTarget, STOPPABLE } from './model.ts';
 import { activityCenterKey, activityCenterOptions, useMarkActivitySeen, type ActivityEntry } from './queries.ts';
 import { useActivityEffects } from './useActivityEffects.ts';
 
-const OUTCOME: Record<string, { label: string; tone: Tone }> = {
-  COMPLETED: { label: 'Done', tone: 'success' },
-  FAILED: { label: 'Failed', tone: 'danger' },
-  CANCELLED: { label: 'Stopped', tone: 'warn' },
-};
+const OUTCOME = {
+  COMPLETED: { label: 'Done', status: 'ready' },
+  FAILED: { label: 'Failed', status: 'failed' },
+  CANCELLED: { label: 'Stopped', status: 'stopped' },
+} as const;
 
 /** A link to the page that owns this work. */
 function OpenLink({ entry, children }: { entry: ActivityEntry; children: string }) {
@@ -45,14 +45,14 @@ function OpenLink({ entry, children }: { entry: ActivityEntry; children: string 
 }
 
 function Row({ entry, onStop, stopping }: { entry: ActivityEntry; onStop: (entry: ActivityEntry) => void; stopping: boolean }) {
-  const outcome = OUTCOME[entry.state.toUpperCase()];
+  const outcome = OUTCOME[entry.state.toUpperCase() as keyof typeof OUTCOME];
   return (
     <li className="activity-row">
       <div className="activity-row-main">
         <strong>
           {entry.jobName ?? jobLabel(entry.jobId)} · {activityLabel(entry.kind)}
         </strong>
-        {outcome ? <Badge tone={outcome.tone}>{outcome.label}</Badge> : null}
+        {outcome ? <StatusBadge status={outcome.status} label={outcome.label} /> : null}
       </div>
       {entry.ended ? (
         <span className="muted">
