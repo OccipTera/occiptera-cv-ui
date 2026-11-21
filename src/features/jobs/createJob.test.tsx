@@ -38,10 +38,11 @@ function uploadApi(mock: MockApi, verdicts: Array<Record<string, unknown>> = [{ 
 
 const video = () => new File(['12345678'], 'clip.mp4', { type: 'video/mp4' });
 
+/** The New job button is in the sidebar; the dialog it opens is titled "New job". */
 async function openDialog(mock: MockApi, options: ReturnType<typeof storage>['options']) {
   const view = await renderApp('/jobs', mock, { uploads: options });
   await userEvent.click(await screen.findByRole('button', { name: 'New job' }));
-  await screen.findByRole('dialog', { name: 'Create job' });
+  await screen.findByRole('dialog', { name: 'New job' });
   return view;
 }
 
@@ -63,7 +64,7 @@ describe('creating a job', () => {
     const store = storage();
     const { router } = await openDialog(mock, store.options);
 
-    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
     await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
     await userEvent.upload(screen.getByLabelText('Video file'), video());
     await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
@@ -84,7 +85,7 @@ describe('creating a job', () => {
       return json({ jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0 }, 201);
     });
     await openDialog(mock, storage().options);
-    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
     await userEvent.type(screen.getByLabelText('Class name 1'), '  Car ');
     await userEvent.upload(screen.getByLabelText('Video file'), video());
     await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
@@ -96,10 +97,10 @@ describe('creating a job', () => {
     const mock = mockApi();
     uploadApi(mock);
     await openDialog(mock, storage().options);
-    expect(screen.getByText(/No labels yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Add a label for each kind of object you will box/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
     expect(await screen.findByText(/Add at least one label\./)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
     await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
     expect(await screen.findByText(/Every label needs a name\./)).toBeInTheDocument();
     expect(screen.getByText(/Attach a video to create the job\./)).toBeInTheDocument();
@@ -111,7 +112,7 @@ describe('creating a job', () => {
     uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' }]);
     const store = storage();
     await openDialog(mock, store.options);
-    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
     await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
     await userEvent.upload(screen.getByLabelText('Video file'), video());
     await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
@@ -137,13 +138,13 @@ describe('creating a job', () => {
       });
     };
     await openDialog(mock, store.options);
-    await userEvent.click(screen.getByRole('button', { name: '+ Add label' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
     await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
     await userEvent.upload(screen.getByLabelText('Video file'), video());
     await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel upload' }));
     await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(true), { timeout: 4000 });
-    expect(screen.getByRole('dialog', { name: 'Create job' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'New job' })).toBeInTheDocument();
     release();
   });
 });
@@ -168,7 +169,7 @@ describe('deleting a job', () => {
     await openDeleteMenu('old');
     expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(false); // nothing happens before confirming
     await userEvent.click(screen.getByRole('button', { name: 'Delete job' }));
-    await waitFor(() => expect(screen.queryByRole('article', { name: 'old' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('row', { name: /old/ })).toBeNull());
     expect(await screen.findByText('Deleted old.')).toBeInTheDocument();
   });
 
@@ -220,6 +221,6 @@ describe('deleting a job', () => {
     await openDeleteMenu('busy');
     await userEvent.click(screen.getByRole('button', { name: 'Delete job' }));
     expect(await screen.findByText(/The job is running; stop it first/)).toBeInTheDocument();
-    expect(screen.getByRole('article', { name: 'busy' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /busy/ })).toBeInTheDocument();
   });
 });

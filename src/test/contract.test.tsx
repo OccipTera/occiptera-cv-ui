@@ -19,14 +19,13 @@ describe('against real API responses', () => {
     mock.on('GET', '/api/v1/jobs', () => jobsList);
     await renderApp('/jobs', mock);
 
-    const done = await screen.findByRole('article', { name: 'clip-1001' });
+    const done = await screen.findByRole('row', { name: /clip-1001/ });
     expect(within(done).getByText('Ready')).toBeInTheDocument();
     expect(within(done).queryByRole('progressbar')).toBeNull();
 
-    const running = screen.getByRole('article', { name: 'clip-1002' });
+    const running = screen.getByRole('row', { name: /clip-1002/ });
     expect(within(running).getByRole('progressbar', { name: 'clip-1002 progress' })).toHaveAttribute('aria-valuenow', '42');
     expect(within(running).getByText('Tracking 42%')).toBeInTheDocument();
-
   });
 
   // A draft shows as a draft even though the server's status field says QUEUED (the state a new
@@ -37,7 +36,7 @@ describe('against real API responses', () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs', () => jobsList);
     await renderApp('/jobs', mock);
-    expect(within(await screen.findByRole('article', { name: 'clip-1003' })).getByText('Draft')).toBeInTheDocument();
+    expect(within(await screen.findByRole('row', { name: /clip-1003/ })).getByText('Draft')).toBeInTheDocument();
   });
 
   it('opens a job whose details use the server field names, and applies its workflow', async () => {

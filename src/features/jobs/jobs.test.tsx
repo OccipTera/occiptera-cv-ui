@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { card, renderApp } from '@/test/renderApp.tsx';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { patchJobLists } from '@/features/realtime/jobUpdates.ts';
@@ -12,7 +12,7 @@ function withJobs(items: unknown[]) {
   return mock;
 }
 
-/** The top bar's tray asks for the jobs in progress too; these helpers tell its request from the page's. */
+/** The sidebar's Activity asks for the jobs in progress too; these helpers tell its request from the page's. */
 const isTrayRequest = (request: Request) => {
   const params = new URL(request.url).searchParams;
   return params.get('status') === 'progress' && params.get('limit') === '10';
@@ -20,8 +20,16 @@ const isTrayRequest = (request: Request) => {
 const pageCalls = (mock: ReturnType<typeof mockApi>) =>
   mock.callsTo('/api/v1/jobs').filter((call) => !(call.url.searchParams.get('status') === 'progress' && call.url.searchParams.get('limit') === '10'));
 
+/** The Jobs page defaults to the table; the card tests ask for the cards view first. */
+const showCards = () => window.localStorage.setItem('cvf.jobsView', 'grid');
+
+beforeEach(() => {
+  window.localStorage.removeItem('cvf.jobsView');
+});
+
 describe('job cards', () => {
   it('shows the name, one status and the object count', async () => {
+    showCards();
     await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4', objectsCount: 1 })]));
     const article = await screen.findByRole('article', { name: 'street' });
     expect(within(article).getByText('Ready')).toBeInTheDocument();
@@ -29,6 +37,7 @@ describe('job cards', () => {
   });
 
   it('opens the job from a click and from Enter or Space on the card itself', async () => {
+    showCards();
     const { router } = await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
     const article = await screen.findByRole('article', { name: 'street' });
     await userEvent.click(article);
@@ -46,6 +55,7 @@ describe('job cards', () => {
   });
 
   it('shows live progress only on a running job', async () => {
+    showCards();
     await renderApp(
       '/jobs',
       withJobs([
@@ -62,6 +72,7 @@ describe('job cards', () => {
   });
 
   it('shows an unknown status neutrally instead of failing', async () => {
+    showCards();
     await renderApp('/jobs', withJobs([card({ status: 'TELEPORTING' })]));
     const article = await screen.findByRole('article');
     expect(within(article).getByText('Draft')).toBeInTheDocument();
@@ -73,16 +84,17 @@ describe('job cards', () => {
 
   it('says so when there are no jobs', async () => {
     await renderApp('/jobs', withJobs([]));
-    expect(await screen.findByText('No jobs match your search.')).toBeInTheDocument();
+    expect(await screen.findByText('No jobs match your search. Drop a video here to start one.')).toBeInTheDocument();
   });
 
   it('shows a skeleton of cards while the list loads, only after the short delay', async () => {
+    showCards();
     let release!: (response: Response) => void;
     const gate = new Promise<Response>((resolve) => {
       release = resolve;
     });
     const mock = mockApi();
-    // The page's own list request is held open; the top bar's tray request still answers.
+    // The page's own list request is held open; the sidebar's Activity request still answers.
     mock.on('GET', '/api/v1/jobs', (request) => (isTrayRequest(request) ? { items: [], total: 0, nextCursor: null } : gate));
     vi.useFakeTimers();
     try {
@@ -105,6 +117,7 @@ describe('job cards', () => {
   });
 
   it('offers a retry when loading fails', async () => {
+    showCards();
     const mock = mockApi();
     let attempts = 0;
     mock.on('GET', '/api/v1/jobs', (request) => {
@@ -121,6 +134,7 @@ describe('job cards', () => {
   });
 
   it('pages with the cursor and puts the filters in the request', async () => {
+    showCards();
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs', (request) =>
       isTrayRequest(request)
@@ -138,6 +152,43 @@ describe('job cards', () => {
     await screen.findByRole('article', { name: 'second' });
     expect(pageCalls(mock)[1]?.url.searchParams.get('cursor')).toBe('c2');
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  });
+});
+
+describe('the jobs table', () => {
+  it('is the default view: one row per job with the name as a link and the menu in the last cell', async () => {
+    await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4', objectsCount: 1 })]));
+    expect(screen.queryByRole('article')).toBeNull(); // no cards in the table view
+    const row = await screen.findByRole('row', { name: /street/ });
+    expect(within(row).getByRole('link', { name: 'street' })).toBeInTheDocument();
+    expect(within(row).getByText('Ready')).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'More actions for street' })).toBeInTheDocument();
+  });
+
+  it('opens the job from a click on the row and from the name link', async () => {
+    const { router } = await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
+    const row = await screen.findByRole('row', { name: /street/ });
+    await userEvent.click(within(row).getByText('Ready'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/annotate'));
+    await router.navigate({ to: '/jobs' });
+    const link = await screen.findByRole('link', { name: 'street' });
+    await userEvent.click(link);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/annotate'));
+  });
+
+  it('shows live progress in the row of a running job only', async () => {
+    await renderApp(
+      '/jobs',
+      withJobs([
+        card({ jobId: '1', status: 'TRACKING', videoFile: 'a.mp4', live: { percent: 42, stage: 'tracking', etaSeconds: 90 } }),
+        card({ jobId: '2', status: 'COMPLETED', videoFile: 'b.mp4' }),
+      ]),
+    );
+    const running = await screen.findByRole('row', { name: /^a #1/ });
+    expect(within(running).getByRole('progressbar', { name: 'a progress' })).toHaveAttribute('aria-valuenow', '42');
+    const done = screen.getByRole('row', { name: /^b #2/ });
+    expect(within(done).queryByRole('progressbar')).toBeNull();
+    expect(within(done).getByText('Ready')).toBeInTheDocument();
   });
 });
 
@@ -164,16 +215,27 @@ describe('the status filter', () => {
 });
 
 describe('the jobs page', () => {
-  it('has the heading with the count, a search box, the status filter and a way to start a job', async () => {
+  it('has the heading with the count, a search box, the status filter and a view choice', async () => {
     await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
-    expect(await screen.findByRole('heading', { level: 1, name: 'All jobs' })).toBeInTheDocument();
-    await screen.findByRole('article', { name: 'street' }); // the list has loaded; the tile leads it
+    expect(await screen.findByRole('heading', { level: 1, name: 'Jobs' })).toBeInTheDocument();
+    await screen.findByRole('row', { name: /street/ }); // the list has loaded
     expect(screen.getByRole('searchbox', { name: 'Search jobs' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'View' })).toBeInTheDocument();
+    // The New job button is in the sidebar, not on this page.
     expect(screen.getByRole('button', { name: 'New job' })).toBeInTheDocument();
-    // The leading tile's accessible name is its title plus its description line.
-    expect(screen.getByRole('button', { name: /Start a new job/ })).toHaveAttribute('aria-label', 'Start a new job');
-    expect(document.querySelector('.job-grid-cards')).not.toBeNull();
+    expect(screen.queryByRole('article')).toBeNull();
+  });
+
+  it('switches to the cards view and remembers it', async () => {
+    const mock = withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]);
+    await renderApp('/jobs', mock);
+    await screen.findByRole('row', { name: /street/ });
+    const view = screen.getByRole('radiogroup', { name: 'View' });
+    expect(within(view).getByRole('radio', { name: 'Table' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(within(view).getByRole('radio', { name: 'Cards' }));
+    expect(await screen.findByRole('article', { name: 'street' })).toBeInTheDocument();
+    expect(window.localStorage.getItem('cvf.jobsView')).toBe('grid');
   });
 
   it('searches by name or id as the person types', async () => {
@@ -184,16 +246,17 @@ describe('the jobs page', () => {
       return { items: search ? [card({ jobId: '2', videoFile: 'second.mp4' })] : [card({ jobId: '1', videoFile: 'first.mp4' }), card({ jobId: '2', videoFile: 'second.mp4' })], total: search ? 1 : 2, nextCursor: null };
     });
     await renderApp('/jobs', mock);
-    await screen.findByRole('article', { name: 'first' });
+    await screen.findByRole('row', { name: /first/ });
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search jobs' }), 'sec');
     await waitFor(() => expect(pageCalls(mock).at(-1)?.url.searchParams.get('search')).toBe('sec'));
-    expect(await screen.findByRole('article', { name: 'second' })).toBeInTheDocument();
-    expect(screen.queryByRole('article', { name: 'first' })).toBeNull();
+    expect(await screen.findByRole('row', { name: /second/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /first/ })).toBeNull();
   });
 });
 
 describe('the card menu', () => {
   it('has the four actions, and hides Export files for a job without a video', async () => {
+    showCards();
     await renderApp(
       '/jobs',
       withJobs([
@@ -217,6 +280,7 @@ describe('the card menu', () => {
   });
 
   it('copies the job id to the clipboard', async () => {
+    showCards();
     const writeText = vi.fn(async () => undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     try {
@@ -232,6 +296,7 @@ describe('the card menu', () => {
   });
 
   it('renames a job: reads it for its ETag, then sends the new name with it as If-Match', async () => {
+    showCards();
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs', () => ({ items: [card({ jobId: '7', videoFile: 'old.mp4' })], total: 1, nextCursor: null }));
     mock.on('GET', '/api/v1/jobs/:id', () =>
@@ -264,6 +329,7 @@ describe('the card menu', () => {
 
 describe('live updates', () => {
   it('patches only the matching card in the cached lists', async () => {
+    showCards();
     const { queryClient } = await renderApp(
       '/jobs',
       withJobs([
@@ -305,6 +371,7 @@ describe('live updates', () => {
 
 describe('background work on a card', () => {
   it('shows each kind of work running on the job, and the live stream moves and ends it', async () => {
+    showCards();
     const { queryClient } = await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4', activity: [{ kind: 'training', state: 'RUNNING', percent: 40, stage: 'training' }] })]));
     const article = await screen.findByRole('article', { name: 'street' });
     expect(within(article).getByText('Training 40%')).toBeInTheDocument();
@@ -319,7 +386,7 @@ describe('background work on a card', () => {
   });
 });
 
-describe('the home page', () => {
+describe('the overview page', () => {
   function homeServer() {
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs', (request) => {
@@ -332,6 +399,7 @@ describe('the home page', () => {
         ],
         total: 2,
         nextCursor: null,
+        stats: { jobs: 2, objectsLabeled: 12, framesReviewed: 30 },
       };
     });
     mock.on('GET', '/api/v1/me/activity', (request) =>
@@ -357,35 +425,50 @@ describe('the home page', () => {
     return mock;
   }
 
-  it('welcomes the person back to the job they worked on last, with what is running and their newest datasets and models', async () => {
+  it('shows the figures, the recent jobs table and what is running', async () => {
     await renderApp('/', homeServer());
-    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome back' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Upload a video' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
 
-    const continueSection = screen.getByRole('region', { name: 'Continue where you left off' });
-    expect(within(continueSection).getByText('Street cars')).toBeInTheDocument();
-    expect(within(continueSection).getByRole('link', { name: /Continue/ })).toBeInTheDocument();
+    const figures = screen.getByRole('list', { name: 'Figures' });
+    expect(within(figures).getByText('Jobs')).toBeInTheDocument();
+    expect(within(figures).getByText('Running now')).toBeInTheDocument();
+    expect(within(figures).getByText('Objects labelled')).toBeInTheDocument();
+    expect(within(figures).getByText('Frames reviewed')).toBeInTheDocument();
+    expect(within(figures).getByText('Datasets')).toBeInTheDocument();
+    expect(within(figures).getByText('Models')).toBeInTheDocument();
+
+    const recent = screen.getByRole('region', { name: 'Recent jobs' });
+    expect(within(recent).getByRole('row', { name: /Street cars/ })).toBeInTheDocument();
+    expect(within(recent).getByRole('row', { name: /Harbour/ })).toBeInTheDocument();
 
     const running = screen.getByRole('region', { name: 'Running now' });
     expect(within(running).getByText('Harbour')).toBeInTheDocument();
     expect(within(running).getByText('42%')).toBeInTheDocument();
 
-    const datasets = screen.getByRole('region', { name: 'Recent datasets' });
+    const datasets = screen.getByRole('region', { name: 'Latest datasets' });
     expect(within(datasets).getByRole('link', { name: 'Street' })).toBeInTheDocument();
 
-    const models = screen.getByRole('region', { name: 'Recent models' });
+    const models = screen.getByRole('region', { name: 'Latest models' });
     expect(within(models).getByRole('link', { name: 'yolov8n' })).toBeInTheDocument();
 
-    // Home no longer lists job cards or stat tiles.
+    // The Overview has no job cards and no upload button; New job is in the sidebar.
     expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Upload a video' })).toBeNull();
   });
 
-  it('offers to upload a video instead of sections when there are no jobs', async () => {
+  it('opens the job from a row of the recent jobs table', async () => {
+    const { router } = await renderApp('/', homeServer());
+    const recent = await screen.findByRole('region', { name: 'Recent jobs' });
+    await userEvent.click(within(recent).getByRole('link', { name: 'Street cars' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1/annotate'));
+  });
+
+  it('points to New job in the sidebar when there are no jobs', async () => {
     const mock = mockApi();
     await renderApp('/', mock);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome' })).toBeInTheDocument();
-    // The header's button and the empty state's action both offer the upload.
-    expect(screen.getAllByRole('button', { name: 'Upload a video' })).toHaveLength(2);
-    expect(screen.queryByRole('region', { name: 'Continue where you left off' })).toBeNull();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
+    expect(screen.getByText(/No jobs yet/)).toBeInTheDocument();
+    expect(screen.getByText(/New job/, { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Recent jobs' })).toBeNull();
   });
 });
