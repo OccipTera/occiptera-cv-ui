@@ -1006,32 +1006,12 @@ export interface paths {
          * Everything of yours that is running in the background
          * @description One entry per waiting or running piece of work (tracking, training, quality check, re-anchor, export, publish), across all your jobs.
          *
-         *     ``?include=recent`` adds the work that ended in the last 7 days and ``activitySeenAt``, the time you last opened the
-         *     Activity center: what ended after it is what happened while you were away.
+         *     Only what is running: what ended is a notification (``GET /me/notifications``). The web app reads this again when the live stream says
+         *     ``activity.changed``, not on a timer.
          */
         get: operations["me_activity"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/me/activity/seen": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Record that you looked at your activity
-         * @description Sets ``activitySeenAt`` to now. Safe to repeat; the response is the (running only) activity list.
-         */
-        post: operations["me_activitySeen"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1050,6 +1030,61 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your notifications, newest first */
+        get: operations["notifications_list"];
+        put?: never;
+        post?: never;
+        /** Remove all your notifications */
+        delete: operations["notifications_clear"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark notifications read
+         * @description Marks the named ones (``ids``) or every one (``all``) read. Safe to repeat. Returns the unread count after.
+         */
+        post: operations["notifications_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notifications/{notification_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove one notification */
+        delete: operations["notifications_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1312,12 +1347,8 @@ export interface components {
         };
         /** ActivityList */
         ActivityList: {
-            /** Activityseenat */
-            activitySeenAt?: string | null;
             /** Items */
             items: components["schemas"]["Activity"][];
-            /** Recent */
-            recent?: components["schemas"]["Activity"][];
         };
         /**
          * AnnotationsReplace
@@ -1795,6 +1826,16 @@ export interface components {
              */
             source: string;
         };
+        /** MarkRead */
+        MarkRead: {
+            /**
+             * All
+             * @default false
+             */
+            all: boolean;
+            /** Ids */
+            ids?: string[];
+        };
         /** Me */
         Me: {
             /** Createdat */
@@ -1845,6 +1886,47 @@ export interface components {
             versionName: string;
             /** Versionnumber */
             versionNumber: number;
+        };
+        /** Notification */
+        Notification: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /** Createdat */
+            createdAt: string;
+            /** Id */
+            id: string;
+            /** Level */
+            level: string;
+            /** Readat */
+            readAt?: string | null;
+            source?: components["schemas"]["NotificationSource"];
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** NotificationList */
+        NotificationList: {
+            /** Items */
+            items: components["schemas"]["Notification"][];
+            /** Nextcursor */
+            nextCursor?: string | null;
+            /** Unreadcount */
+            unreadCount: number;
+        };
+        /** NotificationSource */
+        NotificationSource: {
+            /** Datasetid */
+            datasetId?: string | null;
+            /** Jobid */
+            jobId?: string | null;
+            /** Runid */
+            runId?: string | null;
+            /** Versionid */
+            versionId?: string | null;
         };
         /** ObjectIn */
         ObjectIn: {
@@ -1899,8 +1981,6 @@ export interface components {
          *     ``PATCH`` changes only the fields you send.
          */
         Preferences: {
-            /** Activityseenat */
-            activitySeenAt?: string | null;
             /** Classpalette */
             classPalette?: string[] | null;
             /** Terminaldockcollapsed */
@@ -2252,6 +2332,11 @@ export interface components {
             status: string;
             /** Versionid */
             versionId?: string | null;
+        };
+        /** UnreadCount */
+        UnreadCount: {
+            /** Unreadcount */
+            unreadCount: number;
         };
         /** UpdateMe */
         UpdateMe: {
@@ -4458,37 +4543,6 @@ export interface operations {
     };
     me_activity: {
         parameters: {
-            query?: {
-                include?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ActivityList"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    me_activitySeen: {
-        parameters: {
             query?: never;
             header?: never;
             path?: never;
@@ -4526,6 +4580,118 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notifications_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notifications_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    notifications_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkRead"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCount"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notifications_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
