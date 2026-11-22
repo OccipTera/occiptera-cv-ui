@@ -1,4 +1,3 @@
-import { TerminalDock } from '@/features/terminal/TerminalDock.tsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { ChartLine, CircleAlert, CircleCheck, CircleStop, Download, Play, SlidersHorizontal } from 'lucide-react';
@@ -177,9 +176,6 @@ export function TrainPage() {
     );
   }
 
-  // The run's output is on the stream of the job it was started from (the dataset's first source job).
-  const logJobId = dataset?.sourceJobIds?.[0] ?? null;
-
   return (
     <section className="view train-view">
       <header className="ds-head">
@@ -297,7 +293,6 @@ export function TrainPage() {
         </section>
       </div>
 
-      {logJobId ? <TerminalDock key={logJobId} jobId={logJobId} /> : null}
     </section>
   );
 }

@@ -1,4 +1,8 @@
+import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
+import { useApi } from '@/app/services.tsx';
+import { TerminalDock } from '@/features/terminal/TerminalDock.tsx';
+import { datasetOptions } from './queries.ts';
 import type { ComponentType } from 'react';
 import { TrainPage } from '@/features/train/TrainPage.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
@@ -15,13 +19,20 @@ const LIVE_PAGES: Partial<Record<OptionId, ComponentType>> = {
 /** What `/datasets/$datasetId/$versionId/$optionId` shows: the option's page under a breadcrumb, or a message for a name that is not an option. */
 export function OptionRoutePage() {
   const { datasetId, versionId, optionId } = useParams({ strict: false }) as { datasetId: string; versionId: string; optionId: string };
+  const api = useApi();
+  const dataset = useQuery(datasetOptions(api, datasetId)).data;
   const option = findOption(optionId);
   if (!option) return <p className="empty-hint">There is nothing called &ldquo;{optionId}&rdquo; to do with a dataset.</p>;
   const Live = option.status === 'live' ? LIVE_PAGES[option.id] : undefined;
+  // Training writes its output to the stream of the dataset's first source job; the dock sits under the page as it does under a job's steps.
+  const logJobId = optionId === 'train' ? (dataset?.sourceJobIds?.[0] ?? null) : null;
   return (
-    <>
-      <Breadcrumb datasetId={datasetId} versionId={versionId} label={option.title} />
-      {Live ? <Live /> : <OptionPreviewPage optionId={option.id} />}
-    </>
+    <div className="job-frame">
+      <div className="view-slot">
+        <Breadcrumb datasetId={datasetId} versionId={versionId} label={option.title} />
+        {Live ? <Live /> : <OptionPreviewPage optionId={option.id} />}
+      </div>
+      {logJobId ? <TerminalDock key={logJobId} jobId={logJobId} /> : null}
+    </div>
   );
 }

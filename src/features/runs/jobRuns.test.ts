@@ -91,6 +91,12 @@ describe('the polling interval', () => {
     expect(runPollIntervalMs([run({ state: 'FAILED' }), run({ state: 'CANCELLED' })])).toBe(false);
   });
 
+  it('falls back to a slow safety poll while the job stream is live, and still never polls when idle', () => {
+    expect(runPollIntervalMs([run({ state: 'RUNNING' })], Date.now(), true)).toBe(30_000);
+    expect(runPollIntervalMs([run({ state: 'STARTING' })], Date.now(), true)).toBe(30_000);
+    expect(runPollIntervalMs([run({ state: 'COMPLETED' })], Date.now(), true)).toBe(false);
+  });
+
   it('polls every 5 s while a run is going or waiting', () => {
     expect(runPollIntervalMs([run({ state: 'RUNNING' })])).toBe(5000);
     expect(runPollIntervalMs([run({ state: 'QUEUED' })])).toBe(5000);

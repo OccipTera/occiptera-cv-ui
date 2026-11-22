@@ -1,3 +1,4 @@
+import { pollMs } from '@/features/realtime/streamState.ts';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import type { Api } from '@/shared/api/client.ts';
@@ -105,7 +106,7 @@ export function parseMetrics(raw: unknown): RunMetrics {
 export function trainingRunOptions(api: Api, runId: string, active: boolean) {
   return queryOptions({
     queryKey: trainingKeys.run(runId),
-    refetchInterval: active ? polling.ms : false,
+    refetchInterval: active ? pollMs(polling.ms) : false,
     queryFn: async ({ signal }) => {
       const { data } = await api.GET('/api/v1/training-runs/{run_id}', {
         params: { path: { run_id: runId }, query: { include: 'metrics' } },

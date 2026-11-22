@@ -35,6 +35,10 @@ export function useNotificationEffects(items: readonly Notification[], ready: bo
         void queryClient.invalidateQueries({ queryKey: libraryKeys.datasets });
         void queryClient.invalidateQueries({ queryKey: ['datasets'] });
       }
+      // A tool that ended (training, export) changes what the dataset's tool pages list.
+      if ((n.type.startsWith('training.') || n.type.startsWith('export.')) && n.source?.datasetId) {
+        void queryClient.invalidateQueries({ queryKey: ['datasets'] });
+      }
       if (document.hidden) {
         if (readNotifyPreference()) {
           try {

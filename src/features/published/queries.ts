@@ -1,3 +1,4 @@
+import { pollMs } from '@/features/realtime/streamState.ts';
 import { queryOptions } from '@tanstack/react-query';
 import type { Api } from '@/shared/api/client.ts';
 
@@ -30,7 +31,7 @@ export function datasetVersionsOptions(api: Api, datasetId: string) {
     queryKey: publishedKeys.versions(datasetId),
     queryFn: async ({ signal }) =>
       (await api.GET('/api/v1/datasets/{dataset_id}/versions', { params: { path: { dataset_id: datasetId } }, signal })).data!,
-    refetchInterval: (query) => (query.state.data?.items.some((v) => v.state === 'publishing' || v.state === 'queued') ? 2000 : false),
+    refetchInterval: (query) => (query.state.data?.items.some((v) => v.state === 'publishing' || v.state === 'queued') ? pollMs(2000) : false),
     refetchOnMount: 'always',
   });
 }
@@ -56,7 +57,7 @@ export function datasetOutputsOptions(api: Api, datasetId: string, versionId: st
       (await api.GET('/api/v1/datasets/{dataset_id}/versions/{version_id}/outputs', { params: { path: { dataset_id: datasetId, version_id: versionId } }, signal })).data!,
     enabled: Boolean(datasetId && versionId),
     refetchOnMount: 'always',
-    refetchInterval: (query) => (query.state.data?.items.some((o) => !DONE.has(o.state.toUpperCase())) ? outputsPolling.ms : false),
+    refetchInterval: (query) => (query.state.data?.items.some((o) => !DONE.has(o.state.toUpperCase())) ? pollMs(outputsPolling.ms) : false),
   });
 }
 

@@ -6,6 +6,7 @@ import { activityKey, patchActivity } from '@/features/jobs/activity.ts';
 import { notificationsKey, receiveNotification, type Notification } from '@/features/notifications/queries.ts';
 import { jobKeys } from '@/features/jobs/queries.ts';
 import type { components } from '@/shared/api/schema';
+import { setUserStreamLive } from './streamState.ts';
 
 type JobList = components['schemas']['JobList'];
 
@@ -117,6 +118,7 @@ export async function followJobUpdates({
           // Opened again after a drop: read what was missed (the first open needs nothing, the panel reads on its own).
           if (opened) void queryClient.invalidateQueries({ queryKey: notificationsKey });
           opened = true;
+          setUserStreamLive(true);
           return;
         }
         if (response.status === 503) throw new StopStream();
@@ -158,15 +160,19 @@ export async function followJobUpdates({
         }
       },
       onclose() {
+        setUserStreamLive(false);
         // The server ended the stream: connect again (the library resumes with Last-Event-ID).
         throw new Reconnect('closed');
       },
       onerror(error) {
+        setUserStreamLive(false);
         if (error instanceof StopStream) throw error;
         return reconnectMs; // retry after a pause
       },
     });
   } catch (error) {
     if (!(error instanceof StopStream) && !signal.aborted) throw error;
+  } finally {
+    setUserStreamLive(false);
   }
 }

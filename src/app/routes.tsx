@@ -20,14 +20,13 @@ import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
 import { ReviewPage } from '@/features/review/ReviewStep.tsx';
 import { markJobOpening } from '@/features/workspace/jobLoading.ts';
-import { PageLoader } from '@/shared/ui/PageLoader.tsx';
 import { DatasetPage } from '@/features/published/DatasetPage.tsx';
 import { ModelPage } from '@/features/published/models/ModelPage.tsx';
 import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
 import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
 import { ModelsPage } from '@/features/library/ModelsPage.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
-import { JobLayout } from '@/features/workspace/JobLayout.tsx';
+import { JobLayout, JobLoading } from '@/features/workspace/JobLayout.tsx';
 import { readLastStep } from '@/features/workspace/lastStep.ts';
 import { furthestUnlocked, isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { isApiError } from '@/shared/api/problem.ts';
@@ -91,7 +90,8 @@ const jobRoute = createRoute({
 });
 
 function JobPending() {
-  return <PageLoader delayMs={0} />;
+  const { jobId } = jobRoute.useParams();
+  return <JobLoading jobId={jobId} />;
 }
 
 function JobError({ error }: { error: unknown }) {
@@ -249,7 +249,7 @@ const optionRoute = createRoute({
   path: 'datasets/$datasetId/$versionId/$optionId',
   validateSearch: (search: Record<string, unknown>): { from?: string } =>
     typeof search.from === 'string' && search.from ? { from: search.from } : {},
-  component: () => <ViewSlot><OptionRoutePage /></ViewSlot>,
+  component: OptionRoutePage,
 });
 
 /** One trained model. */

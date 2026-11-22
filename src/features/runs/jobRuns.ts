@@ -1,6 +1,7 @@
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { useApi } from '@/app/services.tsx';
+import { useLogStore } from '@/features/terminal/logStore.ts';
 import type { Api } from '@/shared/api/client.ts';
 
 /** Query key of the job's run list: one place, so invalidation cannot miss a spelling. */
@@ -66,11 +67,14 @@ export function checkIsStarting(runs: readonly JobRun[], now: number = Date.now(
 }
 
 /**
- * How often the run list re-reads itself: every 5 s while any run is active, every 3 s while one
+ * How often the run list re-reads itself: every 30 s while the job's live stream is open (the stream refreshes it as things happen);
+ * otherwise every 5 s while any run is active, every 3 s while one
  * is starting, finishing or stopping (so a stop is shown as soon as it lands) or while the quality
  * check that follows tracking is about to start, never when idle.
  */
-export function runPollIntervalMs(runs: readonly JobRun[], now: number = Date.now()): number | false {
+export function runPollIntervalMs(runs: readonly JobRun[], now: number = Date.now(), live: boolean = false): number | false {
+  // The job's live stream tells when a run moves or ends (and the page re-reads on it): the timer is only a safety net.
+  if (live) return runs.some(isActiveRun) || checkIsStarting(runs, now) ? 30_000 : false;
   if (runs.some((r) => ['STARTING', 'FINALIZING', 'CANCELLING'].includes(r.state.toUpperCase())) || checkIsStarting(runs, now)) {
     return Math.min(polling.ms, 3000);
   }
@@ -94,7 +98,7 @@ export function jobRunsOptions(api: Api, jobId: string) {
     // A page opened hours after the run started must not show cached state.
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
-    refetchInterval: (query) => runPollIntervalMs(query.state.data ?? []),
+    refetchInterval: (query) => runPollIntervalMs(query.state.data ?? [], Date.now(), useLogStore.getState().jobs[jobId]?.connection === 'live'),
   });
 }
 

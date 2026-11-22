@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
+import { pollMs } from '@/features/realtime/streamState.ts';
 import type { Api } from '@/shared/api/client.ts';
 
 export const versionsKey = (jobId: string) => ['versions', jobId] as const;
@@ -9,7 +10,7 @@ export function versionsOptions(api: Api, jobId: string) {
     queryKey: versionsKey(jobId),
     queryFn: async () => (await api.GET('/api/v1/jobs/{job_id}/versions', { params: { path: { job_id: jobId } } })).data!,
     // A version that is waiting or being built is read again until it ends.
-    refetchInterval: (query) => (query.state.data?.items.some((v) => v.state === 'publishing' || v.state === 'queued') ? 2000 : false),
+    refetchInterval: (query) => (query.state.data?.items.some((v) => v.state === 'publishing' || v.state === 'queued') ? pollMs(2000) : false),
     refetchOnMount: 'always',
   });
 }

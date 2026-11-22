@@ -62,22 +62,24 @@ export function JobLayout() {
   return <OpenJob key={jobId} jobId={jobId} />;
 }
 
+/** What shows while a job opens: the logo in the middle of the step area. Only that area waits; the page around it (the output dock) is already there. */
+export function JobLoading({ jobId }: { jobId: string }) {
+  return (
+    <div className="job-frame">
+      <div className="view-slot">
+        <PageLoader overlay delayMs={0} />
+      </div>
+      <TerminalDock key={jobId} jobId={jobId} />
+    </div>
+  );
+}
+
 /** One job, from the moment it starts opening: the loader holds for its minimum time, then the job shows. */
 function OpenJob({ jobId }: { jobId: string }) {
   const api = useApi();
   const { data: workspace } = useQuery(workspaceOptions(api, jobId));
   const holding = useLoaderHold(jobId);
-  // Only the step area waits; the page around it (the terminal) is there from the start.
-  if (!workspace || holding) {
-    return (
-      <div className="job-frame">
-        <div className="view-slot">
-          <PageLoader delayMs={0} />
-        </div>
-        <TerminalDock key={jobId} jobId={jobId} />
-      </div>
-    );
-  }
+  if (!workspace || holding) return <JobLoading jobId={jobId} />;
   return (
     // A new editor (boxes, undo history, selection) for every job; nothing carries over.
     <EditorProvider key={jobId} objects={workspace.objects} classes={workspace.classes}>

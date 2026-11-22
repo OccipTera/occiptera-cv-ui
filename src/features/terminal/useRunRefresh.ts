@@ -6,7 +6,7 @@ import { trainingKeys } from '@/features/train/runs.ts';
 import { runsKeys } from '@/features/runs/jobRuns.ts';
 import type { LogEvent } from './logStore.ts';
 
-const THROTTLE_MS = 3000;
+const THROTTLE_MS = 5000;
 
 /**
  * Turns the job's live events into fresh data: a status or progress event means the run list (and

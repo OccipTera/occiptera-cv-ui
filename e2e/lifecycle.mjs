@@ -93,7 +93,7 @@ await page.route('http://api.test/**', async (route) => {
 const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
 const bar = () => page.locator('.run-progress [role="progressbar"]').first();
-const status = async () => (await page.locator('.run-progress-status').first().innerText()).trim();
+const status = async () => (await page.locator('.run-progress-head .status-badge').first().innerText()).trim();
 const open = async () => {
   await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/track');
   await page.waitForSelector('.track-objects-table', { timeout: 15000 });
@@ -125,7 +125,7 @@ state.objects = ['tracked', 'new'];
 await open();
 check(await page.getByRole('button', { name: 'Track 1 object' }).isEnabled(), 'one new object makes "Track 1 object" available');
 await page.getByRole('button', { name: 'Track 1 object' }).click();
-await page.waitForFunction(() => document.querySelector('.run-progress-status')?.textContent?.includes('Tracking'), null, { timeout: 8000 });
+await page.waitForFunction(() => document.querySelector('.run-progress-head .status-badge')?.textContent?.includes('Tracking'), null, { timeout: 8000 });
 check(state.starts.length === 2 && state.starts[1].scope === 'changed', 'tracking the new object sends scope "changed"');
 
 // C. Progress: a running run never shows 100%; the bar survives a reload (it is the server's number, not the page's memory).
@@ -142,9 +142,9 @@ check((await page.locator('.qc-spinner').count()) === 0, 'no spinner next to the
 
 // D. Stopping: the page follows the stop to the end; nothing is left hanging.
 await page.getByRole('button', { name: 'Stop' }).click();
-await page.waitForFunction(() => /Stopping/.test(document.querySelector('.run-progress-status')?.textContent ?? ''), null, { timeout: 8000 });
+await page.waitForFunction(() => /Stopping/.test(document.querySelector('.run-progress-head .status-badge')?.textContent ?? ''), null, { timeout: 8000 });
 check(true, 'while the stop lands the page says Stopping');
-await page.waitForFunction(() => /Stopped/.test(document.querySelector('.run-progress-status')?.textContent ?? ''), null, { timeout: 15000 });
+await page.waitForFunction(() => /Stopped/.test(document.querySelector('.run-progress-head .status-badge')?.textContent ?? ''), null, { timeout: 15000 });
 check(state.cancels === 1, 'one cancel request was sent');
 check(await page.getByRole('button', { name: 'Stop' }).isDisabled(), 'Stop is disabled once the run has ended');
 
