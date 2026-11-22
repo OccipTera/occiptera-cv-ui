@@ -2,6 +2,15 @@
    Theme with [data-theme]. The old names at the end of each block are aliases that go in the clean-up step. */
 :root,
 [data-theme='light'] {
+  /* Side panel: the logo's purple, with a lighter purple for the active item and an amber marker. */
+  --rail-bg: #5f38dc;
+  --rail-border: #5f38dc;
+  --rail-icon: #d6cbff;
+  --rail-hover: rgba(255, 255, 255, 0.12);
+  --rail-active-bg: #7b4ff8;
+  --rail-active-text: #ffffff;
+  --rail-mark: #ffaa2b;
+  --rail-focus: #ffffff;
   color-scheme: light;
   --bg: #f6f7f9;
   --surface: #ffffff;
@@ -74,6 +83,15 @@
 }
 
 [data-theme='dark'] {
+  /* Side panel: the logo's purple, with a lighter purple for the active item and an amber marker. */
+  --rail-bg: #1f1450;
+  --rail-border: #2a2540;
+  --rail-icon: #a99be0;
+  --rail-hover: rgba(255, 255, 255, 0.12);
+  --rail-active-bg: #4a2fb0;
+  --rail-active-text: #ffffff;
+  --rail-mark: #ffaa2b;
+  --rail-focus: #ffffff;
   color-scheme: dark;
   --bg: #14161c;
   --surface: #1c1f27;

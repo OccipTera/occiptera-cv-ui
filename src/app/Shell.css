@@ -13,8 +13,8 @@
   flex: none;
   padding: 12px 0;
   gap: 8px;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
+  background: var(--rail-bg);
+  border-right: 1px solid var(--rail-border);
 }
 .rail-nav, .rail-foot { display: flex; flex-direction: column; gap: 6px; }
 .rail-foot { margin-top: auto; }
@@ -27,14 +27,15 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--muted);
+  color: var(--rail-icon);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
 .rail-item svg { width: 19px; height: 19px; stroke-width: 1.75; }
-.rail-item:hover { background: var(--sunken); color: var(--text); }
-.rail-item.active { background: var(--accent-soft); color: var(--accent-text); }
-.rail-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rail-item:hover { background: var(--rail-hover); color: #fff; }
+.rail-item.active { background: var(--rail-active-bg); color: var(--rail-active-text); }
+.rail-item.active::before { content: ''; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rail-mark); }
+.rail-item:focus-visible { outline: 2px solid var(--rail-focus); outline-offset: 1px; }
 
 /* ---------- Top bar: the logo, the connection, Activity, the account ---------- */
 .topbar {
