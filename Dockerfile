@@ -20,9 +20,11 @@ COPY docker/40-write-config.sh /docker-entrypoint.d/40-write-config.sh
 COPY --from=build /src/dist /usr/share/nginx/html
 
 # The start-up script runs as the unprivileged user and writes the one file that depends on the
-# environment, so that file (and only that one) is made writable for it.
+# environment, so that file (and only that one) is made writable for it. The base image's alpine packages
+# are upgraded too, so security fixes released after the base image was built are in the image we ship.
 USER root
-RUN chmod +x /docker-entrypoint.d/40-write-config.sh \
+RUN apk upgrade --no-cache \
+    && chmod +x /docker-entrypoint.d/40-write-config.sh \
     && : > /usr/share/nginx/html/config.json \
     && chown 101:101 /usr/share/nginx/html/config.json
 
