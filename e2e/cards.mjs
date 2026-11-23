@@ -41,14 +41,16 @@ await page.route('http://api.test/**', async (route) => {
 
 const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
-const width = () => page.locator('.jc', { hasText: 'clip-1002' }).first().locator('.jc-bar > i').evaluate((e) => parseFloat(e.style.width));
+// A card shows its progress in the status badge ("Tracking 52%"); there is no bar under it any more.
+const width = () => page.locator('.jc', { hasText: 'clip-1002' }).first().locator('.status-badge').innerText().then((text) => parseFloat((text.match(/(\d+(?:\.\d+)?)\s*%/) ?? [])[1] ?? 'NaN'));
 
 async function moves(where) {
   await page.waitForSelector('.jc', { timeout: 15000 });
   const first = await width();
   await page.waitForFunction((start) => {
-    const fill = [...document.querySelectorAll('.jc')].find((c) => c.textContent.includes('clip-1002'))?.querySelector('.jc-bar > i');
-    return fill && parseFloat(fill.style.width) > start + 15;
+    const badge = [...document.querySelectorAll('.jc')].find((c) => c.textContent.includes('clip-1002'))?.querySelector('.status-badge');
+    const shown = parseFloat((badge?.textContent?.match(/(\d+(?:\.\d+)?)\s*%/) ?? [])[1] ?? 'NaN');
+    return shown > start + 15;
   }, first, { timeout: 15000 }).catch(() => undefined);
   const later = await width();
   check(later > first, `${where}: the running job's card moved from ${first}% to ${later}% without a refresh`);
