@@ -122,7 +122,7 @@ describe('the panel', () => {
     const s = server({
       items: [
         notification({ id: 'a', createdAt: new Date().toISOString() }),
-        notification({ id: 'b', createdAt: new Date(Date.now() - 3_600_000).toISOString(), level: 'error', title: 'Training failed' }),
+        notification({ id: 'b', createdAt: new Date(Date.now() - 1_000).toISOString(), level: 'error', title: 'Training failed' }),
         notification({ id: 'c', createdAt: yesterday, title: 'Old one' }),
       ],
     });
