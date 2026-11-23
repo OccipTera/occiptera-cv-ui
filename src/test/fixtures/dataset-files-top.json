@@ -5,28 +5,28 @@
       "kind": "directory",
       "name": "masks",
       "path": "masks",
-      "sizeBytes": 782
+      "sizeBytes": 0
     },
     {
       "childCount": 2,
       "kind": "directory",
       "name": "labels",
       "path": "labels",
-      "sizeBytes": 113
+      "sizeBytes": 0
     },
     {
       "childCount": 2,
       "kind": "directory",
       "name": "previews",
       "path": "previews",
-      "sizeBytes": 3654
+      "sizeBytes": 0
     },
     {
       "childCount": null,
       "kind": "file",
       "name": "objects.json",
       "path": "objects.json",
-      "sizeBytes": 178
+      "sizeBytes": 0
     }
   ],
   "nextCursor": null,
