@@ -7,7 +7,7 @@ describe('content security policy', () => {
   it('names only the API, the storage account and the sign-in authority', () => {
     const csp = buildCsp(options);
     expect(csp).toContain("connect-src 'self' https://api.example.com https://acct.blob.core.windows.net https://login.microsoftonline.com");
-    expect(csp).toContain("media-src 'self' blob: https://acct.blob.core.windows.net");
+    expect(csp).toContain("media-src 'self' blob: https://api.example.com https://acct.blob.core.windows.net");
     expect(csp).toContain("img-src 'self' data: blob: https://acct.blob.core.windows.net");
   });
 

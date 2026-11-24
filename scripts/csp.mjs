@@ -24,7 +24,8 @@ export function buildCsp({ apiOrigin, storageOrigin, authorityOrigin = 'https://
     "style-src 'self' 'unsafe-inline'",
     `connect-src 'self' ${api} ${storage} ${authority}`,
     `img-src 'self' data: blob: ${storage}`,
-    `media-src 'self' blob: ${storage}`,
+    // The job video is streamed from the API with a short-lived ticket, so the API origin is allowed too.
+    `media-src 'self' blob: ${api} ${storage}`,
     "font-src 'self'",
     // MSAL renews tokens in a hidden frame on the sign-in authority.
     `frame-src 'self' ${authority}`,
