@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [development, main]
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Generated API types are current
+        run: |
+          npm run gen:api
+          git diff --exit-code src/shared/api/schema.d.ts
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  e2e:
+    # Real-browser checks of the flows unit tests cannot see (frames, layout, terminal, live cards).
+    runs-on: ubuntu-latest
+    needs: web
+    env:
+      CI: "true"
+      CHROME: /usr/bin/google-chrome
+      FRAME_P95_MS: "40"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Start the dev server
+        run: |
+          nohup npm run dev -- --port 5173 --strictPort > dev-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:5173/ >/dev/null && exit 0; sleep 1; done
+          cat dev-server.log; exit 1
+      - name: Browser checks
+        run: npm run e2e
+      - name: Screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-output
+          path: e2e/out
+          if-no-files-found: ignore
+
+  image:
+    # The web app as a container (for the local stack and hosts that are not Static Web Apps). Nothing is pushed.
+    uses: OccipTera/occiptera-cv-infrastructure/.github/workflows/build-image.yml@v1
+    with:
+      name: cvf-web
+      dockerfile: Dockerfile
+      context: .

@@ -1,0 +1,48 @@
+name: Update the API contract
+
+# The API publishes openapi.v1.json with each of its releases and sends this repository an "api-contract-updated" event
+# (client_payload.version is the release tag). This workflow downloads that file, regenerates the typed client and opens a
+# pull request, so a change to the API shows up here as a reviewable diff with the type errors it causes.
+on:
+  repository_dispatch:
+    types: [api-contract-updated]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The API release tag to take the contract from (for example v1.4.0)
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Download the contract
+        env:
+          GH_TOKEN: ${{ secrets.CROSS_REPO_TOKEN }}
+          VERSION: ${{ github.event.client_payload.version || inputs.version }}
+        run: |
+          mkdir -p contracts
+          gh release download "$VERSION" --repo OccipTera/occiptera-cv-api --pattern openapi.v1.json --dir contracts --clobber
+      - run: npm ci
+      - name: Regenerate the typed client
+        run: npm run gen:api
+      - name: Open a pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: contract/api-${{ github.event.client_payload.version || inputs.version }}
+          base: development
+          title: "API contract ${{ github.event.client_payload.version || inputs.version }}"
+          commit-message: "The typed API client follows the API's contract in ${{ github.event.client_payload.version || inputs.version }}"
+          body: |
+            The API published a new contract. The typed client was regenerated from it.
+            CI shows what in the app no longer type-checks; fix those in this branch.

@@ -1,0 +1,67 @@
+name: Deploy the web app
+
+# A push to development deploys to dev. A manual run can choose prod, which waits for the environment's reviewers.
+on:
+  push:
+    branches: [development]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.environment || 'dev' }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Find the API and the storage account of this environment
+        id: out
+        env:
+          GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          ENVIRONMENT: ${{ inputs.environment || 'dev' }}
+        run: |
+          api_url="https://$(az containerapp show --name "cvf-${ENVIRONMENT}-api" --resource-group "$GROUP" --query properties.configuration.ingress.fqdn -o tsv)"
+          storage=$(az storage account list --resource-group "$GROUP" --query '[0].name' -o tsv)
+          echo "api_url=${api_url}" >> "$GITHUB_OUTPUT"
+          echo "storage=${storage}" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Build the web app
+        run: |
+          npm ci
+          npm run build
+          printf '{ "apiBaseUrl": "%s" }\n' "${{ steps.out.outputs.api_url }}" > dist/config.json
+          API_ORIGIN="${{ steps.out.outputs.api_url }}" STORAGE_ORIGIN="https://${{ steps.out.outputs.storage }}.blob.core.windows.net" \
+            node scripts/apply-csp.mjs
+      - name: Publish the web app
+        env:
+          GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          SWA: ${{ vars.SWA_NAME }}
+        run: |
+          token=$(az staticwebapp secrets list --name "$SWA" --resource-group "$GROUP" --query properties.apiKey -o tsv)
+          echo "::add-mask::$token"
+          npx --yes @azure/static-web-apps-cli deploy dist --deployment-token "$token" --env production
