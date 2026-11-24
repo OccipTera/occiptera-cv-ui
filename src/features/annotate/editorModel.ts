@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import type { components } from '@/shared/api/schema';
-import { clamp } from './geometry.ts';
 
 /**
  * The one object model the editor uses (plan 11 section 3.6). An object is a thing to track;
@@ -62,19 +61,6 @@ export function normalizeBox(box: Box): Box {
     y1: Math.min(box.y1, box.y2),
     x2: Math.max(box.x1, box.x2),
     y2: Math.max(box.y1, box.y2),
-  };
-}
-
-/** Keep a box inside the video and at least {@link MIN_BOX_SIZE} wide and tall. */
-export function fitBox(box: Box, width: number, height: number): Box {
-  const n = normalizeBox(box);
-  const x1 = clamp(n.x1, 0, Math.max(0, width - MIN_BOX_SIZE));
-  const y1 = clamp(n.y1, 0, Math.max(0, height - MIN_BOX_SIZE));
-  return {
-    x1,
-    y1,
-    x2: clamp(Math.max(n.x2, x1 + MIN_BOX_SIZE), 0, width),
-    y2: clamp(Math.max(n.y2, y1 + MIN_BOX_SIZE), 0, height),
   };
 }
 
@@ -181,15 +167,6 @@ export function setAnchorBox(objects: Objects, objectId: number, frame: number, 
   };
 }
 
-/** Add (or replace) an anchor on a later frame: a re-anchor. A frame before the seed is refused. */
-export function addAnchor(objects: Objects, objectId: number, frame: number, box: Box): Objects {
-  const object = objects[objectId];
-  if (!object || frame <= startFrameOf(object)) return objects;
-  const others = object.anchors.filter((a) => a.frame !== frame);
-  const anchors = [...others, { frame, box: normalizeBox(box) }].sort((a, b) => a.frame - b.frame);
-  return { ...objects, [objectId]: { ...object, anchors } };
-}
-
 /**
  * Remove the box an object has on `frame`. Removing the seed removes the object (nothing is
  * left to start tracking from); removing a re-anchor leaves the object.
@@ -220,27 +197,4 @@ export function setObjectsClass(objects: Objects, ids: readonly number[], classI
     }
   }
   return changed ? next : objects;
-}
-
-/** Move several boxes on `frame` together, keeping each inside the video. One command, one undo step. */
-export function translateAnchors(
-  objects: Objects,
-  ids: readonly number[],
-  frame: number,
-  dx: number,
-  dy: number,
-  width: number,
-  height: number,
-): Objects {
-  let next: Objects = objects;
-  for (const id of ids) {
-    const anchor = objects[id]?.anchors.find((a) => a.frame === frame);
-    if (!anchor) continue;
-    const w = anchor.box.x2 - anchor.box.x1;
-    const h = anchor.box.y2 - anchor.box.y1;
-    const x1 = clamp(anchor.box.x1 + dx, 0, Math.max(0, width - w));
-    const y1 = clamp(anchor.box.y1 + dy, 0, Math.max(0, height - h));
-    next = setAnchorBox(next, id, frame, { x1, y1, x2: x1 + w, y2: y1 + h });
-  }
-  return next;
 }

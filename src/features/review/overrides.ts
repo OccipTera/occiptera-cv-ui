@@ -7,7 +7,7 @@ import type { Box } from '@/features/annotate/editorModel.ts';
  */
 
 /** `box` is what I drew; `base` is what the server shows now (so an edit back to it is no change). `null`: use the tracked box. */
-export type Edit = { box: Box; base: Box } | null;
+type Edit = { box: Box; base: Box } | null;
 /** frame -> object id -> edit */
 export type Edits = Readonly<Record<number, Readonly<Record<number, Edit>>>>;
 

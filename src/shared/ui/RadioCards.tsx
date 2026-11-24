@@ -1,7 +1,7 @@
 import * as RadioGroup from '@radix-ui/react-radio-group';
 import './RadioCards.css';
 
-export interface RadioCard {
+interface RadioCard {
   value: string;
   title: string;
   description?: string;

@@ -1,7 +1,7 @@
 /** The status vocabulary (design contract section 6). A card or row shows exactly one of these. */
 export type StatusKey = 'draft' | 'queued' | 'running' | 'needs-you' | 'ready' | 'published' | 'failed' | 'stopped';
 
-export interface JobStatusInput {
+interface JobStatusInput {
   /** The job's status word from the server (DRAFT, QUEUED, TRACKING, COMPLETED, FAILED, CANCELLED…). */
   status: string;
   draft?: boolean;
@@ -17,7 +17,7 @@ export interface JobStatusInput {
   publishedVersions?: number;
 }
 
-export interface Status {
+interface Status {
   key: StatusKey;
   label: string;
 }

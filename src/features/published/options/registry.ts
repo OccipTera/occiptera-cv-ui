@@ -7,7 +7,7 @@ import { BrainCircuit, FileCode, FlaskConical, Gauge, Package, RefreshCcwDot, ty
  */
 export type OptionId = 'train' | 'export' | 'custom-script' | 'experiment' | 'reinforcement-learning' | 'evaluate-model';
 
-export interface DatasetOption {
+interface DatasetOption {
   id: OptionId;
   title: string;
   description: string;

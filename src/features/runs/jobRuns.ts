@@ -90,7 +90,7 @@ export function parseRuns(raw: unknown): JobRun[] {
   });
 }
 
-export function jobRunsOptions(api: Api, jobId: string) {
+function jobRunsOptions(api: Api, jobId: string) {
   return queryOptions({
     queryKey: runsKeys.runs(jobId),
     queryFn: async ({ signal }) =>

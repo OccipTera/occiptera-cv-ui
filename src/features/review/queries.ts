@@ -18,7 +18,7 @@ const frameSchema = z.object({
   overrides: z.record(z.string(), z.array(z.number()).length(4).nullable()).catch({}),
 });
 
-export interface ReviewFrame {
+interface ReviewFrame {
   frame: number;
   imageUrl: string | null;
   /** The boxes tracking found, by object id. */

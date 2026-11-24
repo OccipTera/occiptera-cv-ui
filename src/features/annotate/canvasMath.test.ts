@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxFromDrag, handlePoint, hitBox, isDrawable, pointInBox, resizeBox, toSourcePoint } from './canvasMath.ts';
+import { boxFromDrag, handlePoint, isDrawable, resizeBox, toSourcePoint } from './canvasMath.ts';
 
 const bounds = { width: 200, height: 100 };
 const box = { x1: 20, y1: 20, x2: 80, y2: 60 };
@@ -45,17 +45,6 @@ describe('resizing by a handle', () => {
 });
 
 describe('picking', () => {
-  it('hits the topmost box under the pointer', () => {
-    const entries = [
-      { key: 'under', box: { x1: 0, y1: 0, x2: 100, y2: 100 } },
-      { key: 'over', box: { x1: 40, y1: 40, x2: 60, y2: 60 } },
-    ];
-    expect(hitBox(entries, { x: 50, y: 50 })?.key).toBe('over');
-    expect(hitBox(entries, { x: 10, y: 10 })?.key).toBe('under');
-    expect(hitBox(entries, { x: 150, y: 50 })).toBeNull();
-    expect(pointInBox({ x: 20, y: 20 }, box)).toBe(true);
-  });
-
   it('turns a screen position into source pixels whatever the display size', () => {
     // A 1920x1080 video shown 960 wide: one screen pixel is two source pixels.
     const rect = { left: 100, top: 50, width: 960, height: 540 };

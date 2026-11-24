@@ -2,7 +2,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import type { ReactNode } from 'react';
 import './Menu.css';
 
-export interface MenuItem {
+interface MenuItem {
   label: string;
   icon?: ReactNode;
   shortcut?: string;
@@ -12,7 +12,7 @@ export interface MenuItem {
 }
 
 /** A small title above a group of items. */
-export interface MenuHeading {
+interface MenuHeading {
   heading: string;
 }
 

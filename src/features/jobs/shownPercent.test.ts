@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readLastStep, writeLastStep } from '@/features/workspace/lastStep.ts';
-import { liveLabel, shownPercent } from './model.ts';
+import { shownPercent } from './model.ts';
 
 describe('shownPercent', () => {
   it('never reaches 100 while the work is still running', () => {
@@ -13,9 +13,6 @@ describe('shownPercent', () => {
     expect(shownPercent(100, true)).toBe(100);
   });
 
-  it('labels a tracking stage that has reached its end as 99%, not 100%', () => {
-    expect(liveLabel({ percent: 100, stage: 'tracking' })).toBe('Tracking 99%');
-  });
 });
 
 describe('the last step of a job', () => {

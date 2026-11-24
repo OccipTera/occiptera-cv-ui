@@ -3,7 +3,7 @@ import type { StatusKey } from './status.ts';
 import { formatEta } from '@/shared/lib/format.ts';
 
 /** The part of a run this component reads. A run from `useJobRuns` fits, and so does the joined tracking session. */
-export interface RunProgressRun {
+interface RunProgressRun {
   state: string;
   stage?: string | null | undefined;
   percent: number;
