@@ -21,4 +21,4 @@ The typed API client is generated from `contracts/openapi.v1.json`.
 4. Fixtures in `src/test/fixtures` are real API responses; the API's own test fails when the contract
    changes shape, so the app's tests cannot drift from the server.
 5. Never put secrets or machine-specific paths in committed files.
-6. Commit messages never mention an AI tool and carry no `Co-Authored-By` trailer. Do not push.
+6. Commit messages never mention an AI tool and carry no `Co-Authored-By` trailer. Do not push, and do not touch `development` or `main`; you work only on `qwen/lane-1`.
