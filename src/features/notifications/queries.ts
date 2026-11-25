@@ -11,7 +11,7 @@ export const notificationsKey = ['notifications'] as const;
 const PAGE = 30;
 
 /** The person's notifications, newest first, a page at a time. The live stream patches this cache; nothing re-reads it on a timer. */
-export function notificationsOptions(api: Api) {
+function notificationsOptions(api: Api) {
   return infiniteQueryOptions({
     queryKey: notificationsKey,
     initialPageParam: undefined as string | undefined,

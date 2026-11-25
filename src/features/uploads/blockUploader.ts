@@ -1,5 +1,5 @@
 /**
- * Resumable block upload through the API (plan 07, Q26).
+ * Resumable block upload through the API.
  *
  * The file is cut into blocks that go to the API in parallel, so a 20 GB video
  * uploads at the user's line speed, a dropped connection costs only the blocks

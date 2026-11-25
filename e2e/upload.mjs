@@ -1,4 +1,4 @@
-// Real-stack check of the upload and playback path (plan 07 deploy-time checks), in a real browser against a real API,
+// Real-stack check of the upload and playback path, in a real browser against a real API,
 // Azurite storage, Redis and the media worker. Nothing is mocked except the browser's network drop.
 //
 // Start the stack first (see e2e/README.md), then:   API=http://127.0.0.1:18000 node e2e/upload.mjs

@@ -40,7 +40,7 @@ interface BootstrapOptions {
 }
 
 /**
- * Get a signed-in session before the app renders (plan 08):
+ * Get a signed-in session before the app renders:
  * sign-in off on the server -> no auth; otherwise finish a redirect that just came
  * back, reuse an existing account, or offer to sign in (the landing page).
  */

@@ -10,7 +10,7 @@ import { Flag } from 'lucide-react';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { FrameReview } from './ReviewPage.tsx';
 
-export type ReviewFilter = 'flagged' | 'all';
+type ReviewFilter = 'flagged' | 'all';
 
 /**
  * The Review step. One page with two views of the same frames: the Flagged ones the quality check wants a decision on

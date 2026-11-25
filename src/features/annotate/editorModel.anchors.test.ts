@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addAnchor, addObject, anchorsAtFrame, type Objects } from './editorModel.ts';
+import { addObject, anchorsAtFrame, type Objects } from './editorModel.ts';
 
 const box = (x1: number, y1: number, x2: number, y2: number) => ({ x1, y1, x2, y2 });
 
@@ -33,8 +33,10 @@ describe('anchorsAtFrame', () => {
       const reanchors = 1 + Math.floor(rand() * 12);
       const frames = new Set<number>();
       while (frames.size < reanchors) frames.add(Math.floor(rand() * 300)); // distinct frames, all after the seed
-      for (const frame of frames) {
-        if (frame > seedFrame) objects = addAnchor(objects, id, frame, box(20, 20, 80, 80));
+      const reanchorFrames = [...frames].filter((frame) => frame > seedFrame).sort((a, b) => a - b);
+      if (reanchorFrames.length) {
+        const object = objects[id]!;
+        objects = { ...objects, [id]: { ...object, anchors: [...object.anchors, ...reanchorFrames.map((frame) => ({ frame, box: box(20, 20, 80, 80) }))] } };
       }
     }
     for (let frame = 0; frame < 300; frame++) {
@@ -43,7 +45,7 @@ describe('anchorsAtFrame', () => {
   });
 
   it('finds the anchor when an object has several anchors on one frame, and nothing on an empty frame', () => {
-    // addObject + addAnchor keep one anchor per frame, so build the multi-anchor frame directly.
+    // The editor keeps one anchor per frame, so build the multi-anchor frame directly.
     const objects: Objects = {
       7: {
         objectId: 7,

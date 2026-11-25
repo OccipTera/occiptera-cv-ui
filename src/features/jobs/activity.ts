@@ -1,5 +1,4 @@
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { Api } from '@/shared/api/client.ts';
+import { type QueryClient } from '@tanstack/react-query';
 import { shownPercent } from './model.ts';
 
 /**
@@ -7,18 +6,18 @@ import { shownPercent } from './model.ts';
  * A new kind of background work shows up on the cards and in the top bar once the server reports it; add its
  * label here (an unknown kind still shows, under its own name).
  */
-export interface Activity {
+interface Activity {
   kind: string;
   state?: string;
   percent: number;
   stage?: string | null;
 }
 
-export interface JobActivity extends Activity {
+interface JobActivity extends Activity {
   jobId: string;
 }
 
-export const ACTIVITY_LABELS: Record<string, string> = {
+const ACTIVITY_LABELS: Record<string, string> = {
   tracking: 'Tracking',
   training: 'Training',
   quality: 'Quality check',
@@ -51,7 +50,7 @@ export function parseActivities(raw: unknown): Activity[] {
 }
 
 /** The fields of a live event that decide what is running. */
-export interface ActivityUpdate {
+interface ActivityUpdate {
   scope?: string | undefined;
   percent?: number | undefined;
   stage?: string | undefined;
@@ -68,16 +67,6 @@ export function applyActivity<T extends Activity>(items: T[], update: ActivityUp
   const current = items[index]!;
   const next = { ...current, state: 'RUNNING', percent: update.percent ?? current.percent, stage: update.stage ?? current.stage };
   return items.map((item, i) => (i === index ? next : item));
-}
-
-export function activityOptions(api: Api) {
-  return queryOptions({
-    queryKey: activityKey,
-    queryFn: async ({ signal }): Promise<JobActivity[]> => {
-      const { data } = await api.GET('/api/v1/me/activity', { signal });
-      return (data?.items ?? []).map((item) => ({ jobId: item.jobId, kind: item.kind, state: item.state, percent: item.percent ?? 0, stage: item.stage ?? null }));
-    },
-  });
 }
 
 /** Keep the top bar's list current from the live stream; an ended piece of work is also re-read, so a follow-on one appears. */

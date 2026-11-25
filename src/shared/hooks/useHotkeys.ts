@@ -20,7 +20,7 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * Keyboard shortcuts for one region of the page (plan 11 section 3.6). They fire only while focus
+ * Keyboard shortcuts for one region of the page. They fire only while focus
  * is inside `ref`, never from a text field, and are removed when the region unmounts. The old
  * client listened on the whole document, so Delete or the arrow keys acted on whichever view
  * was open behind the one in use.

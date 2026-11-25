@@ -91,6 +91,3 @@ export function KindIcon({ type }: { type: string }) {
 export function openLink(notification: Pick<Notification, 'type' | 'source'>, children: ReactNode, onClick: () => void): ReactNode | null {
   return KINDS[notification.type]?.open?.(notification.source ?? {}, children, onClick) ?? null;
 }
-
-/** The kinds this registry knows (for tests). */
-export const KNOWN_TYPES = Object.keys(KINDS);

@@ -1,4 +1,4 @@
-// Content-Security-Policy for the single-page app (plan 08 §3.4).
+// Content-Security-Policy for the single-page app.
 //
 // The policy names the API and the storage account, which differ per environment, so it is
 // written into the built staticwebapp.config.json at deploy time (apply-csp.mjs) rather than

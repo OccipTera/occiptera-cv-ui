@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 /** How long a page may take before the logo shows: a fast load never flashes it. */
-export const LOADER_DELAY_MS = 3000;
+const LOADER_DELAY_MS = 3000;
 
 /**
  * The animated OccipTera logo that covers the page area while a job is loading. It waits `delayMs` before it appears, so a quick load

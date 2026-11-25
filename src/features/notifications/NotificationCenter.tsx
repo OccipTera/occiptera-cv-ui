@@ -14,7 +14,7 @@ import './NotificationCenter.css';
 const LEVEL_ICON: Record<string, LucideIcon> = { success: CircleCheck, info: Info, warning: TriangleAlert, error: CircleAlert };
 
 /** Today's notifications and the earlier ones, in the order they come (newest first). */
-export function groupByDay(items: readonly Notification[], now: Date = new Date()): { today: Notification[]; earlier: Notification[] } {
+function groupByDay(items: readonly Notification[], now: Date = new Date()): { today: Notification[]; earlier: Notification[] } {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const today: Notification[] = [];
   const earlier: Notification[] = [];

@@ -16,41 +16,22 @@ export const LIMITS = {
   imageSize: { min: 32, max: 2048, fallback: 640 },
 } as const;
 
-const runSchema = z.object({
-  runId: z.string(),
-  status: z.string(),
-  percent: z.number().nullish().catch(0),
-  jobId: z.string().nullish().catch(null),
-  modelId: z.string().nullish().catch(null),
-  modelPath: z.string().nullish().catch(null),
-  error: z.string().nullish().catch(null),
-  startedAt: z.string().nullish().catch(null),
-  finishedAt: z.string().nullish().catch(null),
-});
-export type TrainingRun = z.infer<typeof runSchema>;
+type TrainingRun = {
+  runId: string;
+  status: string;
+  percent: number;
+  jobId: string | null;
+  modelId: string | null;
+  modelPath: string | null;
+  error: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
 
 const ACTIVE = new Set(['PREPARING', 'QUEUED', 'STARTING', 'TRAINING', 'CANCELLING']);
 
 export const isActiveRun = (run: Pick<TrainingRun, 'status'> | null | undefined): boolean =>
   Boolean(run && ACTIVE.has(run.status.toUpperCase()));
-
-export function parseRuns(raw: unknown): TrainingRun[] {
-  return (Array.isArray(raw) ? raw : []).flatMap((item) => {
-    const parsed = runSchema.safeParse(item);
-    return parsed.success ? [parsed.data] : [];
-  });
-}
-
-/** Newest first (run ids sort by creation time; the start time breaks ties). */
-export function newestFirst(runs: TrainingRun[]): TrainingRun[] {
-  return [...runs].sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? '') || b.runId.localeCompare(a.runId));
-}
-
-/** The run to show: the one in progress, else the newest. */
-export function currentRun(runs: TrainingRun[]): TrainingRun | null {
-  const sorted = newestFirst(runs);
-  return sorted.find(isActiveRun) ?? sorted[0] ?? null;
-}
 
 export const polling = { ms: 5000 };
 
@@ -132,25 +113,6 @@ export function trainingModelsOptions(api: Api) {
       });
     },
   });
-}
-
-const LABELS: Record<string, string> = {
-  PREPARING: 'Preparing the dataset…',
-  QUEUED: 'Waiting for a GPU worker',
-  STARTING: 'Starting the GPU worker…',
-  CANCELLING: 'Stopping…',
-  COMPLETED: 'Training finished',
-  CANCELLED: 'Training was cancelled',
-  FAILED: 'Training failed',
-};
-
-export function runLabel(run: TrainingRun, epochs: EpochPoint[]): string {
-  const status = run.status.toUpperCase();
-  if (status === 'TRAINING') {
-    const last = epochs[epochs.length - 1];
-    return last ? `Training, epoch ${last.epoch} done` : 'Training…';
-  }
-  return LABELS[status] ?? run.status;
 }
 
 export type FormValues = { epochs: string; batchSize: string; imageSize: string };

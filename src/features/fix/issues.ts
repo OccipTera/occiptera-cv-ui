@@ -21,7 +21,7 @@ const issueSchema = z.object({
 export type Issue = z.infer<typeof issueSchema>;
 
 const summarySchema = z.object({ totalFrames: z.number(), goodFrames: z.number(), flaggedFrames: z.number() });
-export type Summary = z.infer<typeof summarySchema>;
+type Summary = z.infer<typeof summarySchema>;
 
 export function parseIssues(raw: unknown): Issue[] {
   return (Array.isArray(raw) ? raw : []).flatMap((item) => {
@@ -30,7 +30,7 @@ export function parseIssues(raw: unknown): Issue[] {
   });
 }
 
-export function parseSummary(raw: unknown): Summary | null {
+function parseSummary(raw: unknown): Summary | null {
   const parsed = summarySchema.safeParse(raw);
   return parsed.success ? parsed.data : null;
 }
@@ -91,18 +91,4 @@ export function nextSelection(
   if (from < 0 || to < 0) return [clicked];
   const [a, b] = from <= to ? [from, to] : [to, from];
   return order.slice(a, b + 1);
-}
-
-/** The objects the check named in these frames ("obj1: large center jump" names object 1), in order of first mention. */
-export function objectsNamedIn(issues: readonly Issue[]): number[] {
-  const found: number[] = [];
-  for (const issue of issues) {
-    for (const message of [...issue.errors, ...issue.warnings]) {
-      for (const match of message.matchAll(/\bobj(\d+)\b/gi)) {
-        const id = Number(match[1]);
-        if (!found.includes(id)) found.push(id);
-      }
-    }
-  }
-  return found;
 }

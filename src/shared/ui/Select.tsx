@@ -2,7 +2,7 @@ import * as RadixSelect from '@radix-ui/react-select';
 import { Check, ChevronDown } from 'lucide-react';
 import './Select.css';
 
-export interface SelectOption {
+interface SelectOption {
   value: string;
   label: string;
   /** A second line in the list (not in the closed control). */

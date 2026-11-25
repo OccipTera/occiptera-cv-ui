@@ -7,7 +7,6 @@ import issuesFixture from '@/test/fixtures/quality-issues.json';
 import reanchorStarted from '@/test/fixtures/reanchor-started.json';
 import reviewFrame from '@/test/fixtures/review-frame.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
-import { objectsNamedIn } from './issues.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 import { polling as runsPolling } from '@/features/runs/jobRuns.ts';
 import { operationPolling } from './FrameEditor.tsx';
@@ -314,12 +313,6 @@ describe('the fix step', () => {
     expect(await screen.findByText('Frame 2 of 2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Frame 20' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Next flagged frame' })).toBeDisabled();
-  });
-
-  it('names objects found in the check messages', () => {
-    const issue = (errors: string[], warnings: string[] = []) => ({ frameId: '1', fileName: '', errors, warnings, status: 'pending' });
-    expect(objectsNamedIn([issue(['obj3: empty mask'], ['obj1: jump']), issue(['obj3: again', 'nothing here'])])).toEqual([3, 1]);
-    expect(objectsNamedIn([issue(['object 2 is odd'])])).toEqual([]);
   });
 
   it('sends the status filter to the server', async () => {

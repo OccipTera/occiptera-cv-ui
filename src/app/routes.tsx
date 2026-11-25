@@ -72,7 +72,7 @@ const jobsRoute = createRoute({
 /**
  * The job layout owns the job: its loader fetches the single workspace aggregate, and every
  * child reads that cache entry. Navigating to another job changes the route param, so the
- * previous job's data and editors cannot leak into the next (plan 11 section 3.3).
+ * previous job's data and editors cannot leak into the next.
  */
 const jobRoute = createRoute({
   getParentRoute: () => rootRoute,

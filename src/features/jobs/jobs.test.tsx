@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { card, renderApp } from '@/test/renderApp.tsx';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { patchJobLists } from '@/features/realtime/jobUpdates.ts';
-import { applyUpdateToCard, liveLabel, parseLive, statusInfo } from './model.ts';
+import { applyUpdateToCard, parseLive } from './model.ts';
 
 function withJobs(items: unknown[]) {
   const mock = mockApi();
@@ -76,10 +76,6 @@ describe('job cards', () => {
     await renderApp('/jobs', withJobs([card({ status: 'TELEPORTING' })]));
     const article = await screen.findByRole('article');
     expect(within(article).getByText('Draft')).toBeInTheDocument();
-  });
-
-  it('a draft is a draft whatever its status says', () => {
-    expect(statusInfo('QUEUED', true).label).toBe('Draft');
   });
 
   it('says so when there are no jobs', async () => {
@@ -360,11 +356,6 @@ describe('live updates', () => {
     expect(applyUpdateToCard(base, { jobId: 'other', percent: 99 })).toBe(base);
   });
 
-  it('labels stages for people', () => {
-    expect(liveLabel({ percent: 0, stage: 'queued' })).toBe('Queued');
-    expect(liveLabel({ percent: 0 })).toBe('Starting…');
-    expect(liveLabel({ percent: 61.6, stage: 'training' })).toBe('Training 62%');
-  });
 });
 
 describe('background work on a card', () => {

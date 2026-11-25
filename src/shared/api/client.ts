@@ -12,7 +12,7 @@ interface ApiOptions {
 }
 
 /**
- * The typed API client (plan 11 section 3.5).
+ * The typed API client.
  *
  * - Adds the bearer token to every request.
  * - On 401 asks the auth provider for a fresh token and retries the request once;

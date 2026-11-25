@@ -1,4 +1,4 @@
-// Large-upload soak (plan 07 deploy-time check 2): uploads a big file from a real browser to the real stack and watches the
+// Large-upload soak: uploads a big file from a real browser to the real stack and watches the
 // browser's memory while it goes. Not part of `npm run e2e` (it moves gigabytes). Needs the same stack as upload.mjs.
 //
 //   VIDEO=e2e/out/soak.mp4 THROTTLE_MBIT=200 API=http://127.0.0.1:18000 node e2e/upload-soak.mjs
