@@ -12,7 +12,7 @@ const AUTOSAVE_MS = 2500;
 type WorkspaceData = { annotationsEtag?: string | null } & Record<string, unknown>;
 
 /**
- * Save the job's annotations (plan 11 sections 3.4 and 3.6).
+ * Save the job's annotations.
  *
  * `PUT /annotations` needs the `ETag` of the version the edits are based on (`If-Match`). If someone
  * else changed the annotations meanwhile the server answers 412 and `conflict` turns true; the

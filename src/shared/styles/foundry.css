@@ -2109,7 +2109,7 @@ input[type='color'] {
 }
 
 /* ==========================================================================
-   Authentication (plan AUTH-USER-MANAGEMENT-PLAN.md §2.7)
+   Authentication
    ========================================================================== */
 
 .auth-view {
@@ -2263,7 +2263,7 @@ input[type='color'] {
   border-top: 1px solid var(--border);
 }
 
-/* Live progress on running job cards (plan 04) */
+/* Live progress on running job cards */
 .job-progress { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; }
 .job-progress-track { height: 6px; border-radius: 3px; background: var(--border, #e2e8f0); overflow: hidden; }
 .job-progress-fill { height: 100%; width: 0; border-radius: 3px; background: var(--primary, #2563eb); transition: width 0.4s ease; }

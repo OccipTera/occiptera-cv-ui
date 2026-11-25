@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * Per-environment settings the page reads at start-up from `/config.json`
- * (plan 09), so one build runs against dev and prod by swapping that file.
+ * so one build runs against dev and prod by swapping that file.
  *
  *     { "apiBaseUrl": "https://api.example.com" }
  *

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { components } from '@/shared/api/schema';
 
 /**
- * The one object model the editor uses (plan 11 section 3.6). An object is a thing to track;
+ * The one object model the editor uses. An object is a thing to track;
  * it has an *anchor* on each frame where the user told the model where it is. The first
  * anchor is the seed (the server's `initialBbox` and `startFrame`); the others are
  * re-anchors. There is no second "frame bucket" copy of the boxes, so a box can never be

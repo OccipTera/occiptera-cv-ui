@@ -38,7 +38,7 @@ the scroll-smoothness limit is relaxed with `FRAME_P95_MS` (default 20 ms).
 ## Real-stack checks (upload and playback)
 
 `upload.mjs` and `upload-soak.mjs` are not mocked: they drive a real browser against a real API, Azurite storage, Redis and
-the media worker, so they are not part of `npm run e2e`. They were written to close the deploy-time checks of plan 07.
+the media worker, so they are not part of `npm run e2e`. They were written to close the deploy-time checks.
 
 Start the stack (all on loopback; the ports are chosen so they do not clash with `docker compose up`):
 

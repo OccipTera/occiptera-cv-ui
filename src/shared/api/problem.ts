@@ -1,5 +1,5 @@
 /**
- * RFC 9457 problem+json errors from the API (plan 05): a stable `code` to switch
+ * RFC 9457 problem+json errors from the API: a stable `code` to switch
  * on, a `traceId` to quote to support, and for validation failures the fields.
  */
 

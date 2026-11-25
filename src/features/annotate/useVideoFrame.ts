@@ -5,7 +5,7 @@ import { frameAtTime, frameToTime } from './geometry.ts';
 const SEEK_NUDGE = 0.5;
 
 /**
- * The frame the video is showing, and how to move it (plan 11 section 3.7).
+ * The frame the video is showing, and how to move it.
  *
  * While the video plays, `requestVideoFrameCallback` reports each presented frame, so there is
  * no polling timer; where that API is missing a `requestAnimationFrame` loop runs only during
