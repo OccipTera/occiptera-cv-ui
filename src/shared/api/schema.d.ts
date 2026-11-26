@@ -59,6 +59,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compute/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your machines
+         * @description The machines paired to your account, with their live status.
+         *
+         *     A machine is online when it checked in within the last 90 seconds.
+         */
+        get: operations["compute_listMachines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compute/machines/{machine_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a machine
+         * @description Revokes the machine: it can do nothing from then on. Work running on it
+         *     ends with "machine removed" when its lease expires.
+         */
+        delete: operations["compute_removeMachine"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a machine or choose which workloads it may run
+         * @description Changes the machine's name and/or the workloads it may run.
+         *
+         *     ``allowedKinds`` is a list of workload kinds (``GET /compute/workloads``
+         *     lists them); a kind the machine cannot meet is refused.
+         */
+        patch: operations["compute_updateMachine"];
+        trace?: never;
+    };
+    "/api/v1/compute/pairing-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a pairing code for a machine
+         * @description A one-time code for pairing a machine: shown once, ten minutes, single use.
+         */
+        post: operations["compute_createPairingCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compute/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where a workload can run, and why a machine cannot
+         * @description The data behind the "where to run" picker for one workload.
+         *
+         *     ``default`` is the choice remembered for this workload (``cloud`` when none
+         *     was saved). A machine's ``reason`` when it is not available: ``offline``,
+         *     ``paused``, ``not_enough_vram``, ``update_required`` or ``workload_not_allowed``.
+         */
+        get: operations["compute_targets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compute/workloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workloads a machine may run
+         * @description The offloadable workloads the web app may offer, with what each needs in words.
+         *
+         *     The canary (``compute.selftest``) is not among them.
+         */
+        get: operations["compute_workloads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/datasets": {
         parameters: {
             query?: never;
@@ -1862,6 +1978,59 @@ export interface components {
              */
             source: string;
         };
+        /** MachineCurrentRun */
+        MachineCurrentRun: {
+            /** Jobid */
+            jobId: string;
+            /** Kind */
+            kind: string;
+        };
+        /** MachineGpu */
+        MachineGpu: {
+            /** Freevrammb */
+            freeVramMb: number;
+            /** Name */
+            name: string;
+            /** Vrammb */
+            vramMb: number;
+        };
+        /** MachineList */
+        MachineList: {
+            /** Items */
+            items: components["schemas"]["MachineOut"][];
+        };
+        /** MachineOut */
+        MachineOut: {
+            /** Allowedkinds */
+            allowedKinds?: string[];
+            /** Connectorversion */
+            connectorVersion: string;
+            currentRun?: components["schemas"]["MachineCurrentRun"] | null;
+            /** Gpus */
+            gpus?: components["schemas"]["MachineGpu"][];
+            /** Lastseenat */
+            lastSeenAt?: string | null;
+            /** Machineid */
+            machineId: string;
+            /** Name */
+            name: string;
+            /** Online */
+            online: boolean;
+            /** Os */
+            os: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * MachineUpdate
+         * @description Rename a machine and/or choose which workloads it may run.
+         */
+        MachineUpdate: {
+            /** Allowedkinds */
+            allowedKinds?: string[] | null;
+            /** Name */
+            name?: string | null;
+        };
         /** MarkRead */
         MarkRead: {
             /**
@@ -1997,6 +2166,15 @@ export interface components {
             downloadPath?: string | null;
             /** Modelrunid */
             modelRunId?: string | null;
+        };
+        /** PairingCodeOut */
+        PairingCodeOut: {
+            /** Code */
+            code: string;
+            /** Command */
+            command: string;
+            /** Expiresat */
+            expiresAt: string;
         };
         /**
          * PatchJob
@@ -2287,6 +2465,29 @@ export interface components {
             /** Versionid */
             versionId?: string | null;
         };
+        /** TargetOut */
+        TargetOut: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Machineid */
+            machineId?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Type */
+            type: string;
+        };
+        /** TargetsOut */
+        TargetsOut: {
+            /** Default */
+            default: string;
+            /** Targets */
+            targets: components["schemas"]["TargetOut"][];
+        };
         /** TrackingModelOption */
         TrackingModelOption: {
             /**
@@ -2497,6 +2698,15 @@ export interface components {
             /** Since */
             since?: string | null;
         };
+        /** WorkloadOut */
+        WorkloadOut: {
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Needs */
+            needs: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2562,6 +2772,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogModel"][];
+                };
+            };
+        };
+    };
+    compute_listMachines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineList"];
+                };
+            };
+        };
+    };
+    compute_removeMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                machine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compute_updateMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                machine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compute_createPairingCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingCodeOut"];
+                };
+            };
+        };
+    };
+    compute_targets: {
+        parameters: {
+            query: {
+                /** @description The workload, e.g. tracking.run. */
+                kind: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compute_workloads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkloadOut"][];
                 };
             };
         };
