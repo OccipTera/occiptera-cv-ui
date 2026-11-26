@@ -598,6 +598,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/runs/{run_id}/retarget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a waiting machine run to the cloud
+         * @description "Run in the cloud instead": a machine run that no connector has started
+         *     goes to the cloud queue. ``409`` when a connector picked it up in the
+         *     meantime (``compute.retarget_conflict``) or the user is at their cloud run
+         *     limit (``dispatch.run_limit``); the run keeps waiting in both cases.
+         */
+        post: operations["jobRuns_retarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/scrub": {
         parameters: {
             query?: never;
@@ -1457,6 +1480,19 @@ export interface components {
             /** Contenttype */
             contentType?: string | null;
         };
+        /**
+         * ComputeTarget
+         * @description ``{"type": "cloud"}`` or ``{"type": "machine", "machineId": "AG…"}`` (no id = any of my machines).
+         */
+        ComputeTarget: {
+            /** Machineid */
+            machineId?: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "cloud" | "machine";
+        };
         /** CreateJob */
         CreateJob: {
             /** Classes */
@@ -1976,6 +2012,23 @@ export interface components {
             name?: string | null;
         };
         /**
+         * Placement
+         * @description Where a run runs (the run views carry it; cloud runs send none).
+         */
+        Placement: {
+            /** Machineid */
+            machineId?: string | null;
+            /** Machinename */
+            machineName?: string | null;
+            /**
+             * Requested
+             * @default any
+             */
+            requested: string;
+            /** Type */
+            type: string;
+        };
+        /**
          * Preferences
          * @description Interface choices that follow you between browsers. Every field is optional;
          *     ``PATCH`` changes only the fields you send.
@@ -1983,6 +2036,10 @@ export interface components {
         Preferences: {
             /** Classpalette */
             classPalette?: string[] | null;
+            /** Computetargets */
+            computeTargets?: {
+                [key: string]: string;
+            } | null;
             /** Terminaldockcollapsed */
             terminalDockCollapsed?: boolean | null;
             /** Theme */
@@ -2112,6 +2169,23 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * RetargetRun
+         * @description Where the run should go instead: ``{"target": {"type": "cloud"}}``. Only the cloud is offered:
+         *     a machine run can be moved to the cloud ("run in the cloud instead"); the
+         *     other way is not, because a cloud run may already be picked up.
+         */
+        RetargetRun: {
+            target: components["schemas"]["RetargetTarget"];
+        };
+        /** RetargetTarget */
+        RetargetTarget: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "cloud";
+        };
         /** ReviewFrame */
         ReviewFrame: {
             /** Boxes */
@@ -2173,6 +2247,7 @@ export interface components {
         StartReanchor: {
             /** Items */
             items: components["schemas"]["ReanchorItem"][];
+            target?: components["schemas"]["ComputeTarget"] | null;
         };
         /** StartTrackingRun */
         StartTrackingRun: {
@@ -2187,6 +2262,7 @@ export interface components {
              * @enum {string}
              */
             scope: "changed" | "all";
+            target?: components["schemas"]["ComputeTarget"] | null;
         };
         /** StartTrainingRun */
         StartTrainingRun: {
@@ -2207,6 +2283,7 @@ export interface components {
             imageSize: number;
             /** Modelid */
             modelId: string;
+            target?: components["schemas"]["ComputeTarget"] | null;
             /** Versionid */
             versionId?: string | null;
         };
@@ -2243,6 +2320,7 @@ export interface components {
             finishedAt?: string | null;
             /** Jobid */
             jobId: string;
+            placement?: components["schemas"]["Placement"] | null;
             /** Progress */
             progress?: number | null;
             /** Queueposition */
@@ -2259,6 +2337,7 @@ export interface components {
             state: string;
             /** Totalframes */
             totalFrames?: number | null;
+            waiting?: components["schemas"]["Waiting"] | null;
         };
         /** TrainingDefaults */
         TrainingDefaults: {
@@ -2290,6 +2369,7 @@ export interface components {
              * @default 0
              */
             percent: number;
+            placement?: components["schemas"]["Placement"] | null;
             /** Runid */
             runId: string;
             /** Settings */
@@ -2302,6 +2382,7 @@ export interface components {
             status: string;
             /** Versionid */
             versionId?: string | null;
+            waiting?: components["schemas"]["Waiting"] | null;
         };
         /** TrainingRunSummary */
         TrainingRunSummary: {
@@ -2320,6 +2401,7 @@ export interface components {
              * @default 0
              */
             percent: number;
+            placement?: components["schemas"]["Placement"] | null;
             /** Runid */
             runId: string;
             /** Settings */
@@ -2332,6 +2414,7 @@ export interface components {
             status: string;
             /** Versionid */
             versionId?: string | null;
+            waiting?: components["schemas"]["Waiting"] | null;
         };
         /** UnreadCount */
         UnreadCount: {
@@ -2403,6 +2486,16 @@ export interface components {
             expiresIn: number;
             /** Ticket */
             ticket: string;
+        };
+        /**
+         * Waiting
+         * @description Why a queued machine run is waiting (only while it is QUEUED).
+         */
+        Waiting: {
+            /** Reason */
+            reason: string;
+            /** Since */
+            since?: string | null;
         };
     };
     responses: never;
@@ -3658,6 +3751,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobRunList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jobRuns_retarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetargetRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackingRun"];
                 };
             };
             /** @description Validation Error */

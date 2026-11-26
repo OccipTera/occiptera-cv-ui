@@ -4,6 +4,7 @@
     "error": null,
     "finishedAt": null,
     "jobId": "1004",
+    "placement": null,
     "progress": 0.0,
     "queuePosition": 1,
     "queuedAt": "<queuedAt>",
@@ -11,6 +12,7 @@
     "stage": null,
     "startedAt": null,
     "state": "QUEUED",
-    "totalFrames": null
+    "totalFrames": null,
+    "waiting": null
   }
 ]

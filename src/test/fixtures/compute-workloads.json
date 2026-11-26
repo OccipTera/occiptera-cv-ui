@@ -1,0 +1,17 @@
+[
+  {
+    "kind": "tracking.run",
+    "name": "Tracking",
+    "needs": "an NVIDIA GPU with 6 GB (compute 7.0 or newer)"
+  },
+  {
+    "kind": "reanchor.run",
+    "name": "Reanchor",
+    "needs": "an NVIDIA GPU with 6 GB (compute 7.0 or newer)"
+  },
+  {
+    "kind": "training.run",
+    "name": "Training",
+    "needs": "an NVIDIA GPU with 8 GB (compute 7.0 or newer)"
+  }
+]
