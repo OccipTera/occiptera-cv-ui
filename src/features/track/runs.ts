@@ -51,6 +51,28 @@ export function trackingRunFrom(jobRun: { runId: string; jobId: string; state: s
   };
 }
 
+/**
+ * The one tracking run the page shows, from its own view (the job's run list does not carry
+ * the placement and waiting fields). Re-read every 15 s while the run is queued: machine
+ * status changes produce no SSE event, so "Starting on Desk PC…" has to turn into
+ * "Waiting for Desk PC (offline)" without a reload.
+ */
+export function trackingRunDetailOptions(api: Api, jobId: string, runId: string, active: boolean) {
+  return queryOptions({
+    queryKey: ['tracking-run-detail', jobId, runId],
+    enabled: Boolean(runId),
+    // The placement and waiting fields only move while the run is not over; a finished run is read once.
+    refetchInterval: active ? 15_000 : false,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET('/api/v1/jobs/{job_id}/tracking-runs/{run_id}', {
+        params: { path: { job_id: jobId, run_id: runId } },
+        signal,
+      });
+      return data;
+    },
+  });
+}
+
 const modelSchema = z.object({ id: z.string(), name: z.string(), description: z.string().optional(), default: z.boolean().optional() });
 
 export function trackingModelsOptions(api: Api) {

@@ -93,8 +93,28 @@ export function trainingRunOptions(api: Api, runId: string, active: boolean) {
         params: { path: { run_id: runId }, query: { include: 'metrics' } },
         signal,
       });
-      const run = data as { metrics?: unknown; modelPath?: string | null } | undefined;
-      return { ...parseMetrics(run?.metrics), modelPath: run?.modelPath ?? null };
+      const run = data as {
+        metrics?: unknown;
+        modelPath?: string | null;
+        jobId?: string | null;
+        placement?: { type: string; machineId?: string | null; machineName?: string | null; requested?: string } | null;
+        waiting?: { reason: string; since?: string | null } | null;
+      } | undefined;
+      const placement = run?.placement
+        ? {
+            type: run.placement.type,
+            machineId: run.placement.machineId ?? null,
+            machineName: run.placement.machineName ?? null,
+            requested: run.placement.requested ?? 'any',
+          }
+        : null;
+      return {
+        ...parseMetrics(run?.metrics),
+        modelPath: run?.modelPath ?? null,
+        jobId: run?.jobId ?? null,
+        placement,
+        waiting: run?.waiting ?? null,
+      };
     },
   });
 }

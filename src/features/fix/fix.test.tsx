@@ -27,7 +27,7 @@ interface Server {
   mock: MockApi;
   issueRequests: URLSearchParams[];
   patches: Array<{ action: string; frameIds: string[]; objectId?: number }>;
-  reanchors: Array<{ items: Array<Record<string, unknown>> }>;
+  reanchors: Array<{ items: Array<Record<string, unknown>>; target?: unknown }>;
 }
 
 function server(page: unknown = issuesFixture): Server {
@@ -46,8 +46,10 @@ function server(page: unknown = issuesFixture): Server {
     return { ...changedFixture, action: body.action, applied: body.frameIds };
   });
   mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', () => ({ ...reviewFrame, imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg' }));
+  // No machines are paired in these tests: re-anchors go to the cloud.
+  mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
   mock.on('POST', '/api/v1/jobs/:id/reanchors', async (request) => {
-    s.reanchors.push((await request.json()) as { items: Array<Record<string, unknown>> });
+    s.reanchors.push((await request.json()) as { items: Array<Record<string, unknown>>; target?: unknown });
     return json({ ...reanchorStarted, operationId: 'op-1' }, 202);
   });
   mock.on('GET', '/api/v1/jobs/:id/reanchors/:op', () => ({ ...reanchorStarted, operationId: 'op-1', status: 'COMPLETED' }));
@@ -354,6 +356,27 @@ describe('re-anchoring from a flagged frame', () => {
     expect(s.reanchors[0]!.items[0]).toMatchObject({ objectId: 1, startFrame: 0 });
     // The box moved 20 screen px right = 40 video px.
     expect((s.reanchors[0]!.items[0] as { bbox: { x1: number } }).bbox.x1).toBe(50);
+    // No saved choice: the re-anchor goes to the cloud (no target sent).
+    expect(s.reanchors[0]!.target).toBeUndefined();
+  });
+
+  it('sends the saved re-anchor target when one is remembered', async () => {
+    const s = server();
+    // The user saved a machine for re-anchors (registered before the page renders).
+    s.mock.on('GET', '/api/v1/me/preferences', () => ({ computeTargets: { 'reanchor.run': 'machine:AG01' } }));
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 }).catch(() => within(editor).getAllByRole('button').find((el) => el.getAttribute('data-object-id') === '1')!);
+    fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    await userEvent.click(screen.getByRole('button', { name: /Re-annotate from this frame/ }));
+    await waitFor(() => expect(s.reanchors).toHaveLength(1));
+    // The saved choice is sent with the re-anchor (the result line names the machine, which the operation view lacks).
+    expect(s.reanchors[0]!.target).toEqual({ type: 'machine', machineId: 'AG01' });
   });
 
   it('a keyboard move of a box enables Re-annotate, just like a drag', async () => {

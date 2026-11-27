@@ -1,0 +1,15 @@
+{
+  "default": "cloud",
+  "targets": [
+    {
+      "available": true,
+      "type": "cloud"
+    },
+    {
+      "available": true,
+      "machineId": "AG01J0000000000000000FIXED",
+      "name": "Desk PC",
+      "type": "machine"
+    }
+  ]
+}

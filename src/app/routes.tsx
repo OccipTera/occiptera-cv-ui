@@ -18,6 +18,7 @@ import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { AnnotatePage } from '@/features/annotate/AnnotatePage.tsx';
 import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
+import { MyMachinesPage } from '@/features/compute/MyMachinesPage.tsx';
 import { ReviewPage } from '@/features/review/ReviewStep.tsx';
 import { markJobOpening } from '@/features/workspace/jobLoading.ts';
 import { DatasetPage } from '@/features/published/DatasetPage.tsx';
@@ -282,6 +283,17 @@ const settingsRoute = createRoute({
   component: SettingsRoute,
 });
 
+/** The paired machines (local compute): their own page under Settings. */
+const machinesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'settings/machines',
+  component: () => (
+    <ViewSlot>
+      <MyMachinesPage />
+    </ViewSlot>
+  ),
+});
+
 /** A page of every shared control, only in the dev build. The dynamic import keeps it out of production bundles. */
 const UiGallery = lazy(() => import('@/dev/UiGallery.tsx').then((m) => ({ default: m.UiGallery })));
 const devUiRoute = createRoute({
@@ -307,6 +319,7 @@ const routeTree = rootRoute.addChildren([
   modelsRoute,
   modelRoute,
   settingsRoute,
+  machinesRoute,
   callbackRoute,
   ...(import.meta.env.DEV ? [devUiRoute] : []),
 ]);

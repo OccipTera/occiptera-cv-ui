@@ -57,6 +57,8 @@ function server(initial: Array<Record<string, unknown>> = [], prefs: Record<stri
   mock.on('GET', '/api/v1/jobs/:id', () => workspace);
   mock.on('GET', '/api/v1/me/preferences', () => prefs);
   mock.on('GET', '/api/v1/catalog/training-models', () => trainingModels);
+  // No machines are paired in these tests: the picker is hidden and runs go to the cloud.
+  mock.on('GET', '/api/v1/compute/targets', () => ({ default: 'cloud', targets: [{ type: 'cloud', available: true }] }));
   mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false }));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid', () => ({
     versionId: 'dsv_2', jobId: '1001', datasetId: 'ds_1', number: 2, name: 'v2', state: 'ready', frameCount: 300, classCounts: { car: 3, bus: 1 }, split: { train: 240, val: 60 },
@@ -132,7 +134,8 @@ describe('the train page', () => {
     await userEvent.type(screen.getByRole('spinbutton', { name: 'Epochs' }), '30');
     await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
-    expect(s.starts[0]!.body).toEqual({ modelId: 'yolo26s', epochs: 30, batchSize: 16, imageSize: 640 });
+    // No machines are paired, so the run goes to the cloud.
+    expect(s.starts[0]!.body).toEqual({ modelId: 'yolo26s', epochs: 30, batchSize: 16, imageSize: 640, target: { type: 'cloud' } });
     expect(s.starts[0]!.key).toMatch(/[0-9a-f-]{36}/);
     // The run it started is now on the page, and starting another is not offered.
     expect(await screen.findByLabelText('Training run')).toBeInTheDocument();
@@ -155,8 +158,8 @@ describe('the train page', () => {
     expect(screen.getByRole('spinbutton', { name: 'Image size (px)' })).toHaveValue(512);
     await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
-    // The version is in the address, not in the body.
-    expect(s.starts[0]!.body).toEqual({ modelId: 'yolo26s', epochs: 30, batchSize: 8, imageSize: 512 });
+    // The version is in the address, not in the body; no machines are paired, so the run goes to the cloud.
+    expect(s.starts[0]!.body).toEqual({ modelId: 'yolo26s', epochs: 30, batchSize: 8, imageSize: 512, target: { type: 'cloud' } });
     expect(s.mock.calls.some((c) => c.method === 'POST' && c.url.pathname === '/api/v1/datasets/ds_1/versions/dsv_2/training-runs')).toBe(true);
   });
 

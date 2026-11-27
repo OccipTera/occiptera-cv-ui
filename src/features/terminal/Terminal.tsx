@@ -7,7 +7,9 @@ import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { LEVELS, useLogStore, type Level, type LogEvent } from './logStore.ts';
 import { loadOlder } from './useJobLogs.ts';
+import { useMachineLine } from './useMachineLine.ts';
 import type { Connection } from './logStore.ts';
+import './machineLine.css';
 
 const ROW_HEIGHT = 22;
 const NEAR_BOTTOM = 40;
@@ -59,6 +61,8 @@ export function Terminal({
   connection?: Connection;
 }) {
   const api = useApi();
+  // The one line that names the machine while a run of the job runs on one (cloud runs show none).
+  const machineLine = useMachineLine(jobId);
   const log = useLogStore((s) => s.jobs[jobId]);
   const [minLevel, setMinLevel] = useState<Level>('info');
   const [search, setSearch] = useState('');
@@ -198,6 +202,12 @@ export function Terminal({
       </div>
 
       <div ref={scroller} className="terminal-log" onScroll={onScroll} role="log" aria-live="off" tabIndex={0}>
+        {machineLine ? (
+          <div className="log-line log-machine" role="status">
+            <span className="log-time" aria-hidden="true"> </span>
+            <span className="log-message">{machineLine}</span>
+          </div>
+        ) : null}
         {lines.length === 0 ? (
           log?.loaded ? (
             <p className="muted" style={{ margin: 0 }}>

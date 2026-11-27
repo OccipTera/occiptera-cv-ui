@@ -1,0 +1,27 @@
+{
+  "items": [
+    {
+      "allowedKinds": [
+        "tracking.run",
+        "reanchor.run",
+        "training.run",
+        "compute.selftest"
+      ],
+      "connectorVersion": "0.1.0",
+      "currentRun": null,
+      "gpus": [
+        {
+          "freeVramMb": 21000,
+          "name": "NVIDIA GeForce RTX 3090",
+          "vramMb": 24576
+        }
+      ],
+      "lastSeenAt": "2026-11-26T12:00:00+00:00",
+      "machineId": "AG01J0000000000000000FIXED",
+      "name": "Desk PC",
+      "online": true,
+      "os": "windows",
+      "status": "idle"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
-import { Clapperboard } from 'lucide-react';
+import { Clapperboard, Monitor } from 'lucide-react';
 import { memo, useState, type KeyboardEvent } from 'react';
+import { placementSchema } from '@/features/compute/types.ts';
 import { jobDisplayName, relativeTime } from '@/shared/lib/format.ts';
 import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
@@ -32,11 +33,20 @@ export function cardStatus(card: Card) {
  * One job in a list: the video's first frame, its name, one status, the id and when it was last worked on, and a ⋯ menu. The whole
  * card opens the job. It renders only from its card data, so when a live update patches the list, this card (and only this card) redraws.
  */
+/** The machine a run of the job is on, from the live update's placement (cloud runs send none). */
+function machineOf(card: Card): string | null {
+  const raw = card.live?.placement;
+  if (raw == null || typeof raw !== 'object') return null;
+  const parsed = placementSchema.safeParse(raw);
+  return parsed.success && parsed.data.type === 'machine' ? (parsed.data.machineName ?? null) : null;
+}
+
 export const JobCard = memo(function JobCard({ card }: { card: Card }) {
   const navigate = useNavigate();
   const name = jobDisplayName(card);
   const { running, status } = cardStatus(card);
   const [thumbFailed, setThumbFailed] = useState(false);
+  const machine = machineOf(card);
   // Work running on the job besides what the status already shows (tracking is the status badge while the job tracks).
   const background = parseActivities(card.activity).filter((entry) => !(running && entry.kind === 'tracking'));
 
@@ -63,6 +73,21 @@ export const JobCard = memo(function JobCard({ card }: { card: Card }) {
           <span className="jc-name" title={name}>
             {name}
           </span>
+          {machine ? (
+            <span
+              className="jc-machine-chip"
+              title={`Running on ${machine}`}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 5,
+                padding: '1px 9px', borderRadius: 999,
+                background: 'var(--accent-soft)', color: 'var(--accent-text)',
+                fontSize: 'var(--text-xs)', fontWeight: 600, flex: 'none',
+              }}
+            >
+              <Monitor style={{ width: 12, height: 12 }} aria-hidden="true" />
+              {machine}
+            </span>
+          ) : null}
           <JobMenu jobId={card.jobId} name={name} hasVideo={Boolean(card.videoFile)} />
         </div>
         <StatusBadge status={status.key} label={status.label} />

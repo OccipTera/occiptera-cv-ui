@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { useEditor } from '@/features/annotate/EditorProvider.tsx';
@@ -23,7 +23,10 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
-import { isActive, trackingModelsOptions, trackingRunFrom } from './runs.ts';
+import { ComputeTargetPicker } from '@/features/compute/ComputeTargetPicker.tsx';
+import { RunPlacementStatus } from '@/features/compute/RunPlacementStatus.tsx';
+import { startTargetFor, targetsOptions, useSavedTargets } from '@/features/compute/queries.ts';
+import { isActive, trackingModelsOptions, trackingRunDetailOptions, trackingRunFrom } from './runs.ts';
 
 /** Rough frames per second for one object on a mid-range GPU, by model size; replaced by real numbers once a run reports them. */
 const MODEL_BASE_FRAMES_PER_SEC: Array<[string, number]> = [
@@ -121,6 +124,14 @@ export function TrackPage() {
   // Radio pattern: one tab stop on the checked card; the arrows move the checked state.
   const modelList = models.data ?? [];
 
+  // Where to run: the saved choice for tracking, else the server's default. The picker is hidden
+  // entirely when the user has no machines (a link under the run button leads to My machines).
+  const targets = useQuery(targetsOptions(api, 'tracking.run'));
+  const savedTargets = useSavedTargets();
+  const [targetChoice, pickTarget] = useState<string | null>(null);
+  const hasMachines = (targets.data?.targets ?? []).some((t) => t.type === 'machine');
+  const targetValueNow = targetChoice ?? savedTargets['tracking.run'] ?? targets.data?.default ?? 'cloud';
+
   // One key per attempt: retrying a request that may or may not have arrived cannot start a second run.
   const attemptKey = useRef<string | null>(null);
 
@@ -131,7 +142,7 @@ export function TrackPage() {
       return (
         await api.POST('/api/v1/jobs/{job_id}/tracking-runs', {
           params: { path: { job_id: jobId }, header: { 'Idempotency-Key': attemptKey.current } },
-          body: { modelId: chosen, scope },
+          body: { modelId: chosen, scope, target: startTargetFor(targets.data, targetValueNow) },
         })
       ).data!;
     },
@@ -186,6 +197,14 @@ export function TrackPage() {
 
   const estimateBase = MODEL_BASE_FRAMES_PER_SEC.find(([key]) => chosen.includes(key))?.[1];
   const estimate = estimateBase && frames && objects.length ? `Est. ~${formatEta((frames / (estimateBase / objects.length)))} — ${frames} frames, ${objects.length} object${objects.length === 1 ? '' : 's'} (${chosen})` : '';
+
+  // The run's own view carries the placement and waiting fields the run list does not.
+  const detail = useQuery(trackingRunDetailOptions(api, jobId, trackingRun?.runId ?? '', trackingActive));
+  const placementMachine = detail.data?.placement?.type === 'machine' ? (detail.data?.placement?.machineName ?? null) : null;
+  // The estimate line names the place the run goes to: the running run's placement, else the picker's choice.
+  // The cloud time is not shown for a machine (it would be wrong for an unknown GPU).
+  const goesToMachine = placementMachine !== null || (targetValueNow !== 'cloud' && hasMachines);
+  const estimateLine = goesToMachine ? `Runs on ${placementMachine ?? 'your machine'}` : estimate;
   const reviewOpen = isUnlocked(workflow, 'review');
   useNextAction({
     label: 'Continue to Review',
@@ -296,12 +315,19 @@ export function TrackPage() {
                 options={modelList.map((model) => ({ value: model.id, label: model.name, ...(model.description ? { description: model.description } : {}) }))}
               />
             </Field>
+            {hasMachines ? (
+              <ComputeTargetPicker kind="tracking.run" value={targetValueNow} onChange={pickTarget} disabled={sessionActive} />
+            ) : targets.isSuccess ? (
+              <Link to="/settings/machines" className="compute-run-own-gpu">
+                Run on your own GPU
+              </Link>
+            ) : null}
             <div className="track-divider" />
             {session ? (
               <RunProgress run={session} variant="full" title="Tracking" />
             ) : (
               <div className="trackfix-run-estimate" role="status">
-                {estimate}
+                {estimateLine}
               </div>
             )}
             {trackingRun?.error && state === 'FAILED' ? (
@@ -309,8 +335,23 @@ export function TrackPage() {
                 {trackingRun.error}
               </p>
             ) : null}
+            {trackingRun ? (
+              <RunPlacementStatus
+                jobId={jobId}
+                run={{
+                  runId: trackingRun.runId,
+                  state: trackingRun.state,
+                  placement: detail.data?.placement ?? null,
+                  waiting: detail.data?.waiting ?? null,
+                  queuePosition: trackingRun.queuePosition,
+                }}
+                title="Tracking"
+                onCancel={(runId) => cancel.mutate(runId)}
+                cancelling={cancel.isPending}
+              />
+            ) : null}
             <div className="trackfix-run-estimate" role="status">
-              {sessionActive ? waitingHint({ waiting, since: trackingRun?.queuedAt, nowMs: waitingNow, place: trackingRun?.queuePosition }) ?? '' : ''}
+              {sessionActive && placementMachine === null ? waitingHint({ waiting, since: trackingRun?.queuedAt, nowMs: waitingNow, place: trackingRun?.queuePosition }) ?? '' : ''}
             </div>
             <div className="trackfix-run-actions">
               <Button variant="primary" busy={start.isPending} disabled={Boolean(blocker) || toTrack === 0} title={blocker ?? (toTrack === 0 ? 'Nothing to track' : undefined)} onClick={() => start.mutate({ scope: 'changed' })}>
