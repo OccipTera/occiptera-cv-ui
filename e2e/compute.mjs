@@ -88,7 +88,8 @@ await page.route('http://api.test/**', async (route) => {
     return json(route, { code: 'PAIR-1234', command: 'foundry-connector --pair PAIR-1234', expiresAt: new Date(Date.now() + 5 * 60_000).toISOString() }, 201);
   }
   // The run list and the run's own view (placement and waiting live on the view).
-  if (p === '/api/v1/jobs/1001/runs' && m === 'GET') return json(route, { items: [state.run] });
+  // The job has no run until one is started (an active run would lock the picker).
+  if (p === '/api/v1/jobs/1001/runs' && m === 'GET') return json(route, { items: state.starts.length ? [state.run] : [] });
   if (p === '/api/v1/jobs/1001/tracking-runs/r1') return json(route, state.run);
   if (p === '/api/v1/jobs/1001/tracking-runs' && m === 'POST') {
     state.starts.push(route.request().postDataJSON());
@@ -117,8 +118,8 @@ const dialog = page.getByRole('dialog', { name: 'Add a machine' });
 await dialog.getByText('Download the connector').waitFor({ timeout: 15000 });
 // The download link points at the configured connector.
 check((await dialog.getByRole('link', { name: 'Download for Windows' }).getAttribute('href')) === 'https://connector.example.com/foundry-connector-setup.exe', 'the download link uses the configured connector URL');
-await dialog.getByText('PAIR-1234').waitFor({ timeout: 15000 });
-check((await dialog.getByText('PAIR-1234').getAttribute('aria-label')) === 'Pairing code PAIR-1234', 'the pairing code has an accessible name');
+await dialog.getByText('PAIR-1234', { exact: true }).waitFor({ timeout: 15000 });
+check((await dialog.getByText('PAIR-1234', { exact: true }).getAttribute('aria-label')) === 'Pairing code PAIR-1234', 'the pairing code has an accessible name');
 await dialog.getByRole('button', { name: 'Copy the pairing code' }).waitFor({ timeout: 15000 });
 // The machine paired: the modal turns to "connected" on the next list read.
 await dialog.getByText('Desk PC is connected').waitFor({ timeout: 15000 });
