@@ -32,9 +32,12 @@ export function MyMachinesPage() {
   return (
     <div className="machines-page">
       <PageHeader title="My machines" count={items.length || undefined}>
-        <Button variant="primary" icon={<Plus />} onClick={() => setAdding(true)}>
-          Add a machine
-        </Button>
+        {/* With no machine the empty state carries the one Add button (as drawn); the header's is for the list. */}
+        {items.length > 0 ? (
+          <Button variant="primary" icon={<Plus />} onClick={() => setAdding(true)}>
+            Add a machine
+          </Button>
+        ) : null}
       </PageHeader>
       <p className="muted machines-intro">
         Computers with an NVIDIA GPU that can run your tracking, re-anchoring and training. Results land in the app exactly as if the cloud had run them.

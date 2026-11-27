@@ -49,8 +49,14 @@ describe('My machines', () => {
   it('shows the empty state with the selling point and an Add button', async () => {
     await open(server(machinesEmpty.items));
     expect(await screen.findByText(/Run tracking and training on your own NVIDIA GPU, free/)).toBeInTheDocument();
-    // The header and the empty state each offer an Add button.
-    expect(screen.getAllByRole('button', { name: 'Add a machine' })).toHaveLength(2);
+    // As drawn: one Add button in the empty state (the header's appears with the list).
+    expect(screen.getAllByRole('button', { name: 'Add a machine' })).toHaveLength(1);
+  });
+
+  it('puts the Add button in the header once there is a machine, and only there', async () => {
+    await open(server(machinesList.items));
+    await screen.findByRole('region', { name: 'Paired machines' });
+    expect(screen.getAllByRole('button', { name: 'Add a machine' })).toHaveLength(1);
   });
 
   it('lists a machine with its name, OS, GPU, status and last seen', async () => {
@@ -130,7 +136,8 @@ describe('adding a machine', () => {
   it('makes a pairing code with a countdown and copy, then shows the machine when it appears', async () => {
     const s = server([]);
     await open(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Add a machine' }));
+    // The empty state (with its one Add button) shows once the list has been read.
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a machine' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add a machine' });
 
     // Step 1: the download link (the config does not set one, so it points to the docs).
