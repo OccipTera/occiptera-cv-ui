@@ -1,0 +1,131 @@
+import { z } from 'zod';
+
+/**
+ * The local-compute responses, in the shape `GET /compute/…` sends them (the contract in
+ * `contracts/openapi.v1.json`). Kinds, labels and reasons come from the server: nothing here
+ * knows a specific workload, so a new offloadable kind needs no change in this file.
+ */
+
+export const machineGpuSchema = z.object({
+  name: z.string(),
+  vramMb: z.number(),
+  freeVramMb: z.number().nullish().catch(null),
+});
+
+export const machineCurrentRunSchema = z.object({
+  jobId: z.string(),
+  kind: z.string(),
+});
+
+export const machineSchema = z.object({
+  machineId: z.string(),
+  name: z.string(),
+  os: z.string(),
+  connectorVersion: z.string(),
+  online: z.boolean(),
+  status: z.string(),
+  lastSeenAt: z.string().nullish().catch(null),
+  gpus: z.array(machineGpuSchema).catch([]),
+  currentRun: machineCurrentRunSchema.nullish().catch(null),
+  allowedKinds: z.array(z.string()).nullish().catch(undefined),
+});
+
+export type Machine = z.infer<typeof machineSchema>;
+
+export const machineListSchema = z.object({
+  items: z.array(machineSchema).catch([]),
+});
+
+/** One place a workload may run, as `GET /compute/targets?kind=…` sends it. */
+export const targetSchema = z.object({
+  type: z.string(),
+  machineId: z.string().nullish().catch(null),
+  name: z.string().nullish().catch(null),
+  available: z.boolean().catch(true),
+  reason: z.string().nullish().catch(null),
+});
+
+export type Target = z.infer<typeof targetSchema>;
+
+export const targetsSchema = z.object({
+  default: z.string(),
+  targets: z.array(targetSchema).catch([]),
+});
+
+export type Targets = z.infer<typeof targetsSchema>;
+
+/** An offloadable workload, as `GET /compute/workloads` sends it. */
+export const workloadSchema = z.object({
+  kind: z.string(),
+  name: z.string(),
+  needs: z.string(),
+});
+
+export type Workload = z.infer<typeof workloadSchema>;
+
+/** Where a run runs, as the run views carry it (cloud runs send none). */
+export const placementSchema = z.object({
+  type: z.string(),
+  machineId: z.string().nullish().catch(null),
+  machineName: z.string().nullish().catch(null),
+  requested: z.string().catch('any'),
+});
+
+export type Placement = z.infer<typeof placementSchema>;
+
+/** Why a queued machine run is waiting (only while it is QUEUED). */
+export const waitingSchema = z.object({
+  reason: z.string(),
+  since: z.string().nullish().catch(null),
+});
+
+export type Waiting = z.infer<typeof waitingSchema>;
+
+/** What a start route accepts: the cloud, or one machine (no id = any of my machines). */
+export type ComputeTarget = { type: 'cloud' } | { type: 'machine'; machineId?: string };
+
+/** The value of a picker: `cloud`, or `machine:<machineId>` (a bare `machine` is "any of my machines"). */
+export const targetValue = (target: ComputeTarget): string => (target.type === 'machine' ? (target.machineId ? `machine:${target.machineId}` : 'machine') : 'cloud');
+
+export const parseTargetValue = (value: string): ComputeTarget => {
+  if (value === 'cloud') return { type: 'cloud' };
+  const id = value.startsWith('machine:') ? value.slice('machine:'.length) : null;
+  return { type: 'machine', ...(id ? { machineId: id } : {}) };
+};
+
+/** The GPU line of a machine, in words: "RTX 3090 · 24 GB (21 GB free)". */
+export function gpuLine(machine: Machine): string {
+  const gpus = machine.gpus;
+  if (gpus.length === 0) return 'No GPU reported';
+  const parts = gpus.map((gpu) => {
+    const total = `${Math.round(gpu.vramMb / 1024)} GB`;
+    const free = gpu.freeVramMb != null ? ` (${Math.round(gpu.freeVramMb / 1024)} GB free)` : '';
+    return `${gpu.name} · ${total}${free}`;
+  });
+  return parts.join(', ');
+}
+
+/** The operating system, in words. */
+export function osLine(machine: Machine): string {
+  const os = machine.os.toLowerCase();
+  return os === 'windows' ? 'Windows' : os === 'linux' ? 'Linux' : machine.os;
+}
+
+/** The reason a target is unavailable, in words, from the server's code. */
+export function reasonLine(reason: string | null | undefined, machineName: string | null | undefined, needs: string | null | undefined): string {
+  const name = machineName ?? 'your machine';
+  switch (reason) {
+    case 'offline':
+      return `${name} is offline`;
+    case 'paused':
+      return `Work is paused on ${name}`;
+    case 'not_enough_vram':
+      return `Not enough free GPU memory on ${name}${needs ? ` (needs ${needs})` : ''}`;
+    case 'update_required':
+      return `Update the connector on ${name}`;
+    case 'workload_not_allowed':
+      return `${name} is not set to run this`;
+    default:
+      return reason ?? `${name} is not available`;
+  }
+}

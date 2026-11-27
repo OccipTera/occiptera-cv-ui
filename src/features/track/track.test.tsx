@@ -64,6 +64,11 @@ function server(initialRuns: Array<Record<string, unknown>> = [], ws: unknown = 
   mock.on('GET', '/api/v1/jobs/:id', () => ws);
   mock.on('GET', '/api/v1/catalog/tracking-models', () => models);
   mock.on('GET', '/api/v1/jobs/:id/runs', () => ({ items: s.runs }));
+  // No machines are paired in these tests: the picker is hidden and runs go to the cloud.
+  mock.on('GET', '/api/v1/compute/targets', () => ({ default: 'cloud', targets: [{ type: 'cloud', available: true }] }));
+  mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
+  // The run's own view (placement and waiting live here, not in the run list); cloud runs send no placement.
+  mock.on('GET', '/api/v1/jobs/:id/tracking-runs/:runId', (_request, params) => s.runs.find((r) => r.runId === params.runId) ?? run());
   mock.on('GET', '/api/v1/jobs/:id/tracking-runs/preview', (_request, _params) => ({
     scope: 'all',
     objectIds: [1, 2, 3, 4, 5],
@@ -150,7 +155,8 @@ describe('tracking only what changed', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Track 1 object' }));
     expect(await screen.findByText('Queued · 1st in line')).toBeInTheDocument();
     expect(s.starts).toHaveLength(1);
-    expect(s.starts[0]!.body).toEqual({ modelId: 'tiny', scope: 'changed' });
+    // No machines are paired, so the run goes to the cloud.
+    expect(s.starts[0]!.body).toEqual({ modelId: 'tiny', scope: 'changed', target: { type: 'cloud' } });
     expect(s.starts[0]!.key).toMatch(/[0-9a-f-]{36}/);
     expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeDisabled();
   });

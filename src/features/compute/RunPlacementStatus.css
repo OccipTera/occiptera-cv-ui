@@ -1,0 +1,10 @@
+/* The waiting and running-on-a-machine states of a run, on Track and Train. */
+.run-placement { display: grid; gap: 8px; }
+.run-placement-line { display: grid; gap: 2px; }
+.run-placement-headline { font-weight: 600; }
+.run-placement-detail { color: var(--muted); font-size: var(--text-sm); }
+.run-placement-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.run-placement-note { margin: 0; font-size: var(--text-sm); padding: 8px 10px; border-radius: var(--r-control); }
+.run-placement-note--ok { background: var(--accent-soft); color: var(--accent-text); }
+.run-placement-note--info { background: var(--accent-soft); color: var(--accent-text); }
+.run-placement-note--alert { background: var(--warn-soft); color: var(--warn); }

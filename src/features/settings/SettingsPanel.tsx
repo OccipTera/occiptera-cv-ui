@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { Monitor, Moon, Plus, RotateCcw, SlidersHorizontal, Sun, Tag, X, BrainCircuit } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
@@ -115,6 +116,11 @@ function Editor({ saved }: { saved: Preferences }) {
               </Row>
               <Row title="Keep the output panel closed" hint="Inside a job, the output stays a single line until you open it.">
                 <Switch aria-label="Keep the output panel closed" checked={saved.terminalDockCollapsed ?? true} onChange={(checked) => save.mutate({ terminalDockCollapsed: checked })} />
+              </Row>
+              <Row title="My machines" hint="Run tracking and training on your own NVIDIA GPU.">
+                <Link to="/settings/machines" className="btn btn-sm">
+                  Open
+                </Link>
               </Row>
               <Row title="Tell me when a run ends" hint="A browser notification when this tab is hidden.">
                 <Switch

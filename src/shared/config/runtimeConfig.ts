@@ -11,6 +11,15 @@ import { z } from 'zod';
  * quietly calling localhost.
  */
 
+const httpsUrl = (field: string) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => value.startsWith('https://') && URL.canParse(value), {
+      error: `"${field}" must be a full address starting with https://`,
+    })
+    .transform((value) => value.replace(/\/+$/, ''));
+
 const schema = z.object({
   apiBaseUrl: z
     .string({ error: '"apiBaseUrl" is required (the address of the API).' })
@@ -19,6 +28,10 @@ const schema = z.object({
       error: '"apiBaseUrl" must be a full address starting with http:// or https://',
     })
     .transform((value) => value.replace(/\/+$/, '')),
+  // The local-compute connector (optional: the app works without them, and says to use the docs).
+  connectorDownloadUrl: httpsUrl('connectorDownloadUrl').optional(),
+  connectorLinuxDownloadUrl: httpsUrl('connectorLinuxDownloadUrl').optional(),
+  connectorDocsUrl: httpsUrl('connectorDocsUrl').optional(),
 });
 
 export type RuntimeConfig = z.infer<typeof schema>;

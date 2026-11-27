@@ -8,6 +8,9 @@ import '@/shared/ui/Table.css';
 import '@/features/published/DatasetPage.css';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
+import { ComputeTargetPicker } from '@/features/compute/ComputeTargetPicker.tsx';
+import { RunPlacementStatus } from '@/features/compute/RunPlacementStatus.tsx';
+import { startTargetFor, targetsOptions, useSavedTargets } from '@/features/compute/queries.ts';
 import { libraryKeys } from '@/features/library/queries.ts';
 import { datasetOptions, datasetOutputsOptions, datasetVersionOptions, openLink, publishedKeys } from '@/features/published/queries.ts';
 import { usePreferences } from '@/features/settings/preferences.ts';
@@ -80,6 +83,14 @@ export function TrainPage() {
   const earlierModel = models.data?.find((m) => m.id === earlierSettings.modelId)?.id;
   const chosen = modelId ?? earlierModel ?? models.data?.[0]?.id ?? '';
 
+  // Where to run: the saved choice for training, else the server's default. The picker is hidden
+  // entirely when the user has no machines (a link leads to My machines).
+  const targets = useQuery(targetsOptions(api, 'training.run'));
+  const savedTargets = useSavedTargets();
+  const [targetChoice, pickTarget] = useState<string | null>(null);
+  const hasMachines = (targets.data?.targets ?? []).some((t) => t.type === 'machine');
+  const targetValueNow = targetChoice ?? savedTargets['training.run'] ?? targets.data?.default ?? 'cloud';
+
   // One key per attempt, so retrying a request that may have arrived cannot start a second run.
   const attemptKey = useRef<string | null>(null);
   const start = useMutation({
@@ -93,6 +104,7 @@ export function TrainPage() {
             epochs: Number(values.epochs),
             batchSize: Number(values.batchSize),
             imageSize: Number(values.imageSize),
+            target: startTargetFor(targets.data, targetValueNow),
           },
         })
       ).data!;
@@ -242,6 +254,13 @@ export function TrainPage() {
             {field('epochs', 'Epochs')}
             {field('batchSize', 'Batch size')}
             {field('imageSize', 'Image size (px)')}
+            {hasMachines ? (
+              <ComputeTargetPicker kind="training.run" value={targetValueNow} onChange={pickTarget} disabled={active} />
+            ) : targets.isSuccess ? (
+              <Link to="/settings/machines" className="compute-run-own-gpu">
+                Run on your own GPU
+              </Link>
+            ) : null}
             {blocker && !active ? <p className="muted train-blocker">{blocker}</p> : null}
           </div>
         </section>
@@ -262,7 +281,21 @@ export function TrainPage() {
           </div>
           <div className="box-body">
             {shown ? <RunProgress run={{ state: shown.status, stage: preparing ? 'preparing' : 'training', percent: shown.percent ?? 0 }} title="Training" /> : <p className="muted">No run yet. Choose the settings and start training.</p>}
-            {waitingHint({ waiting: shownStatus === 'QUEUED' || shownStatus === 'STARTING', since: shown?.startedAt, nowMs: waitingNow }) ? (
+            {shown && metrics.data?.placement?.type === 'machine' && metrics.data?.jobId ? (
+              <RunPlacementStatus
+                jobId={metrics.data.jobId}
+                run={{
+                  runId: shown.runId,
+                  state: shown.status,
+                  placement: metrics.data.placement,
+                  waiting: metrics.data.waiting,
+                }}
+                title="Training"
+                onCancel={(runId) => cancel.mutate(runId)}
+                cancelling={cancel.isPending}
+              />
+            ) : null}
+            {metrics.data?.placement?.type !== 'machine' && waitingHint({ waiting: shownStatus === 'QUEUED' || shownStatus === 'STARTING', since: shown?.startedAt, nowMs: waitingNow }) ? (
               <p className="muted" role="status" style={{ margin: 0 }}>
                 {waitingHint({ waiting: true, since: shown?.startedAt, nowMs: waitingNow })}
               </p>

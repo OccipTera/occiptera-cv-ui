@@ -1,0 +1,45 @@
+/* The "Add a machine" dialog: download, the pairing code, and the wait. */
+.add-machine-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.add-machine-step { display: flex; gap: 12px; }
+.add-machine-step-num {
+  width: 26px; height: 26px; flex: none; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent-text);
+  font-weight: 700; font-size: var(--text-sm);
+  display: flex; align-items: center; justify-content: center;
+}
+.add-machine-step-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
+.add-machine-step-title { font-weight: 600; }
+.add-machine-step-sub { font-size: var(--text-sm); }
+.add-machine-download { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.add-machine-download .btn svg { width: 15px; height: 15px; }
+
+.add-machine-code {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--bg);
+}
+.add-machine-code-text { font-family: var(--mono); font-size: 26px; font-weight: 700; letter-spacing: 0.12em; }
+.add-machine-code-countdown { font-size: var(--text-sm); }
+.add-machine-code-expired { font-weight: 600; }
+
+.add-machine-cli { font-size: var(--text-sm); }
+.add-machine-cli summary { cursor: pointer; color: var(--accent-text); min-height: 26px; }
+.add-machine-cli-row {
+  display: flex; align-items: center; gap: 10px; margin-top: 8px;
+  padding: 8px 10px; border-radius: var(--r-control);
+  background: var(--terminal-bg); color: var(--terminal-text);
+}
+.add-machine-cli-row code { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
+
+.add-machine-waiting, .add-machine-connected {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: var(--r-panel);
+}
+.add-machine-waiting { border: 1px dashed var(--border-strong); }
+.add-machine-waiting svg { width: 18px; height: 18px; color: var(--accent); }
+.add-machine-connected { border: 1px solid color-mix(in srgb, var(--success) 40%, var(--border)); background: var(--success-soft); }
+.add-machine-connected > svg { width: 20px; height: 20px; color: var(--success); flex: none; }
+.add-machine-connected-title { font-weight: 600; color: var(--success); }
+.add-machine-connected-sub { font-size: var(--text-sm); color: var(--muted); }
+
+.spin { animation: add-machine-spin 1.2s linear infinite; }
+@keyframes add-machine-spin { to { transform: rotate(360deg); } }

@@ -13,6 +13,8 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { isApiError } from '@/shared/api/problem.ts';
 import { toast } from '@/shared/ui/toast.ts';
+import { machinesOptions, useSavedTargets } from '@/features/compute/queries.ts';
+import { parseTargetValue } from '@/features/compute/types.ts';
 import { qualityKeys, type Issue } from './issues.ts';
 
 /** How often the re-anchor is asked whether it has finished (tests shorten it). */
@@ -109,12 +111,28 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
     return () => controller.abort();
   }, []);
 
+  // Re-anchors have no picker: they go where the user saved `reanchor.run` (the server falls
+  // back to the tracking choice, then the cloud). The result line names the machine from the
+  // saved choice, because the operation view does not carry the placement.
+  const savedTargets = useSavedTargets();
+  const machines = useQuery(machinesOptions(api));
+  const reanchorChoice = savedTargets['reanchor.run'] ?? savedTargets['tracking.run'] ?? null;
+  const reanchorTarget = reanchorChoice ? parseTargetValue(reanchorChoice) : null;
+  const reanchorMachineName = (() => {
+    if (!reanchorTarget || reanchorTarget.type === 'cloud') return null;
+    if (!reanchorTarget.machineId) return 'your machine';
+    return machines.data?.items.find((m) => m.machineId === reanchorTarget.machineId)?.name ?? 'your machine';
+  })();
+
   // Start the re-anchor and follow it until it ends.
   const start = useMutation({
     mutationFn: async () => {
       const { data: operation } = await api.POST('/api/v1/jobs/{job_id}/reanchors', {
         params: { path: { job_id: jobId } },
-        body: { items: changed.map((id) => ({ objectId: id, startFrame: frame, bbox: current(id) })) },
+        body: {
+          items: changed.map((id) => ({ objectId: id, startFrame: frame, bbox: current(id) })),
+          ...(reanchorTarget ? { target: reanchorTarget } : {}),
+        },
       });
       const finished = await pollUntil(
         async () =>
@@ -136,7 +154,10 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
       void queryClient.invalidateQueries({ queryKey: ['review-frame', jobId] });
       void queryClient.invalidateQueries({ queryKey: qualityKeys.all(jobId) });
       void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
-      if (op.status.toUpperCase() === 'COMPLETED') toast.success('Re-anchored. Run the quality check again to see the effect.', `reanchor-${op.operationId}`);
+      if (op.status.toUpperCase() === 'COMPLETED') {
+        // The result line names the machine when the re-anchor went to one (the operation view has no placement).
+        toast.success(reanchorMachineName ? `Re-anchored on ${reanchorMachineName}. Run the quality check again to see the effect.` : 'Re-anchored. Run the quality check again to see the effect.', `reanchor-${op.operationId}`);
+      }
       else toast.error('The re-anchor did not finish. Try again.', `reanchor-failed-${op.operationId}`);
     },
   });
