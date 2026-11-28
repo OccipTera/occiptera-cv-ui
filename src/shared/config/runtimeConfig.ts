@@ -6,9 +6,8 @@ import { z } from 'zod';
  *
  *     { "apiBaseUrl": "https://api.example.com" }
  *
- * Development may run without the file (it falls back to VITE_API_BASE_URL or the
- * local API). A production build refuses to start without a valid one instead of
- * quietly calling localhost.
+ * The dev server serves the file from config/<profile>.json; a production build
+ * gets it from its deployment. Without a valid one the app refuses to start.
  */
 
 const httpsUrl = (field: string) =>
@@ -58,8 +57,6 @@ interface LoadOptions {
   fetchFn?: typeof fetch;
   production?: boolean;
   url?: string;
-  /** Used when development has no config file. */
-  fallbackApiBaseUrl?: string;
 }
 
 export async function loadRuntimeConfig(options: LoadOptions = {}): Promise<RuntimeConfig> {
@@ -80,9 +77,9 @@ export async function loadRuntimeConfig(options: LoadOptions = {}): Promise<Runt
         'This deployment has no /config.json. Ask whoever deployed it to add one with the API address.',
       );
     }
-    return parseRuntimeConfig({
-      apiBaseUrl: options.fallbackApiBaseUrl ?? import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000',
-    });
+    throw new ConfigError(
+      'The dev server has no /config.json. Create public/config.json with the address of the API: { "apiBaseUrl": "http://127.0.0.1:8000" }.',
+    );
   }
   let body: unknown;
   try {

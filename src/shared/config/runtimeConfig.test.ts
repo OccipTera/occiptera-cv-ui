@@ -29,8 +29,13 @@ describe('runtime config', () => {
   it('refuses to start in production without the file, and treats the dev server fallback page as missing', async () => {
     const html = async () => new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } });
     await expect(loadRuntimeConfig({ fetchFn: html, production: true })).rejects.toThrow(/no \/config.json/);
-    const dev = await loadRuntimeConfig({ fetchFn: html, production: false, fallbackApiBaseUrl: 'http://127.0.0.1:8000' });
-    expect(dev.apiBaseUrl).toBe('http://127.0.0.1:8000');
+  });
+
+  it('in development without the file, says to create public/config.json', async () => {
+    const html = async () => new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+    await expect(loadRuntimeConfig({ fetchFn: html, production: false })).rejects.toThrow(
+      /Create public\/config\.json/,
+    );
   });
 
   it('rejects a file that is present but broken', async () => {
