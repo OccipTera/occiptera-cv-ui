@@ -31,10 +31,10 @@ describe('runtime config', () => {
     await expect(loadRuntimeConfig({ fetchFn: html, production: true })).rejects.toThrow(/no \/config.json/);
   });
 
-  it('in development without the file, says which profile to start or create', async () => {
+  it('in development without the file, says to create public/config.json', async () => {
     const html = async () => new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } });
     await expect(loadRuntimeConfig({ fetchFn: html, production: false })).rejects.toThrow(
-      /The dev server has no \/config\.json for this profile/,
+      /Create public\/config\.json/,
     );
   });
 

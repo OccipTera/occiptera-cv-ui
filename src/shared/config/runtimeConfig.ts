@@ -78,7 +78,7 @@ export async function loadRuntimeConfig(options: LoadOptions = {}): Promise<Runt
       );
     }
     throw new ConfigError(
-      'The dev server has no /config.json for this profile. Start it with npm run dev (profile local) or npm run dev:remote, or create config/<profile>.json.',
+      'The dev server has no /config.json. Create public/config.json with the address of the API: { "apiBaseUrl": "http://127.0.0.1:8000" }.',
     );
   }
   let body: unknown;

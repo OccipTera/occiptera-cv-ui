@@ -1,6 +1,5 @@
 node_modules/
 dist/
-config/me.json
 e2e/out/
 dev-server.log
 .env

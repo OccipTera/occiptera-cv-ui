@@ -15,11 +15,11 @@ npm run gen:api    # regenerate src/shared/api/schema.d.ts from contracts/openap
 ```
 The API and its local stack (Azurite, Redis) come from the workspace repository's `dev/compose.yaml`.
 
-## Profiles
-The API address comes from `config/<profile>.json`, which the dev server serves as `/config.json`.
-`npm run dev` uses the profile `local` (this machine's API); `npm run dev:remote` uses `dev-remote`
-(the deployed dev API); `CVF_PROFILE=<name> npm run dev` uses any other profile. Your own overrides
-go in `config/me.json` (git-ignored), which is laid over the chosen profile.
+## The API address
+The app reads its API address at run time from `/config.json`. In development that is `public/config.json`
+(committed, `http://127.0.0.1:8000`): edit it to use another API, for example the deployed dev API. There is no
+address in the code and no fallback: without a valid file the app shows a configuration error. The production
+image and the deploy step write their own `config.json`.
 
 ## The API contract
 `contracts/openapi.v1.json` is the API's published contract. When the API publishes a release, the
