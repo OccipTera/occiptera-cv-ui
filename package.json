@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:remote": "vite --mode dev-remote",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
