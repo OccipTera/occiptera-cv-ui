@@ -79,3 +79,4 @@
   .machines-row { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .machines-info { grid-template-columns: minmax(0, 1fr); }
 }
+.machines-row-gpu-item { display: grid; gap: 2px; min-width: 0; }

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import machinesList from '@/test/fixtures/machines-list.json';
+import machinesTwoGpus from '@/test/fixtures/machines-two-gpus.json';
 import machinesEmpty from '@/test/fixtures/machines-empty.json';
 import workloads from '@/test/fixtures/compute-workloads.json';
 import { mockApi, type MockApi } from '@/test/mockApi.ts';
@@ -185,4 +186,13 @@ describe('adding a machine', () => {
     expect(await within(dialog).findByText('Desk PC is connected', {}, { timeout: 8000 })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Done' })).toBeInTheDocument();
   }, 20000);
+
+  it('lists every GPU of a machine with its own memory, not a +N', async () => {
+    await open(server(machinesTwoGpus.items));
+    expect(await screen.findByText('NVIDIA GeForce RTX 5080')).toBeInTheDocument();
+    expect(screen.getByText('16 GB · 2 GB free')).toBeInTheDocument();
+    expect(screen.getByText('NVIDIA GeForce RTX 3060')).toBeInTheDocument();
+    expect(screen.getByText('12 GB · 8 GB free')).toBeInTheDocument();
+    expect(screen.queryByText(/\+1/)).not.toBeInTheDocument();
+  });
 });

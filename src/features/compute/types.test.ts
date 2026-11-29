@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { savedTargetFor, startTargetFor } from './queries.ts';
-import { gpuLine, osLine, parseTargetValue, reasonLine, targetValue, type Machine, type Targets } from './types.ts';
+import { gpuEntries, gpuLine, osLine, parseTargetValue, reasonLine, targetValue, type Machine, type Targets } from './types.ts';
 
 const machine = (over: Partial<Machine> = {}): Machine => ({
   machineId: 'AG01',
@@ -79,5 +79,27 @@ describe('the saved choice per kind', () => {
     expect(savedTargetFor({ computeTargets: { 'tracking.run': '' } }, 'tracking.run')).toBeNull();
     expect(savedTargetFor({}, 'tracking.run')).toBeNull();
     expect(savedTargetFor(null, 'tracking.run')).toBeNull();
+  });
+});
+
+describe('gpuEntries', () => {
+  it('says so when no GPU is reported', () => {
+    expect(gpuEntries(machine())).toEqual([]);
+  });
+
+  it('gives one entry per GPU, without the vendor prefix', () => {
+    const gpus = [
+      { name: 'NVIDIA GeForce RTX 5080', vramMb: 16384, freeVramMb: 2048 },
+      { name: 'NVIDIA GeForce RTX 3060', vramMb: 12288, freeVramMb: 8192 },
+    ];
+    expect(gpuEntries(machine({ gpus }))).toEqual([
+      { fullName: 'NVIDIA GeForce RTX 5080', name: 'RTX 5080', total: '16 GB', free: '2 GB free', memory: '16 GB · 2 GB free', summary: 'RTX 5080 · 2 GB free' },
+      { fullName: 'NVIDIA GeForce RTX 3060', name: 'RTX 3060', total: '12 GB', free: '8 GB free', memory: '12 GB · 8 GB free', summary: 'RTX 3060 · 8 GB free' },
+    ]);
+  });
+
+  it('leaves the free memory out when the machine does not report it', () => {
+    const [gpu] = gpuEntries(machine({ gpus: [{ name: 'NVIDIA GeForce RTX 3090', vramMb: 24576 }] }));
+    expect(gpu).toEqual({ fullName: 'NVIDIA GeForce RTX 3090', name: 'RTX 3090', total: '24 GB', free: null, memory: '24 GB', summary: 'RTX 3090 · 24 GB' });
   });
 });

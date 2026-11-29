@@ -4,7 +4,7 @@ import { Check } from 'lucide-react';
 import { useApi } from '@/app/services.tsx';
 import { RadioCards } from '@/shared/ui/RadioCards.tsx';
 import { machinesOptions, targetsOptions, useSaveTarget, workloadsOptions } from './queries.ts';
-import { reasonLine, targetValue, type Machine } from './types.ts';
+import { gpuEntries, mostFreeVramMb, reasonLine, targetValue, type Machine } from './types.ts';
 import './ComputeTargetPicker.css';
 
 interface Props {
@@ -19,12 +19,10 @@ interface Props {
 /** The card value that stands for every machine; the rows below it carry the actual choice. */
 const LINKED = 'linked';
 
-/** "RTX 3090 · 21 GB free" for a machine row, from what the machine reports. */
+/** "RTX 5080 · 2 GB free, RTX 3060 · 8 GB free" for a machine row: every GPU the machine reports. */
 function gpuSummary(machine: Machine | undefined): string | undefined {
-  const gpu = machine?.gpus[0];
-  if (!gpu) return undefined;
-  const name = gpu.name.replace(/^(NVIDIA\s+)?GeForce\s+/i, '');
-  return gpu.freeVramMb != null ? `${name} · ${Math.round(gpu.freeVramMb / 1024)} GB free` : `${name} · ${Math.round(gpu.vramMb / 1024)} GB`;
+  const entries = gpuEntries(machine);
+  return entries.length > 0 ? entries.map((gpu) => gpu.summary).join(', ') : undefined;
 }
 
 /**
@@ -46,6 +44,8 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false }:
   // No machines at all: the picker is hidden entirely (the page offers the "Run on your own GPU" link).
   if (!targets.isLoading && machines.length === 0) return null;
 
+  // The server remembers `cloud`, `machine` (any) or `machine:<id>`. A failed save is reported by the
+  // app's mutation handler (a toast), so it is never silent.
   const choose = (next: string) => {
     onChange(next);
     save.mutate(next);
@@ -56,6 +56,9 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false }:
   const available = machines.filter((m) => m.available);
   const several = machines.length > 1;
   const onMachine = value !== 'cloud';
+  // "machine" with one machine can only mean that machine: show its row checked.
+  const only = !several && machines.length === 1 ? targetValue({ type: 'machine', machineId: machines[0]?.machineId ?? undefined }) : null;
+  const rowsValue = value === 'machine' && only ? only : value;
   const details = new Map((paired.data?.items ?? []).map((m) => [m.machineId, m]));
 
   // Choosing the card picks the sensible machine: "any" when there are several, else the one that is free.
@@ -68,7 +71,7 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false }:
 
   // When no machine can take the run the card says why (the reasons are the server's).
   const noneFree = machines.length > 0 && available.length === 0;
-  const linkedWhy = noneFree ? (several ? 'None of your machines can run this right now' : reasonLine(machines[0]?.reason, machines[0]?.name, needs)) : undefined;
+  const linkedWhy = noneFree ? (several ? 'None of your machines can run this right now' : reasonLine(machines[0]?.reason, machines[0]?.name, needs, machines[0]?.reason === 'not_enough_vram' ? mostFreeVramMb(details.get(machines[0]?.machineId ?? '')) : null)) : undefined;
 
   const cards = [
     { value: 'cloud', title: 'Cloud GPU', disabled: disabled || (cloud ? !cloud.available : false) },
@@ -80,7 +83,7 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false }:
     value === 'cloud'
       ? 'Counts towards your cloud runs. Remembered for next time.'
       : chosenMachine && !chosenMachine.available
-        ? reasonLine(chosenMachine.reason, chosenMachine.name, needs)
+        ? reasonLine(chosenMachine.reason, chosenMachine.name, needs, chosenMachine.reason === 'not_enough_vram' ? mostFreeVramMb(details.get(chosenMachine.machineId ?? '')) : null)
         : 'Your machine is free to use. Results appear here as usual. Remembered for next time.';
 
   return (
@@ -89,15 +92,16 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false }:
         <RadioCards label="Where to run" value={onMachine ? LINKED : 'cloud'} onChange={chooseCard} cards={cards} />
       </div>
       {onMachine ? (
-        <RadioGroup.Root className="compute-picker-list" value={value} onValueChange={choose} aria-label="Linked Resources">
-          {several || value === 'machine' ? (
+        <RadioGroup.Root className="compute-picker-list" value={rowsValue} onValueChange={choose} aria-label="Linked Resources">
+          {several ? (
             <Row value="machine" selected={value === 'machine'} disabled={disabled || available.length === 0} title="Any of my machines" detail="first free one" />
           ) : null}
           {machines.map((m) => {
             const rowValue = targetValue({ type: 'machine', machineId: m.machineId ?? undefined });
             const name = m.name ?? m.machineId ?? 'machine';
-            const detail = m.available ? gpuSummary(details.get(m.machineId ?? '')) : reasonLine(m.reason, m.name, needs);
-            return <Row key={rowValue} value={rowValue} selected={value === rowValue} disabled={disabled || !m.available} title={name} detail={detail} />;
+            const machine = details.get(m.machineId ?? '');
+            const detail = m.available ? gpuSummary(machine) : [reasonLine(m.reason, m.name, needs, m.reason === 'not_enough_vram' ? mostFreeVramMb(machine) : null), m.reason === 'not_enough_vram' ? gpuSummary(machine) : undefined].filter(Boolean).join('. ');
+            return <Row key={rowValue} value={rowValue} selected={rowsValue === rowValue} disabled={disabled || !m.available} title={name} detail={detail} />;
           })}
         </RadioGroup.Root>
       ) : null}
