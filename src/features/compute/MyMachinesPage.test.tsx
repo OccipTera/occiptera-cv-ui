@@ -42,15 +42,36 @@ function server(items: Machine[] = []): Server {
 
 async function open(s: Server) {
   await renderApp('/settings/machines', s.mock);
-  await screen.findByRole('heading', { level: 1, name: 'My machines' });
+  await screen.findByRole('heading', { level: 1, name: 'Linked Resources' });
 }
 
-describe('My machines', () => {
+describe('Linked Resources', () => {
   it('shows the empty state with the selling point and an Add button', async () => {
     await open(server(machinesEmpty.items));
     expect(await screen.findByText(/Run tracking and training on your own NVIDIA GPU, free/)).toBeInTheDocument();
     // As drawn: one Add button in the empty state (the header's appears with the list).
     expect(screen.getAllByRole('button', { name: 'Add a machine' })).toHaveLength(1);
+  });
+
+  it('shows the breadcrumb, the three steps and the needs note in the empty state', async () => {
+    await open(server(machinesEmpty.items));
+    const crumb = await screen.findByRole('navigation', { name: 'You are here' });
+    expect(within(crumb).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    const steps = screen.getByRole('list');
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(steps).getByText('Choose Linked Resources when you run')).toBeInTheDocument();
+    expect(screen.getByText(/Needs an NVIDIA GPU with 6 GB or more/)).toBeInTheDocument();
+    expect(screen.queryByText(/my machines?/i)).not.toBeInTheDocument();
+  });
+
+  it('shows the table header and the three info cards with a machine', async () => {
+    await open(server(machinesList.items));
+    await screen.findByRole('region', { name: 'Paired machines' });
+    for (const heading of ['What a machine needs', 'Your data', 'Removing a machine']) {
+      expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    }
+    expect(screen.getByText('Machine')).toBeInTheDocument();
+    expect(screen.getByText('Status')).toBeInTheDocument();
   });
 
   it('puts the Add button in the header once there is a machine, and only there', async () => {
@@ -64,7 +85,8 @@ describe('My machines', () => {
     const row = await screen.findByRole('region', { name: 'Paired machines' });
     expect(await within(row).findByText('Desk PC')).toBeInTheDocument();
     expect(within(row).getByText(/Windows · connector 0\.1\.0/)).toBeInTheDocument();
-    expect(within(row).getByText(/RTX 3090 · 24 GB \(21 GB free\)/)).toBeInTheDocument();
+    expect(within(row).getByText('NVIDIA GeForce RTX 3090')).toBeInTheDocument();
+    expect(within(row).getByText('24 GB · 21 GB free')).toBeInTheDocument();
     expect(within(row).getByText('Online · idle')).toBeInTheDocument();
     expect(within(row).getByText('Last seen just now')).toBeInTheDocument();
   });
@@ -82,6 +104,7 @@ describe('My machines', () => {
   it('shows a busy machine with the work it is running', async () => {
     await open(server([{ ...machinesList.items[0]!, status: 'busy', currentRun: { jobId: '1001', kind: 'tracking.run' } }]));
     expect(await screen.findByText('Busy · tracking')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View the run' })).toHaveAttribute('href', '/jobs/1001');
   });
 
   it('renames a machine after the confirm', async () => {
@@ -123,7 +146,7 @@ describe('My machines', () => {
   it('saves which workloads a machine may run', async () => {
     const s = server([{ ...machinesList.items[0]!, allowedKinds: ['tracking.run'] }]);
     await open(s);
-    const fieldset = await screen.findByRole('group', { name: 'Work it may run' });
+    const fieldset = (await screen.findByText('Work it may run')).closest('details')!;
     expect(within(fieldset).getByRole('checkbox', { name: /Tracking/ })).toBeChecked();
     await userEvent.click(within(fieldset).getByRole('checkbox', { name: /Training/ }));
     await waitFor(() =>

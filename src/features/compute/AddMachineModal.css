@@ -15,9 +15,9 @@
 
 .add-machine-code {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--bg);
+  padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--sunken);
 }
-.add-machine-code-text { font-family: var(--mono); font-size: 26px; font-weight: 700; letter-spacing: 0.12em; }
+.add-machine-code-text { font-family: var(--mono); font-size: 30px; font-weight: 700; letter-spacing: 0.14em; margin-right: auto; }
 .add-machine-code-countdown { font-size: var(--text-sm); }
 .add-machine-code-expired { font-weight: 600; }
 
@@ -43,3 +43,10 @@
 
 .spin { animation: add-machine-spin 1.2s linear infinite; }
 @keyframes add-machine-spin { to { transform: rotate(360deg); } }
+
+/* The footer: the troubleshooting hint on the left, Close on the right, under a rule. */
+.add-machine-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; width: 100%;
+  margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--border); font-size: var(--text-sm);
+}
+.add-machine-footer a, .add-machine-step-body a:not(.btn) { color: var(--accent-text); }

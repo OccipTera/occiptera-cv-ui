@@ -2,6 +2,26 @@
 .compute-picker { display: grid; gap: 8px; }
 .compute-picker-hint { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 
+/* The two places, side by side: Cloud GPU and Linked Resources. */
+.compute-picker-places .radio-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.compute-picker-places .radio-card { padding: 12px 14px; border-radius: 10px; }
+.compute-picker-places .radio-card[data-state='checked'] { border-width: 2px; padding: 11px 13px; }
+
+/* The machine list under Linked Resources: a check on the chosen row, a grey line on the rest. */
+.compute-picker-list { display: grid; gap: 2px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+.compute-picker-row {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 40px; padding: 8px 12px 8px 8px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text); text-align: left; font: inherit; font-size: var(--text-sm); cursor: pointer;
+}
+.compute-picker-row:hover:not(:disabled) { background: var(--sunken); }
+.compute-picker-row[data-selected] { background: var(--accent-soft); }
+.compute-picker-row[data-selected] .compute-picker-row-title { font-weight: 600; }
+.compute-picker-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.compute-picker-row:disabled { cursor: not-allowed; color: var(--muted); }
+.compute-picker-check { display: inline-flex; width: 18px; flex: none; align-self: center; color: var(--accent-text); }
+.compute-picker-check svg { width: 16px; height: 16px; }
+.compute-picker-row-detail { color: var(--muted); font-size: var(--text-xs); }
+
 /* The quiet link that stands in for the picker when the user has no machines yet. */
 .compute-run-own-gpu { color: var(--accent-text); font-size: var(--text-sm); text-decoration: none; }
 .compute-run-own-gpu:hover { text-decoration: underline; }

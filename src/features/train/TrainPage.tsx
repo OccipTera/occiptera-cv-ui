@@ -84,7 +84,7 @@ export function TrainPage() {
   const chosen = modelId ?? earlierModel ?? models.data?.[0]?.id ?? '';
 
   // Where to run: the saved choice for training, else the server's default. The picker is hidden
-  // entirely when the user has no machines (a link leads to My machines).
+  // entirely when the user has no machines (a link leads to Linked Resources).
   const targets = useQuery(targetsOptions(api, 'training.run'));
   const savedTargets = useSavedTargets();
   const [targetChoice, pickTarget] = useState<string | null>(null);

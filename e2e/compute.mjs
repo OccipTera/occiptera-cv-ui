@@ -1,4 +1,4 @@
-// Real-browser check of the local-compute flow: add a machine, pick "My machine" on Track,
+// Real-browser check of the local-compute flow: add a machine, pick Linked Resources and one machine on Track,
 // see the run wait for the machine, then move it to the cloud with "Run in the cloud instead".
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
@@ -46,6 +46,8 @@ const targets = {
   targets: [
     { type: 'cloud', available: true },
     { type: 'machine', machineId, name: machine.name, available: true },
+    { type: 'machine', machineId: 'AG02STUDIO', name: 'Studio', available: true },
+    { type: 'machine', machineId: 'AG03LAB', name: 'Lab box', available: false, reason: 'update_required' },
   ],
 };
 
@@ -113,6 +115,8 @@ const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) 
 // 1. Add a machine: the code is made, and the machine appears once it pairs.
 await page.goto((process.env.APP ?? 'http://localhost:5173') + '/settings/machines');
 await page.waitForSelector('.machines-page', { timeout: 15000 });
+await page.waitForSelector('.machines-empty', { timeout: 15000 });
+await page.screenshot({ path: 'e2e/out/compute-empty.png' });
 await page.getByRole('button', { name: 'Add a machine' }).click();
 const dialog = page.getByRole('dialog', { name: 'Add a machine' });
 await dialog.getByText('Download the connector').waitFor({ timeout: 15000 });
@@ -121,19 +125,27 @@ check((await dialog.getByRole('link', { name: 'Download for Windows' }).getAttri
 await dialog.getByText('PAIR-1234', { exact: true }).waitFor({ timeout: 15000 });
 check((await dialog.getByText('PAIR-1234', { exact: true }).getAttribute('aria-label')) === 'Pairing code PAIR-1234', 'the pairing code has an accessible name');
 await dialog.getByRole('button', { name: 'Copy the pairing code' }).waitFor({ timeout: 15000 });
+await page.screenshot({ path: 'e2e/out/compute-modal.png' });
 // The machine paired: the modal turns to "connected" on the next list read.
 await dialog.getByText('Desk PC is connected').waitFor({ timeout: 15000 });
 check(true, 'the machine appears once it pairs');
 await dialog.getByRole('button', { name: 'Done' }).click();
 await page.waitForSelector('.machines-row', { timeout: 15000 });
 check(true, 'the machine is in the list');
+await page.screenshot({ path: 'e2e/out/compute-list.png' });
 
-// 2. On Track, pick "My machine" and start: the run waits for the machine.
+// 2. On Track, choose Linked Resources, then Desk PC explicitly (not "any") and start: the run waits for that machine.
 await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/track');
 await page.waitForSelector('.trackfix-view', { timeout: 15000 });
 const picker = page.getByRole('radiogroup', { name: 'Where to run' });
 await picker.waitFor({ timeout: 15000 });
-await picker.getByRole('radio', { name: /My machine: Desk PC/ }).click();
+await picker.getByRole('radio', { name: /Linked Resources/ }).click();
+const list = page.getByRole('radiogroup', { name: 'Linked Resources' });
+await list.waitFor({ timeout: 15000 });
+check(await list.getByRole('radio', { name: /Any of my machines/ }).isChecked(), 'any is the default row, as drawn');
+check(await list.getByRole('radio', { name: /Lab box/ }).isDisabled(), 'a machine that cannot run it is disabled with its reason');
+await page.screenshot({ path: 'e2e/out/compute-picker.png' });
+await list.getByRole('radio', { name: /Desk PC/ }).click();
 await page.getByRole('button', { name: /Track 1 object/ }).click();
 await page.getByText('Waiting for Desk PC').waitFor({ timeout: 15000 });
 check(true, 'the run waits for the machine');

@@ -81,10 +81,10 @@ export const waitingSchema = z.object({
 
 export type Waiting = z.infer<typeof waitingSchema>;
 
-/** What a start route accepts: the cloud, or one machine (no id = any of my machines). */
+/** What a start route accepts: the cloud, or one machine (no id = any linked machine). */
 export type ComputeTarget = { type: 'cloud' } | { type: 'machine'; machineId?: string };
 
-/** The value of a picker: `cloud`, or `machine:<machineId>` (a bare `machine` is "any of my machines"). */
+/** The value of a picker: `cloud`, or `machine:<machineId>` (a bare `machine` is "any linked machine"). */
 export const targetValue = (target: ComputeTarget): string => (target.type === 'machine' ? (target.machineId ? `machine:${target.machineId}` : 'machine') : 'cloud');
 
 export const parseTargetValue = (value: string): ComputeTarget => {

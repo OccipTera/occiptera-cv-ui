@@ -117,7 +117,7 @@ function Editor({ saved }: { saved: Preferences }) {
               <Row title="Keep the output panel closed" hint="Inside a job, the output stays a single line until you open it.">
                 <Switch aria-label="Keep the output panel closed" checked={saved.terminalDockCollapsed ?? true} onChange={(checked) => save.mutate({ terminalDockCollapsed: checked })} />
               </Row>
-              <Row title="My machines" hint="Run tracking and training on your own NVIDIA GPU.">
+              <Row title="Linked Resources" hint="Run tracking and training on your own NVIDIA GPU.">
                 <Link to="/settings/machines" className="btn btn-sm">
                   Open
                 </Link>

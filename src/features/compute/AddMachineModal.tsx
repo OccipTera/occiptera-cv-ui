@@ -7,6 +7,20 @@ import { Modal } from '@/shared/ui/Modal.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { machinesOptions, useCreatePairingCode } from './queries.ts';
 import { gpuLine, type Machine } from './types.ts';
+import './AddMachineModal.css';
+
+/** The footer: the troubleshooting hint on the left, Close (or Done) on the right. */
+function AddMachineFooter({ docsUrl, done, onClose }: { docsUrl: string | undefined; done: boolean; onClose: () => void }) {
+  const hint = 'Trouble pairing? Run checks from the tray icon';
+  return (
+    <div className="add-machine-footer">
+      {docsUrl ? <a href={docsUrl}>{hint}</a> : <span className="muted">{hint}</span>}
+      <Button variant={done ? 'primary' : 'secondary'} onClick={onClose}>
+        {done ? 'Done' : 'Close'}
+      </Button>
+    </div>
+  );
+}
 
 /** How often the machine list is re-read while the modal waits for the new machine. */
 export const pairingPollMs = 3000;
@@ -75,7 +89,7 @@ export function AddMachineModal({ onClose }: { onClose: () => void }) {
   const isLinux = typeof navigator !== 'undefined' && /linux/i.test(navigator.userAgent);
 
   return (
-    <Modal title="Add a machine" onClose={onClose} footer={<Button variant={appeared ? 'primary' : 'secondary'} onClick={onClose}>{appeared ? 'Done' : 'Close'}</Button>}>
+    <Modal title="Add a machine" onClose={onClose} footer={<AddMachineFooter docsUrl={docsUrl} done={appeared !== null} onClose={onClose} />}>
       <ol className="add-machine-steps">
         <li className="add-machine-step">
           <span className="add-machine-step-num" aria-hidden="true">1</span>
@@ -155,7 +169,7 @@ export function AddMachineModal({ onClose }: { onClose: () => void }) {
                 <Check aria-hidden="true" />
                 <div>
                   <div className="add-machine-connected-title">{appeared.name} is connected</div>
-                  <div className="add-machine-connected-sub">{gpuLine(appeared)}. Choose My machine on Track or Train.</div>
+                  <div className="add-machine-connected-sub">{gpuLine(appeared)}. Choose Linked Resources on Track or Train.</div>
                 </div>
               </div>
             ) : (
