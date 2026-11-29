@@ -67,7 +67,7 @@ describe('the target a start route sends', () => {
     expect(startTargetFor(undefined, null)).toEqual({ type: 'cloud' });
   });
 
-  it('sends any of my machines when the saved one is gone', () => {
+  it('sends any linked machine when the saved one is gone', () => {
     expect(startTargetFor(targets, 'machine:GONE')).toEqual({ type: 'machine' });
     expect(startTargetFor(undefined, 'machine:AG01')).toEqual({ type: 'machine', machineId: 'AG01' });
   });

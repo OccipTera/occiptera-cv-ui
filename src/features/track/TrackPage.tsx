@@ -125,7 +125,7 @@ export function TrackPage() {
   const modelList = models.data ?? [];
 
   // Where to run: the saved choice for tracking, else the server's default. The picker is hidden
-  // entirely when the user has no machines (a link under the run button leads to My machines).
+  // entirely when the user has no machines (a link under the run button leads to Linked Resources).
   const targets = useQuery(targetsOptions(api, 'tracking.run'));
   const savedTargets = useSavedTargets();
   const [targetChoice, pickTarget] = useState<string | null>(null);

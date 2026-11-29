@@ -1,34 +1,81 @@
-/* My machines (Settings): the paired machines, their live status and what they may run. */
-.machines-page { display: grid; gap: var(--space-4); }
+/* Linked Resources (Settings): the paired machines, their live status and what they may run. */
+.machines-page { display: grid; gap: var(--space-4); align-content: start; }
+.machines-page .tool-breadcrumb { margin: 0; }
+.machines-page .page-header { margin-bottom: 0; }
 .machines-intro { margin: 0; color: var(--muted); font-size: var(--text-sm); max-width: 70ch; }
-.machines-empty-title { font-weight: 600; color: var(--text); }
-.machines-empty-needs { font-size: var(--text-sm); }
 
-.machines-list { display: grid; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface); overflow: hidden; }
-.machines-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 14px 16px; }
-.machines-row + .machines-row { border-top: 1px solid var(--border); }
+/* Empty state (two panes): the pitch on the left, the three steps on the right. */
+.machines-empty {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center;
+  padding: 40px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
+}
+.machines-empty-icon {
+  display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 14px;
+  background: var(--accent-soft); color: var(--accent-text);
+}
+.machines-empty-icon svg { width: 26px; height: 26px; }
+.machines-empty-title { margin: 20px 0 12px; max-width: 18em; font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; }
+.machines-empty-copy { margin: 0 0 20px; max-width: 46ch; font-size: var(--text-md); line-height: 1.6; }
+.machines-empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.machines-empty-actions a { color: var(--accent-text); }
+.machines-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.machines-step { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.machines-step-num {
+  width: 28px; height: 28px; flex: none; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text);
+  font-weight: 700; font-size: var(--text-sm); display: flex; align-items: center; justify-content: center;
+}
+.machines-step-title { font-weight: 600; }
+.machines-step-sub { font-size: var(--text-sm); }
+.machines-empty-needs { margin: 14px 0 0; font-size: var(--text-sm); }
 
-.machines-row-main { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; min-width: 0; }
-.machines-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+/* The list: a header row, then one row per machine. */
+.machines-list { display: grid; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.machines-head, .machines-row {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 170px; gap: 8px 20px; align-items: center; padding: 0 20px;
+}
+.machines-head { padding-block: 14px; background: var(--sunken); color: var(--muted); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.machines-row { padding-block: 14px; }
+.machines-row + .machines-row, .machines-head + .machines-row { border-top: 1px solid var(--border); }
+.machines-cell { min-width: 0; }
+.machines-cell-id { display: flex; align-items: center; gap: 14px; }
+.machines-device { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none; border-radius: 10px; }
+.machines-device svg { width: 20px; height: 20px; }
+.machines-device--desktop { background: var(--accent-soft); color: var(--accent-text); }
+.machines-device--laptop { background: var(--sunken); color: var(--muted); }
+.machines-device--server { background: var(--warn-soft); color: var(--warn); }
+.machines-row-id, .machines-row-gpu, .machines-row-status { display: grid; gap: 2px; min-width: 0; }
+.machines-row-status { justify-items: start; gap: 6px; }
+.machines-row-name, .machines-row-gpu-name { font-weight: 600; overflow-wrap: anywhere; }
+.machines-row-gpu-name { font-weight: 500; }
+.machines-row-os { font-size: var(--text-sm); }
+.machines-row-seen { font-size: var(--text-sm); }
+.machines-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .machines-dot--ok { background: var(--success); }
-.machines-dot--off { background: var(--faint); }
+.machines-dot--off { background: transparent; border: 1.5px solid var(--faint); }
 .machines-dot--warn { background: var(--amber); }
 .machines-dot--busy { background: var(--accent); }
-.machines-row-id { display: grid; gap: 2px; min-width: 140px; }
-.machines-row-name { font-weight: 600; }
-.machines-row-os { font-size: var(--text-sm); }
-.machines-row-gpu { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--text-sm); }
-.machines-row-gpu svg { width: 14px; height: 14px; flex: none; }
-.machines-row-status { display: grid; gap: 2px; justify-items: start; }
-.machines-row-seen { font-size: var(--text-xs); }
-.machines-chip { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: var(--text-xs); font-weight: 600; }
+.machines-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: var(--text-xs); font-weight: 600; }
 .machines-chip--ok { background: var(--success-soft); color: var(--success); }
 .machines-chip--off { background: var(--sunken); color: var(--muted); }
 .machines-chip--warn { background: var(--warn-soft); color: var(--warn); }
 .machines-chip--busy { background: var(--accent-soft); color: var(--accent-text); }
 .machines-row-actions { display: flex; gap: 8px; }
 
-.machines-workloads { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-panel); }
-.machines-workloads legend { padding: 0 6px; font-size: var(--text-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.machines-workloads { display: grid; gap: 6px; }
+/* What the machine may run: tucked into a disclosure so the row stays as drawn. */
+.machines-workloads { grid-column: 1 / -1; font-size: var(--text-sm); }
+.machines-workloads summary { cursor: pointer; width: fit-content; color: var(--accent-text); }
+.machines-workloads-list { display: grid; gap: 6px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-panel); }
 .machines-workload { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); }
+
+.machines-info { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.machines-info-card { padding: 20px 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.machines-info-card h2 { margin: 0 0 10px; font-size: var(--text-lg); }
+.machines-info-card p { margin: 0; font-size: var(--text-md); line-height: 1.6; }
+
+/* Narrow screens: the table collapses to a card per machine. */
+@media (max-width: 760px) {
+  .machines-empty { grid-template-columns: minmax(0, 1fr); padding: 24px; gap: 24px; }
+  .machines-head { display: none; }
+  .machines-row { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .machines-info { grid-template-columns: minmax(0, 1fr); }
+}
