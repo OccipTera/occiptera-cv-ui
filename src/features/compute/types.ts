@@ -105,6 +105,30 @@ export function gpuLine(machine: Machine): string {
   return parts.join(', ');
 }
 
+/** One GPU of a machine, ready to show: its short name and its memory. */
+export interface GpuEntry {
+  /** As the machine reports it: "NVIDIA GeForce RTX 3090". */
+  fullName: string;
+  /** Without the vendor prefix: "RTX 3090". */
+  name: string;
+  total: string;
+  free: string | null;
+  /** "24 GB · 21 GB free" (the free part only when the machine reports it). */
+  memory: string;
+  /** "RTX 3090 · 21 GB free": the one-line form for a list row. */
+  summary: string;
+}
+
+/** One entry per GPU the machine reports, in the order it reports them. Empty when there is none. */
+export function gpuEntries(machine: Machine | undefined): GpuEntry[] {
+  return (machine?.gpus ?? []).map((gpu) => {
+    const name = gpu.name.replace(/^(NVIDIA\s+)?GeForce\s+/i, '');
+    const total = `${Math.round(gpu.vramMb / 1024)} GB`;
+    const free = gpu.freeVramMb != null ? `${Math.round(gpu.freeVramMb / 1024)} GB free` : null;
+    return { fullName: gpu.name, name, total, free, memory: free ? `${total} · ${free}` : total, summary: `${name} · ${free ?? total}` };
+  });
+}
+
 /** The operating system, in words. */
 export function osLine(machine: Machine): string {
   const os = machine.os.toLowerCase();
@@ -112,7 +136,7 @@ export function osLine(machine: Machine): string {
 }
 
 /** The reason a target is unavailable, in words, from the server's code. */
-export function reasonLine(reason: string | null | undefined, machineName: string | null | undefined, needs: string | null | undefined): string {
+export function reasonLine(reason: string | null | undefined, machineName: string | null | undefined, needs: string | null | undefined, mostFreeMb?: number | null): string {
   const name = machineName ?? 'your machine';
   switch (reason) {
     case 'offline':
@@ -120,7 +144,7 @@ export function reasonLine(reason: string | null | undefined, machineName: strin
     case 'paused':
       return `Work is paused on ${name}`;
     case 'not_enough_vram':
-      return `Not enough free GPU memory on ${name}${needs ? ` (needs ${needs})` : ''}`;
+      return `Not enough free GPU memory on ${name}${needs ? ` (needs ${needs})` : ''}${mostFreeMb != null ? `, most free is ${(mostFreeMb / 1024).toFixed(1)} GB` : ''}`;
     case 'update_required':
       return `Update the connector on ${name}`;
     case 'workload_not_allowed':
@@ -128,4 +152,10 @@ export function reasonLine(reason: string | null | undefined, machineName: strin
     default:
       return reason ?? `${name} is not available`;
   }
+}
+
+/** The most free memory on any one GPU of the machine (the number a run needs to fit in), or null when not reported. */
+export function mostFreeVramMb(machine: Machine | undefined): number | null {
+  const free = (machine?.gpus ?? []).map((gpu) => gpu.freeVramMb).filter((mb): mb is number => mb != null);
+  return free.length > 0 ? Math.max(...free) : null;
 }

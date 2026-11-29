@@ -12,7 +12,7 @@ import { TextInput } from '@/shared/ui/Field.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { AddMachineModal } from './AddMachineModal.tsx';
 import { machinesOptions, useRemoveMachine, useUpdateMachine, workloadsOptions } from './queries.ts';
-import { osLine, type Machine } from './types.ts';
+import { gpuEntries, osLine, type Machine } from './types.ts';
 import './MyMachinesPage.css';
 
 /**
@@ -157,15 +157,6 @@ function deviceIcon(machine: Machine): { icon: ReactNode; tone: 'desktop' | 'lap
   return { icon: <Monitor />, tone: 'desktop' };
 }
 
-/** The GPU in two lines, as drawn: its name, then "24 GB · 21 GB free". */
-function gpuLines(machine: Machine): { name: string; memory: string | null } {
-  const gpu = machine.gpus[0];
-  if (!gpu) return { name: 'No GPU reported', memory: null };
-  const total = `${Math.round(gpu.vramMb / 1024)} GB`;
-  const free = gpu.freeVramMb != null ? ` · ${Math.round(gpu.freeVramMb / 1024)} GB free` : '';
-  return { name: machine.gpus.length > 1 ? `${gpu.name} +${machine.gpus.length - 1}` : gpu.name, memory: `${total}${free}` };
-}
-
 /** One machine: its name and OS, its GPU, its live status, and what work it may run. */
 function MachineRow({ machine, onRename, onRemove }: { machine: Machine; onRename: () => void; onRemove: () => void }) {
   const api = useApi();
@@ -177,7 +168,7 @@ function MachineRow({ machine, onRename, onRemove }: { machine: Machine; onRenam
   const allowed = machine.allowedKinds;
   const kinds = workloads.data ?? [];
   const device = deviceIcon(machine);
-  const gpu = gpuLines(machine);
+  const gpus = gpuEntries(machine);
 
   const toggleKind = (kind: string, checked: boolean) => {
     const next = checked ? [...(allowed ?? []), kind] : (allowed ?? []).filter((k) => k !== kind);
@@ -200,8 +191,13 @@ function MachineRow({ machine, onRename, onRemove }: { machine: Machine; onRenam
         </div>
       </div>
       <div className="machines-cell machines-row-gpu">
-        <span className="machines-row-gpu-name">{gpu.name}</span>
-        {gpu.memory ? <span className="muted machines-row-os">{gpu.memory}</span> : null}
+        {gpus.length === 0 ? <span className="machines-row-gpu-name">No GPU reported</span> : null}
+        {gpus.map((gpu, i) => (
+          <div key={i} className="machines-row-gpu-item">
+            <span className="machines-row-gpu-name">{gpu.fullName}</span>
+            <span className="muted machines-row-os">{gpu.memory}</span>
+          </div>
+        ))}
       </div>
       <div className="machines-cell machines-row-status">
         <span className={`machines-chip machines-chip--${status.tone}`}>

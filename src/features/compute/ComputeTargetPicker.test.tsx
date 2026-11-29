@@ -2,15 +2,17 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '@/app/queryClient.ts';
 import { ServicesProvider, type Services } from '@/app/services.tsx';
 import { noAuth } from '@/shared/api/auth.ts';
 import { createApi } from '@/shared/api/client.ts';
+import machinesTwoGpus from '@/test/fixtures/machines-two-gpus.json';
 import machinesFixture from '@/test/fixtures/machines-list.json';
 import targetsFixture from '@/test/fixtures/compute-targets-tracking.json';
 import workloads from '@/test/fixtures/compute-workloads.json';
-import { mockApi, type MockApi } from '@/test/mockApi.ts';
+import { toast } from '@/shared/ui/toast.ts';
+import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { ComputeTargetPicker } from './ComputeTargetPicker.tsx';
 
 interface Server {
@@ -18,18 +20,24 @@ interface Server {
   targets: unknown;
   saved: Record<string, string>;
   patches: Array<Record<string, unknown>>;
+  machines: unknown;
 }
 
 function server(over: { targets?: unknown; saved?: Record<string, string> } = {}): Server {
   const mock = mockApi();
-  const s: Server = { mock, targets: over.targets ?? targetsFixture, saved: over.saved ?? {}, patches: [] };
+  const s: Server = { mock, targets: over.targets ?? targetsFixture, saved: over.saved ?? {}, patches: [], machines: machinesFixture };
   mock.on('GET', '/api/v1/compute/targets', () => s.targets);
-  mock.on('GET', '/api/v1/compute/machines', () => machinesFixture);
+  mock.on('GET', '/api/v1/compute/machines', () => s.machines);
   mock.on('GET', '/api/v1/compute/workloads', () => workloads);
   mock.on('GET', '/api/v1/me/preferences', () => ({ computeTargets: s.saved }));
   mock.on('PATCH', '/api/v1/me/preferences', async (request) => {
     const body = (await request.json()) as Record<string, unknown>;
     s.patches.push(body);
+    // As the real API: a computeTargets value is `cloud`, `machine` or `machine:<id>`, nothing else.
+    const values = Object.values((body.computeTargets ?? {}) as Record<string, string>);
+    if (values.some((v) => v !== 'cloud' && v !== 'machine' && !/^machine:.+/.test(v))) {
+      return json({ type: 'about:blank', title: 'Invalid', status: 422, code: 'validation_error', detail: "computeTargets must be 'cloud' or 'machine'" }, 422);
+    }
     return { computeTargets: s.saved, ...body };
   });
   return s;
@@ -162,5 +170,40 @@ describe('the where-to-run picker', () => {
     mount(s);
     await screen.findByRole('radio', { name: /Linked Resources/ });
     expect(await screen.findByText(/Not enough free GPU memory on Desk PC/)).toBeInTheDocument();
+  });
+
+  it('shows the only machine checked when the saved choice is machine', async () => {
+    mount(server({ saved: { 'tracking.run': 'machine' } }), 'machine');
+    const list = await screen.findByRole('radiogroup', { name: 'Linked Resources' });
+    expect(await within(list).findByRole('radio', { name: /Desk PC/ })).toBeChecked();
+    expect(within(list).queryByRole('radio', { name: /Any of my machines/ })).not.toBeInTheDocument();
+  });
+
+  it('shows every GPU of a machine with its free memory', async () => {
+    const s = server();
+    s.machines = machinesTwoGpus;
+    s.targets = { default: 'cloud', targets: [{ type: 'cloud', available: true }, { type: 'machine', machineId: 'AG02', name: 'Studio', available: true }] };
+    mount(s, 'machine');
+    const list = await screen.findByRole('radiogroup', { name: 'Linked Resources' });
+    expect(await within(list).findByText(/RTX 5080 · 2 GB free/)).toBeInTheDocument();
+    expect(within(list).getByText(/RTX 3060 · 8 GB free/)).toBeInTheDocument();
+  });
+
+  it('tells the user when the choice could not be saved', async () => {
+    const s = server();
+    s.mock.on('PATCH', '/api/v1/me/preferences', () => json({ type: 'about:blank', title: 'Down', status: 500, code: 'server_error', detail: 'boom' }, 500));
+    const errors = vi.spyOn(toast, 'error');
+    mount(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    await waitFor(() => expect(errors).toHaveBeenCalled());
+  });
+
+  it('says why a machine is greyed out, with the most free memory on any of its GPUs', async () => {
+    const s = server();
+    s.machines = { items: [{ ...machinesTwoGpus.items[0], gpus: [{ name: 'NVIDIA GeForce RTX 5080', vramMb: 16384, freeVramMb: 2240 }, { name: 'NVIDIA GeForce RTX 3090', vramMb: 24576, freeVramMb: 3981 }] }] };
+    s.targets = { default: 'cloud', targets: [{ type: 'cloud', available: true }, { type: 'machine', machineId: 'AG02', name: 'Studio', available: false, reason: 'not_enough_vram' }] };
+    mount(s, 'machine');
+    expect((await screen.findAllByText(/Not enough free GPU memory on Studio.*most free is 3\.9 GB/)).length).toBeGreaterThan(0);
+    expect(screen.getByText(/RTX 5080 · 2 GB free, RTX 3090 · 4 GB free/)).toBeInTheDocument();
   });
 });
