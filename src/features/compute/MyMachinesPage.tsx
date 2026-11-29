@@ -184,7 +184,7 @@ function MachineRow({ machine, onRename, onRemove }: { machine: Machine; onRenam
     update.mutate({ machineId: machine.machineId, patch: { allowedKinds: next } });
   };
 
-  const seen = machine.online ? 'Last seen just now' : `Last seen ${relativeTime(machine.lastSeenAt)}`.trim();
+  const seen = machine.online ? 'Last seen just now' : (machine.lastSeenAt ? `Last seen ${relativeTime(machine.lastSeenAt)}` : 'Never seen');
 
   return (
     <div className="machines-row">

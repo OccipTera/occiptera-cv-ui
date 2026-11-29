@@ -90,7 +90,7 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false }:
       </div>
       {onMachine ? (
         <RadioGroup.Root className="compute-picker-list" value={value} onValueChange={choose} aria-label="Linked Resources">
-          {several ? (
+          {several || value === 'machine' ? (
             <Row value="machine" selected={value === 'machine'} disabled={disabled || available.length === 0} title="Any of my machines" detail="first free one" />
           ) : null}
           {machines.map((m) => {
