@@ -80,3 +80,4 @@
   .machines-info { grid-template-columns: minmax(0, 1fr); }
 }
 .machines-row-gpu-item { display: grid; gap: 2px; min-width: 0; }
+.machines-row-gpu-item .machines-chip { justify-self: start; }
