@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { savedTargetFor, startTargetFor } from './queries.ts';
-import { gpuEntries, gpuLine, osLine, parseTargetValue, reasonLine, targetValue, type Machine, type Targets } from './types.ts';
+import { gpuEntries, gpuLine, mostFreeVramMb, osLine, parseTargetValue, reasonLine, targetValue, type Machine, type Targets } from './types.ts';
 
 const machine = (over: Partial<Machine> = {}): Machine => ({
   machineId: 'AG01',
@@ -47,6 +47,8 @@ describe('the machine lines, in words', () => {
     expect(reasonLine('paused', 'Desk PC', null)).toBe('Work is paused on Desk PC');
     expect(reasonLine('not_enough_vram', 'Desk PC', '8 GB')).toBe('Not enough free GPU memory on Desk PC (needs 8 GB)');
     expect(reasonLine('update_required', 'Desk PC', null)).toBe('Update the connector on Desk PC');
+    expect(reasonLine('gpus_disabled', 'Desk PC', null)).toBe('The GPUs on Desk PC are turned off in its connector');
+    expect(reasonLine('gpus_disabled', null, null)).toBe('The GPUs on your machine are turned off in its connector');
     expect(reasonLine('workload_not_allowed', 'Desk PC', null)).toBe('Desk PC is not set to run this');
     expect(reasonLine(null, 'Desk PC', null)).toBe('Desk PC is not available');
   });
@@ -93,13 +95,41 @@ describe('gpuEntries', () => {
       { name: 'NVIDIA GeForce RTX 3060', vramMb: 12288, freeVramMb: 8192 },
     ];
     expect(gpuEntries(machine({ gpus }))).toEqual([
-      { fullName: 'NVIDIA GeForce RTX 5080', name: 'RTX 5080', total: '16 GB', free: '2 GB free', memory: '16 GB · 2 GB free', summary: 'RTX 5080 · 2 GB free' },
-      { fullName: 'NVIDIA GeForce RTX 3060', name: 'RTX 3060', total: '12 GB', free: '8 GB free', memory: '12 GB · 8 GB free', summary: 'RTX 3060 · 8 GB free' },
+      { fullName: 'NVIDIA GeForce RTX 5080', name: 'RTX 5080', total: '16 GB', free: '2 GB free', memory: '16 GB · 2 GB free', summary: 'RTX 5080 · 2 GB free', disabled: false },
+      { fullName: 'NVIDIA GeForce RTX 3060', name: 'RTX 3060', total: '12 GB', free: '8 GB free', memory: '12 GB · 8 GB free', summary: 'RTX 3060 · 8 GB free', disabled: false },
     ]);
   });
 
   it('leaves the free memory out when the machine does not report it', () => {
     const [gpu] = gpuEntries(machine({ gpus: [{ name: 'NVIDIA GeForce RTX 3090', vramMb: 24576 }] }));
-    expect(gpu).toEqual({ fullName: 'NVIDIA GeForce RTX 3090', name: 'RTX 3090', total: '24 GB', free: null, memory: '24 GB', summary: 'RTX 3090 · 24 GB' });
+    expect(gpu).toEqual({ fullName: 'NVIDIA GeForce RTX 3090', name: 'RTX 3090', total: '24 GB', free: null, memory: '24 GB', summary: 'RTX 3090 · 24 GB', disabled: false });
+  });
+
+  it('marks a GPU the connector has turned off, and only that one', () => {
+    const gpus = [
+      { name: 'NVIDIA GeForce RTX 5080', vramMb: 16384, freeVramMb: 2048 },
+      { name: 'NVIDIA GeForce RTX 3060', vramMb: 12288, freeVramMb: 8192, disabled: true },
+    ];
+    const entries = gpuEntries(machine({ gpus }));
+    expect(entries[0]!.disabled).toBe(false);
+    expect(entries[1]!.disabled).toBe(true);
+  });
+});
+
+describe('mostFreeVramMb', () => {
+  it('ignores a GPU the connector has turned off', () => {
+    const gpus = [
+      { name: 'NVIDIA GeForce RTX 5080', vramMb: 16384, freeVramMb: 2048 },
+      { name: 'NVIDIA GeForce RTX 3060', vramMb: 12288, freeVramMb: 8192, disabled: true },
+    ];
+    expect(mostFreeVramMb(machine({ gpus }))).toBe(2048);
+  });
+
+  it('is null when every reporting GPU is turned off', () => {
+    const gpus = [
+      { name: 'NVIDIA GeForce RTX 5080', vramMb: 16384, freeVramMb: 2048, disabled: true },
+      { name: 'NVIDIA GeForce RTX 3060', vramMb: 12288, freeVramMb: 8192, disabled: true },
+    ];
+    expect(mostFreeVramMb(machine({ gpus }))).toBeNull();
   });
 });

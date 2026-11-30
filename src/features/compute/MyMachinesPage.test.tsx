@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import machinesList from '@/test/fixtures/machines-list.json';
 import machinesTwoGpus from '@/test/fixtures/machines-two-gpus.json';
+import machinesOneGpuOff from '@/test/fixtures/machines-one-gpu-off.json';
 import machinesEmpty from '@/test/fixtures/machines-empty.json';
 import workloads from '@/test/fixtures/compute-workloads.json';
 import { mockApi, type MockApi } from '@/test/mockApi.ts';
@@ -194,5 +195,15 @@ describe('adding a machine', () => {
     expect(screen.getByText('NVIDIA GeForce RTX 3060')).toBeInTheDocument();
     expect(screen.getByText('12 GB · 8 GB free')).toBeInTheDocument();
     expect(screen.queryByText(/\+1/)).not.toBeInTheDocument();
+  });
+
+  it('tags a GPU the connector has turned off, and only that one', async () => {
+    await open(server(machinesOneGpuOff.items));
+    const tags = await screen.findAllByText('Off on this machine');
+    expect(tags).toHaveLength(1);
+    const offItem = (await screen.findByText('NVIDIA GeForce RTX 3060')).closest('.machines-row-gpu-item') as HTMLElement;
+    expect(within(offItem).getByText('Off on this machine')).toBeInTheDocument();
+    const onItem = screen.getByText('NVIDIA GeForce RTX 5080').closest('.machines-row-gpu-item') as HTMLElement;
+    expect(within(onItem).queryByText('Off on this machine')).not.toBeInTheDocument();
   });
 });

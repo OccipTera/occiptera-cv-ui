@@ -1,0 +1,33 @@
+{
+  "items": [
+    {
+      "allowedKinds": [
+        "tracking.run",
+        "reanchor.run",
+        "training.run",
+        "compute.selftest"
+      ],
+      "connectorVersion": "0.1.0",
+      "currentRun": null,
+      "gpus": [
+        {
+          "freeVramMb": 2048,
+          "name": "NVIDIA GeForce RTX 5080",
+          "vramMb": 16384
+        },
+        {
+          "disabled": true,
+          "freeVramMb": 8192,
+          "name": "NVIDIA GeForce RTX 3060",
+          "vramMb": 12288
+        }
+      ],
+      "lastSeenAt": "2026-11-26T12:00:00+00:00",
+      "machineId": "AG02",
+      "name": "Studio",
+      "online": true,
+      "os": "windows",
+      "status": "idle"
+    }
+  ]
+}

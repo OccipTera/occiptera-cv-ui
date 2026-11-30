@@ -196,6 +196,7 @@ function MachineRow({ machine, onRename, onRemove }: { machine: Machine; onRenam
           <div key={i} className="machines-row-gpu-item">
             <span className="machines-row-gpu-name">{gpu.fullName}</span>
             <span className="muted machines-row-os">{gpu.memory}</span>
+            {gpu.disabled ? <span className="machines-chip machines-chip--off">Off on this machine</span> : null}
           </div>
         ))}
       </div>
