@@ -142,7 +142,8 @@ export interface paths {
          *
          *     ``default`` is the choice remembered for this workload (``cloud`` when none
          *     was saved). A machine's ``reason`` when it is not available: ``offline``,
-         *     ``paused``, ``not_enough_vram``, ``update_required`` or ``workload_not_allowed``.
+         *     ``paused``, ``not_enough_vram``, ``gpus_disabled`` (every GPU was turned off on the machine),
+         *     ``update_required`` or ``workload_not_allowed``.
          */
         get: operations["compute_targets"];
         put?: never;
@@ -1987,6 +1988,11 @@ export interface components {
         };
         /** MachineGpu */
         MachineGpu: {
+            /**
+             * Disabled
+             * @default false
+             */
+            disabled: boolean;
             /** Freevrammb */
             freeVramMb: number;
             /** Name */
