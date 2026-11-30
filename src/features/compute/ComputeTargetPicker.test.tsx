@@ -172,6 +172,21 @@ describe('the where-to-run picker', () => {
     expect(await screen.findByText(/Not enough free GPU memory on Desk PC/)).toBeInTheDocument();
   });
 
+  it('explains a machine whose GPUs are turned off in its connector', async () => {
+    const s = server({
+      targets: {
+        default: 'cloud',
+        targets: [
+          { type: 'cloud', available: true },
+          { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: false, reason: 'gpus_disabled' },
+        ],
+      },
+    });
+    mount(s);
+    await screen.findByRole('radio', { name: /Linked Resources/ });
+    expect(await screen.findByText('The GPUs on Desk PC are turned off in its connector')).toBeInTheDocument();
+  });
+
   it('shows the only machine checked when the saved choice is machine', async () => {
     mount(server({ saved: { 'tracking.run': 'machine' } }), 'machine');
     const list = await screen.findByRole('radiogroup', { name: 'Linked Resources' });

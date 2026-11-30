@@ -10,6 +10,7 @@ export const machineGpuSchema = z.object({
   name: z.string(),
   vramMb: z.number(),
   freeVramMb: z.number().nullish().catch(null),
+  disabled: z.boolean().optional().catch(false),
 });
 
 export const machineCurrentRunSchema = z.object({
@@ -117,6 +118,8 @@ export interface GpuEntry {
   memory: string;
   /** "RTX 3090 · 21 GB free": the one-line form for a list row. */
   summary: string;
+  /** True when the machine's connector has this GPU turned off. */
+  disabled: boolean;
 }
 
 /** One entry per GPU the machine reports, in the order it reports them. Empty when there is none. */
@@ -125,7 +128,7 @@ export function gpuEntries(machine: Machine | undefined): GpuEntry[] {
     const name = gpu.name.replace(/^(NVIDIA\s+)?GeForce\s+/i, '');
     const total = `${Math.round(gpu.vramMb / 1024)} GB`;
     const free = gpu.freeVramMb != null ? `${Math.round(gpu.freeVramMb / 1024)} GB free` : null;
-    return { fullName: gpu.name, name, total, free, memory: free ? `${total} · ${free}` : total, summary: `${name} · ${free ?? total}` };
+    return { fullName: gpu.name, name, total, free, memory: free ? `${total} · ${free}` : total, summary: `${name} · ${free ?? total}`, disabled: gpu.disabled === true };
   });
 }
 
@@ -147,6 +150,8 @@ export function reasonLine(reason: string | null | undefined, machineName: strin
       return `Not enough free GPU memory on ${name}${needs ? ` (needs ${needs})` : ''}${mostFreeMb != null ? `, most free is ${(mostFreeMb / 1024).toFixed(1)} GB` : ''}`;
     case 'update_required':
       return `Update the connector on ${name}`;
+    case 'gpus_disabled':
+      return `The GPUs on ${name} are turned off in its connector`;
     case 'workload_not_allowed':
       return `${name} is not set to run this`;
     default:
@@ -154,8 +159,11 @@ export function reasonLine(reason: string | null | undefined, machineName: strin
   }
 }
 
-/** The most free memory on any one GPU of the machine (the number a run needs to fit in), or null when not reported. */
+/** The most free memory on any one GPU of the machine (the number a run needs to fit in), or null when not reported. A GPU the connector has turned off is ignored. */
 export function mostFreeVramMb(machine: Machine | undefined): number | null {
-  const free = (machine?.gpus ?? []).map((gpu) => gpu.freeVramMb).filter((mb): mb is number => mb != null);
+  const free = (machine?.gpus ?? [])
+    .filter((gpu) => !gpu.disabled)
+    .map((gpu) => gpu.freeVramMb)
+    .filter((mb): mb is number => mb != null);
   return free.length > 0 ? Math.max(...free) : null;
 }
