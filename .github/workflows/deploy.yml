@@ -42,12 +42,20 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - name: Build the web app
+        env:
+          API_URL: ${{ vars.API_URL }}
+          CONNECTOR_DOWNLOAD_URL: ${{ vars.CONNECTOR_DOWNLOAD_URL }}
+          STORAGE_ACCOUNT: ${{ vars.STORAGE_ACCOUNT }}
         run: |
+          # The optional connector link must be https (the app refuses to start on anything else).
+          if [ -n "$CONNECTOR_DOWNLOAD_URL" ] && [[ "$CONNECTOR_DOWNLOAD_URL" != https://* ]]; then
+            echo "::error::CONNECTOR_DOWNLOAD_URL must start with https://"
+            exit 1
+          fi
           npm ci
           npm run build
-          printf '{ "apiBaseUrl": "%s" }\n' "${{ vars.API_URL }}" > dist/config.json
-          API_ORIGIN="${{ vars.API_URL }}" STORAGE_ORIGIN="https://${{ vars.STORAGE_ACCOUNT }}.blob.core.windows.net" \
-            node scripts/apply-csp.mjs
+          jq -n --arg api "$API_URL" --arg dl "$CONNECTOR_DOWNLOAD_URL"             '{apiBaseUrl: $api} + (if $dl == "" then {} else {connectorDownloadUrl: $dl} end)' > dist/config.json
+          API_ORIGIN="$API_URL" STORAGE_ORIGIN="https://${STORAGE_ACCOUNT}.blob.core.windows.net"             node scripts/apply-csp.mjs
       - name: Publish the web app
         env:
           GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
