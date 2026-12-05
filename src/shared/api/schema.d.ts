@@ -456,6 +456,11 @@ export interface paths {
          * Read one small dataset file (image, text, JSON or XML)
          * @description The file's bytes with its real content type and a safe download name. Large
          *     files and unsupported types are refused. Pictures shown on a page are read from here too, with the user's sign-in.
+         *
+         *     Caching: a 200 carries the file's ``ETag``; a request that presents it back as
+         *     ``If-None-Match`` gets ``304`` without reading the file again. The ``v`` query
+         *     parameter (the ETag the picture URL carries) marks the response ``immutable``
+         *     for a year; without it, or with a stale one, the browser revalidates after 60 s.
          */
         get: operations["dataset_getFile"];
         put?: never;
@@ -641,6 +646,28 @@ export interface paths {
         };
         /** Get a re-anchor operation */
         get: operations["reanchors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/review/frames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A range of frames: each one's boxes, the reviewer's edits and a link to its image
+         * @description The frames that exist in ``[from, from + count)``, in order; each element is
+         *     exactly what ``GET .../frames/{n}`` returns for that frame. A range over the end
+         *     yields only the frames that exist; ``from`` at or past the frame count yields none.
+         */
+        get: operations["review_getFrames"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2385,6 +2412,11 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ReviewFrames */
+        ReviewFrames: {
+            /** Frames */
+            frames: components["schemas"]["ReviewFrame"][];
+        };
         /**
          * SaveOverrides
          * @description The changed frames only: ``{"000007": {"1": [x, y, w, h], "2": null}}``.
@@ -3617,8 +3649,11 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
+                v?: string | null;
             };
-            header?: never;
+            header?: {
+                "If-None-Match"?: string | null;
+            };
             path: {
                 job_id: string;
             };
@@ -3634,6 +3669,13 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description The file has not changed since the ETag the client sent. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The file is too large to preview. */
             413: {
@@ -3985,6 +4027,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReanchorOperation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_getFrames: {
+        parameters: {
+            query: {
+                /** @description First frame index (0-based). */
+                from: number;
+                /** @description How many frames to ask for (at most REVIEW_BATCH_MAX_FRAMES). */
+                count: number;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewFrames"];
                 };
             };
             /** @description Validation Error */
