@@ -30,6 +30,9 @@ What each script covers:
 - `screens.mjs`: screenshots of Home, All jobs, Datasets, Models, Settings and a job's Annotate step in both themes (`e2e/out/screen-*.png`), for
   comparing the look before and after a design change.
 - `cards.mjs`: a running job's card moves on Home and on All jobs from the live update stream.
+- `review-states.mjs`: one screenshot per state and theme of the Review views (All frames and Flagged: ready, loading, error,
+  zoomed) and the New job dialog (default, too-large, beyond-tested), at the owner's mock pixel size (`e2e/out/review-frames-*.png`,
+  `e2e/out/upload-limits-*.png`), for comparing the look against `docs/design/74-video-review-performance/mocks/`.
 
 In CI (`.github/workflows/ci.yml`, job `web-e2e`) the same scripts run against the dev server with the runner's Chrome
 (`CHROME=/usr/bin/google-chrome`, `CI=true` adds `--no-sandbox`). Software rendering there is slower than a desktop GPU, so
