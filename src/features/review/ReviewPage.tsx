@@ -58,15 +58,16 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   // The frames come in aligned windows of 32, so stepping within a window is one request for the whole run.
   const from = windowStart(frame);
   const windowQuery = useQuery({ ...reviewWindowOptions(api, jobId, from), placeholderData: keepPreviousData });
-  const window = windowQuery.data;
-  const frameData = window?.get(frame);
-  const showing = Boolean(frameData && frameData.frame === frame); // placeholder data from the previous window is dimmed, never edited
-  const data = frameData as NonNullable<typeof frameData>;
+  const windowData = windowQuery.data;
+  const frameData = windowData?.get(frame);
+  const showing = frameData !== undefined && frameData.frame === frame; // placeholder data from the previous window is dimmed, never edited
   const excluded = useQuery(excludedFramesOptions(api, jobId)).data ?? NO_FRAMES;
   const isExcluded = excluded.has(frame);
   const cache = usePictureCache();
   // While the next picture is on its way the one on screen stays, dimmed; the boxes wait for it.
   const [picturePending, setPicturePending] = useState<boolean | undefined>(undefined);
+  // A picture or the frame's data that failed: the boxes overlay is held back with it.
+  const [pictureFailed, setPictureFailed] = useState(false);
 
   // Warm the frames around the current one: the next window when the current frame is near an edge,
   // and the pictures of the frames ahead and behind, the current one first so it is the last to be evicted.
@@ -82,16 +83,16 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
 
   useEffect(() => {
     const paths: string[] = [];
-    const current = data?.imageUrl;
+    const current = frameData?.imageUrl;
     if (current) paths.push(current);
     for (let ahead = 1; ahead <= 3; ahead += 1) {
-      const url = window?.get(frame + ahead)?.imageUrl;
+      const url = windowData?.get(frame + ahead)?.imageUrl;
       if (url) paths.push(url);
     }
-    const behind = window?.get(frame - 1)?.imageUrl;
+    const behind = windowData?.get(frame - 1)?.imageUrl;
     if (behind) paths.push(behind);
     if (paths.length > 0) cache.prefetch(paths);
-  }, [cache, data, window, frame]);
+  }, [cache, frameData, windowData, frame]);
 
   const go = useCallback(
     (to: number) => {
@@ -105,9 +106,9 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
 
   // -- boxes on screen ------------------------------------------------------------------
   const stageBoxes: StageBox[] = useMemo(() => {
-    if (!data || data.frame !== frame) return [];
-    return [...data.tracked.entries()].map(([id, tracked]) => {
-      const shown = effectiveBox(tracked, data.saved.get(id), edits[frame]?.[id]);
+    if (!frameData || frameData.frame !== frame) return [];
+    return [...frameData.tracked.entries()].map(([id, tracked]) => {
+      const shown = effectiveBox(tracked, frameData.saved.get(id), edits[frame]?.[id]);
       const klass = classes.find((c) => Number(c.id) === objects[id]?.classId);
       return {
         key: `${id}:${frame}`,
@@ -119,12 +120,12 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
         selected: selected.includes(id),
       };
     });
-  }, [data, frame, edits, classes, objects, selected]);
+  }, [frameData, frame, edits, classes, objects, selected]);
 
   function onBoxesChange(changes: BoxChange[]) {
-    if (!data || data.frame !== frame) return;
+    if (!frameData || frameData.frame !== frame) return;
     for (const change of changes) {
-      const base = data.saved.get(change.objectId) ?? data.tracked.get(change.objectId)!;
+      const base = frameData.saved.get(change.objectId) ?? frameData.tracked.get(change.objectId)!;
       dispatch({ type: 'set', frame, objectId: change.objectId, box: { box: change.box, base } });
     }
   }
@@ -216,13 +217,14 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   }
   const reviewedCount = visited.size;
   const includedCount = Math.max(0, total - excluded.size);
-  const rows = showing
-    ? [...data.tracked.entries()].map(([id, tracked]) => {
-        const shown = effectiveBox(tracked, data.saved.get(id), edits[frame]?.[id]);
-        const klass = classes.find((c) => Number(c.id) === objects[id]?.classId);
-        return { id, name: `${klass?.name ?? 'object'} #${id}`, box: shown.box, modified: shown.source !== 'tracked' };
-      })
-    : [];
+  const rows =
+    showing && frameData
+      ? [...frameData.tracked.entries()].map(([id, tracked]) => {
+          const shown = effectiveBox(tracked, frameData.saved.get(id), edits[frame]?.[id]);
+          const klass = classes.find((c) => Number(c.id) === objects[id]?.classId);
+          return { id, name: `${klass?.name ?? 'object'} #${id}`, box: shown.box, modified: shown.source !== 'tracked' };
+        })
+      : [];
 
   return (
     <section ref={region} className="view review-view" tabIndex={0} aria-label="Review">
@@ -246,15 +248,17 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
                 }}
               >
                 <FramePicture
-                  src={data?.imageUrl}
+                  src={frameData?.imageUrl}
                   className="review-preview"
                   alt={`Frame ${frame + 1}`}
                   dataFailed={windowQuery.isError}
+                  dataLoading={!showing}
                   onRetryData={() => void queryClient.refetchQueries({ queryKey: reviewKeys.window(jobId, from) })}
                   onPending={setPicturePending}
+                  onFailed={setPictureFailed}
                   style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
                 />
-                <div style={{ position: 'absolute', inset: 0, display: picturePending ? 'none' : undefined }}>
+                <div style={{ position: 'absolute', inset: 0, display: picturePending || pictureFailed ? 'none' : undefined }}>
                   <AnnotationStage
                     width={width}
                     height={height}
@@ -407,9 +411,10 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
               <IconButton
                 label="Use the tracked boxes"
                 bordered
-                disabled={!showing || data.saved.size === 0}
+                disabled={!showing || !frameData || frameData.saved.size === 0}
                 onClick={() => {
-                  for (const id of data!.saved.keys()) dispatch({ type: 'set', frame, objectId: id, box: null });
+                  if (!frameData || frameData.frame !== frame) return;
+                  for (const id of frameData.saved.keys()) dispatch({ type: 'set', frame, objectId: id, box: null });
                 }}
               >
                 <Route />

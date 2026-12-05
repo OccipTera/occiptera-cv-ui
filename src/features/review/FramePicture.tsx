@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
-import { usePicture } from './pictureCache.ts';
+import { usePicture, usePictureCache } from './pictureCache.ts';
 
 interface Props {
   /** The picture's API path, exactly as the server sent it (it carries the preview's ETag as `v=`). Null or missing shows nothing. */
@@ -11,10 +11,14 @@ interface Props {
   alt: string;
   /** The frame's own data failed to load: "Try again" refetches it. */
   dataFailed?: boolean;
+  /** The frame's own data is still on its way: the picture asked for is not the one shown yet. */
+  dataLoading?: boolean;
   /** Refetch the frame's data (the picture is retried on its own). */
   onRetryData?: () => void;
   /** Says whether the picture on screen is not the one asked for yet, so the caller can hold back what depends on it. */
   onPending?: (pending: boolean) => void;
+  /** Says whether the picture or the frame's data failed, so the caller can hold back what depends on it. */
+  onFailed?: (failed: boolean) => void;
   style?: CSSProperties;
 }
 
@@ -24,26 +28,33 @@ interface Props {
  * before any picture was shown, the loading placeholder stays. A picture or the frame's data that
  * failed says so, with a way to try again.
  */
-export function FramePicture({ src, className, alt, dataFailed, onRetryData, onPending, style }: Props) {
+export function FramePicture({ src, className, alt, dataFailed, dataLoading, onRetryData, onPending, onFailed, style }: Props) {
   const picture = usePicture(src);
-  // The picture the cache holds for the frame in view; the previous one stays on screen while it arrives.
-  const ready = picture.url ? { path: src as string, url: picture.url } : null;
+  const cache = usePictureCache();
+  // The picture on screen: the ready one of `src`, else the last shown one. Derived during render, so a
+  // picture that is already in the cache never flashes the placeholder for one render.
   const [shown, setShown] = useState<{ path: string; url: string } | null>(null);
-  const shownFor = shown?.path === src ? shown : null;
-  const keep = ready as { path: string; url: string } | null;
+  const ready = picture.url && src ? { path: src, url: picture.url } : null;
+  if (ready && shown?.path !== ready.path) setShown(ready);
+  const shownFor = ready ?? shown;
+  const pending = Boolean(dataLoading) || (Boolean(src) && shownFor?.path !== src);
 
+  // The picture on screen is pinned, so it is never evicted and its object URL never revoked while it shows.
   useEffect(() => {
-    if (!keep) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the picture arrives from the cache after the render that asked for it
-    setShown((current) => (current && current.path === keep.path && current.url === keep.url ? current : keep));
-  }, [keep]);
+    const path = shownFor?.path;
+    if (!path) return;
+    return cache.pin(path);
+  }, [cache, shownFor?.path]);
 
-  const pending = Boolean(src) && shownFor?.path !== src;
   useEffect(() => {
     onPending?.(pending);
   }, [onPending, pending]);
 
   const failed = Boolean(dataFailed) || (picture.failed && Boolean(src));
+  useEffect(() => {
+    onFailed?.(failed);
+  }, [onFailed, failed]);
+
   if (failed) {
     return (
       <div className="frame-error" role="alert">

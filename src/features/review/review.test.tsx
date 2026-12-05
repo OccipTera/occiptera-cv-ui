@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import issuesFixture from '@/test/fixtures/quality-issues.json';
-import { mockApi, type MockApi } from '@/test/mockApi.ts';
+import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 import { editsReducer, savePayload, type Edits } from './overrides.ts';
 
 const TOTAL = 20;
 
-function workspace(reviewDone = false, flaggedPending = 0) {
+function workspace(reviewDone = false, flaggedPending = 0, total = TOTAL) {
   return {
     ...annotated,
     workflow: {
@@ -18,7 +18,7 @@ function workspace(reviewDone = false, flaggedPending = 0) {
       trackingOutOfDate: false,
       flaggedPending,
     },
-    video: { fileName: 'clip.mp4', width: 1280, height: 720, fps: 30, frameCount: TOTAL },
+    video: { fileName: 'clip.mp4', width: 1280, height: 720, fps: 30, frameCount: total },
   };
 }
 
@@ -32,12 +32,12 @@ interface Server {
   gates: Map<number, Promise<void>>;
 }
 
-function server(flaggedPending = 0): Server {
+function server(flaggedPending = 0, total = TOTAL): Server {
   const mock = mockApi();
   const s: Server = { mock, frameRequests: [], saves: [], patches: [], excluded: [], saved: {}, gates: new Map() };
   const finished = false;
   mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
-  mock.on('GET', '/api/v1/jobs/:id', () => workspace(finished, flaggedPending));
+  mock.on('GET', '/api/v1/jobs/:id', () => workspace(finished, flaggedPending, total));
   mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 }));
   const frameBody = (n: number) => ({
     frame: n,
@@ -57,9 +57,9 @@ function server(flaggedPending = 0): Server {
     const query = new URL(request.url).searchParams;
     const from = Number(query.get('from') ?? 0);
     const count = Number(query.get('count') ?? 32);
-    s.frameRequests.push(...Array.from({ length: Math.max(0, Math.min(count, TOTAL - from)) }, (_, index) => from + index));
+    s.frameRequests.push(...Array.from({ length: Math.max(0, Math.min(count, total - from)) }, (_, index) => from + index));
     await s.gates.get(from);
-    return { frames: Array.from({ length: Math.max(0, Math.min(count, TOTAL - from)) }, (_, index) => frameBody(from + index)) };
+    return { frames: Array.from({ length: Math.max(0, Math.min(count, total - from)) }, (_, index) => frameBody(from + index)) };
   });
   mock.on('PUT', '/api/v1/jobs/:id/review/overrides', async (request) => {
     const body = (await request.json()) as Server['saves'][number];
@@ -220,6 +220,63 @@ describe('loading a frame', () => {
     }
     release();
     await waitFor(() => expect(document.querySelector('.skeleton')).toBeNull());
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toBeInTheDocument());
+  });
+});
+
+describe('the picture on screen', () => {
+  it('keeps the previous picture, dimmed and with a progress bar, while the next one is on its way', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Hold the next frame's picture back from the start, so the prefetch cannot cache it before the jump.
+    s.mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', async (request) => {
+      if ((new URL(request.url).searchParams.get('path') ?? '').includes('000001')) await gate;
+      return new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 });
+    });
+    await open(s);
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toHaveAttribute('data-source', expect.stringContaining('000000.jpg')));
+    fireEvent.change(screen.getByLabelText('Frame'), { target: { value: '1' } }); // the range slider holds the frame index
+    // The previous picture stays on screen until the new one is decoded, dimmed, with a progress bar.
+    expect(screen.getByRole('img', { name: 'Frame 2' })).toHaveAttribute('data-source', expect.stringContaining('000000.jpg'));
+    expect(screen.getByRole('progressbar', { name: 'Loading the frame' })).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 2' })).toHaveAttribute('data-source', expect.stringContaining('000001.jpg')));
+  });
+
+  it('dims the old picture and shows a progress bar while a cold jump\'s data is on its way', async () => {
+    const s = server(0, 100); // more frames than one window: a jump leaves the window behind
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.gates.set(32, gate); // the window holding frame 34 is slow
+    await renderApp('/jobs/1001/review', s.mock);
+    await screen.findByText(/Frame 1 of 100/);
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toHaveAttribute('data-source', expect.stringContaining('000000.jpg')));
+    fireEvent.change(screen.getByLabelText('Frame'), { target: { value: '33' } }); // frame index 33: the next window
+    // The old picture stays, dimmed, with a progress bar, while the new window is asked for.
+    expect(screen.getByRole('img', { name: 'Frame 34' })).toHaveAttribute('data-source', expect.stringContaining('000000.jpg'));
+    expect(screen.getByRole('progressbar', { name: 'Loading the frame' })).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 34' })).toHaveAttribute('data-source', expect.stringContaining('000033.jpg')));
+  });
+
+  it('shows the error state for a picture that failed, hides the boxes, and loads on "Try again"', async () => {
+    const s = server();
+    let fail = true;
+    s.mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => {
+      if (fail) return json({ code: 'http.404', detail: 'not found' }, 404);
+      return new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 });
+    });
+    await renderApp('/jobs/1001/review', s.mock);
+    expect(await screen.findByText('This frame’s picture could not load.')).toBeInTheDocument();
+    // The boxes overlay is held back with the error, as in the mock.
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Boxes on the current frame' })).toBeNull());
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toBeInTheDocument());
   });
 });

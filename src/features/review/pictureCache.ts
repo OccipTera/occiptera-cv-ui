@@ -10,7 +10,7 @@ const MAX_PICTURES = 24;
 const MAX_BYTES = 150 * 1024 * 1024;
 
 /** A transparent pixel, for an environment that cannot make an object URL (the tests' happy-dom). */
-const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+export const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 
 export interface PictureDeps {
   baseUrl: string;
@@ -56,7 +56,8 @@ class PictureStore {
   private ready = new Map<string, Entry>();
   private pins = new Map<string, number>();
   private flights = new Map<string, Flight>();
-  private prefetched = new Set<string>();
+  /** The pictures a prefetch asked for, in priority order: the first one matters most. */
+  private prefetched: string[] = [];
   private tokens = new Map<string, number>();
   private listeners = new Set<() => void>();
   /** The pictures whose pixels count against the limits: everything that is not pinned. */
@@ -174,8 +175,15 @@ class PictureStore {
       signal,
     });
     const url = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : BLANK;
-    const image = await decode(url);
-    return { url, image, bytes: image.naturalWidth * image.naturalHeight * 4 };
+    try {
+      const image = await decode(url);
+      // A load that was given up on while the picture was decoded must not keep its object URL.
+      if (signal.aborted) throw new DOMException('aborted', 'AbortError');
+      return { url, image, bytes: image.naturalWidth * image.naturalHeight * 4 };
+    } catch (error) {
+      if (url !== BLANK && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
+      throw error;
+    }
   }
 
   private add(path: string, entry: Entry): void {
@@ -184,6 +192,13 @@ class PictureStore {
     this.ready.set(path, entry);
     this.count(path, entry, !this.isPinned(path));
     this.changed();
+    // Arrivals land in whatever order the network gives them: put the prefetched pictures back in
+    // priority order (lowest priority first, so the highest ends up the most recently used) before
+    // the limits bite, or a late low-priority picture can evict a high-priority one.
+    for (let index = this.prefetched.length - 1; index >= 0; index -= 1) {
+      const prefetched = this.prefetched[index]!;
+      if (this.ready.has(prefetched)) this.touch(prefetched);
+    }
     this.enforce();
   }
 
@@ -219,7 +234,7 @@ class PictureStore {
    * first to be evicted, and a load that is no longer wanted is aborted.
    */
   prefetch(paths: readonly string[]): void {
-    this.prefetched = new Set(paths);
+    this.prefetched = [...paths];
     // Lowest priority first, so the highest priority ends up the most recently used.
     for (let index = paths.length - 1; index >= 0; index -= 1) {
       const path = paths[index]!;
@@ -231,7 +246,7 @@ class PictureStore {
 
   private abortUnwanted(): void {
     for (const [path, flight] of [...this.flights]) {
-      if (!this.isPinned(path) && !this.prefetched.has(path)) {
+      if (!this.isPinned(path) && !this.prefetched.includes(path)) {
         this.flights.delete(path);
         flight.controller.abort();
       }

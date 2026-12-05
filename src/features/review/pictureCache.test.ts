@@ -12,11 +12,15 @@ class FakeImage {
   private source = '';
   set src(value: string) {
     this.source = value;
-    this.naturalWidth = size.width;
-    this.naturalHeight = size.height;
+    this.naturalWidth = decodeFails ? 0 : size.width;
+    this.naturalHeight = decodeFails ? 0 : size.height;
   }
   get src(): string {
     return this.source;
+  }
+  decode(): Promise<void> {
+    if (decodeGate) return decodeGate;
+    return decodeFails ? Promise.reject(new Error('The picture could not be decoded.')) : Promise.resolve();
   }
 }
 
@@ -30,6 +34,12 @@ let sent: Sent[] = [];
 let refuse: ((url: string) => boolean) | null = null;
 /** Picture paths whose answer is held back, so a prefetch can be aborted while it is on its way. */
 let hold = new Set<string>();
+/** Picture paths whose answer waits on a gate the test releases, so arrivals can land out of order. */
+let gates = new Map<string, Promise<void>>();
+/** When set, every picture reports no pixels and its decode rejects. */
+let decodeFails = false;
+/** When set, every decode waits on this promise. */
+let decodeGate: Promise<void> | null = null;
 let revoked: string[] = [];
 let made: string[] = [];
 
@@ -38,16 +48,19 @@ function fakeFetch(input: string | URL | Request, init?: RequestInit): Promise<R
   const signal = init?.signal ?? new AbortController().signal;
   sent.push({ url, signal });
   const held = [...hold].some((path) => url.endsWith(path));
+  const gate = [...gates.entries()].find(([path]) => url.endsWith(path))?.[1];
   return new Promise<Response>((resolve, reject) => {
     const abort = () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
     if (signal.aborted) return abort();
     signal.addEventListener('abort', abort, { once: true });
     if (held) return;
-    queueMicrotask(() => {
+    const answer = () => {
       signal.removeEventListener('abort', abort);
       if (refuse?.(url)) return reject(Object.assign(new Error('not found'), { name: 'ApiError' }));
       resolve(new Response(new Blob([url], { type: 'image/jpeg' }), { status: 200 }));
-    });
+    };
+    if (gate) void gate.then(answer);
+    else queueMicrotask(answer);
   });
 }
 
@@ -63,6 +76,9 @@ beforeEach(() => {
   sent = [];
   refuse = null;
   hold = new Set();
+  gates = new Map();
+  decodeFails = false;
+  decodeGate = null;
   revoked = [];
   made = [];
   vi.stubGlobal('Image', FakeImage);
@@ -148,5 +164,52 @@ describe('the picture cache', () => {
     await cache.load('a.jpg');
     await cache.load('a.jpg');
     expect(sent.filter((entry) => entry.url.endsWith('a.jpg'))).toHaveLength(1);
+  });
+
+  it('evicts the lowest-priority prefetch first, however the arrivals land', async () => {
+    // 5000 x 3900 pixels is 78 MB of decoded pixels: two of them fit in the 150 MB limit, three do not.
+    size.width = 5000;
+    size.height = 3900;
+    const cache = store();
+    // Hold the highest-priority picture so it arrives last: the arrival order is not the priority order.
+    let release!: () => void;
+    gates.set('a.jpg', new Promise<void>((resolve) => {
+      release = resolve;
+    }));
+    cache.prefetch(['a.jpg', 'b.jpg', 'c.jpg']);
+    await tick(); // b and c have arrived; a is held back
+    release();
+    await tick();
+    expect(cache.peek('c.jpg')).toBeUndefined(); // the lowest priority (last in the list) goes first
+    expect(cache.peek('a.jpg')).toBeDefined();
+    expect(cache.peek('b.jpg')).toBeDefined();
+  });
+
+  it('frees the object URL when the picture could not be decoded', async () => {
+    decodeFails = true;
+    const cache = store();
+    await expect(cache.load('broken.jpg')).rejects.toThrow();
+    decodeFails = false;
+    expect(made).toEqual(['blob:picture-0']);
+    expect(revoked).toEqual(['blob:picture-0']);
+    // The failure is not kept, so the picture can be asked for again.
+    await cache.load('broken.jpg');
+    expect(cache.peek('broken.jpg')).toBeDefined();
+  });
+
+  it('frees the object URL when the load was aborted after the URL was made', async () => {
+    let releaseDecode!: () => void;
+    decodeGate = new Promise<void>((resolve) => {
+      releaseDecode = resolve;
+    });
+    const cache = store();
+    cache.prefetch(['a.jpg']);
+    await tick();
+    await tick();
+    expect(made).toEqual(['blob:picture-0']); // the fetch answered: the object URL exists, the decode is held
+    cache.prefetch([]); // given up on: the load is aborted while the decode is held
+    releaseDecode();
+    await tick();
+    expect(revoked).toEqual(['blob:picture-0']);
   });
 });
