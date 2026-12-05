@@ -1,0 +1,251 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import annotated from '@/test/fixtures/job-workspace-annotated.json';
+import { json, mockApi } from '@/test/mockApi.ts';
+import { renderApp } from '@/test/renderApp.tsx';
+
+/**
+ * The player with a frame table. The video element is made to behave like a browser's: it reports a time, seeks that finish
+ * when the test says so, and presented frames. Frames start at 0, 1/30, 2/30, then a half-second stall, then 30 fps again:
+ * the average rate would name another frame. The browser's timeline is 0.1 s later than the table's.
+ */
+const SHIFT = 0.1;
+const TABLE = { v: 1, timescale: 90000, firstPts: 0, count: 60, runs: [[2, 3000], [1, 45000], [57, 3000]], keyframes: [0], rotation: 0 };
+const startOf = (n: number) => (n <= 2 ? n * 3000 : 51000 + (n - 3) * 3000) / 90000 + SHIFT;
+
+const media = (over: Record<string, unknown> = {}) => ({
+  videoUrl: '/api/v1/jobs/1001/video',
+  frameTableState: 'ready',
+  frameTableUrl: '/api/v1/jobs/1001/video/frames?v=clip.mp4',
+  ...over,
+});
+
+let currentTime = 0;
+const targets: number[] = [];
+let frameCallback: ((now: number, meta: { mediaTime: number }) => void) | null = null;
+const proto = window.HTMLVideoElement.prototype;
+const saved = new Map<string, PropertyDescriptor | undefined>();
+function define(name: string, descriptor: PropertyDescriptor) {
+  saved.set(name, Object.getOwnPropertyDescriptor(proto, name));
+  Object.defineProperty(proto, name, { configurable: true, ...descriptor });
+}
+
+beforeEach(() => {
+  currentTime = 0;
+  targets.length = 0;
+  frameCallback = null;
+  define('currentTime', { get: () => currentTime, set: (value: number) => { currentTime = value; targets.push(value); } });
+  define('readyState', { get: () => 4 });
+  define('duration', { get: () => 2.5 });
+  define('paused', { get: () => true });
+  define('seeking', { get: () => false });
+  define('requestVideoFrameCallback', { value: (callback: typeof frameCallback) => { frameCallback = callback; return 1; } });
+  define('cancelVideoFrameCallback', { value: () => undefined });
+});
+afterEach(() => {
+  for (const [name, descriptor] of saved) {
+    if (descriptor) Object.defineProperty(proto, name, descriptor);
+    else delete (proto as unknown as Record<string, unknown>)[name];
+  }
+  saved.clear();
+  vi.useRealTimers();
+});
+
+const video = () => screen.getByLabelText('Video') as HTMLVideoElement;
+/** The browser puts a picture on screen. */
+const present = (mediaTime: number) => act(() => frameCallback?.(0, { mediaTime }));
+const seeked = () => act(() => void fireEvent(video(), new Event('seeked')));
+
+async function open(mediaPart: unknown = media(), table: () => unknown = () => TABLE) {
+  const mock = mockApi();
+  const state = { media: mediaPart };
+  mock.on('GET', '/api/v1/jobs/:id', () => ({
+    ...annotated,
+    workflow: { steps: { annotate: 'done', track: 'available' }, unlockedUpTo: 'track' },
+    video: { fileName: 'clip.mp4', width: 1280, height: 720, fps: 24, frameCount: 60 },
+    media: state.media,
+  }));
+  mock.on('GET', '/api/v1/jobs/:id/video/frames', table);
+  mock.on('POST', '/api/v1/jobs/:id/video-ticket', () => ({ ticket: 't1', expiresIn: 1800 }));
+  const view = await renderApp('/jobs/1001/annotate', mock);
+  await screen.findByRole('toolbar', { name: 'Tools' });
+  await waitFor(() => expect(frameCallback).not.toBeNull());
+  return { ...view, mock, state };
+}
+
+/** Open with the table loaded and the first picture seen. */
+async function ready(mediaPart?: unknown) {
+  const view = await open(mediaPart ?? media());
+  await present(SHIFT);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Draw box' })).toBeEnabled());
+  return view;
+}
+
+const frameLabel = (text: string) => screen.getByText(text, { selector: '.video-time' });
+
+describe('the player with a frame table', () => {
+  it('names the frame the browser presented, not the one asked for', async () => {
+    await ready();
+    expect(frameLabel('Frame 0')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+    // Half way through frame 1, on the browser's timeline.
+    expect(targets.at(-1)).toBeCloseTo((startOf(1) + startOf(2)) / 2, 6);
+    expect(frameLabel('Frame 0')).toBeInTheDocument(); // nothing new is on screen yet
+    await seeked();
+    await present(startOf(2)); // the browser shows another frame than asked
+    expect(frameLabel('Frame 2')).toBeInTheDocument();
+  });
+
+  it('turns a point of the timeline into the frame that is on screen then', async () => {
+    await ready();
+    fireEvent.change(screen.getByLabelText('Video timeline'), { target: { value: '0.5' } }); // in the stall
+    expect(targets.at(-1)).toBeCloseTo((startOf(2) + startOf(3)) / 2, 6);
+    await seeked();
+    await present(startOf(2));
+    expect(frameLabel('Frame 2')).toBeInTheDocument();
+  });
+
+  it('keeps one seek in flight while dragging, and the latest target wins', async () => {
+    await ready();
+    const timeline = screen.getByLabelText('Video timeline');
+    fireEvent.pointerDown(timeline, { pointerId: 1 });
+    expect(screen.getByRole('progressbar', { name: 'Seeking' })).toBeInTheDocument();
+    for (const value of ['1', '1.5', '2']) fireEvent.change(timeline, { target: { value } });
+    expect(targets).toHaveLength(1);
+    expect(timeline).toHaveValue('2'); // the thumb follows the pointer, not the picture
+    await seeked();
+    expect(targets).toHaveLength(2); // 1.5 was passed over
+    await seeked();
+    expect(targets).toHaveLength(2);
+    act(() => void fireEvent.pointerUp(window));
+    expect(screen.queryByRole('progressbar', { name: 'Seeking' })).toBeNull();
+    // The last target is 2 s on the browser's timeline.
+    const last = targets.at(-1)!;
+    expect(last).toBeGreaterThan(1.9);
+    expect(last).toBeLessThan(2.05);
+  });
+
+  it('steps at most one frame for each picture shown, however often the key repeats', async () => {
+    await ready();
+    const region = screen.getByRole('region', { name: 'Annotation editor' });
+    for (let i = 0; i < 5; i += 1) fireEvent.keyDown(region, { key: 'ArrowRight' });
+    expect(targets).toHaveLength(1);
+    await seeked();
+    await present(startOf(1));
+    fireEvent.keyDown(region, { key: 'ArrowRight' });
+    expect(targets).toHaveLength(2);
+    expect(targets[1]).toBeCloseTo((startOf(2) + startOf(3)) / 2, 6);
+  });
+
+  it('draws on the frame on screen, in displayed pixels', async () => {
+    await ready(media({ displayWidth: 720, displayHeight: 1280 }));
+    await present(startOf(7));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
+    const svg = screen.getByRole('group', { name: 'Boxes on the current frame' });
+    expect(svg).toHaveAttribute('viewBox', '0 0 720 1280');
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 360, height: 640, right: 360, bottom: 640, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    fireEvent.pointerDown(svg, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 110, clientY: 220, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 110, clientY: 220, pointerId: 1 });
+    const box = screen.getByRole('button', { name: 'car box' });
+    expect(box).toHaveAttribute('x', '20');
+    expect(box).toHaveAttribute('width', '200');
+    expect(within(screen.getByRole('list', { name: 'Objects' })).getByRole('button', { name: /#2 car/ })).toHaveTextContent('7');
+  });
+
+  it('seeks to the start to see the first frame when the user had already moved, then goes back', async () => {
+    currentTime = 1.2;
+    await open();
+    await waitFor(() => expect(targets).toEqual([0]), { timeout: 2000 });
+    await seeked();
+    await present(SHIFT);
+    expect(targets).toEqual([0, 1.2]);
+  });
+
+  it('lines up a video that opens at its first frame time rather than at zero', async () => {
+    currentTime = SHIFT;
+    await open();
+    await present(SHIFT);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Draw box' })).toBeEnabled());
+    expect(frameLabel('Frame 0')).toBeInTheDocument();
+    expect(targets).toEqual([]);
+  });
+
+  it('lets the timeline reach inside the last frame when the file reports a shorter length', async () => {
+    define('duration', { get: () => 1 });
+    await ready();
+    expect(Number(screen.getByLabelText('Video timeline').getAttribute('max'))).toBeGreaterThan(startOf(59));
+  });
+
+  it('loads only the metadata up front', async () => {
+    await ready();
+    expect(video()).toHaveAttribute('preload', 'metadata');
+  });
+});
+
+describe('without a frame table', () => {
+  it('lets the video play and scrub, but not draw or step, while it is being prepared', async () => {
+    const { state } = await open(media({ frameTableState: 'pending', frameTableUrl: undefined }));
+    expect(screen.getByText('Preparing frame-exact positions…')).toBeInTheDocument();
+    for (const name of ['Draw box', 'Previous frame', 'Next frame']) expect(screen.getByRole('button', { name })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Continue to Tracking/ })).toBeEnabled();
+    expect(frameLabel('Frame —')).toBeInTheDocument();
+    await present(0);
+    const region = screen.getByRole('region', { name: 'Annotation editor' });
+    for (const key of ['ArrowRight', 'b']) fireEvent.keyDown(region, { key });
+    expect(targets).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Draw box' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.change(screen.getByLabelText('Video timeline'), { target: { value: '1' } });
+    expect(targets).toEqual([1]);
+    expect(frameLabel('Frame —')).toBeInTheDocument();
+    // The workspace is read again until the table is there.
+    state.media = media();
+    await waitFor(() => expect(screen.queryByText('Preparing frame-exact positions…')).toBeNull(), { timeout: 6000 });
+  }, 10_000);
+
+  it('stays preparing while the table cannot be fetched', async () => {
+    const { mock } = await open(media(), () => json({ code: 'http.500' }, 500));
+    await waitFor(() => expect(mock.callsTo('/api/v1/jobs/1001/video/frames').length).toBeGreaterThan(0));
+    expect(screen.getByRole('button', { name: 'Draw box' })).toBeDisabled();
+    expect(screen.queryByText(/Frame positions are approximate/)).toBeNull();
+  });
+
+  it('reads the workspace again when the table is gone', async () => {
+    const { mock } = await open(media(), () => json({ code: 'video.frame_table_missing' }, 404));
+    await waitFor(() => expect(mock.callsTo('/api/v1/jobs/1001').length).toBeGreaterThan(1));
+  });
+
+  it.each([
+    ['the table could not be built', media({ frameTableState: 'failed', frameTableUrl: undefined }), () => TABLE],
+    ['the table cannot be read', media(), () => ({ v: 9 })],
+  ])('warns that positions are approximate and uses the frame rate when %s', async (_name, part, table) => {
+    await open(part, table);
+    expect(await screen.findByText('Frame positions are approximate for this video; check boxes on the Review step')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+    expect(targets.at(-1)).toBeCloseTo(1.5 / 24, 6);
+    expect(frameLabel('Frame 1')).toBeInTheDocument();
+  });
+});
+
+describe('the first video link', () => {
+  it('is renewed before it runs out', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const mock = mockApi();
+    let n = 0;
+    mock.on('GET', '/api/v1/jobs/:id', () => ({
+      ...annotated,
+      workflow: { steps: { annotate: 'available' }, unlockedUpTo: 'annotate' },
+      job: { ...annotated.job },
+      video: { fileName: 'renew.mp4', width: 1280, height: 720, fps: 30, frameCount: 60 },
+      media: { videoUrl: '/api/v1/jobs/1001/video/renew', frameTableState: 'failed' },
+    }));
+    mock.on('POST', '/api/v1/jobs/:id/video-ticket', () => ({ ticket: `t${(n += 1)}`, expiresIn: 90 }));
+    await renderApp('/jobs/1001/annotate', mock);
+    const element = (await screen.findByLabelText('Video')) as HTMLVideoElement;
+    await waitFor(() => expect(element.getAttribute('src')).toContain('ticket=t1'));
+    await act(() => vi.advanceTimersByTimeAsync(81_000));
+    await waitFor(() => expect(element.getAttribute('src')).toContain('ticket=t2'));
+  });
+});

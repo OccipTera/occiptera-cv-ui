@@ -5,6 +5,9 @@
 // variable-frame-rate fixtures (the app turns time into a frame with the average fps); the script
 // does not work around that.
 //
+// When the app reads a frame table, the timeline value for frame n is a point inside frame n by that
+// table's times (shifted by what the browser reports for frame 0), not n / fps.
+//
 //   frame-accuracy --app <url> --job <id> [--sample k] [--mock <video file>]
 //
 // --sample k (an integer >= 2) checks k evenly spread frames; the default is every frame
@@ -60,6 +63,33 @@ window.__fa = (() => {
   // no new frame): when the target equals the current value, move to a value that maps to a different
   // frame first and let that seek settle before aiming at the target. The frame is read after the
   // TARGET's "seeked" event, so the move-away can never be mistaken for the target frame.
+  // Where frame n sits on the timeline: n / fps without a frame table, else a 0.01 s step inside the frame.
+  let starts = null;
+  const valueFor = (n, fps) => {
+    if (!starts) return Math.round((n / fps) * 100) / 100;
+    const start = starts[n];
+    const end = n + 1 < starts.length ? starts[n + 1] : start + (start - starts[n - 1]);
+    const onStep = Math.ceil((start + 0.0001) * 100) / 100;
+    return onStep < end ? onStep : (start + end) / 2;
+  };
+
+  // Line the table up with the browser: the media time it reports for the picture at the start.
+  const useTable = async (table) => {
+    // Seeking to where the video already is presents nothing, so go away first.
+    const present = (to) =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('no frame was presented')), 20000);
+        video.requestVideoFrameCallback((_, meta) => { clearTimeout(timer); resolve(meta.mediaTime); });
+        video.currentTime = to;
+      });
+    await present(video.duration / 2);
+    const origin = await present(0);
+    const times = [];
+    let tick = 0;
+    for (const [length, delta] of table.runs) for (let i = 0; i < length; i += 1) { times.push(tick / table.timescale + origin); tick += delta; }
+    starts = times;
+  };
+
   const seekAndDecode = (n, fps, timeoutMs) =>
     new Promise((resolve) => {
       const input = document.querySelector('input[aria-label="Video timeline"]');
@@ -89,7 +119,7 @@ window.__fa = (() => {
         finish(DECODE(data));
       };
       const timer = setTimeout(() => finish(null), timeoutMs);
-      const target = Math.round((n / fps) * 100) / 100;
+      const target = valueFor(n, fps);
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
       const setValue = (v) => {
         setter.call(input, String(v));
@@ -98,7 +128,7 @@ window.__fa = (() => {
       if (Number(input.value) === target) {
         // Move away first: a value one frame past the target maps to a different frame, so the app
         // really seeks; once that seek has settled, aim at the target and read its frame.
-        const away = Math.round((target + 1 / fps) * 100) / 100;
+        const away = valueFor(n > 0 ? n - 1 : n + 1, fps);
         const onAwaySeeked = () => {
           video.removeEventListener('seeked', onAwaySeeked);
           video.addEventListener('seeked', onSeeked, { once: true });
@@ -112,7 +142,7 @@ window.__fa = (() => {
       }
     });
 
-  return { seekAndDecode, appLabel };
+  return { seekAndDecode, appLabel, useTable };
 })();
 `;
 
@@ -139,7 +169,8 @@ const CROSS_ORIGIN_INIT = () => {
 
 async function main() {
   const launcher = await launchBrowser({ profile: args.profile, headed: Boolean(args.profile), usage: USAGE });
-  const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'annotate', initScript: CROSS_ORIGIN_INIT, usage: USAGE });
+  let table = null;
+  const opened = await openAppPage({ onFrameTable: (body) => (table = body), launcher, app: args.app, job: args.job, mock: args.mock, step: 'annotate', initScript: CROSS_ORIGIN_INIT, usage: USAGE });
   const page = opened.page;
   await page.waitForSelector('video[aria-label="Video"]', { timeout: args.profile ? 300000 : 30000 });
   await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2, null, { timeout: args.profile ? 300000 : 30000 });
@@ -152,6 +183,11 @@ async function main() {
     process.exit(1);
   }
   await page.evaluate(IN_PAGE);
+  if (table) {
+    // The app is lined up once it can draw.
+    await page.waitForSelector('button[aria-label="Draw box"]:not([disabled])', { timeout: 30000 });
+    await page.evaluate((body) => window.__fa.useTable(body), table);
+  }
   if (args.mock) console.error('note: --mock routes the API in the page, so these are not performance numbers');
 
   // The frames to check: --sample k spreads k evenly over 0..frameCount-1; the default is every frame.
@@ -177,6 +213,7 @@ async function main() {
   const line = {
     mode: 'frame-accuracy',
     mock: Boolean(args.mock),
+    frameTable: Boolean(table),
     fps,
     frameCount,
     sample: k,

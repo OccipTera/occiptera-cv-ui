@@ -13,6 +13,8 @@ backend and no sign-in.
 What each script covers:
 
 - `annotate.mjs`: frame stepping, boxes on the right frame, selecting an object from the list.
+- `player-states.mjs`: the Annotate player with a frame table, while it is being indexed, without one, and while dragging the timeline,
+  with screenshots in both themes (`e2e/out/annotate-player-*.png`).
 - `flow.mjs`: a job opens without the logo cover, Track, and the Flagged view of Review (a re-anchored frame leaves the list).
 - `lifecycle.mjs`: a tracking run's life on Track: only what changed, re-tracking everything with its warning, progress that never
   shows 100% while running, a reload mid-run, stopping, and one bar through the quality check.

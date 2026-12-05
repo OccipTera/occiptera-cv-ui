@@ -21,7 +21,7 @@ const json = (route, body, status = 200, headers = {}) =>
 
 
 // A workspace that opens both Annotate and Review (Review unlocked, some frames flagged).
-function workspaceFor(facts, flaggedCount) {
+function workspaceFor(facts, flaggedCount, hasTable) {
   const frameCount = facts.frameCount;
   const issues = [];
   for (let k = 0; k < flaggedCount; k += 1) {
@@ -35,7 +35,9 @@ function workspaceFor(facts, flaggedCount) {
     job: { job_id: '1001', name: 'mock-1001', status: 'COMPLETED', user_id: 1000, video_file: facts.fileName },
     objects: [],
     video: facts,
-    media: { videoUrl: '/api/v1/jobs/1001/video', thumbnailUrl: null },
+    media: hasTable
+      ? { videoUrl: '/api/v1/jobs/1001/video', frameTableState: 'ready', frameTableUrl: `/api/v1/jobs/1001/video/frames?v=${encodeURIComponent(facts.fileName)}` }
+      : { videoUrl: '/api/v1/jobs/1001/video', frameTableState: 'failed' },
     workflow: {
       completedSteps: ['annotate'],
       draftChangedSinceVersion: false,
@@ -62,6 +64,9 @@ export async function routeMockApi(page, { mock, usage = '' }) {
   const framePng = fs.existsSync(FRAME_PNG) ? fs.readFileSync(FRAME_PNG) : Buffer.alloc(0);
   // At least 40 pending flagged frames for the Flagged view, fewer when the video is shorter.
   const flaggedCount = Math.min(40, Math.max(1, facts.frameCount));
+  // The frame table beside the video (<name>.frames.json, the server's JSON), when there is one.
+  const tableFile = `${mock.replace(/\.[^.]+$/, '')}.frames.json`;
+  const table = fs.existsSync(tableFile) ? fs.readFileSync(tableFile) : null;
   const state = { issues: workspaceFor(facts, flaggedCount).quality.issues };
 
   await page.route('**/config.json', (route) => json(route, { apiBaseUrl: API }));
@@ -77,7 +82,8 @@ export async function routeMockApi(page, { mock, usage = '' }) {
     if (p === '/api/v1/me/preferences' || p === '/api/v1/me/notifications' || p === '/api/v1/me/activity') return json(route, p === '/api/v1/me/activity' ? { items: [], recent: [], activitySeenAt: null } : p === '/api/v1/me/notifications' ? { items: [], unreadCount: 0, nextCursor: null } : {});
     if (p === '/health/ready') return json(route, { status: 'ready' });
     if (p === '/api/v1/jobs' && method === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
-    if (p === '/api/v1/jobs/1001' && method === 'GET') return json(route, workspaceFor(facts, flaggedCount), 200, { etag: '"x"' });
+    if (p === '/api/v1/jobs/1001' && method === 'GET') return json(route, workspaceFor(facts, flaggedCount, Boolean(table)), 200, { etag: '"x"' });
+    if (p === '/api/v1/jobs/1001/video/frames' && table) return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: table });
     if (p === '/api/v1/jobs/1001/video-ticket' && method === 'POST') return json(route, { ticket: 't', expiresIn: 1800 });
     if (p === '/api/v1/jobs/1001/video' && method === 'GET') {
       const type = CONTENT_TYPE[path.extname(mock).toLowerCase()] ?? 'application/octet-stream';

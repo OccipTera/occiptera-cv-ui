@@ -14,6 +14,8 @@ interface Props {
   disabled: boolean;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   clock: (seconds: number) => string;
+  /** True while the thumb is held down. */
+  onDragChange?: (dragging: boolean) => void;
 }
 
 interface Hover {
@@ -45,11 +47,28 @@ function useScrubSprite(scrubUrl: string | undefined): string | undefined {
  * The video timeline slider. Looks and behaves like the plain range input; when the video has a preview sprite it also shows a
  * picture of the moment under the pointer, above the slider, while you hover or drag.
  */
-export function ScrubTimeline({ video, scrubUrl, value, max, disabled, onChange, clock }: Props) {
+export function ScrubTimeline({ video, scrubUrl, value, max, disabled, onChange, clock, onDragChange }: Props) {
   const spriteUrl = useScrubSprite(scrubUrl);
   const layout: ScrubLayout | null = scrubUrl ? parseScrub(video) : null;
   const wrap = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<Hover | null>(null);
+
+  const dragging = useRef(false);
+  /** The thumb is held until the pointer is let go, wherever that happens. */
+  function startDrag() {
+    if (disabled || dragging.current) return;
+    dragging.current = true;
+    onDragChange?.(true);
+    const end = () => {
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      dragging.current = false;
+      setHover(null);
+      onDragChange?.(false);
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  }
 
   function track(clientX: number) {
     if (!layout || !wrap.current || !(max > 0)) return;
@@ -62,8 +81,14 @@ export function ScrubTimeline({ video, scrubUrl, value, max, disabled, onChange,
     <div
       ref={wrap}
       className="video-timeline-wrap"
+      onPointerDown={(event) => {
+        startDrag();
+        track(event.clientX);
+      }}
       onPointerMove={(event) => track(event.clientX)}
-      onPointerLeave={() => setHover(null)}
+      onPointerLeave={() => {
+        if (!dragging.current) setHover(null);
+      }}
     >
       <input
         className="video-timeline"

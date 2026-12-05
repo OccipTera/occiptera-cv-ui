@@ -26,6 +26,10 @@ the `--mock` examples below use `e2e/perf/out/cfr30.mp4`.
 | `review-timings.mjs` | The Review step: All frames next / previous / cold jump, and Flagged next / previous. |
 | `frame-accuracy.mjs` | Frame accuracy: for each sampled frame, the frame the app shows (decoded from the barcode) must equal the frame asked for. |
 
+With `--mock`, a `<file>.frames.json` beside the video (the server's frame-table JSON, for example
+built from the fixture with the media worker's MP4 reader) makes the mocked job frame-exact; without it
+the job is mocked as one whose table could not be built.
+
 ## Flags
 
 | Flag | Scripts | Meaning |

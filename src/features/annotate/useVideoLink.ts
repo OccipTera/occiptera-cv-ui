@@ -18,9 +18,9 @@ import { MediaLinkKeeper, swapVideoSource } from '@/shared/lib/mediaLink.ts';
 const tickets = new Map<string, { src: string; expiresAt: number }>();
 const SPARE_MS = 60_000;
 
-function cachedTicket(jobId: string, url: string): string | undefined {
+function cachedTicket(jobId: string, url: string): { src: string; expiresAt: number } | undefined {
   const entry = tickets.get(`${jobId}|${url}`);
-  return entry && entry.expiresAt - Date.now() > SPARE_MS ? entry.src : undefined;
+  return entry && entry.expiresAt - Date.now() > SPARE_MS ? entry : undefined;
 }
 
 export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: string, current: string | undefined): string | undefined {
@@ -36,7 +36,7 @@ export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: str
   // never plays a link minted for another video. A ticket is kept for the rest of its life, so coming back to this page (after another
   // step) plays the same link again: no new ticket, and the browser can reuse what it already fetched.
   const [minted, setMinted] = useState<{ url: string; src: string } | undefined>(undefined);
-  const cached = url ? cachedTicket(jobId, url) : undefined;
+  const cached = url ? cachedTicket(jobId, url)?.src : undefined;
   const src = minted && minted.url === url ? minted.src : cached;
 
   useEffect(() => {
@@ -61,10 +61,15 @@ export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: str
       },
     });
     let alive = true;
-    if (!cachedTicket(jobId, url)) {
+    // The first link is renewed before it runs out too, whether it was just minted or kept from an earlier visit.
+    const kept = cachedTicket(jobId, url);
+    if (kept) keeper.start({ url: kept.src, expiresAt: kept.expiresAt });
+    else {
       void mint()
         .then((link) => {
-          if (alive && link.url) setMinted({ url, src: link.url });
+          if (!alive || !link.url) return;
+          setMinted({ url, src: link.url });
+          keeper.start(link);
         })
         .catch((): void => undefined);
     }

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useParams } from '@tanstack/react-router';
-import { Ellipsis, Save as SaveIcon, Hand, Maximize, Plus, Trash2, MousePointer2, Pause, Play, Redo2, SquareDashed, StepBack, StepForward, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Ellipsis, Save as SaveIcon, Hand, Maximize, Plus, Trash2, MousePointer2, Pause, Play, Redo2, SquareDashed, StepBack, StepForward, TriangleAlert, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
@@ -23,6 +23,7 @@ import { addObject, anchorsAtFrame, removeAnchor, removeObjects, setAnchorBox, t
 import { ObjectList } from './ObjectList.tsx';
 import { ScrubTimeline } from './ScrubTimeline.tsx';
 import { useAutosave, useSaveAnnotations } from './useSaveAnnotations.ts';
+import { useFrameTable } from './useFrameTable.ts';
 import { useVideoFrame } from './useVideoFrame.ts';
 import { useVideoLink } from './useVideoLink.ts';
 import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
@@ -30,6 +31,8 @@ import styles from './AnnotatePage.module.css';
 
 const FRAME_STEP_BIG = 10;
 const RATES = [0.5, 1, 1.5, 2] as const;
+/** How often the workspace is read again while the server is still indexing the video. */
+const PENDING_POLL_MS = 3000;
 
 /** 83.2 -> "1:23". */
 function clock(seconds: number): string {
@@ -57,7 +60,10 @@ function videoFacts(video: unknown): VideoFacts | null {
 export function AnnotatePage() {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
-  const { data: workspace } = useQuery(workspaceOptions(api, jobId));
+  const { data: workspace } = useQuery({
+    ...workspaceOptions(api, jobId),
+    refetchInterval: (query) => (query.state.data?.media?.frameTableState === 'pending' ? PENDING_POLL_MS : false),
+  });
   const store = useEditorApi();
   const frame = useEditor((s) => s.frame);
   const tool = useEditor((s) => s.tool);
@@ -70,8 +76,13 @@ export function AnnotatePage() {
   const canRedo = useEditor((s) => s.canRedo());
 
   const facts = videoFacts(workspace?.video);
-  const videoUrl = (workspace?.media as { videoUrl?: string } | null | undefined)?.videoUrl;
-  const scrubUrl = (workspace?.media as { scrubUrl?: string } | null | undefined)?.scrubUrl;
+  const media = workspace?.media;
+  const videoUrl = media?.videoUrl;
+  const scrubUrl = media?.scrubUrl ?? undefined;
+  // Boxes are in the pixels of the picture as it is displayed (rotation applied).
+  const width = media?.displayWidth ?? facts?.width ?? 0;
+  const height = media?.displayHeight ?? facts?.height ?? 0;
+  const frameTable = useFrameTable(jobId, media);
 
   const region = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -85,7 +96,13 @@ export function AnnotatePage() {
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const navigate = useNavigate();
   const onFrame = useCallback((f: number) => store.getState().setFrame(f), [store]);
-  const player = useVideoFrame(video, facts?.fps ?? 0, onFrame);
+  const player = useVideoFrame(video, { fps: facts?.fps ?? 0, mode: frameTable.mode, table: frameTable.table, src: videoSrc, onFrame });
+  // Until the frame in view is known for certain, nothing may be drawn, changed or stepped on it.
+  const indexing = player.mode === 'indexing';
+  const [dragging, setDragging] = useState(false);
+  /** Where the timeline was put, held until the picture gets there. */
+  const [scrubTarget, setScrubTarget] = useState<number | null>(null);
+  if (scrubTarget !== null && !dragging && !player.seeking) setScrubTarget(null);
   // The logo shows until the video has told its length. If it never does (a broken file), stop waiting after a while.
   const [gaveUp, setGaveUp] = useState(false);
   useEffect(() => {
@@ -142,7 +159,7 @@ export function AnnotatePage() {
 
   const stageBoxes: StageBox[] = useMemo(
     () =>
-      anchorsAtFrame(objects, frame).map(({ object, anchor }) => {
+      (indexing ? [] : anchorsAtFrame(objects, frame)).map(({ object, anchor }) => {
         const klass = classes.find((c) => Number(c.id) === object.classId);
         return {
           key: `${object.objectId}:${anchor.frame}`,
@@ -154,7 +171,7 @@ export function AnnotatePage() {
           selected: selection.includes(object.objectId),
         };
       }),
-    [objects, classes, frame, selection],
+    [objects, classes, frame, selection, indexing],
   );
 
   const onKey = useCallback(
@@ -174,6 +191,7 @@ export function AnnotatePage() {
         return true;
       }
       if (event.ctrl && event.key.toLowerCase() === 'a') {
+        if (indexing) return true;
         s.select(anchorsAtFrame(s.objects, s.frame).map((e) => e.object.objectId), false);
         return true;
       }
@@ -182,7 +200,7 @@ export function AnnotatePage() {
         case 'Delete':
         case 'Backspace': {
           const ids = s.selection;
-          if (ids.length === 0) return false;
+          if (indexing || ids.length === 0) return false;
           s.apply((o) => ids.reduce((acc, id) => removeAnchor(acc, id, s.frame), o));
           return true;
         }
@@ -190,17 +208,17 @@ export function AnnotatePage() {
           player.toggle();
           return true;
         case 'ArrowLeft':
-          player.seekToFrame(s.frame - (event.shift ? FRAME_STEP_BIG : 1));
+          if (!indexing) player.step(s.frame, event.shift ? -FRAME_STEP_BIG : -1);
           return true;
         case 'ArrowRight':
-          player.seekToFrame(s.frame + (event.shift ? FRAME_STEP_BIG : 1));
+          if (!indexing) player.step(s.frame, event.shift ? FRAME_STEP_BIG : 1);
           return true;
         case 'v':
           s.setTool('select');
           return true;
         case 'b':
         case 'd':
-          s.setTool('draw');
+          if (!indexing) s.setTool('draw');
           return true;
         case 'Escape':
           s.select([], false);
@@ -213,12 +231,12 @@ export function AnnotatePage() {
         }
       }
     },
-    [store, player, saver, classes],
+    [store, player, saver, classes, indexing],
   );
   useHotkeys(region, onKey);
 
   function draw(box: Box) {
-    if (drawClass === null) return;
+    if (drawClass === null || indexing) return;
     const f = store.getState().frame;
     store.getState().apply((o) => addObject(o, { classId: drawClass, frame: f, box }));
     const created = Math.max(...Object.keys(store.getState().objects).map(Number));
@@ -253,8 +271,12 @@ export function AnnotatePage() {
     if (typeof item.object_id === 'number' && item.track_state) trackStates[item.object_id] = item.track_state;
   }
   const hasObjects = Object.keys(objects).length > 0;
-  const seconds = facts ? frame / facts.fps : 0;
-  const mode: 'draw' | 'select' | 'pan' = pan ? 'pan' : tool;
+  const seconds = indexing ? player.time : player.table ? player.table.timeOf(frame) : facts ? frame / facts.fps : 0;
+  // Some files report a length that stops at the last frame's start; the timeline must still reach inside that frame.
+  const lastFrameAt = player.table ? Math.ceil(player.table.seekTimeFor(player.table.count - 1) * 100) / 100 : 0;
+  const length = Math.max(player.duration || 0, lastFrameAt);
+  const stageTool = indexing ? 'select' : tool;
+  const mode: 'draw' | 'select' | 'pan' = pan ? 'pan' : stageTool;
 
   function chooseMode(next: 'draw' | 'select' | 'pan') {
     setPan(next === 'pan');
@@ -285,7 +307,7 @@ export function AnnotatePage() {
           <div className="panel annotate-canvas-card">
             <div className="canvas-toolbar annotate-canvas-toolbar" role="toolbar" aria-label="Tools">
               <div className="btn-group annotate-mode-group">
-                <IconButton label="Draw box" shortcut="B" pressed={mode === 'draw'} disabled={drawClass === null || !facts} onClick={() => chooseMode('draw')}>
+                <IconButton label="Draw box" shortcut="B" pressed={mode === 'draw'} disabled={drawClass === null || !facts || indexing} onClick={() => chooseMode('draw')}>
                   <SquareDashed />
                 </IconButton>
                 <IconButton label="Select" shortcut="V" pressed={mode === 'select'} onClick={() => chooseMode('select')}>
@@ -351,19 +373,19 @@ export function AnnotatePage() {
                   <div
                     className={styles.frame}
                     style={{
-                      aspectRatio: `${facts.width} / ${facts.height}`,
-                      width: `min(100cqw, calc(100cqh * ${facts.width / facts.height}))`,
+                      aspectRatio: `${width} / ${height}`,
+                      width: `min(100cqw, calc(100cqh * ${width / height}))`,
                       transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
                       transformOrigin: 'center',
                     }}
                   >
-                    <video ref={video} src={videoSrc} preload="auto" playsInline muted aria-label="Video" />
+                    <video ref={video} src={videoSrc} preload="metadata" playsInline muted aria-label="Video" />
                     <div style={pan ? { pointerEvents: 'none' } : undefined} className={styles.overlay}>
                       <AnnotationStage
-                        width={facts.width}
-                        height={facts.height}
+                        width={width}
+                        height={height}
                         boxes={stageBoxes}
-                        tool={tool}
+                        tool={stageTool}
                         onDraw={draw}
                         onSelect={(ids, additive) => store.getState().select(ids, additive)}
                         onGestureStart={() => store.getState().beginGesture()}
@@ -371,36 +393,49 @@ export function AnnotatePage() {
                         onGestureEnd={() => store.getState().endGesture()}
                       />
                     </div>
+                    {dragging ? <div className="player-seeking" role="progressbar" aria-label="Seeking" /> : null}
                   </div>
                 )}
               </div>
             </div>
           </div>
 
+          {player.mode === 'approximate' && media?.frameTableState && facts ? (
+            <div className="player-note warn" role="status">
+              <TriangleAlert aria-hidden="true" />
+              <span>Frame positions are approximate for this video; check boxes on the Review step</span>
+            </div>
+          ) : null}
+
           <div className={`video-controls${player.playing ? ' playing' : ''}`}>
-            <IconButton label="Previous frame" shortcut="," disabled={!facts} onClick={() => player.seekToFrame(frame - 1)}>
+            <IconButton label="Previous frame" shortcut="," disabled={!facts || indexing} onClick={() => player.step(frame, -1)}>
               <StepBack />
             </IconButton>
             <IconButton label={player.playing ? 'Pause' : 'Play'} shortcut="Space" disabled={!facts} onClick={player.toggle}>
               {player.playing ? <Pause /> : <Play />}
             </IconButton>
-            <IconButton label="Next frame" shortcut="." disabled={!facts} onClick={() => player.seekToFrame(frame + 1)}>
+            <IconButton label="Next frame" shortcut="." disabled={!facts || indexing} onClick={() => player.step(frame, 1)}>
               <StepForward />
             </IconButton>
             <ScrubTimeline
               video={workspace?.video}
               scrubUrl={scrubUrl}
-              max={player.duration || 0}
-              value={Math.min(seconds, player.duration || 0)}
+              max={length}
+              value={Math.min(scrubTarget ?? seconds, length)}
               disabled={!facts}
               clock={clock}
-              onChange={(event) => facts && player.seekToFrame(Math.round(Number(event.target.value) * facts.fps))}
+              onDragChange={setDragging}
+              onChange={(event) => {
+                const to = Number(event.target.value);
+                setScrubTarget(to);
+                player.seekToTime(to);
+              }}
             />
             <span className="video-time">
               {clock(seconds)} / {clock(player.duration)}
             </span>
             <span className="video-time" aria-live="polite">
-              Frame {frame}
+              Frame {indexing ? '—' : frame}
             </span>
             <div className="video-rates">
               <Select
@@ -421,6 +456,12 @@ export function AnnotatePage() {
                 <Plus />
               </IconButton>
             </div>
+            {indexing && facts ? (
+              <p className="draw-wait" role="status">
+                <span className="mini-spin" aria-hidden="true" />
+                Preparing frame-exact positions…
+              </p>
+            ) : null}
             <LabelListbox classes={classes} selected={drawClass} selectedOption={selectedOption} onSelect={(id) => setActiveClass(id)} />
             {addingLabel ? (
               <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>

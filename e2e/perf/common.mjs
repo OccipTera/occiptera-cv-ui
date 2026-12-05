@@ -145,7 +145,7 @@ export function mockFacts(mock, usage) {
 // navigates to the job's step (optionally with a search string, e.g. "filter=all"). Returns { page,
 // getFacts }. The workspace response is captured so the caller can read fps/frameCount even without a
 // mock (real app).
-export async function openAppPage({ launcher, app, job, mock, step = 'annotate', mbps = 0, search, viewport, initScript, onWorkspace, usage = '' }) {
+export async function openAppPage({ launcher, app, job, mock, step = 'annotate', mbps = 0, search, viewport, initScript, onWorkspace, onFrameTable, usage = '' }) {
   const page = await launcher.newPage();
   if (viewport) await page.setViewportSize(viewport);
   await page.addInitScript(() => {
@@ -166,6 +166,7 @@ export async function openAppPage({ launcher, app, job, mock, step = 'annotate',
   page.on('response', async (response) => {
     try {
       const url = new URL(response.url());
+      if (onFrameTable && /\/video\/frames$/.test(url.pathname) && response.status() === 200) onFrameTable(await response.json());
       if (/\/api\/v1\/jobs\/[^/]+\/?$/.test(url.pathname) && response.status() === 200) {
         const body = await response.json().catch(() => null);
         if (body && body.video) {
