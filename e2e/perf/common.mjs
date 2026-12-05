@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 // goes through this, so no query string (and no fragment) of any URL ever reaches stdout, stderr, a
 // JSON line, a Playwright error or a stack trace.
 export function redact(text) {
-  return String(text).replace(/https?:\/\/[^\s"'<>\\]+/g, (url) => url.replace(/[?#].*$/, ''));
+  return String(text).replace(/https?:\/\/[^\s"'<>\\]+/gi, (url) => url.replace(/[?#].*$/, ''));
 }
 
 // -- usage errors ------------------------------------------------------------------------------------------------

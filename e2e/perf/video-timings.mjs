@@ -124,7 +124,11 @@ async function measureOperations(page, selector, opts) {
       // start position — would burn the whole timeout, so it is only waited for when it can happen.
       const playS = Math.min(playbackMs / 1000, duration);
       const start = Math.max(0, Math.min(duration / 3, duration - playS));
-      if (Math.abs(v.currentTime - start) > 1e-6) await race(once('seeked'));
+      if (Math.abs(v.currentTime - start) > 1e-6) {
+        const moved = once('seeked');
+        v.currentTime = start;
+        if ((await race(moved)) === null) out.playbackTimeouts += 1;
+      }
       let stalls = 0;
       const q0 = v.getVideoPlaybackQuality();
       const ps = now();
@@ -218,9 +222,9 @@ const firstFrameDirect = async (page, src) =>
 // not a rangeserver and has no /stats to read. Redirects reuse the requestId, so following them by id
 // neither double-counts a hop nor loses the bytes; requests still in flight when the run ends are
 // counted as their data arrives. Attach it BEFORE the page loads the video, or the first request is
-// missed. Chrome reports a media request's dataReceived events with encodedDataLength 0 while
-// dataLength carries the payload (and one event the other way round), so each event contributes the
-// larger of the two; for a plain request they are equal.
+// missed. The sum is dataLength: for a media request Chrome reports encodedDataLength separately (often
+// in a later event of its own), so adding both counts the same bytes twice. A video is not compressed
+// in transfer, so dataLength is the number of body bytes (headers are not counted).
 async function countThroughCdp(page, videoUrl) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Network.enable');
@@ -230,7 +234,7 @@ async function countThroughCdp(page, videoUrl) {
     if (event.request?.url === videoUrl) ids.add(event.requestId);
   };
   const onData = (event) => {
-    if (ids.has(event.requestId)) bytes += Math.max(event.encodedDataLength ?? 0, event.dataLength ?? 0);
+    if (ids.has(event.requestId)) bytes += event.dataLength;
   };
   cdp.on('Network.requestWillBeSent', onRequest);
   cdp.on('Network.dataReceived', onData);
@@ -319,8 +323,8 @@ async function main() {
       // The operation loop has its own page, so its video has to be loaded here too — after the byte
       // counter is listening, or the first request is never seen.
       if (useDirect && byteMode === 'cdp') counter = await countThroughCdp(page, args.direct);
-      if (useDirect) await waitForMetadata(page, args.direct);
       if (useDirect && byteMode === 'stats') await fetch(`${direct.origin}/reset`).catch(() => undefined);
+      if (useDirect) await waitForMetadata(page, args.direct);
       const result = await measureOperations(page, selector, { fps, seekCount: 12, stepCount: 15, backCount: 10, playbackMs: 10000 });
       if (result.error) {
         failure = redact(`run ${run}: ${result.error}`);

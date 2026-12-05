@@ -225,7 +225,7 @@ async function main() {
     const out = await page.evaluate(({ view, direction, count, timeoutMs }) => window.__rt.sweep(view, direction, count, timeoutMs), { view, direction, count, timeoutMs: TIMEOUT_MS });
     if (out.error) {
       console.error(redact(`${view} ${direction > 0 ? 'next' : 'prev'}: ${out.error}`));
-      return count; // the whole sweep could not run: every operation of it is a timeout
+      return []; // the whole sweep could not run: the caller counts every operation of it as a timeout
     }
     return out.filter((ms) => typeof ms === 'number');
   };
@@ -270,8 +270,10 @@ async function main() {
       run: async (page) => {
         const total = await page.evaluate(() => window.__rt.total());
         const targets = [];
-        for (let i = 0; i < JUMPS; i += 1) targets.push(total > 1 ? Math.round(((i + 0.5) * (total - 1)) / JUMPS) : 0);
-        console.error(`all frames: ${JUMPS} cold jumps to frames ${targets.join(', ')}`);
+        // Distinct frames only: a frame jumped to twice on one page is cached. A short video gets more fresh pages.
+        const jumps = Math.max(1, Math.min(JUMPS, total - 1));
+        for (let i = 0; i < jumps; i += 1) targets.push(total > 1 ? Math.round(((i + 0.5) * (total - 1)) / jumps) : 0);
+        console.error(`all frames: ${targets.length} cold jumps to frames ${targets.join(', ')}`);
         const samples = [];
         for (const target of targets) {
           const ms = await page.evaluate(({ target, timeoutMs }) => window.__rt.jump(target, timeoutMs), { target, timeoutMs: TIMEOUT_MS });
