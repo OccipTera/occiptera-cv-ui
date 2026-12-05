@@ -3,9 +3,10 @@ import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState, type DragEvent } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { usePreferences } from '@/features/settings/preferences.ts';
-import { useVideoUpload } from '@/features/uploads/useVideoUpload.ts';
+import { readVideoFacts, type VideoFacts } from '@/features/uploads/videoFacts.ts';
+import { sizeText, useVideoUpload } from '@/features/uploads/useVideoUpload.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
-import { FileVideo, Plus, Upload, X } from 'lucide-react';
+import { FileVideo, Info, Plus, Upload, X } from 'lucide-react';
 import { Button } from '@/shared/ui/Button.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
@@ -34,11 +35,6 @@ export function validateNewJob(labels: Array<{ name: string }>, file: File | nul
   return errors;
 }
 
-function sizeText(bytes: number): string {
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-  return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
-}
-
 let nextKey = 1;
 const newRow = (index: number, palette?: readonly string[]): LabelRow => ({ key: nextKey++, name: '', color: nextPaletteColor(index, palette) });
 
@@ -58,6 +54,9 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   const [errors, setErrors] = useState<LabelErrors>({});
   const [jobId, setJobId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  // What the chosen video says about itself (length, pixel size): a note under the file row when it
+  // goes beyond what this feature tests for. A newly chosen file resets it.
+  const [facts, setFacts] = useState<VideoFacts | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const lastName = useRef<HTMLInputElement | null>(null);
 
@@ -92,8 +91,22 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   function choose(picked: File | undefined) {
     if (!picked) return;
     setFile(picked);
+    setFacts(null);
     setErrors((e) => ({ ...e, video: undefined }));
     upload.reset();
+    // The facts are read in the background: they never block or delay the upload.
+    void readVideoFacts(picked).then(setFacts);
+  }
+
+  // A file the server refuses for size is gone from the form: the person must pick a smaller one.
+  // Cleared during render (not in an effect), so the refused file is never shown as attached.
+  const tooLarge = state.phase === 'error' && state.code === 'upload.too_large';
+  const [clearedFor, setClearedFor] = useState<string | null>(null);
+  if (tooLarge && clearedFor !== 'too-large') {
+    setClearedFor('too-large');
+    setFile(null);
+  } else if (!tooLarge && clearedFor !== null) {
+    setClearedFor(null);
   }
 
   function onDrop(event: DragEvent) {
@@ -131,7 +144,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
       }
     >
       <div className="create-job-form">
-        <div className={`create-job-section${errors.video ? ' create-job-section--invalid' : ''}`}>
+        <div className={`create-job-section${errors.video || tooLarge ? ' create-job-section--invalid' : ''}`}>
           <div
             className={`create-job-video-zone${dragging ? ' create-job-video-zone--dragover' : ''}`}
             onDragOver={(e) => {
@@ -143,7 +156,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
           >
             <Upload className="create-job-video-icon" aria-hidden="true" />
             <p className="create-job-video-hint">Drop a video here</p>
-            <p className="create-job-video-formats muted">MP4, WebM, MOV · one video per job</p>
+            <p className="create-job-video-formats muted">MP4, MOV or WebM, up to 20 GB. Tested up to 60 minutes at 4K, 60 fps.</p>
             <Button size="sm" className="create-job-choose-file" disabled={working} onClick={() => picker.current?.click()}>
               Choose file
             </Button>
@@ -163,6 +176,16 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
               </div>
             ) : null}
           </div>
+          {facts && (facts.duration > 3600 || facts.height > 2160) ? (
+            <div className="create-job-note" role="status">
+              <Info aria-hidden="true" />
+              <span>
+                {facts.duration > 3600
+                  ? 'Longer than we test for (60 minutes). It will work, but the smoother copy will be at a lower quality and may take a while.'
+                  : 'Larger than we test for (3840 × 2160). It will work, but full resolution when paused may not be available.'}
+              </span>
+            </div>
+          ) : null}
           <div className="create-job-error" role="alert" aria-live="polite">
             {errors.video ? <span className="create-job-error-item">&#10005; {errors.video}</span> : null}
           </div>

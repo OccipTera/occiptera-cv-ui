@@ -277,7 +277,7 @@ export function HomePage() {
             <Upload aria-hidden="true" />
             <p className="jc-drop-title">Upload a new video</p>
             <p>Drag and drop, or choose a file</p>
-            <p className="home-small">MP4, WebM, MOV · up to 20 GB, resumable</p>
+            <p className="home-small">MP4, MOV or WebM, up to 20 GB. Tested up to 60 minutes at 4K, 60 fps.</p>
             <span className="btn btn-sm">Choose file</span>
           </div>
           {jobs.slice(0, 7).map((card) => (
