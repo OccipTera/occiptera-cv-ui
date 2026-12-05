@@ -7,23 +7,33 @@
 //
 //   frame-accuracy --app <url> --job <id> [--sample k] [--mock <video file>]
 //
-// --sample k checks k evenly spread frames (default: every frame 0..frameCount-1). Prints each
-// mismatch (at most the first 50), then `checked <k> mismatches <m>`, then ONE JSON line. Exit 1
-// when there are mismatches, 0 otherwise.
+// --sample k (an integer >= 2) checks k evenly spread frames; the default is every frame
+// 0..frameCount-1. A frame is a mismatch when the barcode the app shows is not n OR when the app's
+// own "Frame <m>" label is not n (a missing label counts as a mismatch). Prints each mismatch (at
+// most the first 50), then `checked <k> mismatches <m>`, then ONE JSON line. Exit 1 when there are
+// mismatches, when nothing was checked, or when the video has fewer than 2 frames; 0 otherwise.
 
-import { parseArgs, launchBrowser, openAppPage } from './common.mjs';
-import { decode, WIDTH, HEIGHT } from './frame-barcode.mjs';
+import { parseArgs, failUsage, redact, mockFacts, launchBrowser, openAppPage } from './common.mjs';
+import { decode } from './frame-barcode.mjs';
+
+const USAGE = 'frame-accuracy --app <url> --job <id> [--sample k] [--mock file] [--profile dir]';
 
 const args = parseArgs(
   {
     app: { type: 'string', required: true, help: 'the app address (e.g. http://localhost:5174)' },
     job: { type: 'string', required: true, help: 'job id' },
-    sample: { type: 'number', help: 'check k evenly spread frames (default: every frame)' },
+    sample: { type: 'number', help: 'check k evenly spread frames, an integer >= 2 (default: every frame)' },
     mock: { type: 'string', help: 'mock a video file instead of a real backend' },
     profile: { type: 'string', help: 'persistent headed Chrome profile dir (owner signs in once)' },
   },
-  'frame-accuracy --app <url> --job <id> [--sample k] [--mock file] [--profile dir]',
+  USAGE,
 );
+
+// --sample must be a whole number of at least 2 frames: 1 or fewer cannot show a mismatch.
+if (args.sample !== undefined && (!Number.isInteger(args.sample) || args.sample < 2)) {
+  failUsage(`--sample must be an integer >= 2`, USAGE);
+}
+if (args.mock) mockFacts(args.mock, USAGE);
 
 const TIMEOUT_MS = 20000;
 
@@ -33,8 +43,6 @@ const TIMEOUT_MS = 20000;
 const IN_PAGE = `
 window.__fa = (() => {
   const DECODE = ${decode.toString()};
-  const WIDTH = ${WIDTH};
-  const HEIGHT = ${HEIGHT};
   const video = document.querySelector('video[aria-label="Video"]');
   if (!video) throw new Error('no video[aria-label="Video"]');
 
@@ -68,12 +76,16 @@ window.__fa = (() => {
         // The seek to the target completed; give the frame two paints to be presented before reading it.
         video.removeEventListener('seeked', onSeeked);
         await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+        // An unloaded picture is never frame 0: a canvas of zeros would decode as one.
+        if (video.readyState < 2 || !video.videoWidth) { finish(null); return; }
         const canvas = document.createElement('canvas');
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(video, 0, 0);
-        const data = ctx.getImageData(0, 0, WIDTH, HEIGHT);
+        // The WHOLE picture, not just the barcode row: decode() also checks that the area below the
+        // row carries some variation, which a blank or flat picture does not.
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
         finish(DECODE(data));
       };
       const timer = setTimeout(() => finish(null), timeoutMs);
@@ -126,38 +138,37 @@ const CROSS_ORIGIN_INIT = () => {
 };
 
 async function main() {
-  const launcher = await launchBrowser({ profile: args.profile, headed: Boolean(args.profile) });
-  const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'annotate', initScript: CROSS_ORIGIN_INIT });
+  const launcher = await launchBrowser({ profile: args.profile, headed: Boolean(args.profile), usage: USAGE });
+  const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'annotate', initScript: CROSS_ORIGIN_INIT, usage: USAGE });
   const page = opened.page;
   await page.waitForSelector('video[aria-label="Video"]', { timeout: args.profile ? 300000 : 30000 });
   await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2, null, { timeout: args.profile ? 300000 : 30000 });
   const facts = opened.getFacts();
   const fps = facts?.fps ?? 0;
   const frameCount = facts?.frameCount ?? 0;
-  if (!fps || !frameCount) {
-    console.error(`frame-accuracy: the workspace gives no video facts (fps=${fps}, frameCount=${frameCount})`);
+  if (!fps || frameCount < 2) {
+    console.error(redact(`frame-accuracy: the workspace gives no usable video facts (fps=${fps}, frameCount=${frameCount}); a video needs at least 2 frames to check`));
     await launcher.close();
     process.exit(1);
   }
   await page.evaluate(IN_PAGE);
+  if (args.mock) console.error('note: --mock routes the API in the page, so these are not performance numbers');
 
   // The frames to check: --sample k spreads k evenly over 0..frameCount-1; the default is every frame.
-  const k = args.sample && args.sample > 0 ? Math.min(Math.round(args.sample), frameCount) : frameCount;
+  const k = args.sample === undefined ? frameCount : Math.min(args.sample, frameCount);
   const targets = [];
-  for (let i = 0; i < k; i += 1) targets.push(k === 1 ? 0 : Math.round((i * (frameCount - 1)) / (k - 1)));
+  for (let i = 0; i < k; i += 1) targets.push(Math.round((i * (frameCount - 1)) / (k - 1)));
 
   const mismatches = [];
-  const labelDiffs = [];
   let checked = 0;
   for (const n of targets) {
     const got = await page.evaluate(({ n, fps, timeoutMs }) => window.__fa.seekAndDecode(n, fps, timeoutMs), { n, fps, timeoutMs: TIMEOUT_MS });
     const label = await page.evaluate(() => window.__fa.appLabel());
     checked += 1;
-    if (got !== n) {
+    // A mismatch is the barcode that is not the frame asked for, or an app label that is not it (or none).
+    if (got !== n || label !== n) {
       mismatches.push({ want: n, got, label });
-      if (mismatches.length <= 50) console.error(`mismatch: want ${n}, decoded ${got}, app label ${label}`);
-    } else if (label !== null && label !== n) {
-      labelDiffs.push({ frame: n, label });
+      if (mismatches.length <= 50) console.error(redact(`mismatch: want ${n}, decoded ${got}, app label ${label}`));
     }
   }
 
@@ -165,23 +176,21 @@ async function main() {
 
   const line = {
     mode: 'frame-accuracy',
-    mock: args.mock ?? null,
+    mock: Boolean(args.mock),
     fps,
     frameCount,
     sample: k,
     checked,
     mismatches: mismatches.length,
     firstMismatches: mismatches.slice(0, 50),
-    labelDiffs: labelDiffs.length,
-    firstLabelDiffs: labelDiffs.slice(0, 50),
   };
   console.log(JSON.stringify(line));
   if (mismatches.length > 50) console.error(`... and ${mismatches.length - 50} more mismatches`);
   console.error(`checked ${checked} mismatches ${mismatches.length}`);
-  process.exit(mismatches.length ? 1 : 0);
+  process.exit(mismatches.length || checked === 0 ? 1 : 0);
 }
 
 main().catch((error) => {
-  console.error(error);
+  console.error(redact(error?.stack ?? error));
   process.exit(1);
 });
