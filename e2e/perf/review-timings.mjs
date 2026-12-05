@@ -9,10 +9,17 @@
 //
 //   review-timings --app <url> --job <id> [--mbps n] [--mock <video file>]
 //
+// Every series holds at least 30 samples: when one pass over a page cannot give that many (a short
+// video or a short flagged list), further fresh pages are opened until it can, and a pass that yields
+// nothing ends the search. The arrays hold numbers only; the percentiles of a series that had a
+// timeout are null. Exit 1 when any timeout happened or any series holds fewer than 30 samples.
+//
 // The --mock run proves the scripts work; it is not a performance number (route-served requests are
 // not throttled).
 
-import { parseArgs, p50, p95, launchBrowser, openAppPage, closePage } from './common.mjs';
+import { parseArgs, failUsage, redact, p50, p95, mockFacts, launchBrowser, openAppPage, closePage } from './common.mjs';
+
+const USAGE = 'review-timings --app <url> --job <id> [--mbps n] [--mock file] [--profile dir]';
 
 const args = parseArgs(
   {
@@ -22,12 +29,13 @@ const args = parseArgs(
     mock: { type: 'string', help: 'mock a video file instead of a real backend' },
     profile: { type: 'string', help: 'persistent headed Chrome profile dir (owner signs in once)' },
   },
-  'review-timings --app <url> --job <id> [--mbps n] [--mock file] [--profile dir]',
+  USAGE,
 );
+if (args.mock) mockFacts(args.mock, USAGE);
 
 const TIMEOUT_MS = 15000;
-const OPS = 30; // next and previous operations per view; fewer when the video or list is shorter
-const JUMPS = 10; // cold jumps in the All frames view
+const MIN_SAMPLES = 30; // the samples every series must hold: all next, all prev, all jump, flagged next and prev
+const JUMPS = 30; // cold jumps in the All frames view
 
 // The in-page measurement, injected once per page. It is a function expression evaluated in the page,
 // so it must not close over anything from Node except its arguments.
@@ -169,95 +177,178 @@ window.__rt = (() => {
 `;
 
 async function main() {
-  const launcher = await launchBrowser({ profile: args.profile, headed: Boolean(args.profile) });
-  const timeouts = { all: 0, flagged: 0 };
-  const result = {
-    mbps: args.mbps ?? 0,
-    all: { nextMs: [], nextP50Ms: null, nextP95Ms: null, prevMs: [], prevP50Ms: null, prevP95Ms: null, jumpMs: [], jumpP50Ms: null, jumpP95Ms: null },
-    flagged: { nextMs: [], nextP50Ms: null, nextP95Ms: null, prevMs: [], prevP50Ms: null, prevP95Ms: null },
-    timeouts: 0,
+  const launcher = await launchBrowser({ profile: args.profile, headed: Boolean(args.profile), usage: USAGE });
+  if (args.mock) console.error('note: --mock routes the API in the page, so these are not performance numbers');
+  const wait = args.profile ? 300000 : 30000;
+  // One entry per series: the samples (numbers only) and how many operations timed out.
+  const series = {
+    allNext: { values: [], timeouts: 0 },
+    allPrev: { values: [], timeouts: 0 },
+    allJump: { values: [], timeouts: 0 },
+    flaggedNext: { values: [], timeouts: 0 },
+    flaggedPrev: { values: [], timeouts: 0 },
+  };
+  let failure = null;
+
+  // Opens fresh pages until every series in `keys` holds MIN_SAMPLES samples. A pass that yields none —
+  // or none new — ends the search, so a short video or a short flagged list cannot loop for ever.
+  const fill = async (keys, pass) => {
+    for (let attempt = 1; attempt <= 50; attempt += 1) {
+      const before = keys.reduce((sum, key) => sum + series[key].values.length, 0);
+      const added = await pass();
+      const after = keys.reduce((sum, key) => sum + series[key].values.length, 0);
+      if (added === 0 || after === before) return;
+      if (keys.every((key) => series[key].values.length >= MIN_SAMPLES)) return;
+    }
   };
 
-  // -- All frames --------------------------------------------------------------------------------
-  {
-    const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'review', search: 'filter=all', viewport: { width: 1800, height: 1150 }, mbps: args.mbps });
+  // One pass over a view: open a fresh page, wait for its frame, then run the operations. Returns the
+  // number of samples the pass added.
+  const pass = async ({ step, search, selector, ready, run }) => {
+    const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step, search, viewport: { width: 1800, height: 1150 }, mbps: args.mbps, usage: USAGE });
     const page = opened.page;
-    await page.waitForSelector('.review-frame-counter', { timeout: args.profile ? 300000 : 30000 });
-    await page.waitForFunction(() => document.querySelector('img.review-preview')?.getAttribute('data-source') !== null, null, { timeout: args.profile ? 300000 : 30000 });
-    await page.evaluate(IN_PAGE);
-    const total = await page.evaluate(() => window.__rt.total());
-    if (!total) { console.error('all frames: the counter shows no total'); await closePage(launcher, page); }
-    else {
-    const nextCount = Math.min(OPS, Math.max(0, total - 1));
-    const prevCount = nextCount;
-    console.error(`all frames: ${total} frames, ${nextCount} next + ${prevCount} previous operations`);
-
-    const next = await page.evaluate(({ count, timeoutMs }) => window.__rt.sweep('all', 1, count, timeoutMs), { count: nextCount, timeoutMs: TIMEOUT_MS });
-    if (next.error) { console.error(`all next: ${next.error}`); timeouts.all += nextCount; } else { result.all.nextMs = next; timeouts.all += next.filter((x) => x === null).length; }
-    const prev = await page.evaluate(({ count, timeoutMs }) => window.__rt.sweep('all', -1, count, timeoutMs), { count: prevCount, timeoutMs: TIMEOUT_MS });
-    if (prev.error) { console.error(`all prev: ${prev.error}`); timeouts.all += prevCount; } else { result.all.prevMs = prev; timeouts.all += prev.filter((x) => x === null).length; }
-    await closePage(launcher, page);
+    try {
+      await page.waitForSelector(selector, { timeout: wait });
+      await ready(page);
+      await page.evaluate(IN_PAGE);
+      return await run(page);
+    } catch (error) {
+      failure = redact(error?.message ?? String(error));
+      return 0;
+    } finally {
+      await closePage(launcher, page).catch(() => undefined);
     }
-  }
+  };
 
-  // -- All frames, cold jumps (a fresh page so no frame is cached) ---------------------------------------
-  {
-    const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'review', search: 'filter=all', viewport: { width: 1800, height: 1150 }, mbps: args.mbps });
-    const page = opened.page;
-    await page.waitForSelector('input[aria-label="Go to frame number"]', { timeout: args.profile ? 300000 : 30000 });
-    await page.evaluate(IN_PAGE);
-    const total = await page.evaluate(() => window.__rt.total());
-    const targets = [];
-    for (let i = 0; i < JUMPS; i += 1) targets.push(total > 1 ? Math.round(((i + 0.5) * (total - 1)) / JUMPS) : 0);
-    console.error(`all frames: ${JUMPS} cold jumps to frames ${targets.join(', ')}`);
-    const jumps = [];
-    for (const target of targets) {
-      const ms = await page.evaluate(({ target, timeoutMs }) => window.__rt.jump(target, timeoutMs), { target, timeoutMs: TIMEOUT_MS });
-      if (ms === null || ms === undefined) timeouts.all += 1;
-      else jumps.push(ms);
+  // A sweep of `count` operations in one direction; the nulls are the timeouts and never become samples.
+  const sweep = async (page, view, direction, count) => {
+    const out = await page.evaluate(({ view, direction, count, timeoutMs }) => window.__rt.sweep(view, direction, count, timeoutMs), { view, direction, count, timeoutMs: TIMEOUT_MS });
+    if (out.error) {
+      console.error(redact(`${view} ${direction > 0 ? 'next' : 'prev'}: ${out.error}`));
+      return count; // the whole sweep could not run: every operation of it is a timeout
     }
-    result.all.jumpMs = jumps;
-    await closePage(launcher, page);
-  }
+    return out.filter((ms) => typeof ms === 'number');
+  };
 
-  // -- Flagged ----------------------------------------------------------------------------------------
-  {
-    const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'review', search: 'filter=flagged', viewport: { width: 1800, height: 1150 }, mbps: args.mbps });
-    const page = opened.page;
-    await page.waitForSelector('.issue-thumb.active', { timeout: args.profile ? 300000 : 30000 });
-    await page.waitForFunction(() => document.querySelector('img.issue-preview')?.getAttribute('data-source') !== null, null, { timeout: args.profile ? 300000 : 30000 });
-    await page.evaluate(IN_PAGE);
-    const listLength = await page.evaluate(() => document.querySelectorAll('.issue-thumb').length);
-    if (!listLength) { console.error('flagged: the strip lists no frames'); await closePage(launcher, page); }
-    else {
-    const count = Math.min(OPS, Math.max(0, listLength - 1));
-    console.error(`flagged: ${listLength} frames, ${count} next + ${count} previous operations`);
+  const allSweep = (page, direction, count) => sweep(page, 'all', direction, count);
+  const flaggedSweep = (page, direction, count) => sweep(page, 'flagged', direction, count);
 
-    const next = await page.evaluate(({ count, timeoutMs }) => window.__rt.sweep('flagged', 1, count, timeoutMs), { count, timeoutMs: TIMEOUT_MS });
-    if (next.error) { console.error(`flagged next: ${next.error}`); timeouts.flagged += count; } else { result.flagged.nextMs = next; timeouts.flagged += next.filter((x) => x === null).length; }
-    const prev = await page.evaluate(({ count, timeoutMs }) => window.__rt.sweep('flagged', -1, count, timeoutMs), { count, timeoutMs: TIMEOUT_MS });
-    if (prev.error) { console.error(`flagged prev: ${prev.error}`); timeouts.flagged += count; } else { result.flagged.prevMs = prev; timeouts.flagged += prev.filter((x) => x === null).length; }
-    await closePage(launcher, page);
-    }
-  }
+  // -- All frames: next and previous on one page (the previous sweep starts where the next one ends) --------
+  await fill(['allNext', 'allPrev'], async () => {
+    const added = await pass({
+      step: 'review',
+      search: 'filter=all',
+      selector: '.review-frame-counter',
+      ready: (page) => page.waitForFunction(() => document.querySelector('img.review-preview')?.getAttribute('data-source') !== null, null, { timeout: wait }),
+      run: async (page) => {
+        const total = await page.evaluate(() => window.__rt.total());
+        if (!total) {
+          failure = failure ?? 'all frames: the counter shows no total';
+          return 0;
+        }
+        const count = Math.min(MIN_SAMPLES, Math.max(0, total - 1));
+        console.error(`all frames: ${total} frames, ${count} next + ${count} previous operations`);
+        const next = await allSweep(page, 1, count);
+        series.allNext.values.push(...next);
+        series.allNext.timeouts += count - next.length;
+        const prev = await allSweep(page, -1, count);
+        series.allPrev.values.push(...prev);
+        series.allPrev.timeouts += count - prev.length;
+        return next.length + prev.length;
+      },
+    });
+    return added;
+  });
+
+  // -- All frames, cold jumps (a fresh page so no frame is cached) -------------------------------------------------
+  await fill(['allJump'], async () => {
+    const added = await pass({
+      step: 'review',
+      search: 'filter=all',
+      selector: 'input[aria-label="Go to frame number"]',
+      ready: async () => undefined,
+      run: async (page) => {
+        const total = await page.evaluate(() => window.__rt.total());
+        const targets = [];
+        for (let i = 0; i < JUMPS; i += 1) targets.push(total > 1 ? Math.round(((i + 0.5) * (total - 1)) / JUMPS) : 0);
+        console.error(`all frames: ${JUMPS} cold jumps to frames ${targets.join(', ')}`);
+        const samples = [];
+        for (const target of targets) {
+          const ms = await page.evaluate(({ target, timeoutMs }) => window.__rt.jump(target, timeoutMs), { target, timeoutMs: TIMEOUT_MS });
+          if (typeof ms === 'number') samples.push(ms);
+          else series.allJump.timeouts += 1;
+        }
+        series.allJump.values.push(...samples);
+        return samples.length;
+      },
+    });
+    return added;
+  });
+
+  // -- Flagged: next and previous on one page, for the same reason ----------------------------------------------
+  await fill(['flaggedNext', 'flaggedPrev'], async () => {
+    const added = await pass({
+      step: 'review',
+      search: 'filter=flagged',
+      selector: '.issue-thumb.active',
+      ready: (page) => page.waitForFunction(() => document.querySelector('img.issue-preview')?.getAttribute('data-source') !== null, null, { timeout: wait }),
+      run: async (page) => {
+        const listLength = await page.evaluate(() => document.querySelectorAll('.issue-thumb').length);
+        if (!listLength) {
+          failure = failure ?? 'flagged: the strip lists no frames';
+          return 0;
+        }
+        const count = Math.min(MIN_SAMPLES, Math.max(0, listLength - 1));
+        console.error(`flagged: ${listLength} frames, ${count} next + ${count} previous operations`);
+        const next = await flaggedSweep(page, 1, count);
+        series.flaggedNext.values.push(...next);
+        series.flaggedNext.timeouts += count - next.length;
+        const prev = await flaggedSweep(page, -1, count);
+        series.flaggedPrev.values.push(...prev);
+        series.flaggedPrev.timeouts += count - prev.length;
+        return next.length + prev.length;
+      },
+    });
+    return added;
+  });
 
   await launcher.close();
 
-  result.all.nextP50Ms = p50(result.all.nextMs);
-  result.all.nextP95Ms = p95(result.all.nextMs);
-  result.all.prevP50Ms = p50(result.all.prevMs);
-  result.all.prevP95Ms = p95(result.all.prevMs);
-  result.all.jumpP50Ms = p50(result.all.jumpMs);
-  result.all.jumpP95Ms = p95(result.all.jumpMs);
-  result.flagged.nextP50Ms = p50(result.flagged.nextMs);
-  result.flagged.nextP95Ms = p95(result.flagged.nextMs);
-  result.flagged.prevP50Ms = p50(result.flagged.prevMs);
-  result.flagged.prevP95Ms = p95(result.flagged.prevMs);
-  result.timeouts = timeouts.all + timeouts.flagged;
+  const timeouts = Object.values(series).reduce((sum, s) => sum + s.timeouts, 0);
+  // A series that had a timeout gets null percentiles: a dropped slow sample must not lower them.
+  const median = (s) => (s.timeouts > 0 ? null : p50(s.values));
+  const spread = (s) => (s.timeouts > 0 ? null : p95(s.values));
+  const result = {
+    mock: Boolean(args.mock),
+    mbps: args.mbps ?? 0,
+    all: {
+      nextMs: series.allNext.values,
+      nextP50Ms: median(series.allNext),
+      nextP95Ms: spread(series.allNext),
+      prevMs: series.allPrev.values,
+      prevP50Ms: median(series.allPrev),
+      prevP95Ms: spread(series.allPrev),
+      jumpMs: series.allJump.values,
+      jumpP50Ms: median(series.allJump),
+      jumpP95Ms: spread(series.allJump),
+    },
+    flagged: {
+      nextMs: series.flaggedNext.values,
+      nextP50Ms: median(series.flaggedNext),
+      nextP95Ms: spread(series.flaggedNext),
+      prevMs: series.flaggedPrev.values,
+      prevP50Ms: median(series.flaggedPrev),
+      prevP95Ms: spread(series.flaggedPrev),
+    },
+    timeouts,
+  };
+  if (failure) result.error = failure;
   console.log(JSON.stringify(result));
+  const short = Object.values(series).filter((s) => s.values.length < MIN_SAMPLES).length;
+  process.exit(timeouts > 0 || short > 0 || failure ? 1 : 0);
 }
 
 main().catch((error) => {
-  console.error(error);
+  console.log(JSON.stringify({ mock: Boolean(args.mock), error: redact(error?.message ?? String(error)) }));
   process.exit(1);
 });
