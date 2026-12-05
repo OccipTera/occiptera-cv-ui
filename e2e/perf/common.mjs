@@ -6,6 +6,23 @@
 import { launch } from '../browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// -- redaction ------------------------------------------------------------------------------------------------
+// A --direct URL may carry a storage SAS token in its query string. Every message the scripts print
+// goes through this, so no query string (and no fragment) of any URL ever reaches stdout, stderr, a
+// JSON line, a Playwright error or a stack trace.
+export function redact(text) {
+  return String(text).replace(/https?:\/\/[^\s"'<>\\]+/g, (url) => url.replace(/[?#].*$/, ''));
+}
+
+// -- usage errors ------------------------------------------------------------------------------------------------
+// Prints the redacted message and the usage, then exits 2. Every argument problem ends here.
+export function failUsage(message, usage) {
+  console.error(redact(message));
+  if (usage) console.error(`\nusage:\n${usage}`);
+  process.exit(2);
+}
 
 // -- argument parsing ------------------------------------------------------------------------------------
 // defs: { name: { type: 'string'|'number'|'flag', required?: boolean, default?: any, help?: string } }.
@@ -17,11 +34,7 @@ export function parseArgs(defs, usage) {
   for (const [name, def] of Object.entries(defs)) {
     if (def.default !== undefined) result[name] = def.default;
   }
-  const fail = (message) => {
-    console.error(message);
-    console.error(`\nusage:\n${usage}`);
-    process.exit(2);
-  };
+  const fail = (message) => failUsage(message, usage);
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (!arg.startsWith('--')) fail(`unexpected argument: ${arg}`);
@@ -75,8 +88,22 @@ export async function throttlePage(page, mbps) {
 // sign in once to a deployed app. Returns { close, newPage }. The system Chrome path matches e2e/browser.mjs
 // (playwright-core has no bundled browser, and executablePath: undefined fails).
 const DEFAULT_CHROME = process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(HERE, '..', '..');
 
-export async function launchBrowser({ profile, headed = false } = {}) {
+// A persistent profile inside the repository would leave Chrome's cache, cookies and locks in the
+// source tree, so it is refused (exit 2). Compared case-insensitively on Windows, where paths are.
+export function checkProfileDir(profile, usage) {
+  if (!profile) return;
+  const resolved = path.resolve(profile);
+  const same = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+  if (same(resolved, REPO_ROOT) || resolved.toLowerCase().startsWith(`${REPO_ROOT.toLowerCase()}${path.sep}`)) {
+    failUsage(`--profile ${profile} is inside this repository (${REPO_ROOT}); Chrome would write its cache and cookies into the source tree`, usage);
+  }
+}
+
+export async function launchBrowser({ profile, headed = false, usage = '' } = {}) {
+  checkProfileDir(profile, usage);
   if (profile) {
     const { chromium } = await import('playwright-core');
     const context = await chromium.launchPersistentContext(profile, {
@@ -95,25 +122,22 @@ export async function launchBrowser({ profile, headed = false } = {}) {
 }
 
 // -- video facts ---------------------------------------------------------------------------------------------------
-// The displayed facts of a video file: from the make-fixtures sidecar (<file>.json next to it) when it
-// exists, else the known clip.webm facts (640x360, 30 fps, 90 frames).
-export const CLIP_FACTS = { fileName: 'clip.webm', width: 640, height: 360, fps: 30, frameCount: 90 };
-
-export function videoFacts(mockFile) {
-  if (!mockFile) return { ...CLIP_FACTS };
-  const sidecar = `${mockFile.replace(/\.[^.]+$/, '')}.json`;
+// The displayed facts of a --mock video file: its make-fixtures sidecar (<file>.json next to it). There
+// is no fallback: a file whose sidecar is missing or lacks width, height, fps and frameCount is a usage
+// error (exit 2), because a guessed frameCount would silently change what the scripts measure.
+export function mockFacts(mock, usage) {
+  if (!mock) return null;
+  const sidecar = `${mock.replace(/\.[^.]+$/, '')}.json`;
+  let facts;
   try {
-    const facts = JSON.parse(fs.readFileSync(sidecar, 'utf8'));
-    return {
-      fileName: facts.fileName ?? path.basename(mockFile),
-      width: facts.width ?? CLIP_FACTS.width,
-      height: facts.height ?? CLIP_FACTS.height,
-      fps: facts.fps ?? CLIP_FACTS.fps,
-      frameCount: facts.frameCount ?? CLIP_FACTS.frameCount,
-    };
+    facts = JSON.parse(fs.readFileSync(sidecar, 'utf8'));
   } catch {
-    return { ...CLIP_FACTS };
+    failUsage(`--mock ${mock} has no readable sidecar ${sidecar}; build the fixtures with make-fixtures.mjs`, usage);
+    return null;
   }
+  const missing = ['width', 'height', 'fps', 'frameCount'].filter((key) => !Number.isFinite(facts?.[key]) || facts[key] <= 0);
+  if (missing.length) failUsage(`--mock ${mock}: its sidecar ${sidecar} lacks ${missing.join(', ')}`, usage);
+  return { fileName: facts.fileName ?? path.basename(mock), width: facts.width, height: facts.height, fps: facts.fps, frameCount: facts.frameCount };
 }
 
 // -- opening the app ---------------------------------------------------------------------------------------------------
@@ -121,7 +145,7 @@ export function videoFacts(mockFile) {
 // navigates to the job's step (optionally with a search string, e.g. "filter=all"). Returns { page,
 // getFacts }. The workspace response is captured so the caller can read fps/frameCount even without a
 // mock (real app).
-export async function openAppPage({ launcher, app, job, mock, step = 'annotate', mbps = 0, search, viewport, initScript, onWorkspace }) {
+export async function openAppPage({ launcher, app, job, mock, step = 'annotate', mbps = 0, search, viewport, initScript, onWorkspace, usage = '' }) {
   const page = await launcher.newPage();
   if (viewport) await page.setViewportSize(viewport);
   await page.addInitScript(() => {
@@ -136,7 +160,7 @@ export async function openAppPage({ launcher, app, job, mock, step = 'annotate',
   let facts = null;
   if (mock) {
     const { routeMockApi } = await import('./mock-app.mjs');
-    facts = await routeMockApi(page, { mock });
+    facts = await routeMockApi(page, { mock, usage });
   }
   // Capture the workspace response in every mode so fps/frameCount are available from the real app too.
   page.on('response', async (response) => {

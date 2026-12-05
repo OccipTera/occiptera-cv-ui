@@ -1,13 +1,14 @@
 // The mocked API for the e2e/perf scripts, so they can be exercised without a backend. When a script
 // is given --mock <video file>, routeMockApi(page, { mock }) routes the app's API host (like
 // e2e/annotate.mjs and e2e/review-fix.mjs do): the video with Range support, a workspace whose video
-// facts come from the make-fixtures sidecar (<file>.json) or the clip.webm defaults, review frames whose
-// picture is e2e/media/frame.png, and enough pending flagged frames for the Flagged view. Without
-// --mock nothing is routed and the scripts drive the real app.
+// facts come from the make-fixtures sidecar (<file>.json, required — there is no fallback), review
+// frames whose picture is e2e/media/frame.png, and enough pending flagged frames for the Flagged view.
+// Without --mock nothing is routed and the scripts drive the real app.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mockFacts } from './common.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FRAME_PNG = path.join(HERE, '..', 'media', 'frame.png');
@@ -18,22 +19,6 @@ const CONTENT_TYPE = { '.webm': 'video/webm', '.mp4': 'video/mp4', '.png': 'imag
 const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
 
-// The video facts for a mock file: the make-fixtures sidecar when present, else the clip.webm defaults.
-function factsFor(mock) {
-  const sidecar = `${mock.replace(/\.[^.]+$/, '')}.json`;
-  try {
-    const facts = JSON.parse(fs.readFileSync(sidecar, 'utf8'));
-    return {
-      fileName: facts.fileName ?? path.basename(mock),
-      width: facts.width ?? 640,
-      height: facts.height ?? 360,
-      fps: facts.fps ?? 30,
-      frameCount: facts.frameCount ?? 90,
-    };
-  } catch {
-    return { fileName: path.basename(mock), width: 640, height: 360, fps: 30, frameCount: 90 };
-  }
-}
 
 // A workspace that opens both Annotate and Review (Review unlocked, some frames flagged).
 function workspaceFor(facts, flaggedCount) {
@@ -71,8 +56,8 @@ function workspaceFor(facts, flaggedCount) {
 
 // Routes the mocked API on a page. Returns the video facts so the caller can read fps/frameCount.
 // Async: the page.route registrations are awaited so the routes are in place before the caller navigates.
-export async function routeMockApi(page, { mock }) {
-  const facts = factsFor(mock);
+export async function routeMockApi(page, { mock, usage = '' }) {
+  const facts = mockFacts(mock, usage);
   const video = fs.readFileSync(mock);
   const framePng = fs.existsSync(FRAME_PNG) ? fs.readFileSync(FRAME_PNG) : Buffer.alloc(0);
   // At least 40 pending flagged frames for the Flagged view, fewer when the video is shorter.
