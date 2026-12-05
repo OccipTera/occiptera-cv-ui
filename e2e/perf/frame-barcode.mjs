@@ -36,10 +36,22 @@ export function encode(n) {
   return { data, width: 384, height: 16 };
 }
 
-/** Read the frame number back from any {data,width,height} whose top-left holds the barcode row. */
+/**
+ * Read the frame number back from any {data,width,height} whose top-left holds the barcode row, or
+ * null when the picture is not a real frame: nothing drawn (a sampled pixel's alpha below 250), a
+ * square that is neither clearly black (average brightness < 64) nor clearly white (> 192), or — when
+ * the picture is taller than the 16 px barcode row — an area below the row that is flat (its sampled
+ * brightness spans less than 32), which catches a blank, all-black or all-one-colour picture that
+ * would otherwise decode as frame 0. A 384x16 image has no area below the row and is only subject to
+ * the first two rules.
+ *
+ * Pure and self-contained: it is injected into a page with toString(), so it must not reference any
+ * name from this module.
+ */
 export function decode(imageData) {
-  const { data, width } = imageData;
+  const { data, width, height } = imageData;
   if (width < 384) throw new RangeError(`image too narrow for the barcode: ${width}`);
+  const brightness = (offset) => (data[offset] + data[offset + 1] + data[offset + 2]) / 3;
   let n = 0;
   for (let bit = 0; bit < 24; bit += 1) {
     // Average a small block around the centre of the square so codec noise cannot flip a bit.
@@ -50,18 +62,34 @@ export function decode(imageData) {
     for (let dy = -2; dy <= 2; dy += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
         const offset = ((cy + dy) * width + (cx + dx)) * 4;
-        sum += (data[offset] + data[offset + 1] + data[offset + 2]) / 3;
+        if (data[offset + 3] < 250) return null; // nothing drawn there
+        sum += brightness(offset);
         count += 1;
       }
     }
-    const brightness = sum / count;
-    if (brightness > 127.5) n |= 1 << bit;
+    const average = sum / count;
+    if (!(average < 64 || average > 192)) return null; // neither clearly black nor clearly white
+    if (average > 127.5) n |= 1 << bit;
+  }
+  // A blank or unloaded picture must never decode as frame 0: a real picture varies below the row.
+  if (height > 16) {
+    let min = Infinity;
+    let max = -Infinity;
+    for (let y = 16; y < height; y += 8) {
+      for (let x = 0; x < width; x += 8) {
+        const b = brightness((y * width + x) * 4);
+        if (b < min) min = b;
+        if (b > max) max = b;
+      }
+    }
+    if (max - min < 32) return null; // flat: not a picture
   }
   return n;
 }
 
 // -- self-test (CLI only) ------------------------------------------------------------------
 // Runs in Chrome: encode each number, put it on a canvas, read it back with getImageData + decode.
+// Then the blank-picture cases: decode() must return null for a picture that is not a real frame.
 async function selfTest() {
   const { launch } = await import('../browser.mjs');
   const browser = await launch();
@@ -69,6 +97,40 @@ async function selfTest() {
   await page.goto('about:blank');
   // Inject the pure functions into the page (they have no imports, so their source stands alone).
   await page.evaluate(`window.encode = ${encode.toString()}; window.decode = ${decode.toString()};`);
+  const blanks = await page.evaluate(() => {
+    const draw = (width, height, fill) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      fill(ctx, width, height);
+      return window.decode(ctx.getImageData(0, 0, width, height));
+    };
+    const grey = (ctx, width, height) => {
+      ctx.fillStyle = 'rgb(128,128,128)';
+      ctx.fillRect(0, 0, width, height);
+    };
+    const flat = (value) => (ctx, width, height) => {
+      ctx.fillStyle = `rgb(${value},${value},${value})`;
+      ctx.fillRect(0, 0, width, height);
+    };
+    // A real 640x360 picture: the barcode row at the top left, a gradient below it.
+    const withBarcode = (n) => (ctx, width, height) => {
+      ctx.putImageData(new ImageData(window.encode(n).data, 384, 16), 0, 0);
+      const gradient = ctx.createLinearGradient(0, 16, 0, height);
+      gradient.addColorStop(0, 'rgb(0,0,0)');
+      gradient.addColorStop(1, 'rgb(255,255,255)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 16, width, height - 16);
+    };
+    return [
+      { name: 'transparent canvas', got: draw(384, 16, (ctx) => undefined), want: null },
+      { name: 'flat grey barcode', got: draw(384, 16, grey), want: null },
+      { name: 'all-black 640x360', got: draw(640, 360, flat(0)), want: null },
+      { name: 'all-white 640x360', got: draw(640, 360, flat(255)), want: null },
+      { name: 'barcode over a gradient', got: draw(640, 360, withBarcode(0)), want: 0 },
+    ];
+  });
   const result = await page.evaluate(() => {
     // Exactly 1000 distinct numbers: 0, 2^24-1, every power of two, then a spread of the rest.
     const seen = new Set();
@@ -103,10 +165,12 @@ async function selfTest() {
     return { total: list.length, mismatches, firstBad };
   });
   await browser.close();
-  if (result.mismatches === 0 && result.total === 1000) {
+  const badBlanks = blanks.filter((c) => c.got !== c.want);
+  if (result.mismatches === 0 && result.total === 1000 && badBlanks.length === 0) {
     console.log('ok 1000/1000');
     process.exit(0);
   }
+  if (badBlanks.length) console.error(`FAIL blank pictures: ${JSON.stringify(badBlanks)}`);
   console.error(`FAIL ${result.total - result.mismatches}/${result.total} (first bad: ${JSON.stringify(result.firstBad)})`);
   process.exit(1);
 }
