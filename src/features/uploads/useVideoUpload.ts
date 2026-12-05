@@ -20,6 +20,9 @@ export function sizeText(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
 }
 
+const tooLargeMessage = (fileSize: number) =>
+  `This file is ${sizeText(fileSize)}. The most we accept is 20 GB. Split or trim the recording, then upload the parts as separate jobs.`;
+
 /** A reason fit for the person, from the server's stable rejection code. `fileSize` is the refused file's size in bytes. */
 function describeUploadError(error: unknown, fileSize: number): { message: string; code?: string } {
   if (error instanceof UploadRejected) {
@@ -40,14 +43,14 @@ function describeUploadError(error: unknown, fileSize: number): { message: strin
   if (error instanceof ApiError) {
     // The server refuses a file over the limit before any byte is sent: say what it is and what is accepted.
     if (error.code === 'upload.too_large') {
-      return { code: error.code, message: `This file is ${sizeText(fileSize)}. The most we accept is 20 GB. Split or trim the recording, then upload the parts as separate jobs.` };
+      return { code: error.code, message: tooLargeMessage(fileSize) };
     }
     return { message: error.message, code: error.code };
   }
   if (error instanceof UploadHttpError) {
     // Below 500 the message is the problem's detail, or the fallback sentence putBlockXhr built.
     if (error.code === 'upload.too_large') {
-      return { code: error.code, message: `This file is ${sizeText(fileSize)}. The most we accept is 20 GB. Split or trim the recording, then upload the parts as separate jobs.` };
+      return { code: error.code, message: tooLargeMessage(fileSize) };
     }
     return { message: error.message, ...(error.code !== undefined ? { code: error.code } : {}) };
   }

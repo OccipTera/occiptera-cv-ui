@@ -4,7 +4,7 @@ import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { usePicture, usePictureCache } from './pictureCache.ts';
 
 interface Props {
-  /** The picture's API path, exactly as the server sent it (it carries the preview's ETag as `v=`). Null or missing shows nothing. */
+  /** The picture's API path, exactly as the server sent it (it carries the preview's ETag as `v=`). Null, empty or missing once the data is here says there is none. */
   src: string | null | undefined;
   /** The class the view puts on its `<img>`: `review-preview` or `issue-preview`. */
   className: string;
@@ -35,8 +35,11 @@ export function FramePicture({ src, className, alt, dataFailed, dataLoading, onR
   // picture that is already in the cache never flashes the placeholder for one render.
   const [shown, setShown] = useState<{ path: string; url: string } | null>(null);
   const ready = picture.url && src ? { path: src, url: picture.url } : null;
+  // The data is here and names no picture: the last frame's picture must not stand in for it.
+  const absent = !src && !dataLoading && !dataFailed;
   if (ready && shown?.path !== ready.path) setShown(ready);
-  const shownFor = ready ?? shown;
+  if (absent && shown) setShown(null);
+  const shownFor = absent ? null : (ready ?? shown);
   const pending = Boolean(dataLoading) || (Boolean(src) && shownFor?.path !== src);
 
   // The picture on screen is pinned, so it is never evicted and its object URL never revoked while it shows.
@@ -50,7 +53,7 @@ export function FramePicture({ src, className, alt, dataFailed, dataLoading, onR
     onPending?.(pending);
   }, [onPending, pending]);
 
-  const failed = Boolean(dataFailed) || (picture.failed && Boolean(src));
+  const failed = absent || Boolean(dataFailed) || (picture.failed && Boolean(src));
   useEffect(() => {
     onFailed?.(failed);
   }, [onFailed, failed]);
@@ -58,8 +61,8 @@ export function FramePicture({ src, className, alt, dataFailed, dataLoading, onR
   if (failed) {
     return (
       <div className="frame-error" role="alert">
-        <p>This frame’s picture could not load.</p>
-        <Button variant="secondary" size="sm" onClick={() => (dataFailed ? onRetryData?.() : picture.retry())}>
+        <p>{absent ? 'This frame has no picture.' : 'This frame’s picture could not load.'}</p>
+        <Button variant="secondary" size="sm" onClick={() => (dataFailed || absent ? onRetryData?.() : picture.retry())}>
           Try again
         </Button>
       </div>

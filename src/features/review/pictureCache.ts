@@ -224,6 +224,12 @@ class PictureStore {
     for (const path of paths) {
       const entry = this.ready.get(path);
       if (entry) this.forget(path, entry);
+      // A load still on its way would bring the old picture back.
+      const flight = this.flights.get(path);
+      if (flight) {
+        this.flights.delete(path);
+        flight.controller.abort();
+      }
       this.tokens.set(path, (this.tokens.get(path) ?? 0) + 1);
     }
     this.changed();
@@ -319,7 +325,8 @@ export function usePicture(path: string | null | undefined): Picture {
           if (live) setFailure(null);
         },
         () => {
-          if (live) setFailure({ path, attempt });
+          // A load given up because the picture was dropped is not a failure: it is asked for again.
+          if (live && cache.tokenOf(path) === token) setFailure({ path, attempt });
         },
       );
     return () => {

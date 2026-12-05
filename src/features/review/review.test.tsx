@@ -289,6 +289,43 @@ describe('the picture on screen', () => {
   });
 });
 
+describe('a frame without a picture', () => {
+  it.each([null, ''])('says so and holds the boxes back, never showing the last frame\u2019s picture (%j)', async (none) => {
+    const s = server();
+    let url: string | null = none;
+    s.mock.on('GET', '/api/v1/jobs/:id/review/frames', () => ({
+      frames: [0, 1].map((n) => ({
+        frame: n,
+        imageUrl: n === 0 ? '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg' : url,
+        boxes: [{ objectId: 1, bbox: [100, 100, 200, 120] }],
+        overrides: {},
+      })),
+    }));
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+    expect(await screen.findByText('This frame has no picture.')).toBeInTheDocument();
+    expect(document.querySelector('img.review-preview')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Boxes on the current frame' })).toBeNull());
+    url = '/api/v1/jobs/1001/dataset/files/content?path=previews/000001.jpg';
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 2' })).toHaveAttribute('data-source', url));
+  });
+});
+
+describe('prefetching across a window\u2019s edge', () => {
+  it('asks for the pictures of the next window\u2019s frames before they are reached', async () => {
+    const s = server(0, 100);
+    await renderApp('/jobs/1001/review', s.mock);
+    await screen.findByText(/Frame 1 of 100/);
+    fireEvent.change(screen.getByLabelText('Frame'), { target: { value: '30' } });
+    const asked = () => s.mock.calls.map((call) => decodeURIComponent(call.url.href)).join(' ');
+    await waitFor(() => {
+      expect(asked()).toContain('previews/000032.jpg');
+      expect(asked()).toContain('previews/000033.jpg');
+    });
+  });
+});
+
 describe('editing boxes', () => {
   it('a moved box is unsaved until it is saved, then saved in one request in [x, y, w, h]', async () => {
     const s = server();

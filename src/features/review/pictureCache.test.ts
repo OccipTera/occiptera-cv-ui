@@ -213,3 +213,18 @@ describe('the picture cache', () => {
     expect(revoked).toEqual(['blob:picture-0']);
   });
 });
+
+describe('dropping a picture that is still loading', () => {
+  it('gives the load up, so the old picture cannot come back, and the next load asks again', async () => {
+    const cache = store();
+    hold.add('/p/a.jpg');
+    const first = cache.load('/p/a.jpg');
+    await tick();
+    cache.drop(['/p/a.jpg']);
+    await expect(first).rejects.toThrow();
+    expect(sent[0]!.signal.aborted).toBe(true);
+    hold.clear();
+    await cache.load('/p/a.jpg');
+    expect(sent).toHaveLength(2);
+  });
+});

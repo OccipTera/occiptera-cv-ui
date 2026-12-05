@@ -397,6 +397,41 @@ describe('moving between flagged frames', () => {
   });
 });
 
+describe('thumbnails and the picture cache', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('lets a thumbnail\u2019s picture go when it leaves the viewport, and takes it up again when it returns', async () => {
+    const watching = new Map<Element, (entries: Array<{ isIntersecting: boolean }>) => void>();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        callback: (entries: Array<{ isIntersecting: boolean }>) => void;
+        constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+          this.callback = callback;
+        }
+        observe(node: Element) {
+          watching.set(node, this.callback);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:thumb');
+    await open(server());
+    const image = strip().querySelector('img')!;
+    const see = (isIntersecting: boolean) => act(() => watching.get(image)!([{ isIntersecting }]));
+    see(true);
+    await waitFor(() => expect(image).toHaveAttribute('src', 'blob:thumb'));
+    see(false);
+    expect(image.getAttribute('src')).toMatch(/^data:/);
+    see(true);
+    await waitFor(() => expect(image).toHaveAttribute('src', 'blob:thumb'));
+  });
+});
+
 describe('re-anchoring from a flagged frame', () => {
   it('shows what was found, and re-anchors only the objects whose box was moved, in one request', async () => {
     const s = server();

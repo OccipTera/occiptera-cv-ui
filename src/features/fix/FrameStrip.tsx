@@ -105,26 +105,25 @@ function Thumb({ jobId, issue, selected, active, onClick }: { jobId: string; iss
   const number = frameNumber(issue.frameId);
   const statusLabel = STATUS_LABELS[issue.status];
   const name = statusLabel ? `Frame ${number}, ${statusLabel}` : `Frame ${number}`;
-  // The picture is read from the picture cache, and only once the thumbnail is near the viewport:
+  // The picture is read from the picture cache (and pinned there), only while the thumbnail is near the viewport:
   // the ref is watched by an effect (never read during render), and the blank pixel keeps the layout.
   const ref = useRef<HTMLImageElement>(null);
   const [near, setNear] = useState(typeof IntersectionObserver === 'undefined');
   useEffect(() => {
-    if (near) return;
+    if (typeof IntersectionObserver === 'undefined') return;
     const element = ref.current;
     if (!element) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setNear(true);
-          observer.disconnect();
-        }
+        // The last entry is where the thumbnail is now.
+        const latest = entries.at(-1);
+        if (latest) setNear(latest.isIntersecting);
       },
       { rootMargin: '300px' },
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, [near]);
+  }, []);
   const picture = usePicture(near ? datasetImagePath(jobId, `previews/${issue.frameId}.jpg`) : null);
   return (
     <button

@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useBlocker, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
@@ -25,6 +25,8 @@ const REVIEW_AUTOSAVE_MS = 2500;
 /** How many frames ahead of the current window the neighbouring one is asked for. */
 const WINDOW_EDGE = 4;
 const NO_FRAMES: ReadonlySet<number> = new Set();
+/** The data of several windows; defined once, so the combined list only changes when the data does. */
+const windowsData = <T,>(results: UseQueryResult<T>[]) => results.map((result) => result.data);
 
 /**
  * The Review step: step through the tracked frames, correct any box that is still wrong, leave out
@@ -71,30 +73,30 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   // A picture or the frame's data that failed: the boxes overlay is held back with it.
   const [pictureFailed, setPictureFailed] = useState(false);
 
-  // Warm the frames around the current one: the next window when the current frame is near an edge,
+  // Warm the frames around the current one: the neighbouring window when the current frame is near an edge,
   // and the pictures of the frames ahead and behind, the current one first so it is the last to be evicted.
-  useEffect(() => {
-    const start = windowStart(frame);
-    const neighbours = [start];
-    if (total) {
-      if (frame - start <= WINDOW_EDGE && start > 0) neighbours.push(start - FRAME_WINDOW);
-      if (start + FRAME_WINDOW - 1 - frame <= WINDOW_EDGE && start + FRAME_WINDOW < total) neighbours.push(start + FRAME_WINDOW);
-    }
-    for (const startOfWindow of neighbours) void queryClient.prefetchQuery(reviewWindowOptions(api, jobId, startOfWindow));
-  }, [api, jobId, frame, total, queryClient]);
+  const neighbourStarts: number[] = [];
+  if (total) {
+    if (frame - from <= WINDOW_EDGE && from > 0) neighbourStarts.push(from - FRAME_WINDOW);
+    if (from + FRAME_WINDOW - 1 - frame <= WINDOW_EDGE && from + FRAME_WINDOW < total) neighbourStarts.push(from + FRAME_WINDOW);
+  }
+  const neighbourWindows = useQueries({
+    queries: neighbourStarts.map((start) => reviewWindowOptions(api, jobId, start)),
+    combine: windowsData,
+  });
 
   useEffect(() => {
     const paths: string[] = [];
     const current = frameData?.imageUrl;
     if (current) paths.push(current);
-    for (let ahead = 1; ahead <= 3; ahead += 1) {
-      const url = windowData?.get(frame + ahead)?.imageUrl;
+    // A frame across the window's edge is in the neighbouring window's data.
+    const urlOf = (n: number) => [windowData, ...neighbourWindows].map((frames) => frames?.get(n)?.imageUrl).find(Boolean);
+    for (const n of [frame + 1, frame + 2, frame + 3, frame - 1]) {
+      const url = urlOf(n);
       if (url) paths.push(url);
     }
-    const behind = windowData?.get(frame - 1)?.imageUrl;
-    if (behind) paths.push(behind);
     if (paths.length > 0) cache.prefetch(paths);
-  }, [cache, frameData, windowData, frame]);
+  }, [cache, frameData, windowData, neighbourWindows, frame]);
 
   const go = useCallback(
     (to: number) => {
