@@ -61,3 +61,11 @@ describe('the frame table', () => {
     expect(() => parseFrameTable(data)).toThrow();
   });
 });
+
+describe('keyframes', () => {
+  it('names the first keyframe after a frame, also once lined up with the browser', () => {
+    const table = parseFrameTable({ v: 1, timescale: 1000, firstPts: 0, count: 9, runs: [[9, 40]], keyframes: [0, 5] }).calibrate(0.1);
+    expect(table.keyframeAfter(3)).toBe(5);
+    expect(table.keyframeAfter(5)).toBeUndefined();
+  });
+});

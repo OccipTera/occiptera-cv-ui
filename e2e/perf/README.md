@@ -20,6 +20,7 @@ the `--mock` examples below use `e2e/perf/out/cfr30.mp4`.
 |---|---|
 | `frame-barcode.mjs` | A 24-bit frame number as 24 squares of 16x16 px at the top left (384x16). `--self-test` draws 1000 numbers in Chrome and decodes them back, then checks that a blank picture decodes as nothing; prints `ok 1000/1000`. |
 | `make-fixtures.mjs` | Builds the six fixture videos `--print` prints the six ffmpeg command lines; `--verify` decodes every fixture's barcodes. |
+| `add-edit-list.mjs` | Makes `bframes-elst.mp4` (the B-frame fixture with an edit list) from `bframes.mp4` and its sidecars; no ffmpeg needed. |
 | `common.mjs` | Shared helpers: argument parsing, percentiles, CDP throttling, browser launch, opening the app with the mocked API, reading a fixture's sidecar, URL redaction. |
 | `mock-app.mjs` | The mocked API for the `--mock` runs: the video with Range support, a workspace whose video facts come from the fixture's `.json` sidecar, review frames and flagged frames. |
 | `video-timings.mjs` | The Annotate player: first frame, seeks, single-frame steps, back steps, playback. |
@@ -41,6 +42,7 @@ the job is mocked as one whose table could not be built.
 | `--runs <n>` | video-timings | Fresh browser contexts for the seek/step/back/playback loop (default 3). |
 | `--first-runs <n>` | video-timings | Fresh browser contexts for the first-frame loop (default 30). An integer >= 1. |
 | `--fps <n>` | video-timings | Overrides the step size (1/fps seconds). Default: the workspace fps in app mode, 60 in direct mode. |
+| `--back-from <n>` | frame-accuracy | Also goes to frame n and presses "Previous frame" eight times, checking each. |
 | `--sample <k>` | frame-accuracy | Checks k evenly spread frames; an integer >= 2 (default: every frame). |
 | `--mock <file>` | all | Routes the API in the page instead of a backend. Needs the `<file>.json` sidecar. |
 | `--profile <dir>` | all | Persistent headed Chrome profile so an owner can sign in once. Refused (exit 2) when it resolves inside this repository. |

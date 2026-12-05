@@ -27,6 +27,7 @@ const args = parseArgs(
     job: { type: 'string', required: true, help: 'job id' },
     sample: { type: 'number', help: 'check k evenly spread frames, an integer >= 2 (default: every frame)' },
     mock: { type: 'string', help: 'mock a video file instead of a real backend' },
+    'back-from': { type: 'number', help: 'also: go to this frame and press "Previous frame" eight times' },
     profile: { type: 'string', help: 'persistent headed Chrome profile dir (owner signs in once)' },
   },
   USAGE,
@@ -90,59 +91,55 @@ window.__fa = (() => {
     starts = times;
   };
 
-  const seekAndDecode = (n, fps, timeoutMs) =>
-    new Promise((resolve) => {
-      const input = document.querySelector('input[aria-label="Video timeline"]');
-      if (!input) { resolve(null); return; }
-      let settled = false;
-      const finish = (value) => {
-        if (settled) return;
-        settled = true;
-        video.removeEventListener('seeked', onSeeked);
-        clearTimeout(timer);
-        resolve(value);
-      };
-      const onSeeked = async () => {
-        // The seek to the target completed; give the frame two paints to be presented before reading it.
-        video.removeEventListener('seeked', onSeeked);
-        await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
-        // An unloaded picture is never frame 0: a canvas of zeros would decode as one.
-        if (video.readyState < 2 || !video.videoWidth) { finish(null); return; }
-        const canvas = document.createElement('canvas');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(video, 0, 0);
-        // The WHOLE picture, not just the barcode row: decode() also checks that the area below the
-        // row carries some variation, which a blank or flat picture does not.
-        const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        finish(DECODE(data));
-      };
-      const timer = setTimeout(() => finish(null), timeoutMs);
-      const target = valueFor(n, fps);
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-      const setValue = (v) => {
-        setter.call(input, String(v));
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-      };
-      if (Number(input.value) === target) {
-        // Move away first: a value one frame past the target maps to a different frame, so the app
-        // really seeks; once that seek has settled, aim at the target and read its frame.
-        const away = valueFor(n > 0 ? n - 1 : n + 1, fps);
-        const onAwaySeeked = () => {
-          video.removeEventListener('seeked', onAwaySeeked);
-          video.addEventListener('seeked', onSeeked, { once: true });
-          setValue(target);
-        };
-        video.addEventListener('seeked', onAwaySeeked, { once: true });
-        setValue(away);
-      } else {
-        video.addEventListener('seeked', onSeeked, { once: true });
-        setValue(target);
-      }
-    });
+  // The app may need more than one seek to show a frame (it plays up to one it cannot seek to) and says so with
+  // data-settling on the video: wait for the seek, then for the app to be done, then give the frame two paints.
+  const settle = async (act, timeoutMs) => {
+    const end = performance.now() + timeoutMs;
+    let seeked = false;
+    const onSeeked = () => (seeked = true);
+    video.addEventListener('seeked', onSeeked);
+    act();
+    while (!(seeked && !video.seeking && video.paused && video.dataset.settling === undefined)) {
+      if (performance.now() > end) { video.removeEventListener('seeked', onSeeked); return false; }
+      await new Promise((res) => setTimeout(res, 20));
+    }
+    video.removeEventListener('seeked', onSeeked);
+    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+    return true;
+  };
 
-  return { seekAndDecode, appLabel, useTable };
+  const read = () => {
+    // An unloaded picture is never frame 0: a canvas of zeros would decode as one.
+    if (video.readyState < 2 || !video.videoWidth) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0);
+    // The WHOLE picture, not just the barcode row: decode() also checks that the area below the
+    // row carries some variation, which a blank or flat picture does not.
+    return DECODE(ctx.getImageData(0, 0, canvas.width, canvas.height));
+  };
+
+  const seekAndDecode = async (n, fps, timeoutMs) => {
+    const input = document.querySelector('input[aria-label="Video timeline"]');
+    if (!input) return null;
+    const target = valueFor(n, fps);
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    const setValue = (v) => {
+      setter.call(input, String(v));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    // Move away first: a value one frame past the target maps to a different frame, so the app really seeks.
+    if (Number(input.value) === target && !(await settle(() => setValue(valueFor(n > 0 ? n - 1 : n + 1, fps)), timeoutMs))) return null;
+    return (await settle(() => setValue(target), timeoutMs)) ? read() : null;
+  };
+
+  // One press of "Previous frame", and the frame then shown.
+  const stepBack = async (timeoutMs) =>
+    (await settle(() => document.querySelector('button[aria-label="Previous frame"]').click(), timeoutMs)) ? read() : null;
+
+  return { seekAndDecode, stepBack, appLabel, useTable };
 })();
 `;
 
@@ -205,6 +202,20 @@ async function main() {
     if (got !== n || label !== n) {
       mismatches.push({ want: n, got, label });
       if (mismatches.length <= 50) console.error(redact(`mismatch: want ${n}, decoded ${got}, app label ${label}`));
+    }
+  }
+
+  // Stepping back: from the frame given, every press must show the frame before.
+  const backFrom = args['back-from'];
+  if (backFrom !== undefined) {
+    await page.evaluate(({ n, fps, timeoutMs }) => window.__fa.seekAndDecode(n, fps, timeoutMs), { n: backFrom, fps, timeoutMs: TIMEOUT_MS });
+    for (let n = backFrom - 1; n >= Math.max(0, backFrom - 8); n -= 1) {
+      const started = Date.now();
+      const got = await page.evaluate((timeoutMs) => window.__fa.stepBack(timeoutMs), TIMEOUT_MS);
+      const label = await page.evaluate(() => window.__fa.appLabel());
+      checked += 1;
+      console.error(`back step to ${n}: decoded ${got}, app label ${label}, ${Date.now() - started} ms`);
+      if (got !== n || label !== n) mismatches.push({ want: n, got, label, back: true });
     }
   }
 

@@ -200,7 +200,7 @@ export function AnnotatePage() {
         case 'Delete':
         case 'Backspace': {
           const ids = s.selection;
-          if (indexing || ids.length === 0) return false;
+          if (indexing || player.correcting || ids.length === 0) return false;
           s.apply((o) => ids.reduce((acc, id) => removeAnchor(acc, id, s.frame), o));
           return true;
         }
@@ -236,7 +236,7 @@ export function AnnotatePage() {
   useHotkeys(region, onKey);
 
   function draw(box: Box) {
-    if (drawClass === null || indexing) return;
+    if (drawClass === null || indexing || player.correcting) return;
     const f = store.getState().frame;
     store.getState().apply((o) => addObject(o, { classId: drawClass, frame: f, box }));
     const created = Math.max(...Object.keys(store.getState().objects).map(Number));
@@ -380,7 +380,7 @@ export function AnnotatePage() {
                     }}
                   >
                     <video ref={video} src={videoSrc} preload="metadata" playsInline muted aria-label="Video" />
-                    <div style={pan ? { pointerEvents: 'none' } : undefined} className={styles.overlay}>
+                    <div style={pan || player.correcting ? { pointerEvents: 'none' } : undefined} className={styles.overlay}>
                       <AnnotationStage
                         width={width}
                         height={height}
@@ -404,6 +404,16 @@ export function AnnotatePage() {
             <div className="player-note warn" role="status">
               <TriangleAlert aria-hidden="true" />
               <span>Frame positions are approximate for this video; check boxes on the Review step</span>
+            </div>
+          ) : null}
+
+          {frameTable.failed ? (
+            <div className="player-note warn" role="alert">
+              <TriangleAlert aria-hidden="true" />
+              <span>Frame positions could not be loaded</span>
+              <Button size="sm" busy={frameTable.retrying} onClick={frameTable.retry}>
+                Try again
+              </Button>
             </div>
           ) : null}
 
@@ -456,7 +466,7 @@ export function AnnotatePage() {
                 <Plus />
               </IconButton>
             </div>
-            {indexing && facts ? (
+            {indexing && facts && !frameTable.failed ? (
               <p className="draw-wait" role="status">
                 <span className="mini-spin" aria-hidden="true" />
                 Preparing frame-exact positions…

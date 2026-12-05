@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+import { frameTableRetry } from './useFrameTable.ts';
 
 /**
  * The player with a frame table. The video element is made to behave like a browser's: it reports a time, seeks that finish
@@ -247,5 +248,121 @@ describe('the first video link', () => {
     await waitFor(() => expect(element.getAttribute('src')).toContain('ticket=t1'));
     await act(() => vi.advanceTimersByTimeAsync(81_000));
     await waitFor(() => expect(element.getAttribute('src')).toContain('ticket=t2'));
+  });
+});
+
+describe('a frame the browser cannot seek to (B-frames before a keyframe)', () => {
+  // A keyframe at 10: seeking to 8 or 9 shows frame 10.
+  const KEYED = { ...TABLE, keyframes: [0, 10] };
+  const middle = (n: number) => (startOf(n) + startOf(n + 1)) / 2;
+  let paused = true;
+  let rate = 1;
+  const play = vi.fn(() => {
+    paused = false;
+    return Promise.resolve();
+  });
+  const pause = vi.fn(() => {
+    paused = true;
+  });
+
+  beforeEach(() => {
+    paused = true;
+    rate = 1;
+    play.mockClear();
+    pause.mockClear();
+    define('paused', { get: () => paused });
+    define('playbackRate', { get: () => rate, set: (value: number) => { rate = value; } });
+    define('play', { value: play });
+    define('pause', { value: pause });
+  });
+
+  async function atKeyframe() {
+    await open(media(), () => KEYED);
+    await present(SHIFT);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Draw box' })).toBeEnabled());
+    await present(startOf(10));
+    targets.length = 0;
+  }
+  const previous = () => userEvent.click(screen.getByRole('button', { name: 'Previous frame' }));
+  const settled = () => waitFor(() => expect(video().dataset.settling).toBeUndefined(), { timeout: 2000 });
+
+  it.each([
+    ['the keyframe is presented again', true],
+    ['the seek presents nothing new', false],
+  ])('steps back by seeking earlier and playing up to it, when %s', async (_name, presents) => {
+    await atKeyframe();
+    await previous();
+    expect(targets).toHaveLength(1);
+    expect(targets[0]).toBeCloseTo(middle(9), 6);
+    await seeked();
+    if (presents) await present(startOf(10));
+    await waitFor(() => expect(targets).toHaveLength(2));
+    expect(targets[1]).toBeCloseTo(middle(6), 6); // four frames before the keyframe
+    await seeked();
+    expect(play).toHaveBeenCalled();
+    expect(rate).toBe(0.0625);
+    for (const n of [7, 8]) await present(startOf(n));
+    expect(frameLabel('Frame 8')).toBeInTheDocument(); // the label is always the picture on screen
+    expect(paused).toBe(false);
+    await present(startOf(9));
+    expect(paused).toBe(true);
+    await settled();
+    expect(rate).toBe(1);
+    expect(frameLabel('Frame 9')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
+    // And the next step is taken.
+    await previous();
+    expect(targets.at(-1)).toBeCloseTo(middle(8), 6);
+  });
+
+  it('still moves back when the frame cannot be reached at all, and says which frame is shown', async () => {
+    play.mockImplementation(() => Promise.reject(new Error('not allowed')));
+    await atKeyframe();
+    await previous();
+    for (let i = 0; i < 5; i += 1) {
+      const sent = targets.length;
+      await seeked();
+      await present(startOf(10));
+      await waitFor(() => expect(targets.length).toBeGreaterThan(sent), { timeout: 2000 });
+    }
+    expect(video().dataset.settling).toBeUndefined();
+    expect(targets.at(-1)).toBeLessThan(startOf(9));
+    await seeked();
+    await present(targets.at(-1)!);
+    expect(frameLabel('Frame 0')).toBeInTheDocument();
+    play.mockImplementation(() => {
+      paused = false;
+      return Promise.resolve();
+    });
+  });
+});
+
+describe('a frame table that keeps failing', () => {
+  beforeEach(() => {
+    frameTableRetry.ms = 20;
+    frameTableRetry.maxMs = 10_000;
+  });
+  afterEach(() => {
+    frameTableRetry.ms = 5000;
+    frameTableRetry.maxMs = 60_000;
+  });
+
+  it('says so with Try again, keeps drawing off, backs off, and recovers', async () => {
+    let fail = true;
+    const { mock } = await open(media(), () => (fail ? json({ code: 'http.500' }, 500) : TABLE));
+    const alert = await screen.findByText('Frame positions could not be loaded', undefined, { timeout: 3000 });
+    expect(screen.queryByText('Preparing frame-exact positions…')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Draw box' })).toBeDisabled();
+    // Backing off: after waits of 20 and 40 ms the third is 80, the fourth 160: only a few tries in this time.
+    const calls = () => mock.callsTo('/api/v1/jobs/1001/video/frames').length;
+    const before = calls();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(calls() - before).toBeLessThanOrEqual(3);
+    expect(alert).toBeInTheDocument();
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText('Frame positions could not be loaded')).toBeNull());
+    await present(SHIFT);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Draw box' })).toBeEnabled());
   });
 });

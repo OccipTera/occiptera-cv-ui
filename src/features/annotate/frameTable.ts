@@ -20,14 +20,18 @@ const tableSchema = z.object({
   firstPts: z.number().int(),
   count: positiveInt.max(MAX_FRAMES),
   runs: z.array(z.tuple([positiveInt, positiveInt])).min(1),
+  /** The frames a decoder can start from, in order. */
+  keyframes: z.array(z.number().int().nonnegative()).optional(),
 });
 
 export class FrameTable {
   private readonly times: Float64Array;
   private readonly lastDuration: number;
   private readonly offset: number;
+  private readonly keyframes: readonly number[];
 
-  constructor(times: Float64Array, lastDuration: number, offset = 0) {
+  constructor(times: Float64Array, lastDuration: number, offset = 0, keyframes: readonly number[] = []) {
+    this.keyframes = keyframes;
     this.times = times;
     this.lastDuration = lastDuration;
     this.offset = offset;
@@ -39,7 +43,12 @@ export class FrameTable {
 
   /** The same table lined up with the browser, from the media time it reports for frame 0. */
   calibrate(firstPresentedMediaTime: number): FrameTable {
-    return new FrameTable(this.times, this.lastDuration, firstPresentedMediaTime - this.times[0]!);
+    return new FrameTable(this.times, this.lastDuration, firstPresentedMediaTime - this.times[0]!, this.keyframes);
+  }
+
+  /** The first keyframe later than frame `n`, if the table knows one. */
+  keyframeAfter(frame: number): number | undefined {
+    return this.keyframes.find((key) => key > frame);
   }
 
   clamp(frame: number): number {
@@ -75,7 +84,7 @@ export class FrameTable {
 
 /** Read the server's JSON. Throws when it is not a table this app understands. */
 export function parseFrameTable(data: unknown): FrameTable {
-  const { timescale, firstPts, count, runs } = tableSchema.parse(data);
+  const { timescale, firstPts, count, runs, keyframes } = tableSchema.parse(data);
   const times = new Float64Array(count);
   let frame = 0;
   let tick = firstPts;
@@ -90,5 +99,5 @@ export function parseFrameTable(data: unknown): FrameTable {
     last = delta;
   }
   if (frame !== count) throw new Error('The frame table has fewer frames than it says.');
-  return new FrameTable(times, last / timescale);
+  return new FrameTable(times, last / timescale, 0, keyframes);
 }
