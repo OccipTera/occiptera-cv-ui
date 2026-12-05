@@ -1,6 +1,7 @@
 node_modules/
 dist/
 e2e/out/
+e2e/perf/out/
 dev-server.log
 .env
 .env.*
