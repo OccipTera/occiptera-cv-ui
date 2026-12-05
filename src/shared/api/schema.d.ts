@@ -999,10 +999,11 @@ export interface paths {
          * The job's video (HTTP Range supported)
          * @description The video's bytes, for the owner only. The ``<video>`` element cannot
          *     send a bearer token, so it presents the short-lived ticket instead; the
-         *     ownership check runs either way, so a ticket for a foreign job is a 404.
+         *     ticket names its user, whose ownership of the job is checked on every read.
          *
-         *     Streams in chunks (200 for the whole file, 206 for a range) — the file is
-         *     never read into memory at once.
+         *     One request answers at most ``video_range_max_bytes`` (8 MiB by default): a missing or longer range
+         *     (``bytes=N-``) is a 206 with the exact ``Content-Range``, and the player asks again as it goes. A 200 is sent
+         *     only when the file fits. ``ETag``, ``Last-Modified`` and ``If-Range`` are supported.
          */
         get: operations["jobs_getVideo"];
         put?: never;
@@ -1030,7 +1031,7 @@ export interface paths {
         /**
          * A short-lived ticket for the video route
          * @description A ticket that lets the ``<video>`` element (which cannot send a bearer
-         *     token) read this job's video for a few seconds.
+         *     token) read this job's video, as you, until it expires.
          */
         post: operations["jobs_createVideoTicket"];
         delete?: never;
@@ -1138,6 +1139,27 @@ export interface paths {
         put?: never;
         /** Renew the upload (its expiry and limits) */
         post: operations["videoUploads_renew"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/video/frames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The video's frame table
+         * @description The time of every frame of the job's video, for the owner only: gzip JSON
+         *     ``{"v":1,"timescale","firstPts","count","runs":[[frames,ticks]],"keyframes","rotation"}``.
+         */
+        get: operations["jobs_getFrameTable"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1937,10 +1959,7 @@ export interface components {
             job: {
                 [key: string]: unknown;
             };
-            /** Media */
-            media?: {
-                [key: string]: string;
-            } | null;
+            media?: components["schemas"]["WorkspaceMedia"] | null;
             /** Objects */
             objects?: {
                 [key: string]: unknown;
@@ -2744,6 +2763,29 @@ export interface components {
             name: string;
             /** Needs */
             needs: string;
+        };
+        /**
+         * WorkspaceMedia
+         * @description Where the workspace reads the job's video and what it needs to map time to frames. API paths, not storage links.
+         */
+        WorkspaceMedia: {
+            /** Displayheight */
+            displayHeight?: number | null;
+            /** Displaywidth */
+            displayWidth?: number | null;
+            /**
+             * Frametablestate
+             * @enum {string}
+             */
+            frameTableState: "ready" | "pending" | "failed";
+            /** Frametableurl */
+            frameTableUrl?: string | null;
+            /** Scruburl */
+            scrubUrl?: string | null;
+            /** Vfr */
+            vfr?: boolean | null;
+            /** Videourl */
+            videoUrl: string;
         };
     };
     responses: never;
@@ -4748,7 +4790,10 @@ export interface operations {
                 /** @description A playback ticket from POST /video-ticket */
                 ticket?: string | null;
             };
-            header?: never;
+            header?: {
+                Range?: string | null;
+                "If-Range"?: string | null;
+            };
             path: {
                 job_id: string;
             };
@@ -4756,7 +4801,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The whole file, when it is no larger than one answer's cap. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4765,7 +4810,7 @@ export interface operations {
                     "video/mp4": unknown;
                 };
             };
-            /** @description A byte range of the video. */
+            /** @description A byte range of the video, never more than the cap. */
             206: {
                 headers: {
                     [name: string]: unknown;
@@ -5055,6 +5100,47 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UploadTicket"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jobs_getFrameTable: {
+        parameters: {
+            query?: {
+                /** @description Cache key of the video, as in media.frameTableUrl */
+                v?: string | null;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The frame table, sent with Content-Encoding: gzip. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description No frame table for this video (code video.frame_table_missing). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
