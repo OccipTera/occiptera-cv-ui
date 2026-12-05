@@ -121,12 +121,13 @@ export function videoFacts(mockFile) {
 // navigates to the job's step (optionally with a search string, e.g. "filter=all"). Returns { page,
 // getFacts }. The workspace response is captured so the caller can read fps/frameCount even without a
 // mock (real app).
-export async function openAppPage({ launcher, app, job, mock, step = 'annotate', search, viewport, initScript, onWorkspace }) {
+export async function openAppPage({ launcher, app, job, mock, step = 'annotate', mbps = 0, search, viewport, initScript, onWorkspace }) {
   const page = await launcher.newPage();
   if (viewport) await page.setViewportSize(viewport);
   await page.addInitScript(() => {
     try {
       localStorage.setItem('onboarding_done', '1');
+      localStorage.setItem('cvf.loaderMs', '0');
     } catch {
       /* a persistent context may already be on the app's origin */
     }
@@ -159,6 +160,13 @@ export async function openAppPage({ launcher, app, job, mock, step = 'annotate',
     }
   });
   const base = app.replace(/\/$/, '');
+  // Before navigating, so the first load and the first frame are throttled too.
+  await throttlePage(page, mbps);
   await page.goto(`${base}/jobs/${job}/${step}${search ? `?${search}` : ''}`);
   return { page, getFacts: () => facts };
+}
+// Closes a page after a run. A persistent profile has one context that must stay open for the next run.
+export async function closePage(launcher, page) {
+  if (launcher.persistent) await page.close();
+  else await page.context().close();
 }

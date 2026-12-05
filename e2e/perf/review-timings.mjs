@@ -12,7 +12,7 @@
 // The --mock run proves the scripts work; it is not a performance number (route-served requests are
 // not throttled).
 
-import { parseArgs, p50, p95, throttlePage, launchBrowser, openAppPage } from './common.mjs';
+import { parseArgs, p50, p95, launchBrowser, openAppPage, closePage } from './common.mjs';
 
 const args = parseArgs(
   {
@@ -20,8 +20,9 @@ const args = parseArgs(
     job: { type: 'string', required: true, help: 'job id' },
     mbps: { type: 'number', default: 0, help: 'download throttle in Mbit/s; 0 = none' },
     mock: { type: 'string', help: 'mock a video file instead of a real backend' },
+    profile: { type: 'string', help: 'persistent headed Chrome profile dir (owner signs in once)' },
   },
-  'review-timings --app <url> --job <id> [--mbps n] [--mock file]',
+  'review-timings --app <url> --job <id> [--mbps n] [--mock file] [--profile dir]',
 );
 
 const TIMEOUT_MS = 15000;
@@ -37,7 +38,7 @@ window.__rt = (() => {
 
   // The frame number a picture's data-source carries (previews/NNNNNN.jpg), or null.
   const frameOf = (img) => {
-    const m = /previews\\/(\\d{6})/.exec(img?.dataset?.source ?? '');
+    const m = /previews\\/(\\d{6})/.exec(decodeURIComponent(img?.dataset?.source ?? ''));
     return m ? Number(m[1]) : null;
   };
   // A real, loaded picture: not the blank placeholder, complete, and decoded.
@@ -168,7 +169,7 @@ window.__rt = (() => {
 `;
 
 async function main() {
-  const launcher = await launchBrowser();
+  const launcher = await launchBrowser({ profile: args.profile, headed: Boolean(args.profile) });
   const timeouts = { all: 0, flagged: 0 };
   const result = {
     mbps: args.mbps ?? 0,
@@ -179,14 +180,13 @@ async function main() {
 
   // -- All frames --------------------------------------------------------------------------------
   {
-    const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'review', search: 'filter=all', viewport: { width: 1800, height: 1150 } });
+    const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'review', search: 'filter=all', viewport: { width: 1800, height: 1150 }, mbps: args.mbps });
     const page = opened.page;
-    await throttlePage(page, args.mbps ?? 0);
-    await page.waitForSelector('.review-frame-counter', { timeout: 30000 });
-    await page.waitForFunction(() => document.querySelector('img.review-preview')?.getAttribute('data-source') !== null, null, { timeout: 30000 });
+    await page.waitForSelector('.review-frame-counter', { timeout: args.profile ? 300000 : 30000 });
+    await page.waitForFunction(() => document.querySelector('img.review-preview')?.getAttribute('data-source') !== null, null, { timeout: args.profile ? 300000 : 30000 });
     await page.evaluate(IN_PAGE);
     const total = await page.evaluate(() => window.__rt.total());
-    if (!total) { console.error('all frames: the counter shows no total'); await page.context().close(); }
+    if (!total) { console.error('all frames: the counter shows no total'); await closePage(launcher, page); }
     else {
     const nextCount = Math.min(OPS, Math.max(0, total - 1));
     const prevCount = nextCount;
@@ -196,20 +196,19 @@ async function main() {
     if (next.error) { console.error(`all next: ${next.error}`); timeouts.all += nextCount; } else { result.all.nextMs = next; timeouts.all += next.filter((x) => x === null).length; }
     const prev = await page.evaluate(({ count, timeoutMs }) => window.__rt.sweep('all', -1, count, timeoutMs), { count: prevCount, timeoutMs: TIMEOUT_MS });
     if (prev.error) { console.error(`all prev: ${prev.error}`); timeouts.all += prevCount; } else { result.all.prevMs = prev; timeouts.all += prev.filter((x) => x === null).length; }
-    await page.context().close();
+    await closePage(launcher, page);
     }
   }
 
   // -- All frames, cold jumps (a fresh page so no frame is cached) ---------------------------------------
   {
-    const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'review', search: 'filter=all', viewport: { width: 1800, height: 1150 } });
+    const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'review', search: 'filter=all', viewport: { width: 1800, height: 1150 }, mbps: args.mbps });
     const page = opened.page;
-    await throttlePage(page, args.mbps ?? 0);
-    await page.waitForSelector('input[aria-label="Go to frame number"]', { timeout: 30000 });
+    await page.waitForSelector('input[aria-label="Go to frame number"]', { timeout: args.profile ? 300000 : 30000 });
     await page.evaluate(IN_PAGE);
     const total = await page.evaluate(() => window.__rt.total());
     const targets = [];
-    for (let i = 0; i < JUMPS; i += 1) targets.push(total > 1 ? Math.round((i * (total - 1)) / (JUMPS - 1)) : 0);
+    for (let i = 0; i < JUMPS; i += 1) targets.push(total > 1 ? Math.round(((i + 0.5) * (total - 1)) / JUMPS) : 0);
     console.error(`all frames: ${JUMPS} cold jumps to frames ${targets.join(', ')}`);
     const jumps = [];
     for (const target of targets) {
@@ -218,19 +217,18 @@ async function main() {
       else jumps.push(ms);
     }
     result.all.jumpMs = jumps;
-    await page.context().close();
+    await closePage(launcher, page);
   }
 
   // -- Flagged ----------------------------------------------------------------------------------------
   {
-    const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'review', search: 'filter=flagged', viewport: { width: 1800, height: 1150 } });
+    const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'review', search: 'filter=flagged', viewport: { width: 1800, height: 1150 }, mbps: args.mbps });
     const page = opened.page;
-    await throttlePage(page, args.mbps ?? 0);
-    await page.waitForSelector('.issue-thumb.active', { timeout: 30000 });
-    await page.waitForFunction(() => document.querySelector('img.issue-preview')?.getAttribute('data-source') !== null, null, { timeout: 30000 });
+    await page.waitForSelector('.issue-thumb.active', { timeout: args.profile ? 300000 : 30000 });
+    await page.waitForFunction(() => document.querySelector('img.issue-preview')?.getAttribute('data-source') !== null, null, { timeout: args.profile ? 300000 : 30000 });
     await page.evaluate(IN_PAGE);
     const listLength = await page.evaluate(() => document.querySelectorAll('.issue-thumb').length);
-    if (!listLength) { console.error('flagged: the strip lists no frames'); await page.context().close(); }
+    if (!listLength) { console.error('flagged: the strip lists no frames'); await closePage(launcher, page); }
     else {
     const count = Math.min(OPS, Math.max(0, listLength - 1));
     console.error(`flagged: ${listLength} frames, ${count} next + ${count} previous operations`);
@@ -239,7 +237,7 @@ async function main() {
     if (next.error) { console.error(`flagged next: ${next.error}`); timeouts.flagged += count; } else { result.flagged.nextMs = next; timeouts.flagged += next.filter((x) => x === null).length; }
     const prev = await page.evaluate(({ count, timeoutMs }) => window.__rt.sweep('flagged', -1, count, timeoutMs), { count, timeoutMs: TIMEOUT_MS });
     if (prev.error) { console.error(`flagged prev: ${prev.error}`); timeouts.flagged += count; } else { result.flagged.prevMs = prev; timeouts.flagged += prev.filter((x) => x === null).length; }
-    await page.context().close();
+    await closePage(launcher, page);
     }
   }
 

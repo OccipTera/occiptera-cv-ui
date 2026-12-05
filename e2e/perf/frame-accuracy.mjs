@@ -20,8 +20,9 @@ const args = parseArgs(
     job: { type: 'string', required: true, help: 'job id' },
     sample: { type: 'number', help: 'check k evenly spread frames (default: every frame)' },
     mock: { type: 'string', help: 'mock a video file instead of a real backend' },
+    profile: { type: 'string', help: 'persistent headed Chrome profile dir (owner signs in once)' },
   },
-  'frame-accuracy --app <url> --job <id> [--sample k] [--mock file]',
+  'frame-accuracy --app <url> --job <id> [--sample k] [--mock file] [--profile dir]',
 );
 
 const TIMEOUT_MS = 20000;
@@ -63,9 +64,10 @@ window.__fa = (() => {
         clearTimeout(timer);
         resolve(value);
       };
-      const onSeeked = () => {
-        // The seek to the target completed; the video now holds that frame.
+      const onSeeked = async () => {
+        // The seek to the target completed; give the frame two paints to be presented before reading it.
         video.removeEventListener('seeked', onSeeked);
+        await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
         const canvas = document.createElement('canvas');
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
@@ -124,13 +126,13 @@ const CROSS_ORIGIN_INIT = () => {
 };
 
 async function main() {
-  const launcher = await launchBrowser();
+  const launcher = await launchBrowser({ profile: args.profile, headed: Boolean(args.profile) });
   const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'annotate', initScript: CROSS_ORIGIN_INIT });
   const page = opened.page;
-  await page.waitForSelector('video[aria-label="Video"]', { timeout: 30000 });
-  await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2, null, { timeout: 30000 });
+  await page.waitForSelector('video[aria-label="Video"]', { timeout: args.profile ? 300000 : 30000 });
+  await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2, null, { timeout: args.profile ? 300000 : 30000 });
   const facts = opened.getFacts();
-  const fps = args.fps ?? facts?.fps ?? 0;
+  const fps = facts?.fps ?? 0;
   const frameCount = facts?.frameCount ?? 0;
   if (!fps || !frameCount) {
     console.error(`frame-accuracy: the workspace gives no video facts (fps=${fps}, frameCount=${frameCount})`);

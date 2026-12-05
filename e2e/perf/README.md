@@ -6,15 +6,15 @@ Chrome through `playwright-core` (the app's own `e2e/browser.mjs`), so they need
 `--mock <video file>` the API is routed in the page (like `e2e/annotate.mjs`), and without it the
 scripts drive the real app at `--app <url>`.
 
-The fixtures live in `out/` (git-ignored) and are built by the lead with `make-fixtures.mjs`
-(ffmpeg or Docker); this harness only reads them. Never commit a video or picture file.
+The fixtures live in `out/` (git-ignored) and are built with `make-fixtures.mjs` (ffmpeg on PATH, or
+Docker); the other scripts only read them. Never commit a video or picture file.
 
 ## The scripts
 
 | Script | What it measures |
 |---|---|
 | `frame-barcode.mjs` | A 24-bit frame number as 24 squares of 16x16 px at the top left (384x16). `--self-test` draws 1000 numbers in Chrome and decodes them back; prints `ok 1000/1000`. |
-| `make-fixtures.mjs` | Builds the six fixture videos (owned by the lead; do not edit here). `--print` prints the six ffmpeg command lines; `--verify` decodes every fixture's barcodes. |
+| `make-fixtures.mjs` | Builds the six fixture videos `--print` prints the six ffmpeg command lines; `--verify` decodes every fixture's barcodes. |
 | `common.mjs` | Shared helpers: argument parsing, percentiles, CDP throttling, browser launch, opening the app with the mocked API. |
 | `mock-app.mjs` | The mocked API for the `--mock` runs: the video with Range support, a workspace whose video facts come from the fixture's `.json` sidecar, review frames and flagged frames. |
 | `video-timings.mjs` | The Annotate player: first frame, seeks, single-frame steps, back steps, playback. |
@@ -28,7 +28,9 @@ stops a server.
 
 ```
 node e2e/perf/frame-barcode.mjs --self-test          # ok 1000/1000
-node e2e/perf/make-fixtures.mjs --print              # six ffmpeg command lines (the lead runs them)
+node e2e/perf/make-fixtures.mjs --print              # six ffmpeg command lines
+node e2e/perf/make-fixtures.mjs --docker cvf-worker-media:latest            # build (omit --docker with ffmpeg on PATH)
+node e2e/perf/make-fixtures.mjs --verify --docker cvf-worker-media:latest   # every frame's barcode must decode
 
 # Annotate player, against the real app (no mock):
 node e2e/perf/video-timings.mjs --app "$APP" --job 1001
@@ -47,7 +49,8 @@ node e2e/perf/frame-accuracy.mjs --app "$APP" --job 1001 --mock e2e/perf/out/cfr
 
 `--mbps <n>` throttles the download (CDP, 20 ms latency; 0 = none). `--runs <n>` uses fresh browser
 contexts per run (cold cache). `--profile <dir>` opens a persistent headed Chrome so an owner can
-sign in once to a deployed app. `--fps <n>` overrides the step size (default: the workspace fps in
+sign in once to a deployed app (its cache is
+kept between runs, so first-frame and byte figures from a profile are not cold; when a run had to wait for the sign-in, discard it and run again). `--fps <n>` overrides the step size (default: the workspace fps in
 app mode, 60 in direct mode). Missing or unknown arguments print the usage and exit 2.
 
 ## What each output means

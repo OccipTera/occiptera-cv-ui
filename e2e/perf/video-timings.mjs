@@ -7,7 +7,7 @@
 // cache). --fps overrides the step size (default: the workspace fps in app mode, 60 in direct).
 // Prints ONE JSON line to stdout; everything else goes to stderr.
 
-import { parseArgs, p50, p95, throttlePage, launchBrowser, openAppPage } from './common.mjs';
+import { parseArgs, p50, p95, throttlePage, launchBrowser, openAppPage, closePage } from './common.mjs';
 
 const args = parseArgs(
   {
@@ -145,6 +145,8 @@ async function main() {
   const allBack = [];
   let timeouts = 0;
   let playback = null;
+  let bytes = 0;
+  let requests = 0;
 
   for (let run = 0; run < runs; run += 1) {
     let page;
@@ -177,11 +179,10 @@ async function main() {
         return got === null ? null : Math.round(performance.now() - t0);
       }, { src: args.direct, timeoutMs: TIMEOUT_MS });
     } else {
-      const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'annotate', initScript: firstFrameHook });
+      const opened = await openAppPage({ launcher, app: args.app, job: args.job, mock: args.mock, step: 'annotate', initScript: firstFrameHook, mbps });
       page = opened.page;
-      await throttlePage(page, mbps);
-      await page.waitForSelector('video[aria-label="Video"]', { timeout: 30000 });
-      await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2, null, { timeout: 30000 });
+      await page.waitForSelector('video[aria-label="Video"]', { timeout: args.profile ? 300000 : 30000 });
+      await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2, null, { timeout: args.profile ? 300000 : 30000 });
       selector = 'video[aria-label="Video"]';
       fps = args.fps ?? opened.getFacts()?.fps ?? 60;
       firstFrameMs = await page.waitForFunction(() => window.__firstFrameAt !== null, null, { timeout: TIMEOUT_MS }).then(() => page.evaluate(() => Math.round(window.__firstFrameAt))).catch(() => null);
@@ -200,16 +201,14 @@ async function main() {
       timeouts += result.timeouts;
       if (result.playback) playback = result.playback;
     }
-    await page.context().close();
-  }
-
-  let bytes = 0;
-  let requests = 0;
-  if (useDirect) {
-    const origin = new URL(args.direct).origin;
-    const stats = await fetch(`${origin}/stats`).then((r) => r.json()).catch(() => ({ bytes: 0, requests: 0 }));
-    bytes = stats.bytes ?? 0;
-    requests = stats.requests ?? 0;
+    await closePage(launcher, page);
+    if (useDirect) {
+      // The server's counters are reset before each run, so add each run's; give it a moment to finish counting.
+      await new Promise((res) => setTimeout(res, 500));
+      const stats = await fetch(`${new URL(args.direct).origin}/stats`).then((r) => r.json());
+      bytes += stats.bytes;
+      requests += stats.requests;
+    }
   }
 
   const line = {
