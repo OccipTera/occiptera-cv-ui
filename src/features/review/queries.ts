@@ -7,7 +7,8 @@ import { xywhToBox } from './overrides.ts';
 
 export const reviewKeys = {
   frames: (jobId: string) => ['review-frame', jobId] as const,
-  frame: (jobId: string, frame: number) => ['review-frame', jobId, frame] as const,
+  /** A run of frames from the batch route, keyed by its first frame; under the `frames` prefix, so invalidation reaches it. */
+  window: (jobId: string, from: number) => ['review-frame', jobId, 'window', from] as const,
   /** The Fix editor's frame query: a different result shape from `frame`, so it gets its own key under the same prefix. */
   fixFrame: (jobId: string, frame: number) => ['review-frame', jobId, 'fix', frame] as const,
   excluded: (jobId: string) => ['review-excluded', jobId] as const,
@@ -29,30 +30,48 @@ interface ReviewFrame {
   saved: Map<number, Box>;
 }
 
+function parseFrame(raw: unknown): ReviewFrame {
+  const parsed = frameSchema.parse(raw);
+  return {
+    frame: parsed.frame,
+    imageUrl: parsed.imageUrl ?? null,
+    tracked: new Map(parsed.boxes.map((b) => [b.objectId, xywhToBox(b.bbox)])),
+    saved: new Map(
+      Object.entries(parsed.overrides).flatMap(([id, bbox]) => (bbox ? [[Number(id), xywhToBox(bbox)] as const] : [])),
+    ),
+  };
+}
+
+/** How many frames the All frames view asks for in one request. */
+export const FRAME_WINDOW = 32;
+
+/** The first frame of the window `frame` sits in. */
+export function windowStart(frame: number): number {
+  return Math.floor(frame / FRAME_WINDOW) * FRAME_WINDOW;
+}
+
 /**
- * One frame, in one request: its picture link, the tracked boxes and the saved edits. Keyed by
- * frame, so the picture and the boxes on screen always belong together; a request for a frame you
- * scrolled past is cancelled.
+ * A run of frames in one request: the batch route answers `[from, from + count)`, and the frames past
+ * the end are simply absent. Parsed into a map by frame number, with the same per-frame shape the
+ * single-frame route has.
  */
-export function reviewFrameOptions(api: Api, jobId: string, frame: number) {
+export function reviewWindowOptions(api: Api, jobId: string, from: number) {
   return queryOptions({
-    queryKey: reviewKeys.frame(jobId, frame),
+    queryKey: reviewKeys.window(jobId, from),
     staleTime: 60_000,
     gcTime: 10 * 60_000,
-    queryFn: async ({ signal }): Promise<ReviewFrame> => {
-      const { data } = await api.GET('/api/v1/jobs/{job_id}/review/frames/{frame_index}', {
-        params: { path: { job_id: jobId, frame_index: frame } },
+    queryFn: async ({ signal }): Promise<Map<number, ReviewFrame>> => {
+      const { data } = await api.GET('/api/v1/jobs/{job_id}/review/frames', {
+        params: { path: { job_id: jobId }, query: { from, count: FRAME_WINDOW } },
         signal,
       });
-      const parsed = frameSchema.parse(data);
-      return {
-        frame: parsed.frame,
-        imageUrl: parsed.imageUrl ?? null,
-        tracked: new Map(parsed.boxes.map((b) => [b.objectId, xywhToBox(b.bbox)])),
-        saved: new Map(
-          Object.entries(parsed.overrides).flatMap(([id, bbox]) => (bbox ? [[Number(id), xywhToBox(bbox)] as const] : [])),
-        ),
-      };
+      const frames = (data as { frames?: unknown[] } | undefined)?.frames ?? [];
+      const byFrame = new Map<number, ReviewFrame>();
+      for (const raw of frames) {
+        const parsed = parseFrame(raw);
+        byFrame.set(parsed.frame, parsed);
+      }
+      return byFrame;
     },
   });
 }

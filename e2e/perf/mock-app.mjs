@@ -90,7 +90,13 @@ export async function routeMockApi(page, { mock, usage = '' }) {
       return route.fulfill({ status: 206, headers: { ...headers, 'content-range': `bytes ${start}-${end}/${video.length}`, 'content-length': String(end - start + 1) }, body: video.subarray(start, end + 1) });
     }
     if (p === '/api/v1/jobs/1001/annotations' && method === 'PUT') return json(route, { annotations: [] }, 200, { etag: 'W/"n"' });
-    // Review: one request per frame; the picture link carries the 6-digit frame number.
+    // Review: the batch route answers a window of frames at once; the picture link carries the 6-digit frame number.
+    if (p === '/api/v1/jobs/1001/review/frames') {
+      const from = Number(url.searchParams.get('from') ?? 0);
+      const count = Number(url.searchParams.get('count') ?? 32);
+      const body = (frame) => ({ frame, imageUrl: `${API}/api/v1/jobs/1001/dataset/files/content?path=previews/${String(frame).padStart(6, '0')}.jpg`, boxes: [{ objectId: 1, bbox: [100, 80, 200, 140] }], overrides: {} });
+      return json(route, { frames: Array.from({ length: Math.max(0, Math.min(count, facts.frameCount - from)) }, (_, n) => body(from + n)) });
+    }
     if (p.startsWith('/api/v1/jobs/1001/review/frames/')) {
       const frame = Number(p.split('/').pop());
       const id = String(frame).padStart(6, '0');

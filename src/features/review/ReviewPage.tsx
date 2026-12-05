@@ -1,4 +1,3 @@
-import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
@@ -16,12 +15,15 @@ import { frameNumber, issuesOptions } from '@/features/fix/issues.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
+import { FramePicture } from './FramePicture.tsx';
 import { editedFrames, editsReducer, effectiveBox, padFrame, savePayload } from './overrides.ts';
-import { excludedFramesOptions, reviewFrameOptions, reviewKeys } from './queries.ts';
+import { usePictureCache } from './pictureCache.ts';
+import { excludedFramesOptions, FRAME_WINDOW, reviewKeys, reviewWindowOptions, windowStart } from './queries.ts';
 
 /** How long after the last edit the review is saved by itself. */
 const REVIEW_AUTOSAVE_MS = 2500;
-const PREFETCH_AHEAD = 2;
+/** How many frames ahead of the current window the neighbouring one is asked for. */
+const WINDOW_EDGE = 4;
 const NO_FRAMES: ReadonlySet<number> = new Set();
 
 /**
@@ -53,18 +55,43 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]));
   const region = useRef<HTMLDivElement>(null);
 
-  const data = useQuery({ ...reviewFrameOptions(api, jobId, frame), placeholderData: keepPreviousData }).data;
-  const showing = data && data.frame === frame; // placeholder data from the previous frame is dimmed, never edited
+  // The frames come in aligned windows of 32, so stepping within a window is one request for the whole run.
+  const from = windowStart(frame);
+  const windowQuery = useQuery({ ...reviewWindowOptions(api, jobId, from), placeholderData: keepPreviousData });
+  const window = windowQuery.data;
+  const frameData = window?.get(frame);
+  const showing = Boolean(frameData && frameData.frame === frame); // placeholder data from the previous window is dimmed, never edited
+  const data = frameData as NonNullable<typeof frameData>;
   const excluded = useQuery(excludedFramesOptions(api, jobId)).data ?? NO_FRAMES;
   const isExcluded = excluded.has(frame);
+  const cache = usePictureCache();
+  // While the next picture is on its way the one on screen stays, dimmed; the boxes wait for it.
+  const [picturePending, setPicturePending] = useState<boolean | undefined>(undefined);
 
-  // Warm the next frames so stepping forward is instant.
+  // Warm the frames around the current one: the next window when the current frame is near an edge,
+  // and the pictures of the frames ahead and behind, the current one first so it is the last to be evicted.
   useEffect(() => {
-    for (let ahead = 1; ahead <= PREFETCH_AHEAD; ahead += 1) {
-      if (total && frame + ahead >= total) break;
-      void queryClient.prefetchQuery(reviewFrameOptions(api, jobId, frame + ahead));
+    const start = windowStart(frame);
+    const neighbours = [start];
+    if (total) {
+      if (frame - start <= WINDOW_EDGE && start > 0) neighbours.push(start - FRAME_WINDOW);
+      if (start + FRAME_WINDOW - 1 - frame <= WINDOW_EDGE && start + FRAME_WINDOW < total) neighbours.push(start + FRAME_WINDOW);
     }
+    for (const startOfWindow of neighbours) void queryClient.prefetchQuery(reviewWindowOptions(api, jobId, startOfWindow));
   }, [api, jobId, frame, total, queryClient]);
+
+  useEffect(() => {
+    const paths: string[] = [];
+    const current = data?.imageUrl;
+    if (current) paths.push(current);
+    for (let ahead = 1; ahead <= 3; ahead += 1) {
+      const url = window?.get(frame + ahead)?.imageUrl;
+      if (url) paths.push(url);
+    }
+    const behind = window?.get(frame - 1)?.imageUrl;
+    if (behind) paths.push(behind);
+    if (paths.length > 0) cache.prefetch(paths);
+  }, [cache, data, window, frame]);
 
   const go = useCallback(
     (to: number) => {
@@ -218,20 +245,16 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
                   opacity: isExcluded || !showing ? 0.45 : 1,
                 }}
               >
-                {data?.imageUrl ? (
-                  <AuthedImage
-                    className="review-preview"
-                    src={data.imageUrl}
-                    alt={`Frame ${frame + 1}`}
-                    draggable={false}
-                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-                  />
-                ) : (
-                  <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
-                    <Skeleton height={120} label="Loading frame" />
-                  </div>
-                )}
-                <div style={{ position: 'absolute', inset: 0 }}>
+                <FramePicture
+                  src={data?.imageUrl}
+                  className="review-preview"
+                  alt={`Frame ${frame + 1}`}
+                  dataFailed={windowQuery.isError}
+                  onRetryData={() => void queryClient.refetchQueries({ queryKey: reviewKeys.window(jobId, from) })}
+                  onPending={setPicturePending}
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+                />
+                <div style={{ position: 'absolute', inset: 0, display: picturePending ? 'none' : undefined }}>
                   <AnnotationStage
                     width={width}
                     height={height}
@@ -250,6 +273,11 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
                   </div>
                 ) : null}
               </div>
+              {zoom > 1 ? (
+                <span className="frame-detail-chip" role="status">
+                  Full resolution
+                </span>
+              ) : null}
             </div>
             <div className="review-zoom-controls">
               <IconButton label="Zoom out" shortcut="−" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 1.2))}>

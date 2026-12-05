@@ -855,6 +855,7 @@ input[type='color'] {
 }
 
 .review-image-stage {
+  position: relative;
   flex: 1;
   min-height: 120px;
   display: flex;
@@ -2359,8 +2360,16 @@ input[type='color'] {
   .loader-spinner,
   .refresh-icon-btn.spinning svg,
   .tracking-status-dot.pulse,
-  .auth-spinner {
+  .auth-spinner,
+  .frame-progress i {
     animation: none;
+  }
+
+  /* The bar stays put across the top instead of sliding. */
+  .frame-progress i {
+    left: 0;
+    right: 0;
+    width: 100%;
   }
 
   *,
@@ -2578,3 +2587,17 @@ input[type='color'] {
 .review-include span { display: grid; gap: 2px; }
 .review-include small { font-size: var(--text-xs); }
 .video-rates .select-trigger { min-width: 76px; }
+
+/* #74 Review and Fix: the picture of the frame in view keeps the previous one until the new one is
+   decoded, says so with a thin bar across the top, and offers a way back when it could not load.
+   Above 100% zoom a label says the picture is the full-resolution one. */
+.frame-progress { position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 4; overflow: hidden; background: rgb(255 255 255 / 0.25); }
+.frame-progress i { position: absolute; top: 0; bottom: 0; width: 35%; background: var(--accent); animation: frame-progress 1.1s ease-in-out infinite alternate; }
+@keyframes frame-progress { from { left: 10%; } to { left: 55%; } }
+.frame-error { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; background: var(--sunken); color: var(--text); }
+.frame-error p { margin: 0; }
+.frame-detail-chip { position: absolute; top: 14px; right: 14px; z-index: 3; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: var(--text-xs); box-shadow: var(--overlay); }
+
+/* #74 Upload: what the product is tested for, said next to the file that goes beyond it. */
+.create-job-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--sunken); font-size: var(--text-sm); }
+.create-job-note svg { flex: none; margin-top: 2px; color: var(--accent-text); }

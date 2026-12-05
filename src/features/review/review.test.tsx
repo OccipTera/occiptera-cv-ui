@@ -38,17 +38,28 @@ function server(flaggedPending = 0): Server {
   const finished = false;
   mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/jobs/:id', () => workspace(finished, flaggedPending));
+  mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 }));
+  const frameBody = (n: number) => ({
+    frame: n,
+    imageUrl: `/api/v1/jobs/1001/dataset/files/content?path=previews/${String(n).padStart(6, '0')}.jpg`,
+    // Each frame's box sits at a different place, so mixing frames would show.
+    boxes: [{ objectId: 1, bbox: [100 + n * 10, 100, 200, 120] }],
+    overrides: s.saved[n] ?? {},
+  });
   mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', async (_request, params) => {
     const n = Number(params.n);
     s.frameRequests.push(n);
     await s.gates.get(n);
-    return {
-      frame: n,
-      imageUrl: `/api/v1/jobs/1001/dataset/files/content?path=previews/${String(n).padStart(6, '0')}.jpg`,
-      // Each frame's box sits at a different place, so mixing frames would show.
-      boxes: [{ objectId: 1, bbox: [100 + n * 10, 100, 200, 120] }],
-      overrides: s.saved[n] ?? {},
-    };
+    return frameBody(n);
+  });
+  // The batch route the All frames view uses: the frames in [from, from + count), the ones past the end absent.
+  mock.on('GET', '/api/v1/jobs/:id/review/frames', async (request) => {
+    const query = new URL(request.url).searchParams;
+    const from = Number(query.get('from') ?? 0);
+    const count = Number(query.get('count') ?? 32);
+    s.frameRequests.push(...Array.from({ length: Math.max(0, Math.min(count, TOTAL - from)) }, (_, index) => from + index));
+    await s.gates.get(from);
+    return { frames: Array.from({ length: Math.max(0, Math.min(count, TOTAL - from)) }, (_, index) => frameBody(from + index)) };
   });
   mock.on('PUT', '/api/v1/jobs/:id/review/overrides', async (request) => {
     const body = (await request.json()) as Server['saves'][number];
@@ -95,7 +106,8 @@ async function open(s: Server, path = '/jobs/1001/review') {
   return view;
 }
 
-function dragBox(dx: number) {
+async function dragBox(dx: number) {
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /^car.* box$/ })).toHaveLength(1));
   const svg = sizeStage();
   const box = screen.getByRole('button', { name: /^car.* box$/ });
   fireEvent.pointerDown(box, { clientX: 100, clientY: 100, pointerId: 1 });
@@ -107,7 +119,7 @@ describe('the review step', () => {
   it('shows the frame with its tracked boxes', async () => {
     await open(server());
     expect(screen.getByRole('img', { name: 'Frame 1' })).toHaveAttribute('data-source', '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg');
-    expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '100');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '100'));
     expect(pageStatus()).toHaveTextContent('All edits saved');
   });
 
@@ -143,10 +155,31 @@ describe('the review step', () => {
   it('warms the next frames so stepping forward is instant', async () => {
     const s = server();
     await open(s);
+    // The frames come in one window of 32, so the first frame's window already holds the ones ahead.
     await waitFor(() => expect(s.frameRequests).toEqual(expect.arrayContaining([0, 1, 2])));
     await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
     await screen.findByText(/Frame 2 of 20/);
     expect(s.frameRequests.filter((n) => n === 1)).toHaveLength(1); // frame 1 was already loaded
+  });
+
+  it('asks for the pictures of the frames ahead and behind, the current one first', async () => {
+    const s = server();
+    const asked: string[] = [];
+    const realFetch = s.mock.fetch;
+    s.mock.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : (input as Request).url;
+      if (url.includes('/dataset/files/content')) asked.push(url);
+      return (realFetch as typeof fetch)(input, init);
+    }) as typeof fetch;
+    try {
+      await open(s);
+      await waitFor(() => expect(asked.length).toBeGreaterThanOrEqual(4));
+      // The current frame's picture is asked for first, then the ones ahead of it.
+      expect(asked[0]).toContain('previews/000000.jpg');
+      expect(asked.slice(1, 4).map((url) => url.match(/previews\/(\d+)\.jpg/)?.[1]).sort()).toEqual(['000001', '000002', '000003']);
+    } finally {
+      s.mock.fetch = realFetch;
+    }
   });
 });
 
@@ -157,14 +190,16 @@ describe('loading a frame', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    // Hold the answers for the first frames open (the newest route wins).
-    s.mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', async (_request, params) => {
-      if (Number(params.n) < 3) await gate;
+    // Hold the window that holds the first frames open, so the picture and the boxes list are both still loading.
+    s.mock.on('GET', '/api/v1/jobs/:id/review/frames', async () => {
+      await gate;
       return {
-        frame: Number(params.n),
-        imageUrl: `/api/v1/jobs/1001/dataset/files/content?path=previews/${String(params.n).padStart(6, '0')}.jpg`,
-        boxes: [{ objectId: 1, bbox: [100 + Number(params.n) * 10, 100, 200, 120] }],
-        overrides: {},
+        frames: Array.from({ length: 3 }, (_, n) => ({
+          frame: n,
+          imageUrl: `/api/v1/jobs/1001/dataset/files/content?path=previews/${String(n).padStart(6, '0')}.jpg`,
+          boxes: [{ objectId: 1, bbox: [100 + n * 10, 100, 200, 120] }],
+          overrides: {},
+        })),
       };
     });
     await renderApp('/jobs/1001/review', s.mock);
@@ -185,7 +220,7 @@ describe('loading a frame', () => {
     }
     release();
     await waitFor(() => expect(document.querySelector('.skeleton')).toBeNull());
-    expect(screen.getByRole('img', { name: 'Frame 1' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toBeInTheDocument());
   });
 });
 
@@ -193,7 +228,7 @@ describe('editing boxes', () => {
   it('a moved box is unsaved until it is saved, then saved in one request in [x, y, w, h]', async () => {
     const s = server();
     await open(s);
-    dragBox(20); // 20 screen px = 40 video px
+    await dragBox(20); // 20 screen px = 40 video px
     expect(screen.getByRole('button', { name: /^car.* box$/ })).toHaveAttribute('x', '140');
     expect(pageStatus()).toHaveTextContent('Unsaved edits');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -204,7 +239,7 @@ describe('editing boxes', () => {
   it('saves by itself after a short pause', async () => {
     const s = server();
     await open(s);
-    dragBox(20);
+    await dragBox(20);
     await waitFor(() => expect(s.saves).toHaveLength(1), { timeout: 5000 });
     await waitFor(() => expect(pageStatus()).toHaveTextContent('All edits saved'));
   });
@@ -212,8 +247,8 @@ describe('editing boxes', () => {
   it('moving a box and putting it back is not a change', async () => {
     const s = server();
     await open(s);
-    dragBox(20);
-    dragBox(-20);
+    await dragBox(20);
+    await dragBox(-20);
     expect(pageStatus()).toHaveTextContent('All edits saved');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
@@ -221,11 +256,11 @@ describe('editing boxes', () => {
   it('keeps edits from several frames and sends them together', async () => {
     const s = server();
     await open(s);
-    dragBox(20);
+    await dragBox(20);
     await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
     await screen.findByText(/Frame 2 of 20/);
     await waitFor(() => expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '110'));
-    dragBox(10);
+    await dragBox(10);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(s.saves).toHaveLength(1));
     expect(Object.keys(s.saves[0]!.frames)).toEqual(['000000', '000001']);
@@ -233,9 +268,9 @@ describe('editing boxes', () => {
 
   it('"undo my changes" drops the unsaved edits of this frame', async () => {
     await open(server());
-    dragBox(20);
+    await dragBox(20);
     await userEvent.click(screen.getByRole('button', { name: 'Undo my changes on this frame' }));
-    expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '100');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '100'));
     expect(pageStatus()).toHaveTextContent('All edits saved');
   });
 
@@ -243,7 +278,7 @@ describe('editing boxes', () => {
     const s = server();
     s.saved[0] = { '1': [300, 100, 200, 120] };
     await open(s);
-    expect(screen.getByRole('button', { name: /^car.* box$/ })).toHaveAttribute('x', '300');
+    await waitFor(() => expect(screen.getByRole('button', { name: /^car.* box$/ })).toHaveAttribute('x', '300'));
     await userEvent.click(screen.getByRole('button', { name: 'Use the tracked boxes' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(s.saves).toEqual([{ frames: { '000000': { '1': null } } }]));
@@ -252,7 +287,7 @@ describe('editing boxes', () => {
   it('asks before leaving with unsaved edits', async () => {
     const s = server();
     const { router } = await open(s);
-    dragBox(20);
+    await dragBox(20);
     void router.navigate({ to: '/jobs' });
     const dialog = await screen.findByRole('dialog', { name: 'Leave with unsaved edits?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));

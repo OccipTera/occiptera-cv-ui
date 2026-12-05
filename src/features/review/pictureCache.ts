@@ -1,0 +1,317 @@
+import { useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useServices } from '@/app/services.tsx';
+import type { AuthProvider } from '@/shared/api/auth.ts';
+import { fetchBlob } from '@/shared/api/blob.ts';
+
+/** How many pictures the cache holds, and how many bytes of decoded pixels they may use. */
+const MAX_PICTURES = 24;
+const MAX_BYTES = 150 * 1024 * 1024;
+
+/** A transparent pixel, for an environment that cannot make an object URL (the tests' happy-dom). */
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
+export interface PictureDeps {
+  baseUrl: string;
+  auth: AuthProvider;
+  fetch?: typeof fetch;
+}
+
+interface Entry {
+  url: string;
+  image: HTMLImageElement;
+  bytes: number;
+}
+
+interface Flight {
+  controller: AbortController;
+  promise: Promise<HTMLImageElement>;
+}
+
+/** Read a picture and hand back a decoded image. An environment without `decode` still gets one. */
+async function decode(url: string): Promise<HTMLImageElement> {
+  const image = new Image();
+  image.src = url;
+  if (typeof image.decode === 'function') {
+    try {
+      await image.decode();
+    } catch {
+      // A browser may reject the decode of a picture it can still draw; trust what it decoded.
+      if (!(image.complete && image.naturalWidth > 0)) throw new Error('The picture could not be decoded.');
+    }
+  }
+  return image;
+}
+
+/**
+ * The pictures the review and fix views show, held as decoded images: at most 24 of them, or 150 MB of
+ * decoded pixels, least recently used first. A picture a mounted component is showing is pinned, so it is
+ * never evicted, never revoked and does not count against the limits. One cache per query client, so two
+ * tests do not share pictures.
+ */
+class PictureStore {
+  private deps: PictureDeps;
+  /** Ready pictures, in least-recently-used order. */
+  private ready = new Map<string, Entry>();
+  private pins = new Map<string, number>();
+  private flights = new Map<string, Flight>();
+  private prefetched = new Set<string>();
+  private tokens = new Map<string, number>();
+  private listeners = new Set<() => void>();
+  /** The pictures whose pixels count against the limits: everything that is not pinned. */
+  private counted = new Set<string>();
+  private unpinnedBytes = 0;
+  private generation = 0;
+
+  constructor(deps: PictureDeps) {
+    this.deps = deps;
+  }
+
+  setDeps(deps: PictureDeps): void {
+    this.deps = deps;
+  }
+
+  /** Changes whenever a picture enters or leaves the cache; a number, so React can compare it. */
+  readonly version = (): number => this.generation;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  private changed(): void {
+    this.generation += 1;
+    for (const listener of [...this.listeners]) listener();
+  }
+
+  /** A picture that is already decoded, or undefined. Touching it makes it the last to be evicted. */
+  peek(path: string): HTMLImageElement | undefined {
+    const entry = this.ready.get(path);
+    if (entry) this.touch(path);
+    return entry?.image;
+  }
+
+  /** The object URL of a ready picture, or undefined. */
+  url(path: string): string | undefined {
+    return this.ready.get(path)?.url;
+  }
+
+  /** How many times the picture at `path` has been dropped from the cache: it changes when a re-anchor rewrote it. */
+  readonly tokenOf = (path: string): number => this.tokens.get(path) ?? 0;
+
+  private touch(path: string): void {
+    const entry = this.ready.get(path);
+    if (!entry) return;
+    this.ready.delete(path);
+    this.ready.set(path, entry);
+  }
+
+  /** Say a mounted component is showing this path: it is pinned until the returned function runs. */
+  pin(path: string): () => void {
+    this.pins.set(path, (this.pins.get(path) ?? 0) + 1);
+    this.uncount(path); // a pinned picture does not count against the limits
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const left = (this.pins.get(path) ?? 1) - 1;
+      if (left > 0) this.pins.set(path, left);
+      else this.pins.delete(path);
+      this.recount(path); // and once nothing shows it, it counts again
+      this.enforce();
+    };
+  }
+
+  private isPinned(path: string): boolean {
+    return this.pins.has(path);
+  }
+
+  /** Put a ready picture's pixels in or out of the total the limits are measured against. */
+  private count(path: string, entry: Entry, shouldCount: boolean): void {
+    const counted = this.counted.has(path);
+    if (shouldCount && !counted) {
+      this.counted.add(path);
+      this.unpinnedBytes += entry.bytes;
+    } else if (!shouldCount && counted) {
+      this.counted.delete(path);
+      this.unpinnedBytes -= entry.bytes;
+    }
+  }
+
+  /** Load a picture, from the cache when it is there. A load that failed or was aborted is not kept, so it can be retried. */
+  load(path: string): Promise<HTMLImageElement> {
+    const entry = this.ready.get(path);
+    if (entry) {
+      this.touch(path);
+      return Promise.resolve(entry.image);
+    }
+    const flight = this.flights.get(path);
+    if (flight) return flight.promise;
+    const controller = new AbortController();
+    const promise = this.read(path, controller.signal).then(
+      (loaded) => {
+        if (this.flights.get(path)?.controller === controller) this.flights.delete(path);
+        this.add(path, loaded);
+        return loaded.image;
+      },
+      (error: unknown) => {
+        if (this.flights.get(path)?.controller === controller) this.flights.delete(path);
+        throw error;
+      },
+    );
+    // Nobody may be listening yet (a prefetch): an aborted or failed load must not surface as an unhandled rejection.
+    promise.catch(() => undefined);
+    this.flights.set(path, { controller, promise });
+    return promise;
+  }
+
+  private async read(path: string, signal: AbortSignal): Promise<Entry> {
+    const blob = await fetchBlob(path, {
+      baseUrl: this.deps.baseUrl,
+      auth: this.deps.auth,
+      ...(this.deps.fetch ? { fetch: this.deps.fetch } : {}),
+      signal,
+    });
+    const url = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : BLANK;
+    const image = await decode(url);
+    return { url, image, bytes: image.naturalWidth * image.naturalHeight * 4 };
+  }
+
+  private add(path: string, entry: Entry): void {
+    const existing = this.ready.get(path);
+    if (existing) this.forget(path, existing);
+    this.ready.set(path, entry);
+    this.count(path, entry, !this.isPinned(path));
+    this.changed();
+    this.enforce();
+  }
+
+  private forget(path: string, entry: Entry): void {
+    this.ready.delete(path);
+    this.count(path, entry, false);
+    if (entry.url && entry.url !== BLANK && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(entry.url);
+  }
+
+  /** A picture that is ready and not pinned counts against the limits. */
+  private uncount(path: string): void {
+    const entry = this.ready.get(path);
+    if (entry) this.count(path, entry, false);
+  }
+
+  private recount(path: string): void {
+    const entry = this.ready.get(path);
+    if (entry) this.count(path, entry, !this.isPinned(path));
+  }
+
+  /** Drop the pictures at these paths, so a component showing one loads it again (a re-anchor rewrote them). */
+  drop(paths: readonly string[]): void {
+    for (const path of paths) {
+      const entry = this.ready.get(path);
+      if (entry) this.forget(path, entry);
+      this.tokens.set(path, (this.tokens.get(path) ?? 0) + 1);
+    }
+    this.changed();
+  }
+
+  /**
+   * Start the missing pictures, in priority order: the first path matters most. The lowest priority is the
+   * first to be evicted, and a load that is no longer wanted is aborted.
+   */
+  prefetch(paths: readonly string[]): void {
+    this.prefetched = new Set(paths);
+    // Lowest priority first, so the highest priority ends up the most recently used.
+    for (let index = paths.length - 1; index >= 0; index -= 1) {
+      const path = paths[index]!;
+      if (this.ready.has(path)) this.touch(path);
+      else void this.load(path).catch(() => undefined);
+    }
+    this.abortUnwanted();
+  }
+
+  private abortUnwanted(): void {
+    for (const [path, flight] of [...this.flights]) {
+      if (!this.isPinned(path) && !this.prefetched.has(path)) {
+        this.flights.delete(path);
+        flight.controller.abort();
+      }
+    }
+  }
+
+  /** Keep the unpinned pictures within the two limits, the least recently used first. */
+  private enforce(): void {
+    while (this.counted.size > MAX_PICTURES || this.unpinnedBytes > MAX_BYTES) {
+      const victim = [...this.ready.keys()].find((path) => !this.isPinned(path));
+      if (victim === undefined) return; // everything left is pinned: the limits cannot be met without it
+      const entry = this.ready.get(victim);
+      if (entry) this.forget(victim, entry);
+    }
+  }
+}
+
+const caches = new WeakMap<object, PictureStore>();
+
+/** The one cache for this query client: tests get their own, so they do not share pictures. */
+export function pictureCacheFor(queryClient: object, deps: PictureDeps): PictureStore {
+  const existing = caches.get(queryClient);
+  if (existing) {
+    existing.setDeps(deps);
+    return existing;
+  }
+  const store = new PictureStore(deps);
+  caches.set(queryClient, store);
+  return store;
+}
+
+/** The cache for the query client the app is running on. */
+export function usePictureCache(): PictureStore {
+  const queryClient = useQueryClient();
+  const { config, auth, streamFetch } = useServices();
+  return pictureCacheFor(queryClient, { baseUrl: config.apiBaseUrl, auth, ...(streamFetch ? { fetch: streamFetch } : {}) });
+}
+
+export interface Picture {
+  /** The object URL of the picture at `path`, or undefined while it is on its way or when it failed. */
+  url: string | undefined;
+  /** The load failed; call `retry` to try again. */
+  failed: boolean;
+  /** Load the picture again, after a failure. */
+  retry: () => void;
+}
+
+/**
+ * The picture at `path`, loaded through the cache. `path` is the picture's API path exactly as the server
+ * sent it (it carries the preview's ETag as `v=`), so a re-anchor's new picture is a new key.
+ */
+export function usePicture(path: string | null | undefined): Picture {
+  const cache = usePictureCache();
+  // A change in the cache (a picture arrived, or a re-anchor dropped one) must re-render the component.
+  useSyncExternalStore(cache.subscribe, cache.version, cache.version);
+  // A drop (a re-anchor rewrote the picture) must make a mounted component load it again.
+  const token = cache.tokenOf(path ?? '');
+  const [attempt, setAttempt] = useState(0);
+  const [failure, setFailure] = useState<{ path: string; attempt: number } | null>(null);
+  const failed = Boolean(path) && failure?.path === path && failure?.attempt === attempt;
+
+  useEffect(() => {
+    if (!path) return;
+    const release = cache.pin(path);
+    let live = true;
+    cache
+      .load(path)
+      .then(
+        () => {
+          if (live) setFailure(null);
+        },
+        () => {
+          if (live) setFailure({ path, attempt });
+        },
+      );
+    return () => {
+      live = false;
+      release();
+    };
+  }, [cache, path, token, attempt]);
+
+  return { url: path ? cache.url(path) : undefined, failed, retry: () => setAttempt((n) => n + 1) };
+}
