@@ -16,6 +16,7 @@ function ticket(overrides: Partial<UploadTicket> = {}): UploadTicket {
 interface Harness {
   deps: UploadDeps;
   sent: number[];
+  sleeps: number[];
   maxInFlight: () => number;
   completed: Array<{ uploadId: string; contentType: string }>;
   renewals: () => number;
@@ -35,6 +36,7 @@ function harness(opts: {
   let renewals = 0;
   const failures = { ...(opts.failures ?? {}) };
   const verdicts = [...(opts.verdicts ?? [{ uploadId: 'u1.mp4', status: 'ready' }])];
+  const sleeps: number[] = [];
   let clock = 0;
 
   const deps: UploadDeps = {
@@ -57,10 +59,10 @@ function harness(opts: {
     },
     complete: async (uploadId, contentType) => { completed.push({ uploadId, contentType }); return { uploadId: 'u1.mp4', status: 'probing' }; },
     status: async () => verdicts.shift() ?? { uploadId: 'u1.mp4', status: 'ready' },
-    sleep: async () => { clock += 1000; },
+    sleep: async (ms) => { sleeps.push(ms); clock += 1000; },
     now: () => clock,
   };
-  return { deps, sent, maxInFlight: () => peak, completed, renewals: () => renewals };
+  return { deps, sent, sleeps, maxInFlight: () => peak, completed, renewals: () => renewals };
 }
 
 const fileOf = (size: number) => new File([new Uint8Array(size)], 'clip.mp4', { type: 'video/mp4' });
@@ -115,6 +117,35 @@ describe('uploadInBlocks', () => {
     const h = harness({ concurrency: 6, failures: { 0: [new UploadHttpError(503, 'busy')] } });
     await uploadInBlocks(fileOf(1200), h.deps);
     expect(h.sent.length).toBe(12);
+  });
+
+  it('waits exactly the Retry-After a 429 names, and then the block goes through', async () => {
+    const h = harness({ failures: { 0: [new UploadHttpError(429, 'slow down', { retryAfterMs: 42000 })] } });
+    await uploadInBlocks(fileOf(300), h.deps);
+    expect(h.sleeps).toContain(42000);
+    expect(h.sent).toContain(0);
+    expect(h.completed).toHaveLength(1);
+  });
+
+  it('keeps waiting through 429s with Retry-After even past the attempt limit', async () => {
+    const h = harness({ failures: { 0: Array.from({ length: 8 }, () => new UploadHttpError(429, 'slow down', { retryAfterMs: 42000 })) } });
+    await uploadInBlocks(fileOf(300), h.deps, { maxAttempts: 3 });
+    expect(h.sleeps.filter((ms) => ms === 42000)).toHaveLength(8);
+    expect(h.sent).toContain(0);
+    expect(h.completed).toHaveLength(1);
+  });
+
+  it('gives up on a block that answers 429 with Retry-After more than 30 times', async () => {
+    const h = harness({ failures: { 0: Array.from({ length: 40 }, () => new UploadHttpError(429, 'slow down', { retryAfterMs: 42000 })) } });
+    await expect(uploadInBlocks(fileOf(300), h.deps)).rejects.toThrow('slow down');
+    expect(h.sleeps.filter((ms) => ms === 42000)).toHaveLength(30);
+    expect(h.completed).toHaveLength(0);
+  });
+
+  it('still uses up the attempts on a 429 without Retry-After', async () => {
+    const h = harness({ failures: { 0: Array.from({ length: 10 }, () => new UploadHttpError(429, 'slow down')) } });
+    await expect(uploadInBlocks(fileOf(300), h.deps, { maxAttempts: 3 })).rejects.toThrow('slow down');
+    expect(h.completed).toHaveLength(0);
   });
 
   it('fails when a block keeps failing', async () => {

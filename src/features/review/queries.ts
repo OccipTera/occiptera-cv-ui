@@ -8,6 +8,8 @@ import { xywhToBox } from './overrides.ts';
 export const reviewKeys = {
   frames: (jobId: string) => ['review-frame', jobId] as const,
   frame: (jobId: string, frame: number) => ['review-frame', jobId, frame] as const,
+  /** The Fix editor's frame query: a different result shape from `frame`, so it gets its own key under the same prefix. */
+  fixFrame: (jobId: string, frame: number) => ['review-frame', jobId, 'fix', frame] as const,
   excluded: (jobId: string) => ['review-excluded', jobId] as const,
 };
 

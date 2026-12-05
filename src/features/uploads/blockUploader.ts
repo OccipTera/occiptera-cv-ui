@@ -25,11 +25,31 @@ export interface UploadStatus {
   reason?: string | null;
 }
 
+export interface UploadHttpErrorInfo {
+  code?: string;
+  traceId?: string;
+  retryAfterMs?: number;
+}
+
 export class UploadHttpError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code?: string;
+  traceId?: string;
+  retryAfterMs?: number;
+  constructor(status: number, message: string, info: UploadHttpErrorInfo = {}) {
     super(message);
     this.status = status;
+    this.code = info.code;
+    this.traceId = info.traceId;
+    this.retryAfterMs = info.retryAfterMs;
+  }
+}
+
+/** The request got no answer at all (a network error or a timeout). */
+export class UploadNetworkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UploadNetworkError';
   }
 }
 
@@ -158,6 +178,7 @@ export async function uploadInBlocks(
     const sendBlock = async (index: number): Promise<void> => {
       const body = file.slice(index * blockSize, index * blockSize + sizeOf(index));
       let attempt = 0;
+      let rateWaits = 0;
       for (;;) {
         throwIfCancelled(signal);
         try {
@@ -173,6 +194,15 @@ export async function uploadInBlocks(
           inFlight.delete(index);
           throwIfCancelled(signal);
           const kind = classify(error);
+          if (kind === 'throttled' && error instanceof UploadHttpError && error.status === 429 && error.retryAfterMs !== undefined) {
+            // The server said how long to wait: honour it as-is instead of spending a retry on it.
+            rateWaits += 1;
+            if (rateWaits > 30) throw error;
+            concurrency = Math.max(1, Math.floor(concurrency / 2));
+            calm = 0;
+            await deps.sleep(Math.min(Math.max(error.retryAfterMs, 1000), 120_000), signal);
+            continue;
+          }
           attempt += 1;
           if (kind === 'fatal' || attempt >= maxAttempts) throw error;
           if (kind === 'expired') {

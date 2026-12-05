@@ -15,6 +15,7 @@ import { isApiError } from '@/shared/api/problem.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { machinesOptions, useSavedTargets } from '@/features/compute/queries.ts';
 import { parseTargetValue } from '@/features/compute/types.ts';
+import { reviewKeys } from '@/features/review/queries.ts';
 import { qualityKeys, type Issue } from './issues.ts';
 
 /** How often the re-anchor is asked whether it has finished (tests shorten it). */
@@ -75,7 +76,7 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
   const [zoom, setZoom] = useState(1);
 
   const data = useQuery({
-    queryKey: ['review-frame', jobId, frame],
+    queryKey: reviewKeys.fixFrame(jobId, frame),
     queryFn: async ({ signal }) =>
       (await api.GET('/api/v1/jobs/{job_id}/review/frames/{frame_index}', { params: { path: { job_id: jobId, frame_index: frame } }, signal })).data!,
   });

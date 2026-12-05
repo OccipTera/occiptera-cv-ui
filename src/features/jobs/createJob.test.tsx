@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { UploadDeps } from '@/features/uploads/blockUploader.ts';
+import { UploadHttpError, type UploadDeps } from '@/features/uploads/blockUploader.ts';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { card, renderApp } from '@/test/renderApp.tsx';
 import { validateNewJob } from './CreateJobDialog.tsx';
@@ -122,6 +122,48 @@ describe('creating a job', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(mock.callsTo('/api/v1/jobs/2001/video-uploads').length).toBeGreaterThan(1), { timeout: 5000 });
     expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(1);
+  });
+
+  it('says the upload failed because of a server error, quoting the trace id', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads', () =>
+      json({ code: 'server.error', detail: 'Something broke on the server.', traceId: 'trace-abc' }, 500));
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/The upload failed because of a server error\. Try again\. \(ref trace-abc\)/, {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it('says it could not reach the server when the upload gets no answer', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/Could not reach the server\. Check your connection and try again\./, {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it('shows the server\'s reason when a block is refused for good', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    const store = storage();
+    store.options.putBlock = async () => {
+      throw new UploadHttpError(413, 'That block is too large.');
+    };
+    await openDialog(mock, store.options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/That block is too large\./, {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('cancelling the upload removes it on the server and leaves the dialog open', async () => {
