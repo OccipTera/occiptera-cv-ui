@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useServices } from '@/app/services.tsx';
+import { ApiError } from '@/shared/api/problem.ts';
 import { useUnloadWarning } from '@/shared/hooks/useUnloadWarning.ts';
-import { UploadCancelled, UploadRejected, uploadInBlocks } from './blockUploader.ts';
+import { UploadCancelled, UploadHttpError, UploadNetworkError, UploadRejected, uploadInBlocks } from './blockUploader.ts';
 import { createUploadDeps } from './uploadDeps.ts';
 
 type UploadState =
@@ -20,6 +21,22 @@ function describeUploadError(error: unknown): { message: string; code?: string }
       code: error.code,
       message: NEEDS_NEW_FILE.has(error.code) ? `${error.message} Choose a different video.` : error.message,
     };
+  }
+  if (error instanceof UploadNetworkError || error instanceof TypeError) {
+    return { message: 'Could not reach the server. Check your connection and try again.' };
+  }
+  const status = error instanceof ApiError || error instanceof UploadHttpError ? error.status : undefined;
+  if (status !== undefined && status >= 500) {
+    const traceId = (error as ApiError | UploadHttpError).traceId;
+    const sentence = 'The upload failed because of a server error. Try again.';
+    return { message: traceId ? `${sentence} (ref ${traceId})` : sentence };
+  }
+  if (error instanceof ApiError) {
+    return { message: error.message, code: error.code };
+  }
+  if (error instanceof UploadHttpError) {
+    // Below 500 the message is the problem's detail, or the fallback sentence putBlockXhr built.
+    return { message: error.message, ...(error.code !== undefined ? { code: error.code } : {}) };
   }
   return { message: error instanceof Error ? error.message : 'The upload failed.' };
 }

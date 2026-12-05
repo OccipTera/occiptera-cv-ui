@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import problemStale from '@/test/fixtures/problem-stale.json';
 import saved from '@/test/fixtures/annotations-saved.json';
+import { UploadHttpError } from '@/features/uploads/blockUploader.ts';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { runBeforeSignIn } from '@/features/auth/msalAuth.ts';
 import { renderApp } from '@/test/renderApp.tsx';
@@ -551,6 +552,45 @@ describe('a job whose video never arrived', () => {
     await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
     expect(await screen.findByText(/too large/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('says the upload failed because of a server error, quoting the trace id', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id', () => workspace({ video: null, media: null }));
+    s.mock.on('POST', '/api/v1/jobs/:id/video-uploads', () =>
+      json({ code: 'server.error', detail: 'Something broke on the server.', traceId: 'trace-abc' }, 500));
+    await renderApp('/jobs/1001/annotate', s.mock);
+    await screen.findByText('This job has no video yet');
+    await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
+    expect(await screen.findByText('The upload failed because of a server error. Try again. (ref trace-abc)')).toBeInTheDocument();
+  });
+
+  it('says it could not reach the server when the upload gets no answer', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id', () => workspace({ video: null, media: null }));
+    s.mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await renderApp('/jobs/1001/annotate', s.mock);
+    await screen.findByText('This job has no video yet');
+    await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
+    expect(await screen.findByText('Could not reach the server. Check your connection and try again.')).toBeInTheDocument();
+  });
+
+  it('shows the server\'s reason when a block is refused for good', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id', () => workspace({ video: null, media: null }));
+    s.mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => json(ticket, 201));
+    await renderApp('/jobs/1001/annotate', s.mock, {
+      uploads: {
+        putBlock: async () => {
+          throw new UploadHttpError(413, 'That block is too large.');
+        },
+      },
+    });
+    await screen.findByText('This job has no video yet');
+    await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
+    expect(await screen.findByText('That block is too large.')).toBeInTheDocument();
   });
 });
 
