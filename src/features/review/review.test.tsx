@@ -337,6 +337,47 @@ describe('leaving the review', () => {
   });
 });
 
+describe('the frame cache between the Flagged and All frames views', () => {
+  /** A server whose quality-issues list carries the flagged frames, plus the picture and machines the flagged editor needs. */
+  function flaggedServer(): Server {
+    const s = server(2);
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', () => ({
+      items: [
+        { frameId: '000000', fileName: '000000.jpg', errors: ['obj1: empty mask'], warnings: [], status: 'pending' },
+        { frameId: '000020', fileName: '000020.jpg', errors: ['obj1: large center jump'], warnings: [], status: 'pending' },
+      ],
+      total: 2,
+      nextCursor: null,
+      summary: { flaggedFrames: 2, goodFrames: 38, totalFrames: 40 },
+    }));
+    s.mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 }));
+    s.mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
+    return s;
+  }
+
+  it('Flagged then All frames shows the frame and its boxes', async () => {
+    await renderApp('/jobs/1001/review?filter=flagged', flaggedServer().mock);
+    await screen.findByRole('img', { name: 'Frame 0' }); // the flagged editor's picture
+    await userEvent.click(screen.getByRole('radio', { name: 'All frames' }));
+    await screen.findByText(/Frame 1 of 20/);
+    await waitFor(() => expect(document.querySelector('.review-box-row')).not.toBeNull());
+    expect(screen.queryByText('This job could not be opened')).toBeNull();
+  });
+
+  it('All frames then Flagged shows the boxes to fix', async () => {
+    const { queryClient } = await renderApp('/jobs/1001/review?filter=all', flaggedServer().mock);
+    await screen.findByText(/Frame 1 of 20/);
+    await waitFor(() => expect(document.querySelector('.review-box-row')).not.toBeNull());
+    // The production staleTime: a cached frame is not asked for again within 15 s.
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 15_000 } });
+    await userEvent.click(screen.getByRole('radio', { name: /^Flagged/ }));
+    // Only the flagged editor has this control; the All frames box row is gone with the view switch.
+    const object = await screen.findByRole('combobox', { name: 'Object to re-anchor' });
+    expect(object).toHaveValue('1');
+    expect(within(object).getByText('car #1')).toBeInTheDocument();
+  });
+});
+
 describe('the edits themselves', () => {
   const box = { x1: 0, y1: 0, x2: 10, y2: 10 };
 
