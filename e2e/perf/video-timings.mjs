@@ -297,6 +297,7 @@ async function main() {
     } catch (error) {
       failure = redact(error?.message ?? String(error));
     }
+    if (page) await closePage(launcher, page).catch(() => undefined);
     if (firstFrameMs === null) {
       timeouts.first += 1;
       // A dead or unloadable URL fails every run: stop after the first one instead of timing out 30 times.
@@ -304,7 +305,6 @@ async function main() {
       break;
     }
     allFirst.push(firstFrameMs);
-    await closePage(launcher, page);
   }
 
   // -- seeks, steps, back steps and playback: --runs fresh contexts ---------------------------------------
