@@ -96,7 +96,8 @@ p50/p95 of a series that had one is `null`. The arrays hold numbers only.
 
 The first frame is measured in its own loop of `--first-runs` fresh contexts, so it is never mixed with
 the seek/step/playback loop; `--runs` fresh contexts measure the operations. In direct mode the bytes
-and requests are counted over the operation runs only.
+and requests are counted over the operation runs only. A direct run that counted 0 requests is
+rejected: the line carries an `error` and the exit status is 1.
 
 `review-timings`: `mock`, `mbps`, `all: {nextMs[], nextP50Ms, nextP95Ms, prevMs[], prevP50Ms,
 prevP95Ms, jumpMs[], jumpP50Ms, jumpP95Ms}`, `flagged: {nextMs[], ..., prevMs[], ...}`, `timeouts`.

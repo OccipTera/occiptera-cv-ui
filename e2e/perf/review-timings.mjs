@@ -17,7 +17,7 @@
 // The --mock run proves the scripts work; it is not a performance number (route-served requests are
 // not throttled).
 
-import { parseArgs, failUsage, redact, p50, p95, mockFacts, launchBrowser, openAppPage, closePage } from './common.mjs';
+import { parseArgs, redact, p50, p95, mockFacts, launchBrowser, openAppPage, closePage } from './common.mjs';
 
 const USAGE = 'review-timings --app <url> --job <id> [--mbps n] [--mock file] [--profile dir]';
 

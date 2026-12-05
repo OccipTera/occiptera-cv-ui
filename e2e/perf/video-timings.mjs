@@ -399,6 +399,8 @@ async function main() {
     line.byteSource = byteMode;
     line.bytes = bytes;
     line.requests = requests;
+    // No request seen means the counting failed, not that the video cost nothing.
+    if (requests === 0) failure ??= 'direct mode counted 0 requests, so these results cannot be trusted';
   }
   if (failure) line.error = failure;
   console.log(JSON.stringify(line));

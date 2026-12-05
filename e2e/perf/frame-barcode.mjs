@@ -124,7 +124,7 @@ async function selfTest() {
       ctx.fillRect(0, 16, width, height - 16);
     };
     return [
-      { name: 'transparent canvas', got: draw(384, 16, (ctx) => undefined), want: null },
+      { name: 'transparent canvas', got: draw(384, 16, () => undefined), want: null },
       { name: 'flat grey barcode', got: draw(384, 16, grey), want: null },
       { name: 'all-black 640x360', got: draw(640, 360, flat(0)), want: null },
       { name: 'all-white 640x360', got: draw(640, 360, flat(255)), want: null },
