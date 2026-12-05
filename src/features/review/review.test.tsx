@@ -279,6 +279,14 @@ describe('the picture on screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toBeInTheDocument());
   });
+
+  it('says so, instead of waiting for ever, when the batch has no such frame', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id/review/frames', () => ({ frames: [] }));
+    await renderApp('/jobs/1001/review', s.mock);
+    expect(await screen.findByText('This frame’s picture could not load.')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar', { name: 'Loading the frame' })).toBeNull();
+  });
 });
 
 describe('editing boxes', () => {

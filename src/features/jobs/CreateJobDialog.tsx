@@ -56,8 +56,10 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   const [dragging, setDragging] = useState(false);
   // What the chosen video says about itself (length, pixel size): a note under the file row when it
   // goes beyond what this feature tests for. A newly chosen file resets it.
-  const [facts, setFacts] = useState<VideoFacts | null>(null);
+  const [read, setRead] = useState<{ file: File; facts: VideoFacts | null } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  // Facts belong to one file: a late answer for an earlier choice, or for a removed file, says nothing.
+  const facts = file && read?.file === file ? read.facts : null;
   const lastName = useRef<HTMLInputElement | null>(null);
 
   const createJob = useMutation({
@@ -91,11 +93,11 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   function choose(picked: File | undefined) {
     if (!picked) return;
     setFile(picked);
-    setFacts(null);
     setErrors((e) => ({ ...e, video: undefined }));
     upload.reset();
     // The facts are read in the background: they never block or delay the upload.
-    void readVideoFacts(picked).then(setFacts);
+    void readVideoFacts(picked).then((found) => setRead((cur) => (cur?.file === picked ? { file: picked, facts: found } : cur)));
+    setRead({ file: picked, facts: null });
   }
 
   // A file the server refuses for size is gone from the form: the person must pick a smaller one.

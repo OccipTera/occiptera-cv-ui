@@ -10,21 +10,23 @@
 //   upload-limits-{default,too-large,beyond-tested}    the New job dialog
 // The mocks live in the workspace at docs/design/74-video-review-performance/mocks/; set MOCKS to
 // compare against them. The picture is e2e/media/frame.png.
+import fs from 'node:fs';
 import { launch } from './browser.mjs';
 
 const APP = process.env.APP ?? 'http://localhost:5173';
 const problems = [];
 const browser = await launch();
 
-const framePng = Buffer.from(await (await fetch(`${APP}/e2e/media/frame.png`)).arrayBuffer());
+const framePng = fs.readFileSync(new URL('./media/frame.png', import.meta.url));
+const workspaceFixture = JSON.parse(fs.readFileSync(new URL('../src/test/fixtures/job-workspace-annotated.json', import.meta.url), 'utf8'));
 
 // The frames the All frames view steps through; the picture of every frame is the same file.
 const TOTAL = 105296;
-// The frames the quality check flagged: the Flagged view lists them, the All frames view does not.
+// The frames the quality check flagged: the Flagged view lists them.
 const FLAGGED = 4;
 const frameBody = (frame) => ({
   frame,
-  imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg',
+  imageUrl: `/api/v1/jobs/1001/dataset/files/content?path=previews/${String(frame).padStart(6, '0')}.jpg&v=e1`,
   boxes: [{ objectId: 1, bbox: [1180, 820, 350, 900] }],
   overrides: {},
 });
@@ -33,7 +35,7 @@ const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
 
 /** The routes the review and the New job dialog need; `picture` decides what the picture route does. */
-function mockApi(page, { picture = 'ok', tooLarge = false } = {}) {
+function mockApi(page, { picture = 'ok', tooLarge = false, state = {} } = {}) {
   return page.route('http://api.test/**', async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -44,21 +46,20 @@ function mockApi(page, { picture = 'ok', tooLarge = false } = {}) {
     if (path === '/api/v1/jobs' && method === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
     if (path === '/api/v1/jobs/1001' && method === 'GET') {
       return json(route, {
-        job: { jobId: '1001', videoFile: 'clip.mp4' },
-        workflow: { steps: { annotate: 'done', track: 'done', review: 'available', publish: 'locked', dataset: 'locked' }, unlockedUpTo: 'review', trackingOutOfDate: false, flaggedPending: FLAGGED },
-        classes: [{ id: 1, name: 'raider', color: '#ef4444' }],
-        objects: [{ id: 1, classId: 1, name: 'raider' }],
+        ...workspaceFixture,
         video: { fileName: 'clip.mp4', width: 3840, height: 2160, fps: 30, frameCount: TOTAL },
+        workflow: { steps: { annotate: 'done', track: 'done', review: 'attention', publish: 'attention', dataset: 'locked' }, unlockedUpTo: 'publish', trackingOutOfDate: false, objectsTotal: 1, objectsTracked: 1, objectsToTrack: 0, flaggedPending: FLAGGED, versions: 0, publishBlockers: [] },
       }, 200, { etag: '"x"' });
     }
     if (path === '/api/v1/jobs/1001/review/frames' && method === 'GET') {
       const from = Number(url.searchParams.get('from') ?? 0);
       const count = Number(url.searchParams.get('count') ?? 32);
+      // While loading, the data of a far frame is held back too (the box list shows its skeleton).
+      if (state.hold && from > 0) return new Promise(() => {});
       return json(route, { frames: Array.from({ length: Math.min(count, TOTAL - from) }, (_, i) => frameBody(from + i)) });
     }
     if (/^\/api\/v1\/jobs\/1001\/review\/frames\/\d+$/.test(path) && method === 'GET') {
-      const frame = Number(path.split('/').pop());
-      return json(route, { frame, imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg', boxes: [{ objectId: 1, bbox: [1180, 820, 350, 900] }], overrides: {} });
+      return json(route, frameBody(Number(path.split('/').pop())));
     }
     if (path === '/api/v1/jobs/1001/quality-issues' && method === 'GET') {
       // The Flagged view lists the frames the quality check wants a decision on.
@@ -69,15 +70,15 @@ function mockApi(page, { picture = 'ok', tooLarge = false } = {}) {
         warnings: [],
         status: 'pending',
       }));
+      // No frame is left out of training.
+      if (url.searchParams.get('status') === 'ignored') return json(route, { items: [], total: 0, nextCursor: null, summary: { totalFrames: TOTAL, goodFrames: TOTAL - FLAGGED, flaggedFrames: FLAGGED } });
       return json(route, { items, total: FLAGGED, nextCursor: null, summary: { totalFrames: TOTAL, goodFrames: TOTAL - FLAGGED, flaggedFrames: FLAGGED } });
     }
     if (path === '/api/v1/jobs/1001/dataset/files/content') {
-      if (picture === 'fail') return json(route, { code: 'http.404', detail: 'not found' }, 404);
-      if (picture === 'slow') {
-        // Hold the picture back: the previous one stays on screen, dimmed, until it is released.
-        await new Promise((resolve) => setTimeout(resolve, 60000));
-        return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' }, body: framePng });
-      }
+      // Only the frame pictures (they carry v=) fail or wait; the strip's thumbnails always load.
+      const framePicture = url.searchParams.has('v');
+      if (framePicture && picture === 'fail') return json(route, { code: 'http.404', detail: 'not found' }, 404);
+      if (framePicture && state.hold) return new Promise(() => {});
       return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' }, body: framePng });
     }
     if (/^\/api\/v1\/jobs\/[^/]+\/video-uploads$/.test(path) && method === 'POST') {
@@ -132,36 +133,44 @@ async function shoot(page, name) {
   console.log(`shot e2e/out/${name}.png`);
 }
 
-const reviewStates = [
-  ['review-frames-ready', '/jobs/1001/review', { picture: 'ok' }],
-  ['review-frames-loading', '/jobs/1001/review', { picture: 'slow' }],
-  ['review-frames-error', '/jobs/1001/review', { picture: 'fail' }],
-  ['review-frames-zoomed', '/jobs/1001/review', { picture: 'ok', zoom: true }],
-  ['review-frames-flagged-ready', '/jobs/1001/review?filter=flagged', { picture: 'ok' }],
-  ['review-frames-flagged-loading', '/jobs/1001/review?filter=flagged', { picture: 'slow' }],
-  ['review-frames-flagged-error', '/jobs/1001/review?filter=flagged', { picture: 'fail' }],
-  ['review-frames-flagged-zoomed', '/jobs/1001/review?filter=flagged', { picture: 'ok', zoom: true }],
-];
+const reviewStates = [];
+for (const [prefix, filter] of [['review-frames', 'all'], ['review-frames-flagged', 'flagged']]) {
+  for (const kind of ['ready', 'loading', 'error', 'zoomed']) reviewStates.push([`${prefix}-${kind}`, filter, kind]);
+}
+
+const expect = (ok, what) => {
+  if (!ok) problems.push(what);
+};
 
 for (const theme of ['light', 'dark']) {
-  for (const [name, path, options] of reviewStates) {
-    const page = await openPage(theme, options);
-    await page.goto(`${APP}${path}`, { waitUntil: 'domcontentloaded' });
+  for (const [name, filter, kind] of reviewStates) {
+    const state = { hold: false };
+    const page = await openPage(theme, { picture: kind === 'error' ? 'fail' : 'ok', state });
+    await page.goto(`${APP}/jobs/1001/review?filter=${filter}`, { waitUntil: 'domcontentloaded' });
     await dismissTour(page);
-    if (options.picture === 'slow') {
-      // The loading state: the picture route is held back, so the previous picture stays, dimmed.
-      await page.getByRole('img', { name: /Frame/ }).first().waitFor({ state: 'attached', timeout: 8000 }).catch(() => {});
-      await page.waitForTimeout(300);
-    } else if (name.endsWith('error')) {
-      await page.getByText('This frame’s picture could not load.').first().waitFor({ state: 'visible', timeout: 8000 });
-    } else if (options.zoom) {
-      await page.getByRole('img', { name: /Frame/ }).first().waitFor({ state: 'attached', timeout: 8000 }).catch(() => {});
-      await page.getByRole('button', { name: 'Zoom in' }).first().click();
-      await page.waitForTimeout(300);
+    const stage = filter === 'all' ? '.review-image-stage' : '.reannotate-image-stage';
+    const picture = filter === 'all' ? 'img.review-preview' : 'img.issue-preview';
+    await page.locator(stage).waitFor({ timeout: 15000 });
+    if (kind === 'error') {
+      await page.getByText('This frame’s picture could not load.').waitFor({ timeout: 8000 });
+      expect(await page.getByRole('button', { name: 'Try again' }).isVisible(), `${name}: no "Try again"`);
     } else {
-      await page.getByRole('img', { name: /Frame/ }).first().waitFor({ state: 'attached', timeout: 8000 }).catch(() => {});
-      await page.waitForTimeout(400);
+      await page.locator(picture).waitFor({ timeout: 8000 });
+      await page.locator(`${stage} svg rect`).first().waitFor({ timeout: 8000 });
+      if (kind === 'loading') {
+        const before = await page.locator(picture).getAttribute('data-source');
+        state.hold = true;
+        if (filter === 'all') await page.getByLabel('Go to frame number').fill('61250');
+        else await page.locator('.issue-thumb').nth(3).click(); // beyond what was prefetched
+        await page.getByRole('progressbar', { name: 'Loading the frame' }).waitFor({ timeout: 8000 });
+        expect((await page.locator(picture).getAttribute('data-source')) === before, `${name}: the previous picture is not kept`);
+      }
+      if (kind === 'zoomed') {
+        for (let i = 0; i < 4; i += 1) await page.getByRole('button', { name: 'Zoom in' }).click();
+        await page.getByText('Full resolution').waitFor({ timeout: 8000 });
+      }
     }
+    await page.waitForTimeout(400);
     await shoot(page, `${name}${theme === 'dark' ? '-dark' : ''}`);
     await page.close();
   }

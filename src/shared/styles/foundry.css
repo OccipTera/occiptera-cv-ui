@@ -2600,4 +2600,4 @@ input[type='color'] {
 
 /* #74 Upload: what the product is tested for, said next to the file that goes beyond it. */
 .create-job-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--sunken); font-size: var(--text-sm); }
-.create-job-note svg { flex: none; margin-top: 2px; color: var(--accent-text); }
+.create-job-note svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--accent-text); }

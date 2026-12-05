@@ -121,7 +121,9 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
   // One AbortController per frame: moving to the next frame (or leaving the page) ends the frame's
   // re-anchor polling, so a frame that is no longer in view is not followed.
   const leaving = useRef(new AbortController());
+  const inView = useRef(frame);
   useEffect(() => {
+    inView.current = frame;
     const controller = new AbortController();
     leaving.current = controller;
     return () => controller.abort();
@@ -144,6 +146,8 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
   // from, so the callbacks act on that frame, not on whatever is in view when the answer lands.
   const start = useMutation({
     mutationFn: async ({ frame: startFrame, frameId }: { frame: number; frameId: string }) => {
+      // Taken before the first wait: leaving the frame while the start is being sent ends this follow-up too.
+      const { signal } = leaving.current;
       const { data: operation } = await api.POST('/api/v1/jobs/{job_id}/reanchors', {
         params: { path: { job_id: jobId } },
         body: {
@@ -155,7 +159,7 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
         async () =>
           (await api.GET('/api/v1/jobs/{job_id}/reanchors/{operation_id}', { params: { path: { job_id: jobId, operation_id: operation!.operationId } } })).data!,
         (op) => TERMINAL.has(op.status.toUpperCase()),
-        { intervalMs: operationPolling.ms, signal: leaving.current.signal },
+        { intervalMs: operationPolling.ms, signal },
       );
       // A frame that has been re-annotated is dealt with: it leaves the "to check" list.
       if (finished.status.toUpperCase() === 'COMPLETED') {
@@ -165,9 +169,10 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
     },
     // A refused start (404, 409, ...) says why; the app-wide handler stays quiet about 404s.
     onError: (error) => toast.error(isApiError(error) ? error.message : 'The re-anchor could not be started. Try again.', 'reanchor-start-failed'),
-    onSuccess: (op) => {
+    onSuccess: (op, started) => {
       // The masks changed on the server, so everything derived from them is stale.
-      setEdits({});
+      // Boxes dragged on another frame since then are not this re-anchor's to clear.
+      if (inView.current === started.frame) setEdits({});
       void queryClient.invalidateQueries({ queryKey: ['review-frame', jobId] });
       void queryClient.invalidateQueries({ queryKey: qualityKeys.all(jobId) });
       void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });

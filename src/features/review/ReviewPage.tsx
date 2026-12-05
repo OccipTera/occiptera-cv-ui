@@ -63,6 +63,8 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   const showing = frameData !== undefined && frameData.frame === frame; // placeholder data from the previous window is dimmed, never edited
   const excluded = useQuery(excludedFramesOptions(api, jobId)).data ?? NO_FRAMES;
   const isExcluded = excluded.has(frame);
+  // The window answered but has no such frame (the dataset is shorter than the video): that is a failure, not a wait.
+  const missing = windowQuery.isSuccess && !windowQuery.isPlaceholderData && !frameData;
   const cache = usePictureCache();
   // While the next picture is on its way the one on screen stays, dimmed; the boxes wait for it.
   const [picturePending, setPicturePending] = useState<boolean | undefined>(undefined);
@@ -251,8 +253,8 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
                   src={frameData?.imageUrl}
                   className="review-preview"
                   alt={`Frame ${frame + 1}`}
-                  dataFailed={windowQuery.isError}
-                  dataLoading={!showing}
+                  dataFailed={windowQuery.isError || missing}
+                  dataLoading={!showing && !missing}
                   onRetryData={() => void queryClient.refetchQueries({ queryKey: reviewKeys.window(jobId, from) })}
                   onPending={setPicturePending}
                   onFailed={setPictureFailed}
