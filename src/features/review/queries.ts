@@ -45,6 +45,19 @@ function parseFrame(raw: unknown): ReviewFrame {
 /** How many frames the All frames view asks for in one request. */
 export const FRAME_WINDOW = 32;
 
+/**
+ * The Fix editor's frame: the single-frame route, under its own key (`fixFrame`), so its result shape
+ * is never shared with the batch route's (bug #91). The picture URL carries the preview's ETag as `v=`.
+ */
+export function reviewFixFrameOptions(api: Api, jobId: string, frame: number) {
+  return queryOptions({
+    queryKey: reviewKeys.fixFrame(jobId, frame),
+    staleTime: 60_000,
+    queryFn: async ({ signal }) =>
+      (await api.GET('/api/v1/jobs/{job_id}/review/frames/{frame_index}', { params: { path: { job_id: jobId, frame_index: frame } }, signal })).data!,
+  });
+}
+
 /** The first frame of the window `frame` sits in. */
 export function windowStart(frame: number): number {
   return Math.floor(frame / FRAME_WINDOW) * FRAME_WINDOW;

@@ -26,13 +26,14 @@ function workspace() {
 interface Server {
   mock: MockApi;
   issueRequests: URLSearchParams[];
+  frameRequests: number[];
   patches: Array<{ action: string; frameIds: string[]; objectId?: number }>;
   reanchors: Array<{ items: Array<Record<string, unknown>>; target?: unknown }>;
 }
 
 function server(page: unknown = issuesFixture): Server {
   const mock = mockApi();
-  const s: Server = { mock, issueRequests: [], patches: [], reanchors: [] };
+  const s: Server = { mock, issueRequests: [], frameRequests: [], patches: [], reanchors: [] };
   mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/jobs/:id', () => workspace());
   mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => {
@@ -45,7 +46,10 @@ function server(page: unknown = issuesFixture): Server {
     s.patches.push(body);
     return { ...changedFixture, action: body.action, applied: body.frameIds };
   });
-  mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', () => ({ ...reviewFrame, imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg' }));
+  mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', (_request, params) => {
+    s.frameRequests.push(Number(params.n));
+    return { ...reviewFrame, imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg' };
+  });
   // No machines are paired in these tests: re-anchors go to the cloud.
   mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
   mock.on('POST', '/api/v1/jobs/:id/reanchors', async (request) => {
@@ -325,6 +329,72 @@ describe('the fix step', () => {
     await waitFor(() => expect(s.issueRequests.some((q) => q.get('status') === 'ignored')).toBe(true));
   });
 
+});
+
+describe('moving between flagged frames', () => {
+  const many = (ids: string[]) => ({
+    ...issuesFixture,
+    items: ids.map((frameId) => ({ frameId, fileName: `${frameId}.jpg`, errors: ['obj1: empty mask'], warnings: [], status: 'pending' })),
+  });
+
+  it('prefetches the next 2 and the previous 1 flagged frames, the current one first', async () => {
+    const s = server(many(['000000', '000020', '000040', '000060']));
+    await open(s);
+    // The frame in view is the first; the next two (20, 40) are asked for, and the previous one (none, it is first).
+    await waitFor(() => expect(s.frameRequests).toContain(20));
+    await waitFor(() => expect(s.frameRequests).toContain(40));
+    expect(s.frameRequests).toContain(0); // the frame in view
+    // Move to the second frame: now 40 and 60 are the next two, and 0 is the previous one.
+    await userEvent.click(screen.getByRole('button', { name: 'Next flagged frame' }));
+    await screen.findByText('Frame 2 of 4');
+    await waitFor(() => expect(s.frameRequests).toContain(60));
+    expect(s.frameRequests).toContain(20); // the frame in view now
+  });
+
+  it('keeps the same picture element when moving to the next flagged frame', async () => {
+    const s = server(many(['000000', '000020']));
+    await open(s);
+    await waitFor(() => expect(document.querySelector('img.issue-preview')).not.toBeNull());
+    const before = document.querySelector('img.issue-preview');
+    await userEvent.click(screen.getByRole('button', { name: 'Next flagged frame' }));
+    await screen.findByText('Frame 2 of 2');
+    // The picture is not remounted: the same node carries the next frame's picture.
+    await waitFor(() => expect(document.querySelector('img.issue-preview')).toBe(before));
+  });
+
+  it('does not carry the edits of one flagged frame to the next', async () => {
+    const s = server(many(['000000', '000020']));
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 });
+    fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    expect(screen.getByRole('button', { name: /Re-annotate from this frame/ })).toBeEnabled(); // the moved box is a change
+    await userEvent.click(screen.getByRole('button', { name: 'Next flagged frame' }));
+    await screen.findByText('Frame 2 of 2');
+    // The new frame starts with no edits of its own.
+    expect(screen.getByRole('button', { name: /Re-annotate from this frame/ })).toBeDisabled();
+  });
+
+  it('shows the error state for a frame whose picture failed, and loads on "Try again"', async () => {
+    const s = server(many(['000000']));
+    let fail = true;
+    s.mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => {
+      if (fail) return json({ code: 'http.404', detail: 'not found' }, 404);
+      return new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 });
+    });
+    await open(s);
+    expect(await screen.findByText('This frame’s picture could not load.')).toBeInTheDocument();
+    // The boxes overlay is held back with the error.
+    expect(screen.queryByRole('group', { name: 'Boxes on the current frame' })).toBeNull();
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 0' })).toBeInTheDocument());
+  });
 });
 
 describe('re-anchoring from a flagged frame', () => {

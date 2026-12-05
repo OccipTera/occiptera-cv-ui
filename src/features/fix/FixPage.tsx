@@ -1,8 +1,11 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
+import { datasetImagePath } from '@/features/dataset/datasetImage.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
+import { reviewFixFrameOptions, reviewKeys } from '@/features/review/queries.ts';
+import { usePictureCache } from '@/features/review/pictureCache.ts';
 import { useJobRuns } from '@/features/runs/jobRuns.ts';
 import { isUnlocked, parseWorkflow } from '@/features/workspace/workflow.ts';
 import { ArrowDown, ArrowUp, Ellipsis, RotateCcw, ScanSearch } from 'lucide-react';
@@ -58,6 +61,8 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
   const list = issues.data?.pages.flatMap((page) => page.items) ?? [];
   const summary = issues.data?.pages[0]?.summary ?? null;
   const order = list.map((i) => i.frameId);
+  const queryClient = useQueryClient();
+  const cache = usePictureCache();
   // Frames that left the list (a filter change, an action) are no longer selected; with none picked, the first one is in view.
   const picked = selected.filter((id) => order.includes(id));
   const chosen = picked.length > 0 ? picked : order[0] ? [order[0]] : [];
@@ -75,6 +80,31 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
     const next = order[position + delta];
     if (next) pick(next, 'single');
   }
+
+  // Warm the frames around the one in view: the next 2 and the previous 1 flagged frames, their data
+  // first, then their pictures, the current one first so it is the last to be evicted.
+  useEffect(() => {
+    if (!focus || position < 0) return;
+    const neighbours = [order[position + 1], order[position + 2], order[position - 1]].filter((id): id is string => Boolean(id));
+    if (neighbours.length === 0) return;
+    let live = true;
+    void Promise.all(neighbours.map((frameId) => queryClient.prefetchQuery(reviewFixFrameOptions(api, jobId, frameNumber(frameId)))))
+      .catch(() => undefined)
+      .then(() => {
+        if (!live) return;
+        const paths: string[] = [];
+        const current = queryClient.getQueryData<{ imageUrl?: string | null }>(reviewKeys.fixFrame(jobId, frameNumber(focus.frameId)));
+        if (current?.imageUrl) paths.push(current.imageUrl);
+        for (const frameId of neighbours) {
+          const neighbour = queryClient.getQueryData<{ imageUrl?: string | null }>(reviewKeys.fixFrame(jobId, frameNumber(frameId)));
+          if (neighbour?.imageUrl) paths.push(neighbour.imageUrl);
+        }
+        if (paths.length > 0) cache.prefetch(paths);
+      });
+    return () => {
+      live = false;
+    };
+  }, [focus, position, order, api, jobId, queryClient, cache]);
 
   function skip(action: 'accept' | 'ignore' | 'mark-not-visible' | 'restore', objectId: number | null) {
     const label = ACTION_LABELS[action === 'accept' ? 'accept' : action === 'ignore' ? 'ignore' : action === 'restore' ? 'restore' : 'mark-not-visible'];
@@ -194,7 +224,6 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
                 </div>
                 {focus && video.width && video.height ? (
                   <FrameEditor
-                    key={focus.frameId}
                     jobId={jobId}
                     issue={focus}
                     frame={frameNumber(focus.frameId)}
@@ -205,6 +234,7 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
                     onSkip={skip}
                     {...(lead ? { lead } : {})}
                     stats={summary ? { flagged: summary.flaggedFrames, total: summary.totalFrames } : null}
+                    stripPaths={list.map((i) => datasetImagePath(jobId, `previews/${i.frameId}.jpg`))}
                   />
                 ) : null}
               </>

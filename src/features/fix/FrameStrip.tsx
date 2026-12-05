@@ -1,6 +1,6 @@
-import { useEffect, useRef, type MouseEvent, type WheelEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
 import { datasetImagePath } from '@/features/dataset/datasetImage.ts';
-import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
+import { BLANK, usePicture } from '@/features/review/pictureCache.ts';
 import { frameNumber, type Issue } from './issues.ts';
 
 interface Props {
@@ -105,6 +105,27 @@ function Thumb({ jobId, issue, selected, active, onClick }: { jobId: string; iss
   const number = frameNumber(issue.frameId);
   const statusLabel = STATUS_LABELS[issue.status];
   const name = statusLabel ? `Frame ${number}, ${statusLabel}` : `Frame ${number}`;
+  // The picture is read from the picture cache, and only once the thumbnail is near the viewport:
+  // the ref is watched by an effect (never read during render), and the blank pixel keeps the layout.
+  const ref = useRef<HTMLImageElement>(null);
+  const [near, setNear] = useState(typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (near) return;
+    const element = ref.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNear(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '300px' },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [near]);
+  const picture = usePicture(near ? datasetImagePath(jobId, `previews/${issue.frameId}.jpg`) : null);
   return (
     <button
       type="button"
@@ -114,7 +135,7 @@ function Thumb({ jobId, issue, selected, active, onClick }: { jobId: string; iss
       title={`${issue.fileName} — ${count} issue${count === 1 ? '' : 's'}`}
       onClick={(event) => onClick(event, issue.frameId)}
     >
-      <span className="issue-thumb-media"><AuthedImage className="issue-thumb-img" src={datasetImagePath(jobId, `previews/${issue.frameId}.jpg`)} alt="" decoding="async" /></span>
+      <span className="issue-thumb-media"><img ref={ref} className="issue-thumb-img" src={picture.url ?? BLANK} data-source={datasetImagePath(jobId, `previews/${issue.frameId}.jpg`)} alt="" decoding="async" /></span>
       <span className="issue-thumb-name">{issue.fileName}</span>
       <span className="issue-thumb-count">{count}</span>
       {issue.status === 'ignored' ? (
