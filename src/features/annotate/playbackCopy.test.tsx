@@ -416,9 +416,10 @@ describe('full resolution when paused', () => {
     expect(second().playbackRate).toBe(1);
   });
 
-  it('never shows a frame past the one wanted when a run-up overshoots, and gives up in time', async () => {
-    await onCopy();
-    for (let n = 1; n <= 5; n += 1) {
+  /** Paused on `wanted` of the copy, the original's seek fell one frame past it, and its slow run-up is playing. */
+  async function playingRunUp(wanted: number) {
+    const view = await onCopy();
+    for (let n = 1; n <= wanted; n += 1) {
       await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
       await seeked(main());
       await present(main(), startOf(n, COPY_SHIFT));
@@ -427,13 +428,75 @@ describe('full resolution when paused', () => {
     await waitFor(() => expect(second().getAttribute('src')).toContain('ticket=t-source'));
     await present(second(), ORIGINAL_SHIFT);
     await seeked(second());
-    await present(second(), startOf(6, ORIGINAL_SHIFT));
+    await present(second(), startOf(wanted + 1, ORIGINAL_SHIFT));
     await seeked(second());
-    await present(second(), startOf(6, ORIGINAL_SHIFT)); // the run-up skipped frame 5
+    expect(fake(second()).plays).toBe(1);
+    expect(second().playbackRate).toBeCloseTo(0.0625, 6);
+    return view;
+  }
+
+  it('tries again from 8 frames back when the first run-up skips the frame, and puts the element right when time runs out', async () => {
+    await playingRunUp(12);
+    expect(fake(second()).targets.at(-1)).toBeCloseTo(midOf(8, ORIGINAL_SHIFT), 6);
+    await present(second(), startOf(13, ORIGINAL_SHIFT)); // skipped frame 12
     expect(second().getAttribute('data-shown')).toBe('false');
+    expect(fake(second()).targets.at(-1)).toBeCloseTo(midOf(4, ORIGINAL_SHIFT), 6); // 12 - 8
+    await seeked(second());
+    expect(fake(second()).plays).toBe(2);
+    const pauses = fake(second()).pauses;
     await wait(5100);
     expect(screen.getByRole('button', { name: 'Smooth copy · 1080p' })).toBeInTheDocument();
     expect(second().getAttribute('data-shown')).toBe('false');
+    expect(fake(second()).pauses).toBeGreaterThan(pauses);
+    expect(second().playbackRate).toBe(1);
+  });
+
+  it('gives up at once when a second run-up skips the frame too', async () => {
+    await playingRunUp(12);
+    await present(second(), startOf(13, ORIGINAL_SHIFT));
+    await seeked(second());
+    await present(second(), startOf(13, ORIGINAL_SHIFT));
+    expect(screen.getByRole('button', { name: 'Smooth copy · 1080p' })).toBeInTheDocument();
+    expect(second().getAttribute('data-shown')).toBe('false');
+    expect(second().playbackRate).toBe(1);
+  });
+
+  it('does not take the pause that ends one attempt for a failure of the next', async () => {
+    await playingRunUp(12);
+    const plays = vi.spyOn(proto, 'play').mockImplementationOnce(() => Promise.reject(Object.assign(new Error('interrupted'), { name: 'AbortError' })));
+    await present(second(), startOf(13, ORIGINAL_SHIFT)); // second attempt
+    await seeked(second()); // its play() is rejected as an interrupted one
+    expect(plays).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Loading full resolution…' })).toBeInTheDocument();
+  });
+
+  describe('a run-up that is still playing when', () => {
+    it('the frame is stepped, the element is paused and back at its normal rate', async () => {
+      await playingRunUp(5);
+      const pauses = fake(second()).pauses;
+      await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+      expect(fake(second()).pauses).toBeGreaterThan(pauses);
+      expect(second().playbackRate).toBe(1);
+      expect(second().getAttribute('data-shown')).toBe('false');
+    });
+
+    it('the main video plays, the element is paused and back at its normal rate', async () => {
+      await playingRunUp(5);
+      const pauses = fake(second()).pauses;
+      mainPlaying = true;
+      act(() => void fireEvent(main(), new Event('play')));
+      expect(fake(second()).pauses).toBeGreaterThan(pauses);
+      expect(second().playbackRate).toBe(1);
+    });
+
+    it('the page is left, the element is paused and back at its normal rate', async () => {
+      const { unmount } = await playingRunUp(5);
+      const element = second();
+      const pauses = fake(element).pauses;
+      unmount();
+      expect(fake(element).pauses).toBeGreaterThan(pauses);
+      expect(element.playbackRate).toBe(1);
+    });
   });
 
   it('hides it on a step and shows the next frame the same way', async () => {

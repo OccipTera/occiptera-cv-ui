@@ -8,7 +8,9 @@ export const detailTiming = { delayMs: 400, timeoutMs: 5000, settleMs: 150 };
  * A seek goes by decode time, so with B-frames the frames just before a keyframe cannot be sought to: the browser shows a later
  * frame. As in the player (`useVideoFrame`), such a frame is reached by seeking a few frames earlier and playing slowly up to it.
  */
-const RUN_UP_MARGINS = [4, 8, 16] as const;
+const RUN_UP_MARGINS = [4, 8] as const;
+/** A further attempt would not finish in the time allowed (8 frames at this rate is already about 4 s). */
+const KEYFRAME_WINDOW = 16;
 const RUN_UP_RATE = 0.0625;
 
 /** `loading`: asked for, not here yet. `shown`: on screen. `failed`: it did not come, so the copy's picture stays. */
@@ -109,6 +111,9 @@ export function useSourceDetail({ video, detail, enabled, idle, frame, table, kn
       if (handle) element.cancelVideoFrameCallback?.(handle);
       for (const [name, listener] of listeners) element.removeEventListener(name, listener);
       endRun();
+      // Whatever ended the try, the element is left paused and at its normal rate.
+      element.pause();
+      element.playbackRate = 1;
     };
     const finish = (to: DetailStatus) => {
       if (!alive) return;
@@ -153,7 +158,7 @@ export function useSourceDetail({ video, detail, enabled, idle, frame, table, kn
         phase = 'run';
         landed = false;
         const keyframe = lined.keyframeAfter(wanted);
-        const anchor = keyframe !== undefined && keyframe - wanted <= RUN_UP_MARGINS.at(-1)! ? keyframe : wanted;
+        const anchor = keyframe !== undefined && keyframe - wanted <= KEYFRAME_WINDOW ? keyframe : wanted;
         element.muted = true;
         element.playbackRate = RUN_UP_RATE;
         element.currentTime = lined.seekTimeFor(Math.max(0, Math.min(wanted, anchor - margin)));
@@ -182,7 +187,10 @@ export function useSourceDetail({ video, detail, enabled, idle, frame, table, kn
         landed = true;
         if (phase === 'run') {
           running = true;
-          void Promise.resolve(element.play()).catch(() => {
+          const mine = attempt;
+          void Promise.resolve(element.play()).catch((error: unknown) => {
+            // A play() cut short by a pause or a new attempt is not a failure.
+            if (!alive || mine !== attempt || (error as { name?: string } | null)?.name === 'AbortError') return;
             finish('failed');
             stop();
           });

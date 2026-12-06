@@ -107,8 +107,8 @@ check(completed, `the upload completed after the drop and the API was asked to c
 check(stored.size === BLOCKS, `every block reached the API (${stored.size} of ${BLOCKS})`);
 
 await page.waitForSelector('video[aria-label="Video"]', { timeout: 30000 });
-await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2, null, { timeout: 30000 });
-const first = await page.evaluate(() => document.querySelector('video').currentSrc);
+await page.waitForFunction(() => document.querySelector('video[aria-label="Video"]')?.readyState >= 2, null, { timeout: 30000 });
+const first = await page.evaluate(() => document.querySelector('video[aria-label="Video"]').currentSrc);
 check(/^http:\/\/api\.test\/api\/v1\/jobs\/2001\/video\?ticket=t\d+$/.test(first), `the video plays from a ticketed API link (${first})`);
 await page.screenshot({ path: 'e2e/out/upload-annotate.png' });
 
@@ -119,25 +119,25 @@ const preview = page.getByTestId('timeline-preview');
 await preview.waitFor({ timeout: 10000 }).catch(() => undefined);
 check((await preview.count()) === 1, 'hovering the timeline shows a preview of that moment');
 await page.mouse.move(5, 5);
-check((await preview.count()) === 0, 'the preview goes away when the pointer leaves the timeline');
+check(await preview.waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false), 'the preview goes away when the pointer leaves the timeline');
 
 // Hold the place, then wait for the ticket to be renewed.
-await page.evaluate(() => { const v = document.querySelector('video'); v.muted = true; v.currentTime = 1.0; });
-await page.waitForTimeout(800);
-const before = await page.evaluate(() => document.querySelector('video').currentTime);
+await page.evaluate(() => { const v = document.querySelector('video[aria-label="Video"]'); v.muted = true; v.currentTime = 1.0; });
+await page.waitForFunction(() => { const v = document.querySelector('video[aria-label="Video"]'); return !v.seeking && v.readyState >= 2 && Math.abs(v.currentTime - 1.0) < 0.05; }, null, { timeout: 10000 });
+const before = await page.evaluate(() => document.querySelector('video[aria-label="Video"]').currentTime);
 let renewed = null;
 const deadline = Date.now() + 30000;
 while (Date.now() < deadline && !renewed) {
   await page.waitForTimeout(500);
-  const now = await page.evaluate(() => document.querySelector('video').currentSrc);
+  const now = await page.evaluate(() => document.querySelector('video[aria-label="Video"]').currentSrc);
   if (now !== first) renewed = now;
 }
 check(Boolean(renewed), 'the link was renewed before it expired, while the page stayed open');
 if (renewed) {
-  await page.waitForFunction(() => document.querySelector('video').readyState >= 2, null, { timeout: 20000 });
-  const after = await page.evaluate(() => document.querySelector('video').currentTime);
+  await page.waitForFunction(() => document.querySelector('video[aria-label="Video"]').readyState >= 2, null, { timeout: 20000 });
+  const after = await page.evaluate(() => document.querySelector('video[aria-label="Video"]').currentTime);
   check(Math.abs(after - before) < 0.6, `the playback position survived the renewal (${before.toFixed(2)} s then ${after.toFixed(2)} s)`);
-  check(!(await page.evaluate(() => Boolean(document.querySelector('video').error))), 'the video element reports no error after the renewal');
+  check(!(await page.evaluate(() => Boolean(document.querySelector('video[aria-label="Video"]').error))), 'the video element reports no error after the renewal');
 }
 
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
