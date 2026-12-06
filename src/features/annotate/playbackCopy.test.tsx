@@ -23,12 +23,14 @@ interface Fake {
   callback: ((now: number, meta: { mediaTime: number }) => void) | null;
   targets: number[];
   loads: number;
+  plays: number;
+  pauses: number;
 }
 const fakes = new WeakMap<HTMLVideoElement, Fake>();
 const fake = (element: HTMLVideoElement): Fake => {
   let state = fakes.get(element);
   if (!state) {
-    state = { time: 0, callback: null, targets: [], loads: 0 };
+    state = { time: 0, callback: null, targets: [], loads: 0, plays: 0, pauses: 0 };
     fakes.set(element, state);
   }
   return state;
@@ -68,6 +70,17 @@ beforeEach(() => {
     },
   });
   define('cancelVideoFrameCallback', { value: () => undefined });
+  define('play', {
+    value(this: HTMLVideoElement) {
+      fake(this).plays += 1;
+      return Promise.resolve();
+    },
+  });
+  define('pause', {
+    value(this: HTMLVideoElement) {
+      fake(this).pauses += 1;
+    },
+  });
   define('load', {
     value(this: HTMLVideoElement) {
       fake(this).loads += 1;
@@ -370,6 +383,56 @@ describe('full resolution when paused', () => {
     await present(second(), startOf(0, ORIGINAL_SHIFT));
     expect(second().getAttribute('data-shown')).toBe('true');
     act(() => void fireEvent(main(), new Event('seeking')));
+    expect(second().getAttribute('data-shown')).toBe('false');
+  });
+
+  it('reaches a frame the original cannot be sought to (before a keyframe) by playing slowly up to it', async () => {
+    await onCopy();
+    for (let n = 1; n <= 5; n += 1) {
+      await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+      await seeked(main());
+      await present(main(), startOf(n, COPY_SHIFT));
+    }
+    expect(frameLabel('Frame 5')).toBeInTheDocument();
+    await wait(400);
+    await waitFor(() => expect(second().getAttribute('src')).toContain('ticket=t-source'));
+    await present(second(), ORIGINAL_SHIFT);
+    expect(fake(second()).targets.at(-1)).toBeCloseTo(midOf(5, ORIGINAL_SHIFT), 6);
+    await seeked(second());
+    await present(second(), startOf(6, ORIGINAL_SHIFT)); // the seek fell one frame past
+    expect(second().getAttribute('data-shown')).toBe('false');
+    // Back four frames, and slowly up to the one wanted.
+    expect(fake(second()).targets.at(-1)).toBeCloseTo(midOf(1, ORIGINAL_SHIFT), 6);
+    expect(second().playbackRate).toBeCloseTo(0.0625, 6);
+    await seeked(second());
+    expect(fake(second()).plays).toBe(1);
+    for (const n of [1, 2, 3, 4]) {
+      await present(second(), startOf(n, ORIGINAL_SHIFT));
+      expect(second().getAttribute('data-shown')).toBe('false');
+    }
+    await present(second(), startOf(5, ORIGINAL_SHIFT));
+    expect(second().getAttribute('data-shown')).toBe('true');
+    expect(fake(second()).pauses).toBeGreaterThanOrEqual(1);
+    expect(second().playbackRate).toBe(1);
+  });
+
+  it('never shows a frame past the one wanted when a run-up overshoots, and gives up in time', async () => {
+    await onCopy();
+    for (let n = 1; n <= 5; n += 1) {
+      await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+      await seeked(main());
+      await present(main(), startOf(n, COPY_SHIFT));
+    }
+    await wait(400);
+    await waitFor(() => expect(second().getAttribute('src')).toContain('ticket=t-source'));
+    await present(second(), ORIGINAL_SHIFT);
+    await seeked(second());
+    await present(second(), startOf(6, ORIGINAL_SHIFT));
+    await seeked(second());
+    await present(second(), startOf(6, ORIGINAL_SHIFT)); // the run-up skipped frame 5
+    expect(second().getAttribute('data-shown')).toBe('false');
+    await wait(5100);
+    expect(screen.getByRole('button', { name: 'Smooth copy · 1080p' })).toBeInTheDocument();
     expect(second().getAttribute('data-shown')).toBe('false');
   });
 

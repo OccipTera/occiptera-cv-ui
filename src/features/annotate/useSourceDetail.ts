@@ -4,6 +4,13 @@ import type { FrameTable } from './frameTable.ts';
 /** How long a frame stays on screen before its full-resolution picture is asked for, and how long that may take. Tests shorten them. */
 export const detailTiming = { delayMs: 400, timeoutMs: 5000, settleMs: 150 };
 
+/*
+ * A seek goes by decode time, so with B-frames the frames just before a keyframe cannot be sought to: the browser shows a later
+ * frame. As in the player (`useVideoFrame`), such a frame is reached by seeking a few frames earlier and playing slowly up to it.
+ */
+const RUN_UP_MARGINS = [4, 8, 16] as const;
+const RUN_UP_RATE = 0.0625;
+
 /** `loading`: asked for, not here yet. `shown`: on screen. `failed`: it did not come, so the copy's picture stays. */
 export type DetailStatus = 'off' | 'loading' | 'shown' | 'failed';
 
@@ -86,6 +93,14 @@ export function useSourceDetail({ video, detail, enabled, idle, frame, table, kn
     let giveUp = 0;
     const listeners: Array<[string, () => void]> = [];
 
+    let running = false;
+    /** Stop a slow run-up (the picture it stopped on stays). */
+    const endRun = () => {
+      if (!running) return;
+      running = false;
+      element.pause();
+      element.playbackRate = 1;
+    };
     const stop = () => {
       alive = false;
       window.clearTimeout(timer);
@@ -93,6 +108,7 @@ export function useSourceDetail({ video, detail, enabled, idle, frame, table, kn
       window.clearTimeout(giveUp);
       if (handle) element.cancelVideoFrameCallback?.(handle);
       for (const [name, listener] of listeners) element.removeEventListener(name, listener);
+      endRun();
     };
     const finish = (to: DetailStatus) => {
       if (!alive) return;
@@ -119,6 +135,29 @@ export function useSourceDetail({ video, detail, enabled, idle, frame, table, kn
       const seekToWanted = () => {
         if (lined) element.currentTime = lined.seekTimeFor(wanted);
       };
+      let phase: 'seek' | 'run' = 'seek';
+      let attempt = 0;
+      /** The seek in hand has finished: only then is a later picture a seek that fell past the frame. */
+      let landed = false;
+      const runUp = () => {
+        if (wanted === 0) return; // the first frame is always reachable: a later picture is not a seek that fell short
+        const margin = RUN_UP_MARGINS[attempt];
+        if (margin === undefined || !lined) {
+          finish('failed');
+          stop();
+          return;
+        }
+        attempt += 1;
+        window.clearTimeout(settle);
+        endRun();
+        phase = 'run';
+        landed = false;
+        const keyframe = lined.keyframeAfter(wanted);
+        const anchor = keyframe !== undefined && keyframe - wanted <= RUN_UP_MARGINS.at(-1)! ? keyframe : wanted;
+        element.muted = true;
+        element.playbackRate = RUN_UP_RATE;
+        element.currentTime = lined.seekTimeFor(Math.max(0, Math.min(wanted, anchor - margin)));
+      };
       const present = (_when: number, meta: { mediaTime: number }) => {
         if (!alive) return;
         handle = element.requestVideoFrameCallback(present);
@@ -132,13 +171,29 @@ export function useSourceDetail({ video, detail, enabled, idle, frame, table, kn
           return;
         }
         if (element.seeking) return;
-        if (lined.frameAt(meta.mediaTime) === wanted) finish('shown');
+        const shownFrame = lined.frameAt(meta.mediaTime);
+        if (shownFrame === wanted) {
+          endRun();
+          finish('shown');
+        } else if (shownFrame > wanted && ((phase === 'seek' && landed) || phase === 'run')) runUp();
       };
       // A seek to the picture already there presents nothing new: when it has finished, the last picture shown is looked at.
       const onSeeked = () => {
+        landed = true;
+        if (phase === 'run') {
+          running = true;
+          void Promise.resolve(element.play()).catch(() => {
+            finish('failed');
+            stop();
+          });
+          return;
+        }
         window.clearTimeout(settle);
         settle = window.setTimeout(() => {
-          if (alive && lined && lastMedia.current !== null && !element.seeking && lined.frameAt(lastMedia.current) === wanted) finish('shown');
+          if (!alive || !lined || lastMedia.current === null || element.seeking) return;
+          const shownFrame = lined.frameAt(lastMedia.current);
+          if (shownFrame === wanted) finish('shown');
+          else if (shownFrame > wanted) runUp();
         }, detailTiming.settleMs);
       };
       const onError = () => {
