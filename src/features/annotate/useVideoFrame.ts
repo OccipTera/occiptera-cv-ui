@@ -488,8 +488,9 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
       const video = ref.current;
       if (m !== 'exact' || !t || !video) {
         // A held key moves at most once per `PACE_MS`, the same rule as in exact mode; a single press is never delayed.
-        if (repeat && video) {
-          const time = frameToTime(from + delta, now.current.fps);
+        if (repeat && video && now.current.fps > 0) {
+          // The time `aimAt` will seek to, so the buffered check and the seek agree.
+          const time = frameToTime(Math.max(0, from + delta), now.current.fps) + SEEK_NUDGE / now.current.fps;
           if (performance.now() - lastPaced.current < PACE_MS && !isBuffered(video, time)) return;
           if (!isBuffered(video, time)) lastPaced.current = performance.now();
         }

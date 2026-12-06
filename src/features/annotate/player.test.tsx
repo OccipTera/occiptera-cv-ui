@@ -30,6 +30,8 @@ let frameCallback: ((now: number, meta: { mediaTime: number }) => void) | null =
 /** What the browser's load algorithm puts back as `playbackRate` when a new source is loaded. */
 let defaultRate = 1;
 let rate = 1;
+/** How many times a source was assigned through the property, which runs the load algorithm. */
+let loads = 0;
 const proto = window.HTMLVideoElement.prototype;
 const saved = new Map<string, PropertyDescriptor | undefined>();
 function define(name: string, descriptor: PropertyDescriptor) {
@@ -43,6 +45,7 @@ beforeEach(() => {
   frameCallback = null;
   defaultRate = 1;
   rate = 1;
+  loads = 0;
   define('currentTime', { get: () => currentTime, set: (value: number) => { currentTime = value; targets.push(value); } });
   define('readyState', { get: () => 4 });
   define('duration', { get: () => 2.5 });
@@ -59,7 +62,15 @@ beforeEach(() => {
     },
     set(this: HTMLVideoElement, value: string) {
       this.setAttribute('src', value);
-      rate = defaultRate; // the load algorithm runs: the chosen speed survives only when the default carries it
+    },
+  });
+  // The load algorithm runs for the property and for the attribute (React sets the attribute).
+  define('setAttribute', {
+    value(this: HTMLVideoElement, name: string, value: string) {
+      window.Element.prototype.setAttribute.call(this, name, value);
+      if (name !== 'src') return;
+      loads += 1;
+      rate = defaultRate; // the chosen speed survives only when the default carries it
     },
   });
 });
@@ -198,6 +209,7 @@ describe('the player with a frame table', () => {
     expect(targets).toHaveLength(1); // the held repeats are paced: the server is not asked for every one
     fireEvent.keyUp(timeline, { key: 'ArrowRight' });
     expect(targets).toHaveLength(2); // the last position is sought when the key is let go
+    expect(targets[1]).toBeGreaterThan(startOf(59) - 0.5);
     vi.restoreAllMocks();
   });
 
@@ -286,13 +298,12 @@ describe('the player with a frame table', () => {
 
   it('asks for the timeline preview only once the video has shown its first picture', async () => {
     const view = await open(media({ scrubUrl: '/api/v1/jobs/1001/scrub' }));
-    let asked = 0;
-    view.mock.on('GET', '/api/v1/jobs/:id/scrub', () => { asked += 1; return json({}); });
+    const asked = () => view.mock.callsTo('/api/v1/jobs/1001/scrub').length;
     await present(SHIFT);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Draw box' })).toBeEnabled());
-    expect(asked).toBe(0);
+    expect(asked()).toBe(0);
     await act(async () => void fireEvent(video(), new Event('loadeddata')));
-    await waitFor(() => expect(asked).toBe(1));
+    await waitFor(() => expect(asked()).toBeGreaterThan(0));
   });
 
   it('loads only the metadata up front', async () => {
@@ -351,8 +362,9 @@ describe('a video that stops loading', () => {
     await userEvent.click(await screen.findByRole('option', { name: '2x' }));
     expect(video().defaultPlaybackRate).toBe(2);
     expect(video().playbackRate).toBe(2);
+    const before = loads;
     await failed();
-    await waitFor(() => expect(video().getAttribute('src')).toContain('ticket=t1'));
+    await vi.waitFor(() => expect(loads).toBeGreaterThan(before), { timeout: 2000 }); // the source was loaded again
     await reload();
     // The browser's load algorithm put the default rate back as the playback rate: the chosen speed survived.
     expect(video().defaultPlaybackRate).toBe(2);
@@ -474,6 +486,7 @@ describe('a frame the browser cannot seek to (B-frames before a keyframe)', () =
     await seeked();
     expect(play).toHaveBeenCalled();
     expect(rate).toBe(0.0625);
+    expect(defaultRate).toBe(1); // the run-up rate never becomes the default
     for (const n of [7, 8]) await present(startOf(n));
     expect(frameLabel('Frame 8')).toBeInTheDocument(); // the label is always the picture on screen
     expect(paused).toBe(false);

@@ -102,10 +102,12 @@ export function AnnotatePage() {
   const indexing = player.mode === 'indexing' || broken;
   const [dragging, setDragging] = useState(false);
   // The timeline's preview sprite waits for the video's first picture, so it takes no bandwidth from it.
-  const [pictureShown, setPictureShown] = useState(false);
+  const [shownJob, setShownJob] = useState<string | null>(null);
   /** Where the timeline was put, held until the picture gets there. */
   const [scrubTarget, setScrubTarget] = useState<number | null>(null);
   if (scrubTarget !== null && !dragging && !player.seeking) setScrubTarget(null);
+  // A slider disabled while a key is held gets no key-up: the drag ends with it.
+  if (dragging && broken) setDragging(false);
   // The logo shows until the video has told its length. If it never does (a broken file), stop waiting after a while.
   const [gaveUp, setGaveUp] = useState(false);
   useEffect(() => {
@@ -388,7 +390,7 @@ export function AnnotatePage() {
                       transformOrigin: 'center',
                     }}
                   >
-                    <video ref={video} src={videoSrc} preload="metadata" playsInline muted aria-label="Video" onLoadedData={() => setPictureShown(true)} />
+                    <video ref={video} src={videoSrc} preload="metadata" playsInline muted aria-label="Video" onLoadedData={() => setShownJob(jobId)} />
                     <div style={pan || player.correcting ? { pointerEvents: 'none' } : undefined} className={styles.overlay}>
                       <AnnotationStage
                         width={width}
@@ -448,7 +450,7 @@ export function AnnotatePage() {
             </IconButton>
             <ScrubTimeline
               video={workspace?.video}
-              scrubUrl={pictureShown ? scrubUrl : undefined}
+              scrubUrl={shownJob === jobId ? scrubUrl : undefined}
               max={length}
               value={Math.min(scrubTarget ?? seconds, length)}
               disabled={!facts || broken}
