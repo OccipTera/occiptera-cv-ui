@@ -5,6 +5,7 @@ import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 import { frameTableRetry } from './useFrameTable.ts';
+import { PACE_MS } from './useVideoFrame.ts';
 import { videoRetry } from './useVideoLink.ts';
 
 /**
@@ -26,6 +27,9 @@ const media = (over: Record<string, unknown> = {}) => ({
 let currentTime = 0;
 const targets: number[] = [];
 let frameCallback: ((now: number, meta: { mediaTime: number }) => void) | null = null;
+/** What the browser's load algorithm puts back as `playbackRate` when a new source is loaded. */
+let defaultRate = 1;
+let rate = 1;
 const proto = window.HTMLVideoElement.prototype;
 const saved = new Map<string, PropertyDescriptor | undefined>();
 function define(name: string, descriptor: PropertyDescriptor) {
@@ -37,6 +41,8 @@ beforeEach(() => {
   currentTime = 0;
   targets.length = 0;
   frameCallback = null;
+  defaultRate = 1;
+  rate = 1;
   define('currentTime', { get: () => currentTime, set: (value: number) => { currentTime = value; targets.push(value); } });
   define('readyState', { get: () => 4 });
   define('duration', { get: () => 2.5 });
@@ -44,6 +50,18 @@ beforeEach(() => {
   define('seeking', { get: () => false });
   define('requestVideoFrameCallback', { value: (callback: typeof frameCallback) => { frameCallback = callback; return 1; } });
   define('cancelVideoFrameCallback', { value: () => undefined });
+  define('defaultPlaybackRate', { get: () => defaultRate, set: (value: number) => { defaultRate = value; } });
+  // A real browser's load algorithm puts `defaultPlaybackRate` back as `playbackRate` on every load; happy-dom does not, so the fake does.
+  define('playbackRate', { get: () => rate, set: (value: number) => { rate = value; } });
+  define('src', {
+    get(this: HTMLVideoElement) {
+      return this.getAttribute('src') ?? '';
+    },
+    set(this: HTMLVideoElement, value: string) {
+      this.setAttribute('src', value);
+      rate = defaultRate; // the load algorithm runs: the chosen speed survives only when the default carries it
+    },
+  });
 });
 afterEach(() => {
   for (const [name, descriptor] of saved) {
@@ -141,6 +159,46 @@ describe('the player with a frame table', () => {
     fireEvent.keyDown(region, { key: 'ArrowRight' });
     expect(targets).toHaveLength(2);
     expect(targets[1]).toBeCloseTo((startOf(2) + startOf(3)) / 2, 6);
+  });
+
+  it('paces a held key in approximate mode the same as in exact mode', async () => {
+    // An injected clock: the pacing rule reads `performance.now`, and the test moves it by hand.
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    await open(media({ frameTableState: 'failed', frameTableUrl: undefined }));
+    const region = screen.getByRole('region', { name: 'Annotation editor' });
+    fireEvent.keyDown(region, { key: 'ArrowRight' }); // a single press is never delayed
+    expect(targets).toHaveLength(1);
+    // Each repeat that gets through is a seek the browser completes: without pacing, every one reaches the server.
+    for (let i = 0; i < 20; i += 1) {
+      fireEvent.keyDown(region, { key: 'ArrowRight', repeat: true });
+      await seeked();
+    }
+    expect(targets).toHaveLength(2); // the press and the first repeat; the rest are paced
+    clock += PACE_MS;
+    fireEvent.keyDown(region, { key: 'ArrowRight', repeat: true });
+    expect(targets).toHaveLength(3); // the pace has run out: the next repeat goes
+    vi.restoreAllMocks();
+  });
+
+  it('paces a held navigation key on the slider and seeks its last position on key up', async () => {
+    // An injected clock: the pacing reads `performance.now`, and the test moves it by hand.
+    const clock = { now: 0 };
+    vi.spyOn(performance, 'now').mockImplementation(() => clock.now);
+    await ready();
+    const timeline = screen.getByLabelText('Video timeline');
+    fireEvent.keyDown(timeline, { key: 'ArrowRight' });
+    fireEvent.change(timeline, { target: { value: '1' } });
+    expect(targets).toHaveLength(1); // a single press seeks at once
+    await seeked(); // the browser caught up: the next seek would go through without pacing
+    fireEvent.keyDown(timeline, { key: 'ArrowRight', repeat: true });
+    fireEvent.change(timeline, { target: { value: '2' } });
+    fireEvent.keyDown(timeline, { key: 'ArrowRight', repeat: true });
+    fireEvent.change(timeline, { target: { value: '3' } });
+    expect(targets).toHaveLength(1); // the held repeats are paced: the server is not asked for every one
+    fireEvent.keyUp(timeline, { key: 'ArrowRight' });
+    expect(targets).toHaveLength(2); // the last position is sought when the key is let go
+    vi.restoreAllMocks();
   });
 
   it('lets go of a dragged point the moment the thumb is released', async () => {
@@ -275,6 +333,20 @@ describe('a video that stops loading', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(tickets()).toBeGreaterThan(before + 3));
   });
+
+  it('keeps the chosen playback speed after the player reloads', async () => {
+    await ready();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Playback speed' }));
+    await userEvent.click(await screen.findByRole('option', { name: '2x' }));
+    expect(video().defaultPlaybackRate).toBe(2);
+    expect(video().playbackRate).toBe(2);
+    await failed();
+    await waitFor(() => expect(video().getAttribute('src')).toContain('ticket=t1'));
+    await reload();
+    // The browser's load algorithm put the default rate back as the playback rate: the chosen speed survived.
+    expect(video().defaultPlaybackRate).toBe(2);
+    expect(video().playbackRate).toBe(2);
+  });
 });
 
 describe('without a frame table', () => {
@@ -348,7 +420,6 @@ describe('a frame the browser cannot seek to (B-frames before a keyframe)', () =
   const KEYED = { ...TABLE, keyframes: [0, 10] };
   const middle = (n: number) => (startOf(n) + startOf(n + 1)) / 2;
   let paused = true;
-  let rate = 1;
   const play = vi.fn(() => {
     paused = false;
     return Promise.resolve();
@@ -363,7 +434,6 @@ describe('a frame the browser cannot seek to (B-frames before a keyframe)', () =
     play.mockClear();
     pause.mockClear();
     define('paused', { get: () => paused });
-    define('playbackRate', { get: () => rate, set: (value: number) => { rate = value; } });
     define('play', { value: play });
     define('pause', { value: pause });
   });

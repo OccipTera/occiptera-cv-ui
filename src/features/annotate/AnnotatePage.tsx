@@ -294,7 +294,13 @@ export function AnnotatePage() {
 
   function setRate(next: number) {
     setPlaybackRate(next);
-    if (video.current) video.current.playbackRate = next;
+    const element = video.current;
+    if (element) {
+      // The browser's load algorithm puts the default rate back as the playback rate on every load (a reload, Q19),
+      // so the chosen speed must be the default too; the temporary run-up rate never is.
+      element.defaultPlaybackRate = next;
+      element.playbackRate = next;
+    }
   }
 
   return (

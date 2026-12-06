@@ -23,6 +23,9 @@ interface Hover {
   left: number;
 }
 
+/** The navigation keys that move the thumb while the slider has focus; a held one is paced like a held thumb. */
+const NAV_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
+
 /**
  * The sprite's object URL, read from the API with the user's sign-in (Q26). Cached per path; the URL is freed when the
  * query client drops it. `undefined` until it arrives (or when there is no sprite).
@@ -100,6 +103,15 @@ export function ScrubTimeline({ video, scrubUrl, value, max, disabled, onChange,
         disabled={disabled}
         aria-label="Video timeline"
         onChange={onChange}
+        // A held navigation key is paced like a held thumb: the seeks that fetch from the server wait their turn,
+        // and the last position is asked for when the key is let go (or the slider loses focus).
+        onKeyDown={(event) => {
+          if (NAV_KEYS.has(event.key)) onDragChange?.(true);
+        }}
+        onKeyUp={(event) => {
+          if (NAV_KEYS.has(event.key)) onDragChange?.(false);
+        }}
+        onBlur={() => onDragChange?.(false)}
       />
       {layout && hover && tile && spriteUrl ? (
         <div className="video-timeline-preview" style={{ left: hover.left, width: layout.tileWidth }} aria-hidden="true" data-testid="timeline-preview">
