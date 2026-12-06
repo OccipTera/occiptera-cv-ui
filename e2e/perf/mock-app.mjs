@@ -21,7 +21,8 @@ const json = (route, body, status = 200, headers = {}) =>
 
 
 // A workspace that opens both Annotate and Review (Review unlocked, some frames flagged).
-function workspaceFor(facts, flaggedCount, hasTable) {
+function workspaceFor(facts, flaggedCount, hasTable, copy = false) {
+  // `copy` is false (no copy), true (ready) or 'pending' (being made).
   const frameCount = facts.frameCount;
   const issues = [];
   for (let k = 0; k < flaggedCount; k += 1) {
@@ -36,7 +37,7 @@ function workspaceFor(facts, flaggedCount, hasTable) {
     objects: [],
     video: facts,
     media: hasTable
-      ? { videoUrl: '/api/v1/jobs/1001/video', frameTableState: 'ready', frameTableUrl: `/api/v1/jobs/1001/video/frames?v=${encodeURIComponent(facts.fileName)}` }
+      ? { videoUrl: '/api/v1/jobs/1001/video', frameTableState: 'ready', frameTableUrl: `/api/v1/jobs/1001/video/frames?v=${encodeURIComponent(facts.fileName)}`, ...(copy ? { playback: { state: copy === 'pending' ? 'pending' : 'ready', height: Math.min(1080, facts.height) } } : {}) }
       : { videoUrl: '/api/v1/jobs/1001/video', frameTableState: 'failed' },
     workflow: {
       completedSteps: ['annotate'],
@@ -58,9 +59,15 @@ function workspaceFor(facts, flaggedCount, hasTable) {
 
 // Routes the mocked API on a page. Returns the video facts so the caller can read fps/frameCount.
 // Async: the page.route registrations are awaited so the routes are in place before the caller navigates.
-export async function routeMockApi(page, { mock, usage = '' }) {
+// With `copy` (a second video file with the same frames) the workspace says a playback copy is ready, and a ticket for the
+// `playback` rendition plays that file; the `source` ticket plays `mock`. Without it nothing changes.
+//
+// With `copyReadyAfterMs` the copy is `pending` until that long after the first workspace read, then `ready` (a session in which
+// the copy turns ready).
+export async function routeMockApi(page, { mock, copy, copyReadyAfterMs, usage = '' }) {
   const facts = mockFacts(mock, usage);
-  const video = fs.readFileSync(mock);
+  const original = fs.readFileSync(mock);
+  const copyBytes = copy ? fs.readFileSync(copy) : null;
   const framePng = fs.existsSync(FRAME_PNG) ? fs.readFileSync(FRAME_PNG) : Buffer.alloc(0);
   // At least 40 pending flagged frames for the Flagged view, fewer when the video is shorter.
   const flaggedCount = Math.min(40, Math.max(1, facts.frameCount));
@@ -82,11 +89,15 @@ export async function routeMockApi(page, { mock, usage = '' }) {
     if (p === '/api/v1/me/preferences' || p === '/api/v1/me/notifications' || p === '/api/v1/me/activity') return json(route, p === '/api/v1/me/activity' ? { items: [], recent: [], activitySeenAt: null } : p === '/api/v1/me/notifications' ? { items: [], unreadCount: 0, nextCursor: null } : {});
     if (p === '/health/ready') return json(route, { status: 'ready' });
     if (p === '/api/v1/jobs' && method === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
-    if (p === '/api/v1/jobs/1001' && method === 'GET') return json(route, workspaceFor(facts, flaggedCount, Boolean(table)), 200, { etag: '"x"' });
+    if (p === '/api/v1/jobs/1001' && method === 'GET') return json(route, workspaceFor(facts, flaggedCount, Boolean(table), copy ? (copyReadyAfterMs !== undefined && Date.now() - (state.firstRead ??= Date.now()) < copyReadyAfterMs ? 'pending' : true) : false), 200, { etag: '"x"' });
     if (p === '/api/v1/jobs/1001/video/frames' && table) return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: table });
-    if (p === '/api/v1/jobs/1001/video-ticket' && method === 'POST') return json(route, { ticket: 't', expiresIn: 1800 });
+    if (p === '/api/v1/jobs/1001/video-ticket' && method === 'POST') {
+      const rendition = route.request().postDataJSON()?.rendition ?? 'source';
+      return json(route, { ticket: `t-${rendition}`, expiresIn: 1800, rendition });
+    }
     if (p === '/api/v1/jobs/1001/video' && method === 'GET') {
-      const type = CONTENT_TYPE[path.extname(mock).toLowerCase()] ?? 'application/octet-stream';
+      const video = copyBytes && url.searchParams.get('ticket') === 't-playback' ? copyBytes : original;
+      const type = CONTENT_TYPE[path.extname(copyBytes && video === copyBytes ? copy : mock).toLowerCase()] ?? 'application/octet-stream';
       const range = route.request().headers()['range'];
       const headers = { 'access-control-allow-origin': '*', 'accept-ranges': 'bytes', 'content-type': type };
       if (!range) return route.fulfill({ status: 200, headers: { ...headers, 'content-length': String(video.length) }, body: video });

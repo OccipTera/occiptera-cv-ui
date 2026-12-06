@@ -26,6 +26,7 @@ the `--mock` examples below use `e2e/perf/out/cfr30.mp4`.
 | `video-timings.mjs` | The Annotate player: first frame, seeks, single-frame steps, back steps, playback. |
 | `review-timings.mjs` | The Review step: All frames next / previous / cold jump, and Flagged next / previous. |
 | `frame-accuracy.mjs` | Frame accuracy: for each sampled frame, the frame the app shows (decoded from the barcode) must equal the frame asked for. |
+| `copy-switch.mjs` | A smooth copy that turns ready during the session (`--mock <original> --copy <copy>`; same frames, the copy has its own first-frame time): at the next pause the player moves to it on the same frame. Checks the barcode and the "Frame" label before and after. |
 
 With `--mock`, a `<file>.frames.json` beside the video (the server's frame-table JSON, for example
 built from the fixture with the media worker's MP4 reader) makes the mocked job frame-exact; without it
@@ -44,6 +45,7 @@ the job is mocked as one whose table could not be built.
 | `--fps <n>` | video-timings | Overrides the step size (1/fps seconds). Default: the workspace fps in app mode, 60 in direct mode. |
 | `--back-from <n>` | frame-accuracy | Also goes to frame n and presses "Previous frame" eight times, checking each. |
 | `--sample <k>` | frame-accuracy | Checks k evenly spread frames; an integer >= 2 (default: every frame). |
+| `--copy <file>` | frame-accuracy, copy-switch | With `--mock`: a smooth copy of it, played instead (the workspace says the copy is ready). `frame-accuracy --detail` then reads the barcode from the original's full-resolution picture shown when paused. |
 | `--mock <file>` | all | Routes the API in the page instead of a backend. Needs the `<file>.json` sidecar. |
 | `--profile <dir>` | all | Persistent headed Chrome profile so an owner can sign in once. Refused (exit 2) when it resolves inside this repository. |
 
