@@ -97,12 +97,14 @@ export function AnnotatePage() {
   const detail = useRef<HTMLVideoElement>(null);
   // The smooth copy plays once it is ready, the original until then. A copy the server will not give (or that will not load) is given up.
   const playbackState = media?.playback?.state;
-  const [copyRefused, setCopyRefused] = useState(false);
+  const [refusedJob, setRefusedJob] = useState<string | null>(null);
+  const copyRefused = refusedJob === jobId;
   const wanted = playbackState === 'ready' && !copyRefused ? 'playback' : 'source';
   const { src: videoSrc, rendition, broken, retry: retryVideo, refused, switchReady, applySwitch } = useVideoLink(video, jobId, videoUrl, wanted);
-  if (refused === 'playback' && !copyRefused) setCopyRefused(true);
+  if (refused === 'playback' && !copyRefused) setRefusedJob(jobId);
   const [fullResolution, setFullResolution] = useState(readFullResolution);
-  const [noteDismissed, setNoteDismissed] = useState(false);
+  const [dismissedJob, setDismissedJob] = useState<string | null>(null);
+  const noteDismissed = dismissedJob === jobId;
   const [activeClass, setActiveClass] = useState<number | null>(null);
   const [newLabel, setNewLabel] = useState('');
   const [addingLabel, setAddingLabel] = useState(false);
@@ -111,7 +113,14 @@ export function AnnotatePage() {
   const panStart = useRef<{ x: number; y: number } | null>(null);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const navigate = useNavigate();
-  const onFrame = useCallback((f: number) => store.getState().setFrame(f), [store]);
+  const onFrame = useCallback(
+    (f: number) => {
+      // The full-resolution picture belongs to one frame: it goes in the same breath as the frame changes.
+      if (f !== store.getState().frame) detail.current?.setAttribute('data-shown', 'false');
+      store.getState().setFrame(f);
+    },
+    [store],
+  );
   const player = useVideoFrame(video, { fps: facts?.fps ?? 0, mode: frameTable.mode, table: frameTable.table, src: videoSrc, source: rendition, onFrame });
   // The copy takes over at the next pause, on the frame that is on screen. A copy that cannot be had is left at once.
   useEffect(() => {
@@ -477,7 +486,7 @@ export function AnnotatePage() {
             <div className="player-note" role="status">
               <span className="mini-spin" aria-hidden="true" />
               <span>Playing the original. A smoother copy for this {height >= 2000 ? '4K ' : ''}video is being prepared</span>
-              <IconButton label="Dismiss" size="sm" onClick={() => setNoteDismissed(true)}>
+              <IconButton label="Dismiss" size="sm" onClick={() => setDismissedJob(jobId)}>
                 <X />
               </IconButton>
             </div>

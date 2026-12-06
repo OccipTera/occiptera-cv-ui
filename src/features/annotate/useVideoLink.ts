@@ -20,7 +20,7 @@ export type Rendition = 'playback' | 'source';
  * the first ticket is minted, so the element never requests the bare path.
  */
 /** The wait before loading a failed player again; the last one repeats. Tests may shorten them. */
-export const videoRetry = { delays: [500, 1000, 2000, 4000, 8000, 15_000, 30_000], healthyMs: 30_000 };
+export const videoRetry = { delays: [500, 1000, 2000, 4000, 8000, 15_000, 30_000], healthyMs: 30_000, prefetchMs: 15_000 };
 
 /** Tickets already minted this session, by job, video path and rendition. */
 const tickets = new Map<string, { src: string; expiresAt: number }>();
@@ -95,15 +95,20 @@ export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: str
   useEffect(() => {
     if (!url || wanted === rendition || refused === wanted || cachedTicket(jobId, url, wanted)) return;
     let alive = true;
+    let retry = 0;
     mintTicket(api, config.apiBaseUrl, jobId, url, wanted)
       .then((link) => {
         if (alive && link.url) setReady({ url, rendition: wanted });
       })
       .catch((error: unknown) => {
-        if (alive && isCopyNotReady(error)) setRefusedFor({ jobId, rendition: wanted });
+        if (!alive) return;
+        if (isCopyNotReady(error)) setRefusedFor({ jobId, rendition: wanted });
+        // A network error or a 5xx is not an answer: ask again after a while.
+        else retry = window.setTimeout(() => setNonce((n) => n + 1), videoRetry.prefetchMs);
       });
     return () => {
       alive = false;
+      window.clearTimeout(retry);
     };
   }, [api, config.apiBaseUrl, jobId, url, wanted, rendition, refused, nonce]);
 

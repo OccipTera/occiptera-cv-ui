@@ -1032,6 +1032,10 @@ export interface paths {
          * A short-lived ticket for the video route
          * @description A ticket that lets the ``<video>`` element (which cannot send a bearer
          *     token) read this job's video, as you, until it expires.
+         *
+         *     ``{"rendition": "playback"}`` asks for the smaller playback copy; it is
+         *     issued only while the copy is ready (409 ``video.playback_not_ready``
+         *     otherwise). No body, or ``source``, reads the uploaded video as today.
          */
         post: operations["jobs_createVideoTicket"];
         delete?: never;
@@ -2742,25 +2746,18 @@ export interface components {
         VideoTicket: {
             /** Expiresin */
             expiresIn: number;
-            /**
-             * Rendition
-             * @enum {string}
-             */
-            rendition: "playback" | "source";
+            /** Rendition */
+            rendition: string;
             /** Ticket */
             ticket: string;
         };
         /**
          * VideoTicketRequest
-         * @description Which rendition of the video the ticket is for (the original when left out).
+         * @description The optional body of POST /video-ticket: which rendition of the video the ticket reads.
          */
         VideoTicketRequest: {
-            /**
-             * Rendition
-             * @default source
-             * @enum {string}
-             */
-            rendition: "playback" | "source";
+            /** Rendition */
+            rendition?: ("source" | "playback") | null;
         };
         /**
          * Waiting
@@ -4934,13 +4931,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VideoTicket"];
                 };
-            };
-            /** @description The playback copy is not ready (problem code video.playback_not_ready). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {

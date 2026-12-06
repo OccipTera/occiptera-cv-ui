@@ -5,7 +5,7 @@ import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 import { detailTiming } from './useSourceDetail.ts';
-import { forgetTickets } from './useVideoLink.ts';
+import { forgetTickets, videoRetry } from './useVideoLink.ts';
 
 /**
  * The player on the smooth copy, and the original's full resolution when a frame is paused. Every video element behaves like a
@@ -34,6 +34,8 @@ const fake = (element: HTMLVideoElement): Fake => {
   return state;
 };
 let mainPlaying = false;
+/** The element whose `seeking` is true. */
+let seekingEl: HTMLVideoElement | null = null;
 const proto = window.HTMLVideoElement.prototype;
 const saved = new Map<string, PropertyDescriptor | undefined>();
 function define(name: string, descriptor: PropertyDescriptor) {
@@ -43,6 +45,7 @@ function define(name: string, descriptor: PropertyDescriptor) {
 
 beforeEach(() => {
   mainPlaying = false;
+  seekingEl = null;
   forgetTickets();
   window.localStorage.clear();
   define('currentTime', {
@@ -57,7 +60,7 @@ beforeEach(() => {
   define('readyState', { get: () => 4 });
   define('duration', { get: () => 2.5 });
   define('paused', { get: () => !mainPlaying });
-  define('seeking', { get: () => false });
+  define('seeking', { get(this: HTMLVideoElement) { return this === seekingEl; } });
   define('requestVideoFrameCallback', {
     value(this: HTMLVideoElement, callback: Fake['callback']) {
       fake(this).callback = callback;
@@ -184,6 +187,104 @@ describe('which file plays', () => {
   });
 });
 
+describe('a copy that cannot be had or kept', () => {
+  const failed = () => act(() => void fireEvent(main(), new Event('error')));
+
+  it('is given up after it fails to load three times, and the original shows the frame that was on screen', async () => {
+    const saved = videoRetry.delays;
+    videoRetry.delays = [5, 5];
+    try {
+      const { tickets } = await onCopy();
+      await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+      await seeked(main());
+      await present(main(), startOf(1, COPY_SHIFT));
+      await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+      await seeked(main());
+      await present(main(), startOf(2, COPY_SHIFT));
+      expect(frameLabel('Frame 2')).toBeInTheDocument();
+      await failed();
+      await failed();
+      expect(main().getAttribute('src')).toContain('ticket=t-playback');
+      await failed();
+      await waitFor(() => expect(main().getAttribute('src')).toContain('ticket=t-source'));
+      expect(tickets.map((t) => t.rendition)).toContain('source');
+      fake(main()).time = 0; // a new file starts at its beginning
+      await present(main(), ORIGINAL_SHIFT); // the original's own first picture
+      await waitFor(() => expect(fake(main()).targets.at(-1)).toBeCloseTo(midOf(2, ORIGINAL_SHIFT), 6));
+      await seeked(main());
+      await present(main(), startOf(2, ORIGINAL_SHIFT));
+      expect(frameLabel('Frame 2')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Smooth copy/ })).toBeNull();
+    } finally {
+      videoRetry.delays = saved;
+    }
+  });
+
+  it('draws nothing on the original again until that element shows its first picture', async () => {
+    const saved = videoRetry.delays;
+    videoRetry.delays = [5, 5];
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // The original's first-frame time is known from the start, then the copy takes over, then fails.
+      const { state } = await open(copy('pending'));
+      await waitFor(() => expect(main().getAttribute('src')).toContain('ticket=t-source'));
+      await present(main(), ORIGINAL_SHIFT);
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Draw box' })).toBeEnabled());
+      state.media = copy('ready');
+      await act(() => vi.advanceTimersByTimeAsync(16_000));
+      await waitFor(() => expect(screen.queryByText(/is being prepared/)).toBeNull());
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      await waitFor(() => expect(main().getAttribute('src')).toContain('ticket=t-playback'));
+      fake(main()).time = 0;
+      await present(main(), COPY_SHIFT);
+      await failed();
+      await failed();
+      await failed();
+      await waitFor(() => expect(main().getAttribute('src')).toContain('ticket=t-source'));
+      // Its time is known, so it is lined up at once, but nothing is on the element yet.
+      expect(screen.getByRole('button', { name: 'Draw box' })).toBeDisabled();
+      fake(main()).time = 0;
+      await present(main(), ORIGINAL_SHIFT);
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Draw box' })).toBeEnabled());
+    } finally {
+      videoRetry.delays = saved;
+    }
+  });
+
+  it('asks again for the copy after a failed ask that was not a refusal, and stops asking once it is ready or failed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let calls = 0;
+    const { state, mock } = await open(copy('pending'), {
+      ticket: (call) => (call.rendition === 'playback' && (calls += 1) === 1 ? json({ code: 'http.503' }, 503) : { ticket: `t-${call.rendition}`, expiresIn: 1800, rendition: call.rendition }),
+    });
+    const reads = () => mock.callsTo('/api/v1/jobs/1001').length;
+    await waitFor(() => expect(main().getAttribute('src')).toContain('ticket=t-source'));
+    // The workspace is read again every 15 s while the copy is being made.
+    const before = reads();
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    expect(reads()).toBeGreaterThanOrEqual(before + 2);
+    state.media = copy('ready');
+    await act(() => vi.advanceTimersByTimeAsync(16_000));
+    // The first ask failed with a 503; it is made again later.
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2));
+    const settled = reads();
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    expect(reads()).toBe(settled);
+  });
+
+  it('renews the copy link before it runs out, as it does the original\'s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let n = 0;
+    const { tickets } = await open(copy('ready'), { ticket: (call) => ({ ticket: `t-${call.rendition}-${(n += 1)}`, expiresIn: 90, rendition: call.rendition }) });
+    await waitFor(() => expect(main().getAttribute('src')).toContain('ticket=t-playback-1'));
+    await act(() => vi.advanceTimersByTimeAsync(81_000));
+    await waitFor(() => expect(main().getAttribute('src')).toMatch(/ticket=t-playback-\d+/));
+    expect(main().getAttribute('src')).not.toContain('ticket=t-playback-1');
+    expect(tickets.filter((t) => t.rendition === 'playback').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
 describe('the notes and the chip', () => {
   it('says the copy is being prepared, and lets the person dismiss it', async () => {
     await open(copy('pending'));
@@ -300,6 +401,19 @@ describe('full resolution when paused', () => {
     expect(second().getAttribute('data-shown')).toBe('true');
     expect(stage().getAttribute('viewBox')).toBe('0 0 3840 2160');
     expect(stage().innerHTML).toBe(before);
+  });
+
+  it('shows nothing while the original is still seeking, even for the frame wanted', async () => {
+    await onCopy();
+    await wait(400);
+    await waitFor(() => expect(second().getAttribute('src')).toContain('ticket=t-source'));
+    await present(second(), ORIGINAL_SHIFT);
+    seekingEl = second();
+    await present(second(), startOf(0, ORIGINAL_SHIFT));
+    expect(second().getAttribute('data-shown')).toBe('false');
+    seekingEl = null;
+    await present(second(), startOf(0, ORIGINAL_SHIFT));
+    expect(second().getAttribute('data-shown')).toBe('true');
   });
 
   it('stays on the copy and shows nothing new when the original has not come within 5 s', async () => {

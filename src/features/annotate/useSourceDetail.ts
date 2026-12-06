@@ -162,6 +162,9 @@ export function useSourceDetail({ video, detail, enabled, idle, frame, table, kn
             lastMedia.current = null;
             element.src = href;
             element.load();
+          } else if (!lined) {
+            // Loaded before but never lined up (that try ran out of time): the first picture is looked at again.
+            element.currentTime = 0;
           }
           seekToWanted();
         })

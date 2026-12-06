@@ -3706,10 +3706,6 @@
             "type": "integer"
           },
           "rendition": {
-            "enum": [
-              "playback",
-              "source"
-            ],
             "title": "Rendition",
             "type": "string"
           },
@@ -3727,16 +3723,23 @@
         "type": "object"
       },
       "VideoTicketRequest": {
-        "description": "Which rendition of the video the ticket is for (the original when left out).",
+        "additionalProperties": false,
+        "description": "The optional body of POST /video-ticket: which rendition of the video the ticket reads.",
         "properties": {
           "rendition": {
-            "default": "source",
-            "enum": [
-              "playback",
-              "source"
+            "anyOf": [
+              {
+                "enum": [
+                  "source",
+                  "playback"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Rendition",
-            "type": "string"
+            "title": "Rendition"
           }
         },
         "title": "VideoTicketRequest",
@@ -7269,7 +7272,7 @@
     },
     "/api/v1/jobs/{job_id}/video-ticket": {
       "post": {
-        "description": "A ticket that lets the ``<video>`` element (which cannot send a bearer\ntoken) read this job's video, as you, until it expires.",
+        "description": "A ticket that lets the ``<video>`` element (which cannot send a bearer\ntoken) read this job's video, as you, until it expires.\n\n``{\"rendition\": \"playback\"}`` asks for the smaller playback copy; it is\nissued only while the copy is ready (409 ``video.playback_not_ready``\notherwise). No body, or ``source``, reads the uploaded video as today.",
         "operationId": "jobs_createVideoTicket",
         "parameters": [
           {
@@ -7297,8 +7300,7 @@
                 "title": "Body"
               }
             }
-          },
-          "required": false
+          }
         },
         "responses": {
           "200": {
@@ -7310,9 +7312,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "409": {
-            "description": "The playback copy is not ready (problem code video.playback_not_ready)."
           },
           "422": {
             "content": {

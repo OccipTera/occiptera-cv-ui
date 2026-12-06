@@ -76,8 +76,9 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
   /** The media time the browser reports for frame 0. */
   const [origin, setOrigin] = useState<number | null>(null);
 
-  /** True from a change of source until the new one has shown its first picture. */
+  /** True from a change of source until the new one has shown its first picture: nothing may be drawn on a black element. */
   const [recalibrating, setRecalibrating] = useState(false);
+  const awaitingPicture = useRef(false);
 
   const lined = useMemo(() => (table && origin !== null ? table.calibrate(origin) : null), [table, origin]);
   const effective: FrameMode = mode === 'exact' && !lined ? 'indexing' : mode;
@@ -123,7 +124,8 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
     originRef.current = known;
     setOrigin(known);
     // Only a picture that was already shown has to come back; a source chosen before anything played is just the first one.
-    setRecalibrating(known === null && lastPresented.current !== null);
+    awaitingPicture.current = lastPresented.current !== null;
+    setRecalibrating(awaitingPicture.current);
     moved.current = false;
     lastPresented.current = null;
     returnTo.current = null;
@@ -273,6 +275,10 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
       if (stopped) return;
       handle = video.requestVideoFrameCallback(presented);
       lastPresented.current = meta.mediaTime;
+      if (awaitingPicture.current) {
+        awaitingPicture.current = false;
+        setRecalibrating(false);
+      }
       setTime(video.currentTime);
       // A video whose first frame is later than 0 opens at that frame's own time.
       const atStart = video.currentTime === 0 || (!moved.current && video.currentTime <= meta.mediaTime + 0.001);
@@ -280,7 +286,6 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
         originRef.current = meta.mediaTime;
         origins.current.set(sourceRef.current, meta.mediaTime);
         setOrigin(meta.mediaTime);
-        setRecalibrating(false);
         const back = returnTo.current;
         returnTo.current = null;
         if (back !== null && back > 0) seek(back);
@@ -580,5 +585,5 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
   /** The first-frame time seen on a source, once it has been played here. */
   const originOf = useCallback((name: string) => origins.current.get(name) ?? null, []);
 
-  return { flushSeek, originOf, recalibrating, mode: effective, table: lined, playing, duration, time, seeking: seeking || correcting, correcting, seekToFrame, seekToTime, step, toggle };
+  return { flushSeek, originOf, recalibrating, mode: recalibrating && effective === 'exact' ? 'indexing' : effective, table: lined, playing, duration, time, seeking: seeking || correcting, correcting, seekToFrame, seekToTime, step, toggle };
 }
