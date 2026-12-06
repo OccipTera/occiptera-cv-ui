@@ -101,6 +101,8 @@ export function AnnotatePage() {
   // The same while the video has stopped loading: the picture is black.
   const indexing = player.mode === 'indexing' || broken;
   const [dragging, setDragging] = useState(false);
+  // The timeline's preview sprite waits for the video's first picture, so it takes no bandwidth from it.
+  const [pictureShown, setPictureShown] = useState(false);
   /** Where the timeline was put, held until the picture gets there. */
   const [scrubTarget, setScrubTarget] = useState<number | null>(null);
   if (scrubTarget !== null && !dragging && !player.seeking) setScrubTarget(null);
@@ -386,7 +388,7 @@ export function AnnotatePage() {
                       transformOrigin: 'center',
                     }}
                   >
-                    <video ref={video} src={videoSrc} preload="metadata" playsInline muted aria-label="Video" />
+                    <video ref={video} src={videoSrc} preload="metadata" playsInline muted aria-label="Video" onLoadedData={() => setPictureShown(true)} />
                     <div style={pan || player.correcting ? { pointerEvents: 'none' } : undefined} className={styles.overlay}>
                       <AnnotationStage
                         width={width}
@@ -446,7 +448,7 @@ export function AnnotatePage() {
             </IconButton>
             <ScrubTimeline
               video={workspace?.video}
-              scrubUrl={scrubUrl}
+              scrubUrl={pictureShown ? scrubUrl : undefined}
               max={length}
               value={Math.min(scrubTarget ?? seconds, length)}
               disabled={!facts || broken}

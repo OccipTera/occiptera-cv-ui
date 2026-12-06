@@ -284,6 +284,17 @@ describe('the player with a frame table', () => {
     expect(Number(screen.getByLabelText('Video timeline').getAttribute('max'))).toBeGreaterThan(startOf(59));
   });
 
+  it('asks for the timeline preview only once the video has shown its first picture', async () => {
+    const view = await open(media({ scrubUrl: '/api/v1/jobs/1001/scrub' }));
+    let asked = 0;
+    view.mock.on('GET', '/api/v1/jobs/:id/scrub', () => { asked += 1; return json({}); });
+    await present(SHIFT);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Draw box' })).toBeEnabled());
+    expect(asked).toBe(0);
+    await act(async () => void fireEvent(video(), new Event('loadeddata')));
+    await waitFor(() => expect(asked).toBe(1));
+  });
+
   it('loads only the metadata up front', async () => {
     await ready();
     expect(video()).toHaveAttribute('preload', 'metadata');
