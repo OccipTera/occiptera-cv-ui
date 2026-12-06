@@ -113,7 +113,7 @@ describe('the upload hints and the limits', () => {
     const mock = mockApi();
     uploadApi(mock);
     // The chosen video reports a length beyond the tested hour.
-    const longNote = 'Longer than we test for (60 minutes). It will work, but the smoother copy will be at a lower quality and may take a while.';
+    const longNote = 'Longer than we test for (60 minutes). It will work, but may take a while.';
     const realCreate = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((name: string) =>
       name === 'video' ? longVideo(7200, 1920, 1080) : realCreate(name),

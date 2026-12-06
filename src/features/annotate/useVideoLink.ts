@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useServices } from '@/app/services.tsx';
 import { MediaLinkKeeper, swapVideoSource } from '@/shared/lib/mediaLink.ts';
 
@@ -14,6 +14,9 @@ import { MediaLinkKeeper, swapVideoSource } from '@/shared/lib/mediaLink.ts';
  * Returns the link to put on the `<video>` element's `src`: `undefined` until
  * the first ticket is minted, so the element never requests the bare path.
  */
+/** The wait before loading a failed player again; the last one repeats. Tests may shorten them. */
+export const videoRetry = { delays: [500, 1000, 2000, 4000, 8000, 15_000, 30_000], healthyMs: 30_000 };
+
 /** Tickets already minted this session, by job and video path. */
 const tickets = new Map<string, { src: string; expiresAt: number }>();
 const SPARE_MS = 60_000;
@@ -23,7 +26,7 @@ function cachedTicket(jobId: string, url: string): { src: string; expiresAt: num
   return entry && entry.expiresAt - Date.now() > SPARE_MS ? entry : undefined;
 }
 
-export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: string, current: string | undefined): string | undefined {
+export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: string, current: string | undefined) {
   const { api, config } = useServices();
   // The first video path seen for this job; a refetch of the workspace (which
   // may bring a new path) never restarts playback of the same job.
@@ -38,6 +41,9 @@ export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: str
   const [minted, setMinted] = useState<{ url: string; src: string } | undefined>(undefined);
   const cached = url ? cachedTicket(jobId, url)?.src : undefined;
   const src = minted && minted.url === url ? minted.src : cached;
+  // The path whose player has failed and not yet come back.
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+  const retryNow = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     const video = ref.current;
@@ -57,10 +63,18 @@ export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: str
       mint,
       onFresh: (fresh) => {
         setMinted({ url, src: fresh });
-        swapVideoSource(video, fresh);
+        // A failed player is put back by the retry below, at the position it had before it failed.
+        if (!broken) swapVideoSource(video, fresh);
       },
     });
     let alive = true;
+    // A player that failed (a refused or cut request ends in a MediaError and a black picture) is loaded again, waiting
+    // longer each time, and put back where it was.
+    let broken = false;
+    let position = 0;
+    let attempts = 0;
+    let recoveredAt = 0;
+    let timer = 0;
     // The first link is renewed before it runs out too, whether it was just minted or kept from an earlier visit.
     const kept = cachedTicket(jobId, url);
     if (kept) keeper.start({ url: kept.src, expiresAt: kept.expiresAt });
@@ -73,17 +87,74 @@ export function useVideoLink(ref: RefObject<HTMLVideoElement | null>, jobId: str
         })
         .catch((): void => undefined);
     }
+    const reload = async () => {
+      window.clearTimeout(timer);
+      // A fresh ticket when one can be had; the link in hand otherwise.
+      const link = await mint().catch(() => null);
+      if (!alive || !broken) return;
+      if (link?.url && link.url !== video.getAttribute('src')) {
+        keeper.start(link);
+        setMinted({ url, src: link.url });
+      } else {
+        const same = video.getAttribute('src');
+        if (same) video.src = same;
+      }
+    };
+    const wait = () => {
+      window.clearTimeout(timer);
+      const delay = videoRetry.delays[Math.min(attempts, videoRetry.delays.length - 1)]!;
+      attempts += 1;
+      timer = window.setTimeout(() => void reload(), delay);
+    };
     const onError = () => {
       tickets.delete(`${jobId}|${url}`);
-      keeper.playerFailed();
+      if (!broken) {
+        broken = true;
+        position = video.currentTime || position;
+        if (performance.now() - recoveredAt > videoRetry.healthyMs) attempts = 0;
+        setBrokenUrl(url);
+      }
+      wait();
     };
-    video.addEventListener('error', onError);
+    const onPosition = () => {
+      if (!broken && video.readyState > 0) position = video.currentTime;
+    };
+    const recovered = () => {
+      broken = false;
+      recoveredAt = performance.now();
+      window.clearTimeout(timer);
+      setBrokenUrl(null);
+    };
+    const onMetadata = () => {
+      if (broken && position > 0) video.currentTime = position;
+    };
+    const onData = () => {
+      if (broken && position <= 0) recovered();
+    };
+    const onSeeked = () => {
+      if (broken) recovered();
+    };
+    retryNow.current = () => {
+      if (broken) void reload();
+    };
+    const listeners: Array<[string, () => void]> = [
+      ['error', onError],
+      ['seeking', onPosition],
+      ['timeupdate', onPosition],
+      ['loadedmetadata', onMetadata],
+      ['loadeddata', onData],
+      ['seeked', onSeeked],
+    ];
+    for (const [name, listener] of listeners) video.addEventListener(name, listener);
     return () => {
       alive = false;
-      video.removeEventListener('error', onError);
+      window.clearTimeout(timer);
+      for (const [name, listener] of listeners) video.removeEventListener(name, listener);
       keeper.stop();
+      setBrokenUrl(null);
     };
   }, [api, config.apiBaseUrl, jobId, ref, url]);
 
-  return src;
+  const retry = useCallback(() => retryNow.current(), []);
+  return { src, broken: Boolean(url) && brokenUrl === url, retry };
 }

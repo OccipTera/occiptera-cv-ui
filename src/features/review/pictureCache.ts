@@ -27,7 +27,22 @@ interface Entry {
 interface Flight {
   controller: AbortController;
   promise: Promise<HTMLImageElement>;
+  /** A mounted view is waiting for this picture. */
+  urgent: boolean;
+  /** The bytes are still on their way (decoding does not use the network). */
+  downloading: boolean;
 }
+
+/** A picture wanted when there is nothing better to fetch (a thumbnail). */
+interface Idle {
+  promise: Promise<HTMLImageElement>;
+  resolve: (image: HTMLImageElement) => void;
+  reject: (error: unknown) => void;
+  wanted: number;
+}
+
+/** A thumbnail is this wide at most; it stays small however large the video is. */
+const THUMB_WIDTH = 320;
 
 /** Read a picture and hand back a decoded image. An environment without `decode` still gets one. */
 async function decode(url: string): Promise<HTMLImageElement> {
@@ -58,6 +73,15 @@ class PictureStore {
   private flights = new Map<string, Flight>();
   /** The pictures a prefetch asked for, in priority order: the first one matters most. */
   private prefetched: string[] = [];
+  /**
+   * Prefetched pictures already asked for under this list, so one that failed, or that the limits pushed out again,
+   * is not fetched over and over.
+   */
+  private tried = new Set<string>();
+  /** Pictures waiting for a quiet moment, in the order they were asked for. */
+  private idle = new Map<string, Idle>();
+  /** Small copies of pictures, as data URLs: they hold no full picture in memory. */
+  private thumbs = new Map<string, string>();
   private tokens = new Map<string, number>();
   private listeners = new Set<() => void>();
   /** The pictures whose pixels count against the limits: everything that is not pinned. */
@@ -140,40 +164,131 @@ class PictureStore {
     }
   }
 
-  /** Load a picture, from the cache when it is there. A load that failed or was aborted is not kept, so it can be retried. */
+  /**
+   * Load a picture a view is waiting for, from the cache when it is there. It starts at once, ahead of anything
+   * speculative. A load that failed or was aborted is not kept, so it can be retried.
+   */
   load(path: string): Promise<HTMLImageElement> {
     const entry = this.ready.get(path);
     if (entry) {
       this.touch(path);
       return Promise.resolve(entry.image);
     }
+    // A jump to a picture nobody foresaw: it gets the whole line. One that was foreseen keeps its neighbours coming.
+    if (!this.prefetched.includes(path)) this.yieldTo(path);
     const flight = this.flights.get(path);
-    if (flight) return flight.promise;
+    if (flight) {
+      flight.urgent = true;
+      return flight.promise;
+    }
+    return this.start(path, true);
+  }
+
+  /** Give up the speculative downloads, so the bandwidth goes to `path`. */
+  private yieldTo(path: string): void {
+    for (const [other, flight] of [...this.flights]) {
+      if (other !== path && !flight.urgent && flight.downloading) {
+        this.flights.delete(other);
+        flight.controller.abort();
+      }
+    }
+  }
+
+  private start(path: string, urgent: boolean): Promise<HTMLImageElement> {
     const controller = new AbortController();
-    const promise = this.read(path, controller.signal).then(
+    const flight: Flight = { controller, urgent, downloading: true, promise: undefined as never };
+    this.flights.set(path, flight);
+    this.tried.add(path);
+    const mine = () => this.flights.get(path) === flight;
+    const downloaded = () => {
+      flight.downloading = false;
+      this.pump();
+    };
+    flight.promise = this.read(path, controller.signal, downloaded).then(
       (loaded) => {
-        if (this.flights.get(path)?.controller === controller) this.flights.delete(path);
+        if (mine()) this.flights.delete(path);
         this.add(path, loaded);
+        this.idle.get(path)?.resolve(loaded.image);
+        this.idle.delete(path);
+        this.pump();
         return loaded.image;
       },
       (error: unknown) => {
-        if (this.flights.get(path)?.controller === controller) this.flights.delete(path);
+        if (mine()) this.flights.delete(path);
+        // Given up on, not failed: whoever still wants it gets it later.
+        if (controller.signal.aborted) this.tried.delete(path);
+        else {
+          this.idle.get(path)?.reject(error);
+          this.idle.delete(path);
+        }
+        this.pump();
         throw error;
       },
     );
     // Nobody may be listening yet (a prefetch): an aborted or failed load must not surface as an unhandled rejection.
-    promise.catch(() => undefined);
-    this.flights.set(path, { controller, promise });
-    return promise;
+    flight.promise.catch(() => undefined);
+    return flight.promise;
   }
 
-  private async read(path: string, signal: AbortSignal): Promise<Entry> {
+  /** When nothing is downloading, fetch the next picture worth having: one at a time, so a wanted one is never crowded out. */
+  private pump(): void {
+    if ([...this.flights.values()].some((flight) => flight.downloading)) return;
+    const wanted = (path: string) => !this.ready.has(path) && !this.flights.has(path);
+    const next = this.prefetched.find((path) => wanted(path) && !this.tried.has(path)) ?? [...this.idle.keys()].find(wanted);
+    if (next !== undefined) void this.start(next, false).catch(() => undefined);
+  }
+
+  /**
+   * A small copy of the picture at `path`, fetched when nothing else is wanted. The full picture is not pinned: it
+   * stays in the cache only within its limits. `cancel` says the copy is no longer needed.
+   */
+  thumbnail(path: string): { promise: Promise<string>; cancel: () => void } {
+    const made = this.thumbs.get(path);
+    if (made) return { promise: Promise.resolve(made), cancel: () => undefined };
+    const entry = this.ready.get(path);
+    let source: Promise<HTMLImageElement>;
+    let cancel = () => undefined as void;
+    if (entry) source = Promise.resolve(entry.image);
+    else {
+      let idle = this.idle.get(path);
+      if (!idle) {
+        let resolve!: Idle['resolve'];
+        let reject!: Idle['reject'];
+        const promise = new Promise<HTMLImageElement>((yes, no) => {
+          resolve = yes;
+          reject = no;
+        });
+        promise.catch(() => undefined);
+        idle = { promise, resolve, reject, wanted: 0 };
+        this.idle.set(path, idle);
+      }
+      idle.wanted += 1;
+      source = idle.promise;
+      const held = idle;
+      cancel = () => {
+        held.wanted -= 1;
+        if (held.wanted === 0 && this.idle.get(path) === held) this.idle.delete(path);
+      };
+    }
+    const promise = source.then((image) => {
+      const small = shrink(image);
+      if (small) this.thumbs.set(path, small);
+      // Without a canvas (the tests' DOM) the full picture stands in.
+      return small ?? this.ready.get(path)?.url ?? BLANK;
+    });
+    promise.catch(() => undefined);
+    this.pump();
+    return { promise, cancel };
+  }
+
+  private async read(path: string, signal: AbortSignal, downloaded: () => void): Promise<Entry> {
     const blob = await fetchBlob(path, {
       baseUrl: this.deps.baseUrl,
       auth: this.deps.auth,
       ...(this.deps.fetch ? { fetch: this.deps.fetch } : {}),
       signal,
     });
+    downloaded();
     const url = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : BLANK;
     try {
       const image = await decode(url);
@@ -230,24 +345,27 @@ class PictureStore {
         this.flights.delete(path);
         flight.controller.abort();
       }
+      this.thumbs.delete(path);
       this.tokens.set(path, (this.tokens.get(path) ?? 0) + 1);
     }
     this.changed();
+    this.pump();
   }
 
   /**
-   * Start the missing pictures, in priority order: the first path matters most. The lowest priority is the
-   * first to be evicted, and a load that is no longer wanted is aborted.
+   * Fetch the missing pictures one after another, in priority order: the first path matters most. The lowest
+   * priority is the first to be evicted, and a load that is no longer wanted is aborted.
    */
   prefetch(paths: readonly string[]): void {
     this.prefetched = [...paths];
+    this.tried.clear();
     // Lowest priority first, so the highest priority ends up the most recently used.
     for (let index = paths.length - 1; index >= 0; index -= 1) {
       const path = paths[index]!;
-      if (this.ready.has(path)) this.touch(path);
-      else void this.load(path).catch(() => undefined);
+      this.touch(path);
     }
     this.abortUnwanted();
+    this.pump();
   }
 
   private abortUnwanted(): void {
@@ -270,6 +388,22 @@ class PictureStore {
   }
 }
 
+/** A small JPEG of a picture as a data URL, or null where there is no canvas. */
+function shrink(image: HTMLImageElement): string | null {
+  const scale = Math.min(1, THUMB_WIDTH / image.naturalWidth);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext?.('2d');
+  if (!context) return null;
+  try {
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.8);
+  } catch {
+    return null;
+  }
+}
+
 const caches = new WeakMap<object, PictureStore>();
 
 /** The one cache for this query client: tests get their own, so they do not share pictures. */
@@ -289,6 +423,30 @@ export function usePictureCache(): PictureStore {
   const queryClient = useQueryClient();
   const { config, auth, streamFetch } = useServices();
   return pictureCacheFor(queryClient, { baseUrl: config.apiBaseUrl, auth, ...(streamFetch ? { fetch: streamFetch } : {}) });
+}
+
+/** A small copy of the picture at `path` (see `thumbnail`), or undefined while it is on its way or when `path` is null. */
+export function useThumbnail(path: string | null | undefined): string | undefined {
+  const cache = usePictureCache();
+  useSyncExternalStore(cache.subscribe, cache.version, cache.version);
+  const token = cache.tokenOf(path ?? '');
+  const [made, setMade] = useState<{ path: string; token: number; url: string } | null>(null);
+  useEffect(() => {
+    if (!path) return;
+    let live = true;
+    const { promise, cancel } = cache.thumbnail(path);
+    promise.then(
+      (url) => {
+        if (live) setMade({ path, token, url });
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+      cancel();
+    };
+  }, [cache, path, token]);
+  return made && made.path === path && made.token === token ? made.url : undefined;
 }
 
 export interface Picture {

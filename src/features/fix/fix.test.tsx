@@ -48,7 +48,7 @@ function server(page: unknown = issuesFixture): Server {
   });
   mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', (_request, params) => {
     s.frameRequests.push(Number(params.n));
-    return { ...reviewFrame, imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg' };
+    return { ...reviewFrame, imageUrl: `/api/v1/jobs/1001/dataset/files/content?path=previews/${String(params.n).padStart(6, '0')}.jpg` };
   });
   // No machines are paired in these tests: re-anchors go to the cloud.
   mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
@@ -88,8 +88,8 @@ describe('the fix step', () => {
     expect(within(summary).getByText('frames in all')).toBeInTheDocument();
     const frames = within(strip()).getAllByRole('button');
     expect(frames.map((f) => f.getAttribute('aria-label'))).toEqual(['Frame 0', 'Frame 20']);
-    await waitFor(() => expect(strip().querySelectorAll('img')).toHaveLength(2));
-    expect(strip().querySelectorAll('img')[0]).toHaveAttribute('data-source', '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg');
+    await waitFor(() => expect(strip().querySelectorAll('img')[0]).toHaveAttribute('data-source', '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg'));
+    expect(strip().querySelectorAll('img')).toHaveLength(2);
   });
 
   it('reads each picture through the signed-in route, never from an open link', async () => {

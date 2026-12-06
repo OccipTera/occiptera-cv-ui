@@ -9,6 +9,8 @@ const SEEK_NUDGE = 0.5;
 const STEP_RELEASE_MS = 200;
 /** How long to wait for the first picture before asking for it with a seek to the start. */
 const CALIBRATE_MS = 500;
+/** While the timeline is dragged or a key held: at most one seek that has to fetch from the server in this time. */
+export const PACE_MS = 400;
 /*
  * A seek goes by decode time, so with B-frames the frames just before a keyframe cannot be sought to: the browser shows the
  * keyframe instead. They are reached by seeking earlier and playing slowly up to them.
@@ -30,6 +32,13 @@ interface Goal {
   attempt: number;
   /** The user's own playback settings, while a run-up has changed them. */
   restore: { rate: number; muted: boolean } | null;
+}
+
+/** True when the browser already holds the video around this time, so a seek there asks the server for nothing. */
+function isBuffered(video: HTMLVideoElement, seconds: number): boolean {
+  const ranges = video.buffered;
+  for (let i = 0; i < (ranges?.length ?? 0); i += 1) if (seconds >= ranges.start(i) && seconds <= ranges.end(i)) return true;
+  return false;
 }
 
 interface Options {
@@ -73,6 +82,14 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
   const queued = useRef<number | null>(null);
   const stepping = useRef(false);
   const stepTimer = useRef(0);
+  /** Frames asked for while a step was still on its way: nothing the user presses is lost. */
+  const waiting = useRef(0);
+  const stepTarget = useRef(0);
+  const drainTimer = useRef(0);
+  const drain = useRef<() => void>(() => undefined);
+  const lastPaced = useRef(Number.NEGATIVE_INFINITY);
+  const pacedSeek = useRef<(() => void) | null>(null);
+  const paceTimer = useRef(0);
   const goal = useRef<Goal | null>(null);
   const goalTimer = useRef(0);
   /** True once the video has been played or sought: from then on only a position of 0 is known to show frame 0. */
@@ -106,6 +123,18 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
   const release = useCallback(() => {
     window.clearTimeout(stepTimer.current);
     stepping.current = false;
+    if (waiting.current !== 0) {
+      window.clearTimeout(drainTimer.current);
+      drainTimer.current = window.setTimeout(() => drain.current(), 0);
+    }
+  }, []);
+
+  /** Forget what was asked for and not yet started: something else has taken over. */
+  const forget = useCallback(() => {
+    waiting.current = 0;
+    window.clearTimeout(drainTimer.current);
+    window.clearTimeout(paceTimer.current);
+    pacedSeek.current = null;
   }, []);
 
   /** Stop pursuing a frame: whatever is on screen stays, and the user's playback settings come back. */
@@ -159,8 +188,9 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
     const shown = lastPresented.current;
     if (!aim || !t || shown === null) return endGoal();
     const n = t.frameAt(shown);
-    // A plain seek that fell short is left as it is; a run-up that missed either way is tried again.
-    if (n === aim.frame || (aim.phase === 'seek' && n < aim.frame)) endGoal();
+    // A seek or a run-up that missed either way is tried (again) by playing up to the frame: a seek can also fall short, as to
+    // the last frame of a video whose start time is not zero.
+    if (n === aim.frame) endGoal();
     else rewind(n);
   }, [endGoal, rewind]);
 
@@ -273,9 +303,13 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
       const aim = goal.current;
       if (aim?.phase === 'rewind') runUp();
       else if (aim?.phase === 'seek') {
-        // A seek to a picture already on screen may present nothing new.
         window.clearTimeout(goalTimer.current);
-        goalTimer.current = window.setTimeout(check, STEP_RELEASE_MS);
+        // The browser often presents the picture before it says `seeked`: then there is nothing left to wait for.
+        const shown = lastPresented.current;
+        const t = now.current.lined;
+        if (shown !== null && t && t.frameAt(shown) === aim.frame) endGoal();
+        // A seek to a picture already on screen may present nothing new.
+        else goalTimer.current = window.setTimeout(check, STEP_RELEASE_MS);
       } else if (!aim && stepping.current) stepTimer.current = window.setTimeout(release, STEP_RELEASE_MS);
       if (!frameCallbacks || now.current.mode === 'approximate') {
         release();
@@ -286,6 +320,7 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
     const onReset = () => {
       busy.current = false;
       queued.current = null;
+      forget();
       endGoal();
       release();
       setSeeking(false);
@@ -316,12 +351,14 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
       if (frameCallbacks) video.cancelVideoFrameCallback?.(handle);
       cancelAnimationFrame(animation);
     };
-  }, [ref, src, seek, release, endGoal, rewind, check, halt, runUp]);
+  }, [ref, src, seek, release, forget, endGoal, rewind, check, halt, runUp]);
 
   useEffect(
     () => () => {
       window.clearTimeout(stepTimer.current);
       window.clearTimeout(goalTimer.current);
+      window.clearTimeout(drainTimer.current);
+      window.clearTimeout(paceTimer.current);
     },
     [],
   );
@@ -352,7 +389,7 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
   }, [ref, lined]);
 
   /** Seek to a frame. The label follows the picture; in approximate mode it is the target itself. */
-  const seekToFrame = useCallback(
+  const aimAt = useCallback(
     (frame: number) => {
       const video = ref.current;
       const { mode: m, lined: t, fps: rate, onFrame: tell } = now.current;
@@ -382,8 +419,16 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
     [ref, seek, endGoal],
   );
 
+  const seekToFrame = useCallback(
+    (frame: number) => {
+      forget();
+      aimAt(frame);
+    },
+    [forget, aimAt],
+  );
+
   /** Seek to the frame at a point of the timeline. */
-  const seekToTime = useCallback(
+  const goToTime = useCallback(
     (seconds: number) => {
       const video = ref.current;
       const { mode: m, lined: t, fps: rate } = now.current;
@@ -398,32 +443,90 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
     [ref, seek, seekToFrame],
   );
 
-  /** Move `delta` frames from `from`. A held key moves at most once for each picture shown. */
+  /**
+   * Seek to a point of the timeline. While `dragging`, a point the browser does not hold is asked for at most once every
+   * `PACE_MS` (each such seek costs several requests); the latest point wins, and `flushSeek` sends it at once.
+   */
+  const seekToTime = useCallback(
+    (seconds: number, dragging = false) => {
+      const video = ref.current;
+      if (!video) return;
+      window.clearTimeout(paceTimer.current);
+      pacedSeek.current = null;
+      const go = () => {
+        pacedSeek.current = null;
+        lastPaced.current = performance.now();
+        goToTime(seconds);
+      };
+      const wait = lastPaced.current + PACE_MS - performance.now();
+      if (!dragging || wait <= 0 || isBuffered(video, seconds)) {
+        if (dragging) go();
+        else {
+          forget();
+          goToTime(seconds);
+        }
+        return;
+      }
+      pacedSeek.current = go;
+      paceTimer.current = window.setTimeout(go, wait);
+    },
+    [ref, goToTime, forget],
+  );
+
+  const flushSeek = useCallback(() => {
+    window.clearTimeout(paceTimer.current);
+    pacedSeek.current?.();
+  }, []);
+
+  /**
+   * Move `delta` frames from `from`. One step is on its way at a time; presses made meanwhile are added up and taken next.
+   * A held key (`repeat`) moves at most once for each picture shown.
+   */
   const step = useCallback(
-    (from: number, delta: number) => {
+    (from: number, delta: number, repeat = false) => {
       const { mode: m, lined: t } = now.current;
-      if (m !== 'exact' || !t) {
+      const video = ref.current;
+      if (m !== 'exact' || !t || !video) {
         seekToFrame(from + delta);
         return;
       }
+      if (stepping.current) {
+        if (!repeat) waiting.current += delta;
+        return;
+      }
       const target = t.clamp(from + delta);
-      if (stepping.current || target === from) return;
+      if (target === from) return;
+      if (repeat) {
+        if (performance.now() - lastPaced.current < PACE_MS && !isBuffered(video, t.seekTimeFor(target))) return;
+        if (!isBuffered(video, t.seekTimeFor(target))) lastPaced.current = performance.now();
+      }
       stepping.current = true;
-      seekToFrame(target);
+      stepTarget.current = target;
+      aimAt(target);
     },
-    [seekToFrame],
+    [ref, seekToFrame, aimAt],
   );
+
+  useEffect(() => {
+    drain.current = () => {
+      const delta = waiting.current;
+      if (stepping.current || delta === 0) return;
+      waiting.current = 0;
+      step(stepTarget.current, delta);
+    };
+  }, [step]);
 
   const toggle = useCallback(() => {
     const video = ref.current;
     if (!video) return;
+    forget();
     if (goal.current?.restore) endGoal(); // stops a run-up
     else {
       endGoal();
       if (video.paused) void video.play().catch(() => undefined);
       else video.pause();
     }
-  }, [ref, endGoal]);
+  }, [ref, forget, endGoal]);
 
-  return { mode: effective, table: lined, playing, duration, time, seeking: seeking || correcting, correcting, seekToFrame, seekToTime, step, toggle };
+  return { flushSeek, mode: effective, table: lined, playing, duration, time, seeking: seeking || correcting, correcting, seekToFrame, seekToTime, step, toggle };
 }

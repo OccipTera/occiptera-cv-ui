@@ -2,7 +2,6 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { datasetImagePath } from '@/features/dataset/datasetImage.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { reviewFixFrameOptions, reviewKeys } from '@/features/review/queries.ts';
 import { usePictureCache } from '@/features/review/pictureCache.ts';
@@ -234,7 +233,6 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
                     onSkip={skip}
                     {...(lead ? { lead } : {})}
                     stats={summary ? { flagged: summary.flaggedFrames, total: summary.totalFrames } : null}
-                    stripPaths={list.map((i) => datasetImagePath(jobId, `previews/${i.frameId}.jpg`))}
                   />
                 ) : null}
               </>

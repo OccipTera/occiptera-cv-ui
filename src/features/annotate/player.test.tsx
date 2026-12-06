@@ -5,6 +5,7 @@ import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 import { frameTableRetry } from './useFrameTable.ts';
+import { videoRetry } from './useVideoLink.ts';
 
 /**
  * The player with a frame table. The video element is made to behave like a browser's: it reports a time, seeks that finish
@@ -116,10 +117,12 @@ describe('the player with a frame table', () => {
     expect(targets).toHaveLength(1);
     expect(timeline).toHaveValue('2'); // the thumb follows the pointer, not the picture
     await seeked();
-    expect(targets).toHaveLength(2); // 1.5 was passed over
+    expect(targets).toHaveLength(1); // the next point waits its turn: the server is not asked for every one
+    await waitFor(() => expect(targets).toHaveLength(2)); // 1.5 was passed over
     await seeked();
     expect(targets).toHaveLength(2);
     act(() => void fireEvent.pointerUp(window));
+    await seeked();
     expect(screen.queryByRole('progressbar', { name: 'Seeking' })).toBeNull();
     // The last target is 2 s on the browser's timeline.
     const last = targets.at(-1)!;
@@ -130,13 +133,57 @@ describe('the player with a frame table', () => {
   it('steps at most one frame for each picture shown, however often the key repeats', async () => {
     await ready();
     const region = screen.getByRole('region', { name: 'Annotation editor' });
-    for (let i = 0; i < 5; i += 1) fireEvent.keyDown(region, { key: 'ArrowRight' });
+    fireEvent.keyDown(region, { key: 'ArrowRight' });
+    for (let i = 0; i < 4; i += 1) fireEvent.keyDown(region, { key: 'ArrowRight', repeat: true });
     expect(targets).toHaveLength(1);
     await seeked();
     await present(startOf(1));
     fireEvent.keyDown(region, { key: 'ArrowRight' });
     expect(targets).toHaveLength(2);
     expect(targets[1]).toBeCloseTo((startOf(2) + startOf(3)) / 2, 6);
+  });
+
+  it('lets go of a dragged point the moment the thumb is released', async () => {
+    await ready();
+    const timeline = screen.getByLabelText('Video timeline');
+    fireEvent.pointerDown(timeline, { pointerId: 1 });
+    fireEvent.change(timeline, { target: { value: '1' } });
+    await seeked();
+    fireEvent.change(timeline, { target: { value: '2' } });
+    expect(targets).toHaveLength(1);
+    act(() => void fireEvent.pointerUp(window));
+    expect(targets).toHaveLength(2);
+    expect(targets[1]).toBeGreaterThan(1.9);
+  });
+
+  it('loses no click made while a step is on its way', async () => {
+    await ready();
+    const next = screen.getByRole('button', { name: 'Next frame' });
+    await userEvent.click(next);
+    await userEvent.click(next);
+    await userEvent.click(next);
+    expect(targets).toHaveLength(1);
+    await seeked();
+    await present(startOf(1));
+    await waitFor(() => expect(targets).toHaveLength(2));
+    expect(targets[1]).toBeCloseTo((startOf(3) + startOf(4)) / 2, 6); // both waiting presses at once
+  });
+
+  it('is ready for the next step at once when the picture came before `seeked`', async () => {
+    await ready();
+    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+    await present(startOf(1));
+    await seeked();
+    expect(video().dataset.settling).toBeUndefined();
+  });
+
+  it('plays up to the last frame when a seek to it falls short', async () => {
+    await ready();
+    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+    await seeked();
+    await present(startOf(0));
+    await waitFor(() => expect(targets).toHaveLength(2)); // goes back to play up to it
+    expect(targets[1]).toBeLessThan(startOf(1));
   });
 
   it('draws on the frame on screen, in displayed pixels', async () => {
@@ -182,6 +229,51 @@ describe('the player with a frame table', () => {
   it('loads only the metadata up front', async () => {
     await ready();
     expect(video()).toHaveAttribute('preload', 'metadata');
+  });
+});
+
+describe('a video that stops loading', () => {
+  const failed = () => act(() => void fireEvent(video(), new Event('error')));
+  const reload = () => act(() => void fireEvent(video(), new Event('loadedmetadata')));
+  beforeEach(() => {
+    videoRetry.delays = [20, 40];
+  });
+  afterEach(() => {
+    videoRetry.delays = [500, 1000, 2000, 4000, 8000, 15_000, 30_000];
+  });
+
+  it('says so, stops drawing, loads again and goes back to where it was', async () => {
+    const { mock } = await ready();
+    currentTime = 1.2;
+    act(() => void fireEvent(video(), new Event('timeupdate')));
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
+    const tickets = () => mock.callsTo('/api/v1/jobs/1001/video-ticket').length;
+    const before = tickets();
+    currentTime = 0; // what a dead player may report
+    await failed();
+    expect(screen.getByText('The video stopped loading. Trying again…')).toBeInTheDocument();
+    for (const name of ['Draw box', 'Next frame', 'Previous frame', 'Play']) expect(screen.getByRole('button', { name })).toBeDisabled();
+    expect(screen.getByLabelText('Video timeline')).toBeDisabled();
+    expect(frameLabel('Frame —')).toBeInTheDocument();
+    expect(screen.queryByText('Preparing frame-exact positions…')).toBeNull();
+    await waitFor(() => expect(tickets()).toBeGreaterThan(before));
+    await reload();
+    expect(currentTime).toBe(1.2);
+    await seeked();
+    expect(screen.queryByText(/The video stopped loading/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Draw box' })).toBeEnabled();
+  });
+
+  it('keeps trying while it keeps failing', async () => {
+    const { mock } = await ready();
+    const tickets = () => mock.callsTo('/api/v1/jobs/1001/video-ticket').length;
+    const before = tickets();
+    for (let i = 1; i <= 3; i += 1) {
+      await failed();
+      await waitFor(() => expect(tickets()).toBeGreaterThanOrEqual(before + i));
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(tickets()).toBeGreaterThan(before + 3));
   });
 });
 

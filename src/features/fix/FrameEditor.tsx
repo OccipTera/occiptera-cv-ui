@@ -15,7 +15,6 @@ import { isApiError } from '@/shared/api/problem.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { FramePicture } from '@/features/review/FramePicture.tsx';
 import { reviewFixFrameOptions, reviewKeys } from '@/features/review/queries.ts';
-import { usePictureCache } from '@/features/review/pictureCache.ts';
 import { qualityKeys, type Issue } from './issues.ts';
 
 /** How often the re-anchor is asked whether it has finished (tests shorten it). */
@@ -57,8 +56,6 @@ interface Props {
   lead?: ReactNode;
   /** How many frames the check flagged, of how many; shown as the first card beside the picture. */
   stats?: { flagged: number; total: number } | null;
-  /** The strip's picture paths for this job (no `v=`): dropped after a re-anchor so the thumbnails reload. */
-  stripPaths: readonly string[];
 }
 
 /**
@@ -67,10 +64,9 @@ interface Props {
  * cards beside the picture are FRAME (what was found), FIX (which object, re-annotate) and OR SKIP THIS
  * FRAME (ignore, mark an object not visible, restore).
  */
-export function FrameEditor({ jobId, issue, frame, width, height, selectedCount, acting, onSkip, lead, stats, stripPaths }: Props) {
+export function FrameEditor({ jobId, issue, frame, width, height, selectedCount, acting, onSkip, lead, stats }: Props) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const cache = usePictureCache();
   const objects = useEditor((s) => s.objects);
   const classes = useEditor((s) => s.classes);
   const [edits, setEdits] = useState<Record<number, Box>>({});
@@ -176,8 +172,6 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
       void queryClient.invalidateQueries({ queryKey: ['review-frame', jobId] });
       void queryClient.invalidateQueries({ queryKey: qualityKeys.all(jobId) });
       void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
-      // The re-anchor rewrote the previews: the strip's thumbnails (paths without `v=`) load again.
-      cache.drop(stripPaths);
       if (op.status.toUpperCase() === 'COMPLETED') {
         // The result line names the machine when the re-anchor went to one (the operation view has no placement).
         toast.success(reanchorMachineName ? `Re-anchored on ${reanchorMachineName}. Run the quality check again to see the effect.` : 'Re-anchored. Run the quality check again to see the effect.', `reanchor-${op.operationId}`);

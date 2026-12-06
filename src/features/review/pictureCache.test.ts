@@ -138,7 +138,7 @@ describe('the picture cache', () => {
 
   it('aborts the prefetches that fell out of the list', async () => {
     const cache = store();
-    hold = new Set(['b.jpg', 'c.jpg']); // these stay on their way until the cache gives up on them
+    hold = new Set(['b.jpg']); // stays on its way until the cache gives up on it
     cache.prefetch(['a.jpg', 'b.jpg', 'c.jpg']);
     await tick();
     cache.prefetch(['a.jpg']);
@@ -146,7 +146,63 @@ describe('the picture cache', () => {
     const signalOf = (url: string) => sent.filter((entry) => entry.url.endsWith(url)).at(-1)!.signal;
     expect(signalOf('a.jpg').aborted).toBe(false);
     expect(signalOf('b.jpg').aborted).toBe(true);
-    expect(signalOf('c.jpg').aborted).toBe(true);
+    expect(sent.some((entry) => entry.url.endsWith('c.jpg'))).toBe(false); // never started
+  });
+
+  const asked = () => sent.map((entry) => entry.url.split('api.test').at(-1)!);
+  const signalOf = (url: string) => sent.filter((entry) => entry.url.endsWith(url)).at(-1)!.signal;
+
+  it('fetches ahead one picture at a time, and none while a view is waiting for one', async () => {
+    let release!: () => void;
+    gates.set('now.jpg', new Promise<void>((resolve) => {
+      release = resolve;
+    }));
+    const cache = store();
+    void cache.load('now.jpg');
+    cache.prefetch(['now.jpg', 'b.jpg', 'c.jpg']);
+    await tick();
+    expect(asked()).toEqual(['now.jpg']);
+    hold = new Set(['b.jpg']);
+    release();
+    await tick();
+    expect(asked()).toEqual(['now.jpg', 'b.jpg']);
+  });
+
+  it('keeps the download of the picture wanted next, and gives a jump the whole line', async () => {
+    hold = new Set(['b.jpg']);
+    const cache = store();
+    cache.prefetch(['a.jpg', 'b.jpg']);
+    await tick();
+    void cache.load('b.jpg').catch(() => undefined); // stepping onto it: carried on, not started again
+    expect(asked()).toEqual(['a.jpg', 'b.jpg']);
+    expect(signalOf('b.jpg').aborted).toBe(false);
+
+    const other = store();
+    sent = [];
+    other.prefetch(['b.jpg']);
+    await tick();
+    await other.load('far.jpg');
+    expect(sent.find((entry) => entry.url.endsWith('b.jpg'))!.signal.aborted).toBe(true);
+  });
+
+  it('makes thumbnails after everything else, without keeping the full picture pinned', async () => {
+    size.width = 5000;
+    size.height = 3900; // 78 MB decoded: two fit
+    const cache = store();
+    const made = [cache.thumbnail('t1.jpg'), cache.thumbnail('t2.jpg'), cache.thumbnail('t3.jpg')];
+    await Promise.all(made.map((thumb) => thumb.promise));
+    expect(['t1.jpg', 't2.jpg', 't3.jpg'].filter((path) => cache.peek(path))).toHaveLength(2);
+  });
+
+  it('does not fetch a thumbnail nobody wants any more', async () => {
+    hold = new Set(['a.jpg']);
+    const cache = store();
+    cache.prefetch(['a.jpg']);
+    const thumb = cache.thumbnail('t.jpg');
+    thumb.cancel();
+    cache.prefetch([]);
+    await tick();
+    expect(asked()).toEqual(['a.jpg']);
   });
 
   it('does not keep a picture that failed to load, so it can be asked for again', async () => {

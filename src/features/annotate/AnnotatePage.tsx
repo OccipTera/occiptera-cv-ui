@@ -86,7 +86,7 @@ export function AnnotatePage() {
 
   const region = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
-  const videoSrc = useVideoLink(video, jobId, videoUrl);
+  const { src: videoSrc, broken, retry: retryVideo } = useVideoLink(video, jobId, videoUrl);
   const [activeClass, setActiveClass] = useState<number | null>(null);
   const [newLabel, setNewLabel] = useState('');
   const [addingLabel, setAddingLabel] = useState(false);
@@ -98,7 +98,8 @@ export function AnnotatePage() {
   const onFrame = useCallback((f: number) => store.getState().setFrame(f), [store]);
   const player = useVideoFrame(video, { fps: facts?.fps ?? 0, mode: frameTable.mode, table: frameTable.table, src: videoSrc, onFrame });
   // Until the frame in view is known for certain, nothing may be drawn, changed or stepped on it.
-  const indexing = player.mode === 'indexing';
+  // The same while the video has stopped loading: the picture is black.
+  const indexing = player.mode === 'indexing' || broken;
   const [dragging, setDragging] = useState(false);
   /** Where the timeline was put, held until the picture gets there. */
   const [scrubTarget, setScrubTarget] = useState<number | null>(null);
@@ -109,7 +110,7 @@ export function AnnotatePage() {
     const id = window.setTimeout(() => setGaveUp(true), 20_000);
     return () => window.clearTimeout(id);
   }, []);
-  const loadingVideo = Boolean(videoUrl) && player.duration === 0 && !gaveUp;
+  const loadingVideo = Boolean(videoUrl) && player.duration === 0 && !gaveUp && !broken;
   const saver = useSaveAnnotations(jobId);
 
   useAutosave(() => saver.save({}), saver.saving, saver.conflict);
@@ -205,13 +206,13 @@ export function AnnotatePage() {
           return true;
         }
         case ' ':
-          player.toggle();
+          if (!broken) player.toggle();
           return true;
         case 'ArrowLeft':
-          if (!indexing) player.step(s.frame, event.shift ? -FRAME_STEP_BIG : -1);
+          if (!indexing) player.step(s.frame, event.shift ? -FRAME_STEP_BIG : -1, event.repeat);
           return true;
         case 'ArrowRight':
-          if (!indexing) player.step(s.frame, event.shift ? FRAME_STEP_BIG : 1);
+          if (!indexing) player.step(s.frame, event.shift ? FRAME_STEP_BIG : 1, event.repeat);
           return true;
         case 'v':
           s.setTool('select');
@@ -231,7 +232,7 @@ export function AnnotatePage() {
         }
       }
     },
-    [store, player, saver, classes, indexing],
+    [store, player, saver, classes, indexing, broken],
   );
   useHotkeys(region, onKey);
 
@@ -400,6 +401,16 @@ export function AnnotatePage() {
             </div>
           </div>
 
+          {broken ? (
+            <div className="player-note warn" role="alert">
+              <TriangleAlert aria-hidden="true" />
+              <span>The video stopped loading. Trying again…</span>
+              <Button size="sm" onClick={retryVideo}>
+                Try again
+              </Button>
+            </div>
+          ) : null}
+
           {player.mode === 'approximate' && media?.frameTableState && facts ? (
             <div className="player-note warn" role="status">
               <TriangleAlert aria-hidden="true" />
@@ -421,7 +432,7 @@ export function AnnotatePage() {
             <IconButton label="Previous frame" shortcut="," disabled={!facts || indexing} onClick={() => player.step(frame, -1)}>
               <StepBack />
             </IconButton>
-            <IconButton label={player.playing ? 'Pause' : 'Play'} shortcut="Space" disabled={!facts} onClick={player.toggle}>
+            <IconButton label={player.playing ? 'Pause' : 'Play'} shortcut="Space" disabled={!facts || broken} onClick={player.toggle}>
               {player.playing ? <Pause /> : <Play />}
             </IconButton>
             <IconButton label="Next frame" shortcut="." disabled={!facts || indexing} onClick={() => player.step(frame, 1)}>
@@ -432,13 +443,17 @@ export function AnnotatePage() {
               scrubUrl={scrubUrl}
               max={length}
               value={Math.min(scrubTarget ?? seconds, length)}
-              disabled={!facts}
+              disabled={!facts || broken}
               clock={clock}
-              onDragChange={setDragging}
+              onDragChange={(held) => {
+                // The thumb was let go: the point it was left at is asked for now.
+                if (!held) player.flushSeek();
+                setDragging(held);
+              }}
               onChange={(event) => {
                 const to = Number(event.target.value);
                 setScrubTarget(to);
-                player.seekToTime(to);
+                player.seekToTime(to, dragging);
               }}
             />
             <span className="video-time">
@@ -466,7 +481,7 @@ export function AnnotatePage() {
                 <Plus />
               </IconButton>
             </div>
-            {indexing && facts && !frameTable.failed ? (
+            {player.mode === 'indexing' && facts && !frameTable.failed ? (
               <p className="draw-wait" role="status">
                 <span className="mini-spin" aria-hidden="true" />
                 Preparing frame-exact positions…

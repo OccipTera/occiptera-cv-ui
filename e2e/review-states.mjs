@@ -75,10 +75,9 @@ function mockApi(page, { picture = 'ok', tooLarge = false, state = {} } = {}) {
       return json(route, { items, total: FLAGGED, nextCursor: null, summary: { totalFrames: TOTAL, goodFrames: TOTAL - FLAGGED, flaggedFrames: FLAGGED } });
     }
     if (path === '/api/v1/jobs/1001/dataset/files/content') {
-      // Only the frame pictures (they carry v=) fail or wait; the strip's thumbnails always load.
-      const framePicture = url.searchParams.has('v');
-      if (framePicture && picture === 'fail') return json(route, { code: 'http.404', detail: 'not found' }, 404);
-      if (framePicture && state.hold) return new Promise(() => {});
+      if (picture === 'fail') return json(route, { code: 'http.404', detail: 'not found' }, 404);
+      // The strip reads the same pictures as the view, so the one to wait for is held from the start (`never`).
+      if (state.hold || (state.never && url.searchParams.get('path')?.includes(state.never))) return new Promise(() => {});
       return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' }, body: framePng });
     }
     if (/^\/api\/v1\/jobs\/[^/]+\/video-uploads$/.test(path) && method === 'POST') {
@@ -144,7 +143,7 @@ const expect = (ok, what) => {
 
 for (const theme of ['light', 'dark']) {
   for (const [name, filter, kind] of reviewStates) {
-    const state = { hold: false };
+    const state = { hold: false, never: kind === 'loading' && filter === 'flagged' ? '000030' : undefined };
     const page = await openPage(theme, { picture: kind === 'error' ? 'fail' : 'ok', state });
     await page.goto(`${APP}/jobs/1001/review?filter=${filter}`, { waitUntil: 'domcontentloaded' });
     await dismissTour(page);
@@ -161,7 +160,7 @@ for (const theme of ['light', 'dark']) {
         const before = await page.locator(picture).getAttribute('data-source');
         state.hold = true;
         if (filter === 'all') await page.getByLabel('Go to frame number').fill('61250');
-        else await page.locator('.issue-thumb').nth(3).click(); // beyond what was prefetched
+        else await page.locator('.issue-thumb').nth(3).click(); // its picture never arrives
         await page.getByRole('progressbar', { name: 'Loading the frame' }).waitFor({ timeout: 8000 });
         expect((await page.locator(picture).getAttribute('data-source')) === before, `${name}: the previous picture is not kept`);
       }

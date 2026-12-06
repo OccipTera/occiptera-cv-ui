@@ -183,7 +183,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
               <Info aria-hidden="true" />
               <span>
                 {facts.duration > 3600
-                  ? 'Longer than we test for (60 minutes). It will work, but the smoother copy will be at a lower quality and may take a while.'
+                  ? 'Longer than we test for (60 minutes). It will work, but may take a while.'
                   : 'Larger than we test for (3840 × 2160). It will work, but full resolution when paused may not be available.'}
               </span>
             </div>
