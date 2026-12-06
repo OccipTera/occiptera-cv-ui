@@ -1,10 +1,35 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UploadHttpError, type UploadDeps } from '@/features/uploads/blockUploader.ts';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { card, renderApp } from '@/test/renderApp.tsx';
 import { validateNewJob } from './CreateJobDialog.tsx';
+
+/** A video element that reports the given length and pixel size as soon as its source is set. */
+function longVideo(duration: number, width: number, height: number): HTMLVideoElement {
+  const element = {
+    preload: '',
+    onloadedmetadata: null as (() => void) | null,
+    onerror: null as (() => void) | null,
+    duration,
+    videoWidth: width,
+    videoHeight: height,
+    set src(_value: string) {
+      queueMicrotask(() => element.onloadedmetadata?.());
+    },
+    get src(): string {
+      return '';
+    },
+    removeAttribute: () => undefined,
+    load: () => undefined,
+  };
+  return element as unknown as HTMLVideoElement;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const TICKET = {
   uploadId: 'u1', expiresAt: '', blockSizeBytes: 4, maxConcurrency: 2,
@@ -45,6 +70,73 @@ async function openDialog(mock: MockApi, options: ReturnType<typeof storage>['op
   await screen.findByRole('dialog', { name: 'New job' });
   return view;
 }
+
+describe('the upload hints and the limits', () => {
+  it('says what is accepted in the dialog and on the home upload tile', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
+    mock.on('GET', '/api/v1/models', () => []);
+    mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
+    await renderApp('/', mock);
+    await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' });
+    expect(screen.getByText('MP4, MOV or WebM, up to 20 GB. Tested up to 60 minutes at 4K, 60 fps.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'New job' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New job' });
+    expect(within(dialog).getByText('MP4, MOV or WebM, up to 20 GB. Tested up to 60 minutes at 4K, 60 fps.')).toBeInTheDocument();
+  });
+
+  it('refuses a file over the limit with the size, and drops the chosen file', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => json({ code: 'upload.too_large', detail: 'The video is too large.' }, 413));
+    mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
+    mock.on('GET', '/api/v1/models', () => []);
+    await renderApp('/', mock);
+    await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' });
+    await userEvent.click(screen.getByRole('button', { name: 'New job' }));
+    await screen.findByRole('dialog', { name: 'New job' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    // A file the server refuses for size: its size is what the message quotes (39 GB, like the owner's).
+    const big = new File(['x'], 'big.mp4', { type: 'video/mp4' });
+    Object.defineProperty(big, 'size', { value: 39 * 1024 ** 3 });
+    await userEvent.upload(screen.getByLabelText('Video file'), big);
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/This file is 39\.0 GB\. The most we accept is 20 GB\. Split or trim the recording, then upload the parts as separate jobs\./, {}, { timeout: 5000 })).toBeInTheDocument();
+    // The refused file's row is gone: the person must pick a smaller one.
+    expect(screen.queryByText(/big\.mp4/)).toBeNull();
+  }, 20000);
+
+  it('notes a video longer than the tested hour, and resets the note for a new file', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    // The chosen video reports a length beyond the tested hour.
+    const longNote = 'Longer than we test for (60 minutes). It will work, but may take a while.';
+    const realCreate = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((name: string) =>
+      name === 'video' ? longVideo(7200, 1920, 1080) : realCreate(name),
+    );
+    mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
+    mock.on('GET', '/api/v1/models', () => []);
+    await renderApp('/', mock);
+    await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' });
+    await userEvent.click(screen.getByRole('button', { name: 'New job' }));
+    await screen.findByRole('dialog', { name: 'New job' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), new File(['x'], 'long.mp4', { type: 'video/mp4' }));
+    expect(await screen.findByText(longNote, {}, { timeout: 5000 })).toBeInTheDocument();
+    // A newly chosen file resets the note.
+    vi.spyOn(document, 'createElement').mockImplementation((name: string) =>
+      name === 'video' ? longVideo(60, 1920, 1080) : realCreate(name),
+    );
+    await userEvent.upload(screen.getByLabelText('Video file'), new File(['x'], 'short.mp4', { type: 'video/mp4' }));
+    await waitFor(() => expect(screen.queryByText(longNote)).toBeNull(), { timeout: 5000 });
+  });
+});
 
 describe('the rules for a new job', () => {
   it('needs a label, a name on every label, unique names, and a video', () => {

@@ -55,7 +55,18 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/jobs/1001' && m === 'GET') return json(route, workspace(), 200, { etag: '"x"' });
   // The pictures (review frame, Fix thumbnails and preview) all read through the signed-in content route.
   if (p === '/api/v1/jobs/1001/dataset/files/content') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' }, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') });
-  // Review: one request per frame (picture, tracked boxes, saved edits).
+  // Review: the batch route answers a window of frames at once (picture, tracked boxes, saved edits).
+  if (p === '/api/v1/jobs/1001/review/frames') {
+    const from = Number(url.searchParams.get('from') ?? 0);
+    const count = Number(url.searchParams.get('count') ?? 32);
+    const frames = Array.from({ length: Math.min(count, 90 - from) }, (_, n) => ({
+      frame: from + n,
+      imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg',
+      boxes: [{ objectId: 1, bbox: [100, 80, 200, 140] }],
+      overrides: {},
+    }));
+    return json(route, { frames });
+  }
   if (p.startsWith('/api/v1/jobs/1001/review/frames/')) return json(route, { frame: Number(p.split('/').pop()), imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg', boxes: [{ objectId: 1, bbox: [100, 80, 200, 140] }], overrides: {} });
   // Fix: the flagged list. The PATCH handler updates the mock state so the next GET shows the new status.
   if (p === '/api/v1/jobs/1001/quality-issues' && m === 'GET') {
@@ -107,7 +118,16 @@ for (let i = 0; i < 8; i += 1) {
 }
 check((await zoomLabel()) === '100%', 'wheel steps down bring the zoom back to exactly 100% (' + (await zoomLabel()) + ')');
 check(await zoomOutDisabled(), 'the Zoom out button is disabled again at 100%');
+check((await page.locator('.frame-detail-chip').count()) === 0, 'no "Full resolution" label at 100%');
 await page.screenshot({ path: 'e2e/out/review-zoom.png' });
+
+// Above 100%, a label says the picture is the full-resolution one.
+await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
+await page.mouse.wheel(0, -120);
+await page.waitForTimeout(200);
+check((await page.locator('.frame-detail-chip').count()) === 1, 'a "Full resolution" label appears above 100%');
+check((await page.locator('.frame-detail-chip').innerText()) === 'Full resolution', 'the label reads "Full resolution"');
+await page.screenshot({ path: 'e2e/out/review-full-resolution.png' });
 
 // ---------------------------------------------------------------------------
 // B. Review, Flagged: selection ranges and the accept / ignore / not-visible marks.

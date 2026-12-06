@@ -550,7 +550,7 @@ describe('a job whose video never arrived', () => {
     await renderApp('/jobs/1001/annotate', s.mock);
     await screen.findByText('This job has no video yet');
     await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
-    expect(await screen.findByText(/too large/i)).toBeInTheDocument();
+    expect(await screen.findByText(/This file is 1 MB\. The most we accept is 20 GB\. Split or trim the recording, then upload the parts as separate jobs\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 

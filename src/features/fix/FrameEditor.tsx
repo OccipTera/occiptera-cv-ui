@@ -1,4 +1,3 @@
-import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
@@ -10,12 +9,12 @@ import { pollUntil } from '@/shared/lib/poll.ts';
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
-import { Skeleton } from '@/shared/ui/Skeleton.tsx';
-import { isApiError } from '@/shared/api/problem.ts';
-import { toast } from '@/shared/ui/toast.ts';
 import { machinesOptions, useSavedTargets } from '@/features/compute/queries.ts';
 import { parseTargetValue } from '@/features/compute/types.ts';
-import { reviewKeys } from '@/features/review/queries.ts';
+import { isApiError } from '@/shared/api/problem.ts';
+import { toast } from '@/shared/ui/toast.ts';
+import { FramePicture } from '@/features/review/FramePicture.tsx';
+import { reviewFixFrameOptions, reviewKeys } from '@/features/review/queries.ts';
 import { qualityKeys, type Issue } from './issues.ts';
 
 /** How often the re-anchor is asked whether it has finished (tests shorten it). */
@@ -74,12 +73,21 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
   const [selected, setSelected] = useState<number[]>([]);
   const [chosenObject, setChosenObject] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);
+  // The frame the frame-bound state belongs to: when the frame changes, the state is reset during
+  // render, so the old frame's edits are never drawn on the new one.
+  const [seenFrame, setSeenFrame] = useState(frame);
+  if (frame !== seenFrame) {
+    setSeenFrame(frame);
+    setEdits({});
+    setSelected([]);
+    setChosenObject(null);
+    setZoom(1);
+  }
+  // While the picture or the frame's data is pending or failed, the boxes overlay is held back.
+  const [picturePending, setPicturePending] = useState(false);
+  const [pictureFailed, setPictureFailed] = useState(false);
 
-  const data = useQuery({
-    queryKey: reviewKeys.fixFrame(jobId, frame),
-    queryFn: async ({ signal }) =>
-      (await api.GET('/api/v1/jobs/{job_id}/review/frames/{frame_index}', { params: { path: { job_id: jobId, frame_index: frame } }, signal })).data!,
-  });
+  const data = useQuery(reviewFixFrameOptions(api, jobId, frame));
 
   // Only objects the job still has can be re-annotated: the dataset keeps the boxes of an object deleted after tracking.
   const originals = new Map<number, Box>(
@@ -106,11 +114,16 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
     };
   });
 
+  // One AbortController per frame: moving to the next frame (or leaving the page) ends the frame's
+  // re-anchor polling, so a frame that is no longer in view is not followed.
   const leaving = useRef(new AbortController());
+  const inView = useRef(frame);
   useEffect(() => {
-    const controller = leaving.current;
+    inView.current = frame;
+    const controller = new AbortController();
+    leaving.current = controller;
     return () => controller.abort();
-  }, []);
+  }, [frame]);
 
   // Re-anchors have no picker: they go where the user saved `reanchor.run` (the server falls
   // back to the tracking choice, then the cloud). The result line names the machine from the
@@ -125,13 +138,16 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
     return machines.data?.items.find((m) => m.machineId === reanchorTarget.machineId)?.name ?? 'your machine';
   })();
 
-  // Start the re-anchor and follow it until it ends.
+  // Start the re-anchor and follow it until it ends. The variables carry the frame it was started
+  // from, so the callbacks act on that frame, not on whatever is in view when the answer lands.
   const start = useMutation({
-    mutationFn: async () => {
+    mutationFn: async ({ frame: startFrame, frameId }: { frame: number; frameId: string }) => {
+      // Taken before the first wait: leaving the frame while the start is being sent ends this follow-up too.
+      const { signal } = leaving.current;
       const { data: operation } = await api.POST('/api/v1/jobs/{job_id}/reanchors', {
         params: { path: { job_id: jobId } },
         body: {
-          items: changed.map((id) => ({ objectId: id, startFrame: frame, bbox: current(id) })),
+          items: changed.map((id) => ({ objectId: id, startFrame, bbox: current(id) })),
           ...(reanchorTarget ? { target: reanchorTarget } : {}),
         },
       });
@@ -139,19 +155,20 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
         async () =>
           (await api.GET('/api/v1/jobs/{job_id}/reanchors/{operation_id}', { params: { path: { job_id: jobId, operation_id: operation!.operationId } } })).data!,
         (op) => TERMINAL.has(op.status.toUpperCase()),
-        { intervalMs: operationPolling.ms, signal: leaving.current.signal },
+        { intervalMs: operationPolling.ms, signal },
       );
       // A frame that has been re-annotated is dealt with: it leaves the "to check" list.
       if (finished.status.toUpperCase() === 'COMPLETED') {
-        await api.PATCH('/api/v1/jobs/{job_id}/quality-issues', { params: { path: { job_id: jobId } }, body: { action: 'mark-reannotated', frameIds: [issue.frameId] } });
+        await api.PATCH('/api/v1/jobs/{job_id}/quality-issues', { params: { path: { job_id: jobId } }, body: { action: 'mark-reannotated', frameIds: [frameId] } });
       }
       return finished;
     },
     // A refused start (404, 409, ...) says why; the app-wide handler stays quiet about 404s.
     onError: (error) => toast.error(isApiError(error) ? error.message : 'The re-anchor could not be started. Try again.', 'reanchor-start-failed'),
-    onSuccess: (op) => {
+    onSuccess: (op, started) => {
       // The masks changed on the server, so everything derived from them is stale.
-      setEdits({});
+      // Boxes dragged on another frame since then are not this re-anchor's to clear.
+      if (inView.current === started.frame) setEdits({});
       void queryClient.invalidateQueries({ queryKey: ['review-frame', jobId] });
       void queryClient.invalidateQueries({ queryKey: qualityKeys.all(jobId) });
       void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
@@ -162,7 +179,8 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
       else toast.error('The re-anchor did not finish. Try again.', `reanchor-failed-${op.operationId}`);
     },
   });
-  const busy = start.isPending;
+  // "Re-tracking" is shown only while the re-anchor that is running is the frame in view.
+  const busy = start.isPending && start.variables?.frame === frame;
   const bulk = (single: string, plural: string) => (selectedCount > 1 ? plural.replace('{n}', String(selectedCount)) : single);
 
   function onBoxesChange(changes: BoxChange[]) {
@@ -194,18 +212,18 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
                 {MARKS[issue.status]}
               </span>
             ) : null}
-            {data.data?.imageUrl ? (
-              <AuthedImage className="issue-preview" src={data.data.imageUrl} alt={`Frame ${frame}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-            ) : data.isError ? (
-              <span className="muted" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
-                This frame could not be loaded.
-              </span>
-            ) : (
-              <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
-                <Skeleton height={120} label="Loading frame" />
-              </div>
-            )}
-            <div style={{ position: 'absolute', inset: 0 }}>
+            <FramePicture
+              src={data.data?.imageUrl}
+              className="issue-preview"
+              alt={`Frame ${frame}`}
+              dataFailed={data.isError}
+              dataLoading={data.isPending}
+              onRetryData={() => void queryClient.refetchQueries({ queryKey: reviewKeys.fixFrame(jobId, frame) })}
+              onPending={setPicturePending}
+              onFailed={setPictureFailed}
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+            />
+            <div style={{ position: 'absolute', inset: 0, display: picturePending || pictureFailed ? 'none' : undefined }}>
               <AnnotationStage
                 width={width}
                 height={height}
@@ -219,6 +237,11 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
               />
             </div>
           </div>
+          {zoom > 1 ? (
+            <span className="frame-detail-chip" role="status">
+              Full resolution
+            </span>
+          ) : null}
           <div className="reannotate-zoom-controls">
             <IconButton label="Zoom out" shortcut="−" onClick={() => setZoom((z) => Math.max(1, z / 1.2))} disabled={zoom <= 1}>
               <ZoomOut />
@@ -282,7 +305,7 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
               ))}
             </select>
           </div>
-          <Button variant="primary" busy={busy} disabled={changed.length === 0} onClick={() => start.mutate()}>
+          <Button variant="primary" busy={busy} disabled={changed.length === 0} onClick={() => start.mutate({ frame, frameId: issue.frameId })}>
             Re-annotate from this frame{changed.length > 1 ? ` (${changed.length} objects)` : ''}
           </Button>
           <Button

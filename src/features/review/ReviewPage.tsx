@@ -1,5 +1,4 @@
-import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useBlocker, useParams } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
@@ -16,13 +15,18 @@ import { frameNumber, issuesOptions } from '@/features/fix/issues.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
+import { FramePicture } from './FramePicture.tsx';
 import { editedFrames, editsReducer, effectiveBox, padFrame, savePayload } from './overrides.ts';
-import { excludedFramesOptions, reviewFrameOptions, reviewKeys } from './queries.ts';
+import { usePictureCache } from './pictureCache.ts';
+import { excludedFramesOptions, FRAME_WINDOW, reviewKeys, reviewWindowOptions, windowStart } from './queries.ts';
 
 /** How long after the last edit the review is saved by itself. */
 const REVIEW_AUTOSAVE_MS = 2500;
-const PREFETCH_AHEAD = 2;
+/** How many frames ahead of the current window the neighbouring one is asked for. */
+const WINDOW_EDGE = 4;
 const NO_FRAMES: ReadonlySet<number> = new Set();
+/** The data of several windows; defined once, so the combined list only changes when the data does. */
+const windowsData = <T,>(results: UseQueryResult<T>[]) => results.map((result) => result.data);
 
 /**
  * The Review step: step through the tracked frames, correct any box that is still wrong, leave out
@@ -53,18 +57,46 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]));
   const region = useRef<HTMLDivElement>(null);
 
-  const data = useQuery({ ...reviewFrameOptions(api, jobId, frame), placeholderData: keepPreviousData }).data;
-  const showing = data && data.frame === frame; // placeholder data from the previous frame is dimmed, never edited
+  // The frames come in aligned windows of 32, so stepping within a window is one request for the whole run.
+  const from = windowStart(frame);
+  const windowQuery = useQuery({ ...reviewWindowOptions(api, jobId, from), placeholderData: keepPreviousData });
+  const windowData = windowQuery.data;
+  const frameData = windowData?.get(frame);
+  const showing = frameData !== undefined && frameData.frame === frame; // placeholder data from the previous window is dimmed, never edited
   const excluded = useQuery(excludedFramesOptions(api, jobId)).data ?? NO_FRAMES;
   const isExcluded = excluded.has(frame);
+  // The window answered but has no such frame (the dataset is shorter than the video): that is a failure, not a wait.
+  const missing = windowQuery.isSuccess && !windowQuery.isPlaceholderData && !frameData;
+  const cache = usePictureCache();
+  // While the next picture is on its way the one on screen stays, dimmed; the boxes wait for it.
+  const [picturePending, setPicturePending] = useState<boolean | undefined>(undefined);
+  // A picture or the frame's data that failed: the boxes overlay is held back with it.
+  const [pictureFailed, setPictureFailed] = useState(false);
 
-  // Warm the next frames so stepping forward is instant.
+  // Warm the frames around the current one: the neighbouring window when the current frame is near an edge,
+  // and the pictures of the frames ahead and behind, the current one first so it is the last to be evicted.
+  const neighbourStarts: number[] = [];
+  if (total) {
+    if (frame - from <= WINDOW_EDGE && from > 0) neighbourStarts.push(from - FRAME_WINDOW);
+    if (from + FRAME_WINDOW - 1 - frame <= WINDOW_EDGE && from + FRAME_WINDOW < total) neighbourStarts.push(from + FRAME_WINDOW);
+  }
+  const neighbourWindows = useQueries({
+    queries: neighbourStarts.map((start) => reviewWindowOptions(api, jobId, start)),
+    combine: windowsData,
+  });
+
   useEffect(() => {
-    for (let ahead = 1; ahead <= PREFETCH_AHEAD; ahead += 1) {
-      if (total && frame + ahead >= total) break;
-      void queryClient.prefetchQuery(reviewFrameOptions(api, jobId, frame + ahead));
+    const paths: string[] = [];
+    const current = frameData?.imageUrl;
+    if (current) paths.push(current);
+    // A frame across the window's edge is in the neighbouring window's data.
+    const urlOf = (n: number) => [windowData, ...neighbourWindows].map((frames) => frames?.get(n)?.imageUrl).find(Boolean);
+    for (const n of [frame + 1, frame + 2, frame + 3, frame - 1]) {
+      const url = urlOf(n);
+      if (url) paths.push(url);
     }
-  }, [api, jobId, frame, total, queryClient]);
+    if (paths.length > 0) cache.prefetch(paths);
+  }, [cache, frameData, windowData, neighbourWindows, frame]);
 
   const go = useCallback(
     (to: number) => {
@@ -78,9 +110,9 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
 
   // -- boxes on screen ------------------------------------------------------------------
   const stageBoxes: StageBox[] = useMemo(() => {
-    if (!data || data.frame !== frame) return [];
-    return [...data.tracked.entries()].map(([id, tracked]) => {
-      const shown = effectiveBox(tracked, data.saved.get(id), edits[frame]?.[id]);
+    if (!frameData || frameData.frame !== frame) return [];
+    return [...frameData.tracked.entries()].map(([id, tracked]) => {
+      const shown = effectiveBox(tracked, frameData.saved.get(id), edits[frame]?.[id]);
       const klass = classes.find((c) => Number(c.id) === objects[id]?.classId);
       return {
         key: `${id}:${frame}`,
@@ -92,12 +124,12 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
         selected: selected.includes(id),
       };
     });
-  }, [data, frame, edits, classes, objects, selected]);
+  }, [frameData, frame, edits, classes, objects, selected]);
 
   function onBoxesChange(changes: BoxChange[]) {
-    if (!data || data.frame !== frame) return;
+    if (!frameData || frameData.frame !== frame) return;
     for (const change of changes) {
-      const base = data.saved.get(change.objectId) ?? data.tracked.get(change.objectId)!;
+      const base = frameData.saved.get(change.objectId) ?? frameData.tracked.get(change.objectId)!;
       dispatch({ type: 'set', frame, objectId: change.objectId, box: { box: change.box, base } });
     }
   }
@@ -189,13 +221,14 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   }
   const reviewedCount = visited.size;
   const includedCount = Math.max(0, total - excluded.size);
-  const rows = showing
-    ? [...data.tracked.entries()].map(([id, tracked]) => {
-        const shown = effectiveBox(tracked, data.saved.get(id), edits[frame]?.[id]);
-        const klass = classes.find((c) => Number(c.id) === objects[id]?.classId);
-        return { id, name: `${klass?.name ?? 'object'} #${id}`, box: shown.box, modified: shown.source !== 'tracked' };
-      })
-    : [];
+  const rows =
+    showing && frameData
+      ? [...frameData.tracked.entries()].map(([id, tracked]) => {
+          const shown = effectiveBox(tracked, frameData.saved.get(id), edits[frame]?.[id]);
+          const klass = classes.find((c) => Number(c.id) === objects[id]?.classId);
+          return { id, name: `${klass?.name ?? 'object'} #${id}`, box: shown.box, modified: shown.source !== 'tracked' };
+        })
+      : [];
 
   return (
     <section ref={region} className="view review-view" tabIndex={0} aria-label="Review">
@@ -218,20 +251,18 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
                   opacity: isExcluded || !showing ? 0.45 : 1,
                 }}
               >
-                {data?.imageUrl ? (
-                  <AuthedImage
-                    className="review-preview"
-                    src={data.imageUrl}
-                    alt={`Frame ${frame + 1}`}
-                    draggable={false}
-                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-                  />
-                ) : (
-                  <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
-                    <Skeleton height={120} label="Loading frame" />
-                  </div>
-                )}
-                <div style={{ position: 'absolute', inset: 0 }}>
+                <FramePicture
+                  src={frameData?.imageUrl}
+                  className="review-preview"
+                  alt={`Frame ${frame + 1}`}
+                  dataFailed={windowQuery.isError || missing}
+                  dataLoading={!showing && !missing}
+                  onRetryData={() => void queryClient.refetchQueries({ queryKey: reviewKeys.window(jobId, from) })}
+                  onPending={setPicturePending}
+                  onFailed={setPictureFailed}
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+                />
+                <div style={{ position: 'absolute', inset: 0, display: picturePending || pictureFailed ? 'none' : undefined }}>
                   <AnnotationStage
                     width={width}
                     height={height}
@@ -250,6 +281,11 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
                   </div>
                 ) : null}
               </div>
+              {zoom > 1 ? (
+                <span className="frame-detail-chip" role="status">
+                  Full resolution
+                </span>
+              ) : null}
             </div>
             <div className="review-zoom-controls">
               <IconButton label="Zoom out" shortcut="−" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z / 1.2))}>
@@ -379,9 +415,10 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
               <IconButton
                 label="Use the tracked boxes"
                 bordered
-                disabled={!showing || data.saved.size === 0}
+                disabled={!showing || !frameData || frameData.saved.size === 0}
                 onClick={() => {
-                  for (const id of data!.saved.keys()) dispatch({ type: 'set', frame, objectId: id, box: null });
+                  if (!frameData || frameData.frame !== frame) return;
+                  for (const id of frameData.saved.keys()) dispatch({ type: 'set', frame, objectId: id, box: null });
                 }}
               >
                 <Route />

@@ -14,8 +14,17 @@ type UploadState =
 
 const NEEDS_NEW_FILE = new Set(['upload.invalid_codec', 'upload.invalid_container', 'upload.too_large_dimensions']);
 
-/** A reason fit for the person, from the server's stable rejection code. */
-function describeUploadError(error: unknown): { message: string; code?: string } {
+/** A file size the way the upload screen shows it: one decimal place in GB once it is a GB, else whole MB. */
+export function sizeText(bytes: number): string {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
+}
+
+const tooLargeMessage = (fileSize: number) =>
+  `This file is ${sizeText(fileSize)}. The most we accept is 20 GB. Split or trim the recording, then upload the parts as separate jobs.`;
+
+/** A reason fit for the person, from the server's stable rejection code. `fileSize` is the refused file's size in bytes. */
+function describeUploadError(error: unknown, fileSize: number): { message: string; code?: string } {
   if (error instanceof UploadRejected) {
     return {
       code: error.code,
@@ -32,10 +41,17 @@ function describeUploadError(error: unknown): { message: string; code?: string }
     return { message: traceId ? `${sentence} (ref ${traceId})` : sentence };
   }
   if (error instanceof ApiError) {
+    // The server refuses a file over the limit before any byte is sent: say what it is and what is accepted.
+    if (error.code === 'upload.too_large') {
+      return { code: error.code, message: tooLargeMessage(fileSize) };
+    }
     return { message: error.message, code: error.code };
   }
   if (error instanceof UploadHttpError) {
     // Below 500 the message is the problem's detail, or the fallback sentence putBlockXhr built.
+    if (error.code === 'upload.too_large') {
+      return { code: error.code, message: tooLargeMessage(fileSize) };
+    }
     return { message: error.message, ...(error.code !== undefined ? { code: error.code } : {}) };
   }
   return { message: error instanceof Error ? error.message : 'The upload failed.' };
@@ -70,7 +86,7 @@ export function useVideoUpload() {
         setState({ phase: 'done' });
         return true;
       } catch (error) {
-        setState(error instanceof UploadCancelled ? { phase: 'idle' } : { phase: 'error', ...describeUploadError(error) });
+        setState(error instanceof UploadCancelled ? { phase: 'idle' } : { phase: 'error', ...describeUploadError(error, file.size) });
         return false;
       } finally {
         controller.current = null;
