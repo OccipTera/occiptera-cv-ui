@@ -3705,6 +3705,14 @@
             "title": "Expiresin",
             "type": "integer"
           },
+          "rendition": {
+            "enum": [
+              "playback",
+              "source"
+            ],
+            "title": "Rendition",
+            "type": "string"
+          },
           "ticket": {
             "title": "Ticket",
             "type": "string"
@@ -3712,9 +3720,26 @@
         },
         "required": [
           "ticket",
-          "expiresIn"
+          "expiresIn",
+          "rendition"
         ],
         "title": "VideoTicket",
+        "type": "object"
+      },
+      "VideoTicketRequest": {
+        "description": "Which rendition of the video the ticket is for (the original when left out).",
+        "properties": {
+          "rendition": {
+            "default": "source",
+            "enum": [
+              "playback",
+              "source"
+            ],
+            "title": "Rendition",
+            "type": "string"
+          }
+        },
+        "title": "VideoTicketRequest",
         "type": "object"
       },
       "Waiting": {
@@ -3810,6 +3835,16 @@
             ],
             "title": "Frametableurl"
           },
+          "playback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspacePlayback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scrubUrl": {
             "anyOf": [
               {
@@ -3842,6 +3877,49 @@
           "frameTableState"
         ],
         "title": "WorkspaceMedia",
+        "type": "object"
+      },
+      "WorkspacePlayback": {
+        "description": "The playback copy of the job's video: its state, and what the player needs to know about it.",
+        "properties": {
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "pending",
+              "ready",
+              "failed",
+              "skipped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "WorkspacePlayback",
         "type": "object"
       }
     }
@@ -7204,6 +7282,24 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/VideoTicketRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "200": {
             "content": {
@@ -7214,6 +7310,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "The playback copy is not ready (problem code video.playback_not_ready)."
           },
           "422": {
             "content": {

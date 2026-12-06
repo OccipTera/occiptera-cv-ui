@@ -2742,8 +2742,25 @@ export interface components {
         VideoTicket: {
             /** Expiresin */
             expiresIn: number;
+            /**
+             * Rendition
+             * @enum {string}
+             */
+            rendition: "playback" | "source";
             /** Ticket */
             ticket: string;
+        };
+        /**
+         * VideoTicketRequest
+         * @description Which rendition of the video the ticket is for (the original when left out).
+         */
+        VideoTicketRequest: {
+            /**
+             * Rendition
+             * @default source
+             * @enum {string}
+             */
+            rendition: "playback" | "source";
         };
         /**
          * Waiting
@@ -2780,12 +2797,28 @@ export interface components {
             frameTableState: "ready" | "pending" | "failed";
             /** Frametableurl */
             frameTableUrl?: string | null;
+            playback?: components["schemas"]["WorkspacePlayback"] | null;
             /** Scruburl */
             scrubUrl?: string | null;
             /** Vfr */
             vfr?: boolean | null;
             /** Videourl */
             videoUrl: string;
+        };
+        /**
+         * WorkspacePlayback
+         * @description The playback copy of the job's video: its state, and what the player needs to know about it.
+         */
+        WorkspacePlayback: {
+            /** Height */
+            height?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "pending" | "ready" | "failed" | "skipped";
         };
     };
     responses: never;
@@ -4887,7 +4920,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VideoTicketRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -4897,6 +4934,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["VideoTicket"];
                 };
+            };
+            /** @description The playback copy is not ready (problem code video.playback_not_ready). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
