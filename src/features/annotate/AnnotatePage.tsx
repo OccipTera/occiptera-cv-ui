@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useParams } from '@tanstack/react-router';
-import { Ellipsis, Save as SaveIcon, Hand, Maximize, Plus, Trash2, MousePointer2, Pause, Play, Redo2, SquareDashed, StepBack, StepForward, TriangleAlert, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Ellipsis, Info, Save as SaveIcon, Hand, Maximize, Plus, Trash2, MousePointer2, Pause, Play, Redo2, SquareDashed, StepBack, StepForward, TriangleAlert, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useApi } from '@/app/services.tsx';
+import { useServices } from '@/app/services.tsx';
 import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { usePreferences } from '@/features/settings/preferences.ts';
@@ -23,9 +23,12 @@ import { addObject, anchorsAtFrame, removeAnchor, removeObjects, setAnchorBox, t
 import { ObjectList } from './ObjectList.tsx';
 import { ScrubTimeline } from './ScrubTimeline.tsx';
 import { useAutosave, useSaveAnnotations } from './useSaveAnnotations.ts';
+import { PlaybackChip } from './PlaybackChip.tsx';
+import { readFullResolution, writeFullResolution } from './fullResolution.ts';
 import { useFrameTable } from './useFrameTable.ts';
+import { useSourceDetail } from './useSourceDetail.ts';
 import { useVideoFrame } from './useVideoFrame.ts';
-import { useVideoLink } from './useVideoLink.ts';
+import { dropSourceLink, sourceLink, useVideoLink } from './useVideoLink.ts';
 import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
 import styles from './AnnotatePage.module.css';
 
@@ -33,6 +36,8 @@ const FRAME_STEP_BIG = 10;
 const RATES = [0.5, 1, 1.5, 2] as const;
 /** How often the workspace is read again while the server is still indexing the video. */
 const PENDING_POLL_MS = 3000;
+/** The same while the smooth copy is being made, which takes long: there is no hurry to hear that it is ready. */
+const COPY_POLL_MS = 15_000;
 
 /** 83.2 -> "1:23". */
 function clock(seconds: number): string {
@@ -59,10 +64,13 @@ function videoFacts(video: unknown): VideoFacts | null {
  */
 export function AnnotatePage() {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
-  const api = useApi();
+  const { api, config } = useServices();
   const { data: workspace } = useQuery({
     ...workspaceOptions(api, jobId),
-    refetchInterval: (query) => (query.state.data?.media?.frameTableState === 'pending' ? PENDING_POLL_MS : false),
+    refetchInterval: (query) => {
+      const media = query.state.data?.media;
+      return media?.frameTableState === 'pending' ? PENDING_POLL_MS : media?.playback?.state === 'pending' ? COPY_POLL_MS : false;
+    },
   });
   const store = useEditorApi();
   const frame = useEditor((s) => s.frame);
@@ -86,7 +94,15 @@ export function AnnotatePage() {
 
   const region = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
-  const { src: videoSrc, broken, retry: retryVideo } = useVideoLink(video, jobId, videoUrl);
+  const detail = useRef<HTMLVideoElement>(null);
+  // The smooth copy plays once it is ready, the original until then. A copy the server will not give (or that will not load) is given up.
+  const playbackState = media?.playback?.state;
+  const [copyRefused, setCopyRefused] = useState(false);
+  const wanted = playbackState === 'ready' && !copyRefused ? 'playback' : 'source';
+  const { src: videoSrc, rendition, broken, retry: retryVideo, refused, switchReady, applySwitch } = useVideoLink(video, jobId, videoUrl, wanted);
+  if (refused === 'playback' && !copyRefused) setCopyRefused(true);
+  const [fullResolution, setFullResolution] = useState(readFullResolution);
+  const [noteDismissed, setNoteDismissed] = useState(false);
   const [activeClass, setActiveClass] = useState<number | null>(null);
   const [newLabel, setNewLabel] = useState('');
   const [addingLabel, setAddingLabel] = useState(false);
@@ -96,10 +112,28 @@ export function AnnotatePage() {
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const navigate = useNavigate();
   const onFrame = useCallback((f: number) => store.getState().setFrame(f), [store]);
-  const player = useVideoFrame(video, { fps: facts?.fps ?? 0, mode: frameTable.mode, table: frameTable.table, src: videoSrc, onFrame });
+  const player = useVideoFrame(video, { fps: facts?.fps ?? 0, mode: frameTable.mode, table: frameTable.table, src: videoSrc, source: rendition, onFrame });
+  // The copy takes over at the next pause, on the frame that is on screen. A copy that cannot be had is left at once.
+  useEffect(() => {
+    if (!switchReady) return;
+    if (refused === 'playback' || (!player.playing && !player.seeking && player.mode === 'exact' && !broken)) applySwitch();
+  }, [switchReady, refused, applySwitch, player.playing, player.seeking, player.mode, broken]);
+  const detailStatus = useSourceDetail({
+    video,
+    detail,
+    enabled: fullResolution && rendition === 'playback' && player.mode === 'exact' && !player.recalibrating,
+    idle: !player.playing && !player.seeking && !broken,
+    frame,
+    table: frameTable.table,
+    knownOrigin: () => player.originOf('source'),
+    link: () => sourceLink(api, config.apiBaseUrl, jobId, videoUrl ?? ''),
+    dropLink: () => dropSourceLink(jobId, videoUrl ?? ''),
+  });
   // Until the frame in view is known for certain, nothing may be drawn, changed or stepped on it.
   // The same while the video has stopped loading: the picture is black.
   const indexing = player.mode === 'indexing' || broken;
+  // Lining the new file up after a switch is not the server still preparing positions.
+  const preparingPositions = player.mode === 'indexing' && !player.recalibrating;
   const [dragging, setDragging] = useState(false);
   // The timeline's preview sprite waits for the video's first picture, so it takes no bandwidth from it.
   const [shownJob, setShownJob] = useState<string | null>(null);
@@ -391,6 +425,7 @@ export function AnnotatePage() {
                     }}
                   >
                     <video ref={video} src={videoSrc} preload="metadata" playsInline muted aria-label="Video" onLoadedData={() => setShownJob(jobId)} />
+                    <video ref={detail} className={styles.detail} data-shown="false" preload="none" playsInline muted aria-hidden="true" tabIndex={-1} />
                     <div style={pan || player.correcting ? { pointerEvents: 'none' } : undefined} className={styles.overlay}>
                       <AnnotationStage
                         width={width}
@@ -438,6 +473,23 @@ export function AnnotatePage() {
             </div>
           ) : null}
 
+          {playbackState === 'pending' && rendition === 'source' && !noteDismissed ? (
+            <div className="player-note" role="status">
+              <span className="mini-spin" aria-hidden="true" />
+              <span>Playing the original. A smoother copy for this {height >= 2000 ? '4K ' : ''}video is being prepared</span>
+              <IconButton label="Dismiss" size="sm" onClick={() => setNoteDismissed(true)}>
+                <X />
+              </IconButton>
+            </div>
+          ) : null}
+
+          {(playbackState === 'failed' || copyRefused) && rendition === 'source' ? (
+            <div className="player-note muted" role="status">
+              <Info aria-hidden="true" />
+              <span>{playbackState === 'failed' ? 'Playing the original; the smoother copy could not be made.' : 'Playing the original; the smoother copy could not be loaded.'}</span>
+            </div>
+          ) : null}
+
           <div className={`video-controls${player.playing ? ' playing' : ''}`}>
             <IconButton label="Previous frame" shortcut="," disabled={!facts || indexing} onClick={() => player.step(frame, -1)}>
               <StepBack />
@@ -472,6 +524,19 @@ export function AnnotatePage() {
             <span className="video-time" aria-live="polite">
               Frame {indexing ? '—' : frame}
             </span>
+            {rendition === 'playback' ? (
+              <PlaybackChip
+                copyHeight={media?.playback?.height ?? null}
+                status={fullResolution ? detailStatus : 'off'}
+                width={width}
+                height={height}
+                fullResolution={fullResolution}
+                onFullResolution={(on) => {
+                  setFullResolution(on);
+                  writeFullResolution(on);
+                }}
+              />
+            ) : null}
             <div className="video-rates">
               <Select
                 aria-label="Playback speed"
@@ -491,7 +556,7 @@ export function AnnotatePage() {
                 <Plus />
               </IconButton>
             </div>
-            {player.mode === 'indexing' && facts && !frameTable.failed ? (
+            {preparingPositions && facts && !frameTable.failed ? (
               <p className="draw-wait" role="status">
                 <span className="mini-spin" aria-hidden="true" />
                 Preparing frame-exact positions…

@@ -16,3 +16,13 @@
   position: absolute;
   inset: 0;
 }
+
+/* The original's full-resolution picture of a paused frame: under the boxes, over the smooth copy, shown only when it is the same frame. */
+.frame .detail {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.frame .detail[data-shown='true'] {
+  opacity: 1;
+}
