@@ -24,6 +24,9 @@
   },
   "media": {
     "frameTableState": "failed",
+    "playback": {
+      "state": "none"
+    },
     "videoUrl": "/api/v1/jobs/1001/video"
   },
   "objects": [],

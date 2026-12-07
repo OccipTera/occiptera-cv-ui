@@ -8,7 +8,11 @@
 // When the app reads a frame table, the timeline value for frame n is a point inside frame n by that
 // table's times (shifted by what the browser reports for frame 0), not n / fps.
 //
-//   frame-accuracy --app <url> --job <id> [--sample k] [--mock <video file>]
+//   frame-accuracy --app <url> --job <id> [--sample k] [--mock <video file>] [--copy <video file>] [--detail]
+//
+// --copy <file> (with --mock) makes the mocked job one with a smooth copy ready, played from that file (its frames are the
+// original's; its first-frame time may differ). --detail then waits, for each frame, for the original's full-resolution picture
+// to take the copy's place and reads the barcode from THAT element; the copy's own picture is checked too.
 //
 // --sample k (an integer >= 2) checks k evenly spread frames; the default is every frame
 // 0..frameCount-1. A frame is a mismatch when the barcode the app shows is not n OR when the app's
@@ -27,6 +31,8 @@ const args = parseArgs(
     job: { type: 'string', required: true, help: 'job id' },
     sample: { type: 'number', help: 'check k evenly spread frames, an integer >= 2 (default: every frame)' },
     mock: { type: 'string', help: 'mock a video file instead of a real backend' },
+    copy: { type: 'string', help: 'with --mock: a smooth copy of it (same frames), played instead' },
+    detail: { type: 'flag', help: 'with --copy: read the barcode from the full-resolution picture shown when paused' },
     'back-from': { type: 'number', help: 'also: go to this frame and press "Previous frame" eight times' },
     profile: { type: 'string', help: 'persistent headed Chrome profile dir (owner signs in once)' },
   },
@@ -38,6 +44,8 @@ if (args.sample !== undefined && (!Number.isInteger(args.sample) || args.sample 
   failUsage(`--sample must be an integer >= 2`, USAGE);
 }
 if (args.mock) mockFacts(args.mock, USAGE);
+if ((args.copy || args.detail) && !args.mock) failUsage('--copy and --detail need --mock', USAGE);
+if (args.detail && !args.copy) failUsage('--detail needs --copy', USAGE);
 
 const TIMEOUT_MS = 20000;
 
@@ -108,20 +116,31 @@ window.__fa = (() => {
     return true;
   };
 
-  const read = () => {
+  const read = (element = video) => {
     // An unloaded picture is never frame 0: a canvas of zeros would decode as one.
-    if (video.readyState < 2 || !video.videoWidth) return null;
+    if (element.readyState < 2 || !element.videoWidth) return null;
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    canvas.width = element.videoWidth;
+    canvas.height = element.videoHeight;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(video, 0, 0);
+    ctx.drawImage(element, 0, 0);
     // The WHOLE picture, not just the barcode row: decode() also checks that the area below the
     // row carries some variation, which a blank or flat picture does not.
     return DECODE(ctx.getImageData(0, 0, canvas.width, canvas.height));
   };
 
-  const seekAndDecode = async (n, fps, timeoutMs) => {
+  // The original's picture that takes the copy's place when a frame is paused: wait for it to be shown, then read it.
+  const readDetail = async (timeoutMs) => {
+    const detail = document.querySelector('video[preload="none"]');
+    const end = performance.now() + timeoutMs;
+    while (detail?.dataset.shown !== 'true') {
+      if (!detail || performance.now() > end) return null;
+      await new Promise((res) => setTimeout(res, 20));
+    }
+    return read(detail);
+  };
+
+  const seekAndDecode = async (n, fps, timeoutMs, detail = false) => {
     const input = document.querySelector('input[aria-label="Video timeline"]');
     if (!input) return null;
     const target = valueFor(n, fps);
@@ -132,12 +151,20 @@ window.__fa = (() => {
     };
     // Move away first: a value one frame past the target maps to a different frame, so the app really seeks.
     if (Number(input.value) === target && !(await settle(() => setValue(valueFor(n > 0 ? n - 1 : n + 1, fps)), timeoutMs))) return null;
-    return (await settle(() => setValue(target), timeoutMs)) ? read() : null;
+    if (!(await settle(() => setValue(target), timeoutMs))) return null;
+    const copyPicture = read();
+    if (!detail) return copyPicture;
+    // Both pictures must be frame n. A copy that is not is reported as the copy's number; the detail's number otherwise.
+    const detailPicture = await readDetail(timeoutMs);
+    return copyPicture !== n ? copyPicture : detailPicture;
   };
 
   // One press of "Previous frame", and the frame then shown.
-  const stepBack = async (timeoutMs) =>
-    (await settle(() => document.querySelector('button[aria-label="Previous frame"]').click(), timeoutMs)) ? read() : null;
+  const stepBack = async (timeoutMs, detail = false) => {
+    if (!(await settle(() => document.querySelector('button[aria-label="Previous frame"]').click(), timeoutMs))) return null;
+    const copyPicture = read();
+    return detail ? ((await readDetail(timeoutMs)) ?? null) ?? copyPicture : copyPicture;
+  };
 
   return { seekAndDecode, stepBack, appLabel, useTable };
 })();
@@ -167,7 +194,7 @@ const CROSS_ORIGIN_INIT = () => {
 async function main() {
   const launcher = await launchBrowser({ profile: args.profile, headed: Boolean(args.profile), usage: USAGE });
   let table = null;
-  const opened = await openAppPage({ onFrameTable: (body) => (table = body), launcher, app: args.app, job: args.job, mock: args.mock, step: 'annotate', initScript: CROSS_ORIGIN_INIT, usage: USAGE });
+  const opened = await openAppPage({ onFrameTable: (body) => (table = body), launcher, app: args.app, job: args.job, mock: args.mock, copy: args.copy, step: 'annotate', initScript: CROSS_ORIGIN_INIT, usage: USAGE });
   const page = opened.page;
   await page.waitForSelector('video[aria-label="Video"]', { timeout: args.profile ? 300000 : 30000 });
   await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2, null, { timeout: args.profile ? 300000 : 30000 });
@@ -195,7 +222,7 @@ async function main() {
   const mismatches = [];
   let checked = 0;
   for (const n of targets) {
-    const got = await page.evaluate(({ n, fps, timeoutMs }) => window.__fa.seekAndDecode(n, fps, timeoutMs), { n, fps, timeoutMs: TIMEOUT_MS });
+    const got = await page.evaluate(({ n, fps, timeoutMs, detail }) => window.__fa.seekAndDecode(n, fps, timeoutMs, detail), { n, fps, timeoutMs: TIMEOUT_MS, detail: Boolean(args.detail) });
     const label = await page.evaluate(() => window.__fa.appLabel());
     checked += 1;
     // A mismatch is the barcode that is not the frame asked for, or an app label that is not it (or none).
@@ -208,10 +235,10 @@ async function main() {
   // Stepping back: from the frame given, every press must show the frame before.
   const backFrom = args['back-from'];
   if (backFrom !== undefined) {
-    await page.evaluate(({ n, fps, timeoutMs }) => window.__fa.seekAndDecode(n, fps, timeoutMs), { n: backFrom, fps, timeoutMs: TIMEOUT_MS });
+    await page.evaluate(({ n, fps, timeoutMs, detail }) => window.__fa.seekAndDecode(n, fps, timeoutMs, detail), { n: backFrom, fps, timeoutMs: TIMEOUT_MS, detail: Boolean(args.detail) });
     for (let n = backFrom - 1; n >= Math.max(0, backFrom - 8); n -= 1) {
       const started = Date.now();
-      const got = await page.evaluate((timeoutMs) => window.__fa.stepBack(timeoutMs), TIMEOUT_MS);
+      const got = await page.evaluate(({ timeoutMs, detail }) => window.__fa.stepBack(timeoutMs, detail), { timeoutMs: TIMEOUT_MS, detail: Boolean(args.detail) });
       const label = await page.evaluate(() => window.__fa.appLabel());
       checked += 1;
       console.error(`back step to ${n}: decoded ${got}, app label ${label}, ${Date.now() - started} ms`);
@@ -224,6 +251,8 @@ async function main() {
   const line = {
     mode: 'frame-accuracy',
     mock: Boolean(args.mock),
+    copy: Boolean(args.copy),
+    detail: Boolean(args.detail),
     frameTable: Boolean(table),
     fps,
     frameCount,
