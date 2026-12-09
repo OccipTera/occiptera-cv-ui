@@ -12,7 +12,14 @@ export const awayTiming = {
    * notification arrives first and a follow-on run has time to appear. Also the wait before asking again after a failed read.
    */
   settleMs: 30_000,
+  /** How long reads may keep failing before the tab goes away all the same: it must not keep asking for ever. */
+  giveUpMs: 10 * 60_000,
+  /** How long one read may take before it counts as failed. */
+  readTimeoutMs: 30_000,
 };
+
+/** The server no longer knows who is asking: nothing can be found out, so there is nothing to stay for. */
+export class SignedOut extends Error {}
 
 let away = false;
 const listeners = new Set<() => void>();
@@ -55,8 +62,11 @@ interface AwayWatchOptions {
   isBusy: () => boolean;
   /** Call `onChange` whenever the answer of `isBusy` may have changed. */
   subscribeBusy: (onChange: () => void) => () => void;
-  /** Ask the server whether anything is waiting or running. Rejects when that cannot be found out. */
-  checkBusy: () => Promise<boolean>;
+  /**
+   * Ask the server whether anything is waiting or running. Rejects when that cannot be found out, with `SignedOut` when asking
+   * again is no use. `dropped` aborts when the answer is no longer wanted (the tab was shown, or the watch stopped).
+   */
+  checkBusy: (dropped: AbortSignal) => Promise<boolean>;
 }
 
 /**
@@ -66,16 +76,20 @@ interface AwayWatchOptions {
  * has been hidden for `hiddenMs`. Runs start without this tab hearing of it, so what it knows by itself is never enough, and
  * "could not find out" counts as running. While something runs it asks again every `hiddenMs`, in case the news that it ended
  * got lost.
+ *
+ * It also goes away, once hidden for `hiddenMs`, when it is signed out or reads have failed for `giveUpMs` on end: showing the
+ * tab opens everything again, so closing is safe.
  */
 export function startAwayWatch({ isBusy, subscribeBusy, checkBusy }: AwayWatchOptions): () => void {
   let busy = isBusy();
   let hiddenSince: number | null = null;
   /** Since when nothing has been running, according to the server; null until it has said so. */
   let quietSince: number | null = null;
+  /** Since when every read has failed; null while the last one worked. */
+  let failingSince: number | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let checking = false;
-  /** Goes up whenever the tab is hidden or shown, or the watch stops: an answer asked for before that is dropped. */
-  let round = 0;
+  /** The read being waited for. Aborted when the tab is hidden or shown, or the watch stops: its answer is then dropped. */
+  let reading: AbortController | null = null;
 
   const cancel = () => {
     clearTimeout(timer);
@@ -84,7 +98,7 @@ export function startAwayWatch({ isBusy, subscribeBusy, checkBusy }: AwayWatchOp
   // One timer at most, and none while an answer is awaited.
   const schedule = (at: number) => {
     cancel();
-    if (away || checking || hiddenSince === null) return;
+    if (away || reading || hiddenSince === null) return;
     timer = setTimeout(() => void check(), Math.max(0, at - Date.now()));
   };
   const plan = () => {
@@ -100,23 +114,33 @@ export function startAwayWatch({ isBusy, subscribeBusy, checkBusy }: AwayWatchOp
     return true;
   };
 
-  async function check(): Promise<void> {
-    const asked = round;
-    checking = true;
-    let answer: boolean | null;
-    try {
-      answer = await checkBusy();
-    } catch {
-      answer = null;
-    }
-    if (asked !== round) return;
-    checking = false;
+  const failed = (error: unknown) => {
     const now = Date.now();
-    if (answer === null) {
-      quietSince = null;
-      schedule(now + awayTiming.settleMs);
+    quietSince = null;
+    failingSince ??= now;
+    const signedOut = error instanceof SignedOut;
+    const hiddenLongEnough = (hiddenSince ?? now) + awayTiming.hiddenMs;
+    const at = Math.max(hiddenLongEnough, signedOut ? now : failingSince + awayTiming.giveUpMs);
+    if (now >= at) setAway(true);
+    else schedule(signedOut ? at : now + awayTiming.settleMs);
+  };
+
+  async function check(): Promise<void> {
+    const asked = new AbortController();
+    reading = asked;
+    let answer: boolean;
+    try {
+      answer = await checkBusy(asked.signal);
+    } catch (error) {
+      if (asked.signal.aborted) return;
+      reading = null;
+      failed(error);
       return;
     }
+    if (asked.signal.aborted) return;
+    reading = null;
+    failingSince = null;
+    const now = Date.now();
     learn(answer);
     if (answer) {
       plan();
@@ -129,9 +153,10 @@ export function startAwayWatch({ isBusy, subscribeBusy, checkBusy }: AwayWatchOp
   }
 
   const reset = () => {
-    round += 1;
-    checking = false;
+    reading?.abort();
+    reading = null;
     quietSince = null;
+    failingSince = null;
     cancel();
   };
   const onVisibility = () => {

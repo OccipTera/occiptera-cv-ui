@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { awayTiming, isAway, startAwayWatch, whenBack } from './idleAway.ts';
+import { awayTiming, isAway, SignedOut, startAwayWatch, whenBack } from './idleAway.ts';
 
 const MINUTE = 60_000;
 let visibility: DocumentVisibilityState = 'visible';
@@ -15,13 +15,14 @@ const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 /** A watch over work the test controls: what the server would answer, and what the tab has heard of by itself. */
 function watch(initiallyBusy = false) {
   let known = initiallyBusy;
-  const server = { busy: initiallyBusy, failing: false };
+  const server = { busy: initiallyBusy, failing: false, signedOut: false };
   const listeners = new Set<() => void>();
   const hear = (next: boolean) => {
     known = next;
     for (const listener of listeners) listener();
   };
   const checkBusy = vi.fn(async () => {
+    if (server.signedOut) throw new SignedOut();
     if (server.failing) throw new Error('unreachable');
     const answer = server.busy;
     hear(answer);
@@ -208,11 +209,63 @@ describe('being away', () => {
     const { server, checkBusy } = watch();
     server.failing = true;
     hide();
-    await wait(30 * MINUTE);
+    await wait(8 * MINUTE);
     expect(isAway()).toBe(false);
     expect(checkBusy.mock.calls.length).toBeGreaterThan(2);
     server.failing = false;
     await wait(2 * awayTiming.settleMs);
+    expect(isAway()).toBe(true);
+  });
+
+  it('gives up after ten minutes of reads that all fail, and asks no more', async () => {
+    const { server, checkBusy } = watch();
+    server.failing = true;
+    hide();
+    const firstRead = 5 * MINUTE - awayTiming.settleMs;
+    await wait(firstRead + 10 * MINUTE - 1);
+    expect(isAway()).toBe(false);
+    await wait(1);
+    expect(isAway()).toBe(true);
+    const asked = checkBusy.mock.calls.length;
+    await wait(60 * MINUTE);
+    expect(checkBusy).toHaveBeenCalledTimes(asked);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('counts the ten minutes anew after a read that works, and after the tab was shown', async () => {
+    const { server } = watch(true);
+    hide();
+    server.failing = true;
+    await wait(12 * MINUTE); // failing since the first read, at 5 minutes
+    server.failing = false;
+    await wait(awayTiming.settleMs); // one read works: still running
+    server.failing = true;
+    await wait(12 * MINUTE);
+    expect(isAway()).toBe(false);
+    show('visible');
+    hide();
+    await wait(12 * MINUTE);
+    expect(isAway()).toBe(false);
+  });
+
+  it('goes away without asking again when signed out, once hidden for five minutes', async () => {
+    const { server, checkBusy } = watch();
+    server.signedOut = true;
+    hide();
+    await wait(5 * MINUTE - 1);
+    expect(isAway()).toBe(false);
+    await wait(1);
+    expect(isAway()).toBe(true);
+    await wait(60 * MINUTE);
+    expect(checkBusy).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes away at once when signed out in a tab hidden long ago', async () => {
+    const { server } = watch(true);
+    hide();
+    await wait(7 * MINUTE);
+    server.signedOut = true;
+    await wait(3 * MINUTE); // the next read of a busy tab, at 10 minutes
     expect(isAway()).toBe(true);
   });
 
@@ -227,12 +280,18 @@ describe('being away', () => {
 
   it('drops an answer that arrives after the tab was shown again', async () => {
     let answer: (busy: boolean) => void = () => undefined;
-    const checkBusy = vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    let dropped: AbortSignal | undefined;
+    const checkBusy = vi.fn((signal: AbortSignal) => {
+      dropped = signal;
+      return new Promise<boolean>((resolve) => (answer = resolve));
+    });
     stop = startAwayWatch({ isBusy: () => false, subscribeBusy: () => () => undefined, checkBusy });
     hide();
     await wait(5 * MINUTE);
     expect(checkBusy).toHaveBeenCalledTimes(1);
+    expect(dropped!.aborted).toBe(false);
     show('visible');
+    expect(dropped!.aborted).toBe(true);
     answer(false);
     await wait(60 * MINUTE);
     expect(isAway()).toBe(false);

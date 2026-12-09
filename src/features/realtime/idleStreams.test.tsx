@@ -65,8 +65,17 @@ function mount({ strict = false } = {}) {
   const mock = mockApi();
   mock.on('POST', '/api/v1/jobs/:id/video-ticket', () => ({ ticket: 't', expiresIn: 300 }));
   /** What the server says is running. */
-  const server = { items: [] as unknown[], failing: false };
-  mock.on('GET', '/api/v1/me/activity', () => (server.failing ? json({ code: 'http.500' }, 500) : { items: server.items }));
+  const server = { items: [] as unknown[], failing: false, signedOut: false, hanging: false, held: null as Promise<void> | null };
+  /** The signal of each read, in order. */
+  const signals: AbortSignal[] = [];
+  mock.on('GET', '/api/v1/me/activity', async (request) => {
+    signals.push(request.signal);
+    // Never answers: only giving the request up ends it, as with a real fetch.
+    if (server.hanging) await new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(request.signal.reason)));
+    if (server.held) await server.held;
+    if (server.signedOut) return json({ code: 'http.401' }, 401);
+    return server.failing ? json({ code: 'http.500' }, 500) : { items: server.items };
+  });
   let sendToUser: (frame: string) => void = () => undefined;
   const streams: StreamCall[] = [];
   const streamFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -116,7 +125,7 @@ function mount({ strict = false } = {}) {
     expect(streams).toHaveLength(2);
   };
   const reads = () => mock.callsTo('/api/v1/me/activity').length;
-  return { ...view, api, mock, server, queryClient, streams, open, of, connected, send, closed, bothOpen, reads };
+  return { ...view, api, mock, server, signals, queryClient, streams, open, of, connected, send, closed, bothOpen, reads };
 }
 
 const running = { items: [{ jobId: '1005', kind: 'tracking' }] };
@@ -203,6 +212,59 @@ describe('the live streams of a hidden tab', () => {
     app.bothOpen();
     app.server.failing = false;
     await app.closed();
+  });
+
+  it('close, and stop asking, when reads keep failing for too long', async () => {
+    Object.assign(awayTiming, { giveUpMs: 200 });
+    const app = mount();
+    app.server.failing = true;
+    await app.connected();
+    await show('hidden');
+    await app.closed();
+    const reads = app.reads();
+    await pause(150);
+    expect(app.reads()).toBe(reads);
+  });
+
+  it('close without asking again when the session has ended', async () => {
+    const app = mount();
+    app.server.signedOut = true;
+    await app.connected();
+    await show('hidden');
+    await app.closed();
+    const reads = app.reads();
+    await pause(150);
+    expect(app.reads()).toBe(reads);
+    expect(reads).toBeLessThanOrEqual(2);
+  });
+
+  it('give up a read that never answers, and ask again', async () => {
+    Object.assign(awayTiming, { readTimeoutMs: 30 });
+    const app = mount();
+    app.server.hanging = true;
+    await app.connected();
+    await show('hidden');
+    await waitFor(() => expect(app.reads()).toBeGreaterThan(2));
+    expect(app.signals[0]!.aborted).toBe(true);
+    app.bothOpen();
+    app.server.hanging = false;
+    await app.closed();
+  });
+
+  it('keep the cached list as it is when the tab is shown before the answer arrives', async () => {
+    const app = mount();
+    app.queryClient.setQueryData(activityCenterKey, { items: [] });
+    let answer: () => void = () => undefined;
+    app.server.held = new Promise<void>((resolve) => (answer = resolve));
+    app.server.items = running.items;
+    await app.connected();
+    await show('hidden');
+    await waitFor(() => expect(app.reads()).toBe(1));
+    await show('visible');
+    await act(async () => answer());
+    await pause(30);
+    expect(app.queryClient.getQueryData(activityCenterKey)).toEqual({ items: [] });
+    app.bothOpen();
   });
 
   it('close in the end when the cached list still shows a run that is over', async () => {
