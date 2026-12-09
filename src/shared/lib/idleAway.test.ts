@@ -10,24 +10,37 @@ function show(next: DocumentVisibilityState): void {
   document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
 }
 const hide = () => show('hidden');
-const wait = (ms: number) => vi.advanceTimersByTime(ms);
+const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
-/** A watch whose "is anything running" the test sets. */
+/** A watch over work the test controls: what the server would answer, and what the tab has heard of by itself. */
 function watch(initiallyBusy = false) {
-  let busy = initiallyBusy;
+  let known = initiallyBusy;
+  const server = { busy: initiallyBusy, failing: false };
   const listeners = new Set<() => void>();
+  const hear = (next: boolean) => {
+    known = next;
+    for (const listener of listeners) listener();
+  };
+  const checkBusy = vi.fn(async () => {
+    if (server.failing) throw new Error('unreachable');
+    const answer = server.busy;
+    hear(answer);
+    return answer;
+  });
   stop = startAwayWatch({
-    isBusy: () => busy,
+    isBusy: () => known,
     subscribeBusy: (onChange) => {
       listeners.add(onChange);
       return () => listeners.delete(onChange);
     },
+    checkBusy,
   });
+  /** Work starts or ends and the tab hears of it. */
   const setBusy = (next: boolean) => {
-    busy = next;
-    for (const listener of listeners) listener();
+    server.busy = next;
+    hear(next);
   };
-  return { setBusy, listeners };
+  return { setBusy, hear, server, checkBusy, listeners };
 }
 
 beforeEach(() => {
@@ -44,96 +57,96 @@ afterEach(() => {
 });
 
 describe('being away', () => {
-  it('begins when the tab has been hidden for five minutes with nothing running, and not before', () => {
+  it('begins when the tab has been hidden for five minutes with nothing running, and not before', async () => {
     watch();
     hide();
-    wait(5 * MINUTE - 1);
+    await wait(5 * MINUTE - 1);
     expect(isAway()).toBe(false);
-    wait(1);
+    await wait(1);
     expect(isAway()).toBe(true);
   });
 
-  it('is cancelled by showing the tab, and hiding again needs a new five minutes', () => {
+  it('is cancelled by showing the tab, and hiding again needs a new five minutes', async () => {
     watch();
     hide();
-    wait(4 * MINUTE);
+    await wait(4 * MINUTE);
     show('visible');
-    wait(10 * MINUTE);
+    await wait(10 * MINUTE);
     expect(isAway()).toBe(false);
     hide();
-    wait(5 * MINUTE - 1);
+    await wait(5 * MINUTE - 1);
     expect(isAway()).toBe(false);
-    wait(1);
+    await wait(1);
     expect(isAway()).toBe(true);
   });
 
-  it('never begins while something is running', () => {
+  it('never begins while something is running', async () => {
     watch(true);
     hide();
-    wait(60 * MINUTE);
+    await wait(60 * MINUTE);
     expect(isAway()).toBe(false);
   });
 
-  it('waits a little after work that ends in a hidden tab, so its notification arrives', () => {
+  it('waits a little after work that ends in a hidden tab, so its notification arrives', async () => {
     const { setBusy } = watch(true);
     hide();
-    wait(10 * MINUTE);
+    await wait(10 * MINUTE);
     setBusy(false);
-    wait(awayTiming.settleMs - 1);
+    await wait(awayTiming.settleMs - 1);
     expect(isAway()).toBe(false);
-    wait(1);
+    await wait(1);
     expect(isAway()).toBe(true);
   });
 
-  it('waits the same when the work ends just before the five minutes are up', () => {
+  it('waits the same when the work ends just before the five minutes are up', async () => {
     const { setBusy } = watch(true);
     hide();
-    wait(5 * MINUTE - 1000);
+    await wait(5 * MINUTE - 1000);
     setBusy(false);
-    wait(awayTiming.settleMs - 1);
+    await wait(awayTiming.settleMs - 1);
     expect(isAway()).toBe(false);
-    wait(1);
+    await wait(1);
     expect(isAway()).toBe(true);
   });
 
-  it('does not begin when follow-on work appears in that time', () => {
+  it('does not begin when follow-on work appears in that time', async () => {
     const { setBusy } = watch(true);
     hide();
-    wait(10 * MINUTE);
+    await wait(10 * MINUTE);
     setBusy(false);
-    wait(awayTiming.settleMs / 2);
+    await wait(awayTiming.settleMs / 2);
     setBusy(true);
-    wait(60 * MINUTE);
+    await wait(60 * MINUTE);
     expect(isAway()).toBe(false);
   });
 
-  it('is not put off by news that does not change whether something is running', () => {
+  it('is not put off by news that does not change whether something is running', async () => {
     const { setBusy } = watch();
     hide();
-    wait(4 * MINUTE);
+    await wait(4 * MINUTE);
     setBusy(false);
-    wait(MINUTE);
+    await wait(MINUTE);
     expect(isAway()).toBe(true);
   });
 
-  it('lasts until the tab is shown, whatever starts meanwhile', () => {
+  it('lasts until the tab is shown, whatever starts meanwhile', async () => {
     const { setBusy } = watch();
     hide();
-    wait(5 * MINUTE);
+    await wait(5 * MINUTE);
     setBusy(true);
     expect(isAway()).toBe(true);
     show('visible');
     expect(isAway()).toBe(false);
   });
 
-  it('counts from the start in a tab that is already hidden', () => {
+  it('counts from the start in a tab that is already hidden', async () => {
     visibility = 'hidden';
     watch();
-    wait(5 * MINUTE);
+    await wait(5 * MINUTE);
     expect(isAway()).toBe(true);
   });
 
-  it('keeps one timer however often the tab is hidden and shown', () => {
+  it('keeps one timer however often the tab is hidden and shown', async () => {
     watch();
     for (let i = 0; i < 5; i += 1) {
       hide();
@@ -144,7 +157,7 @@ describe('being away', () => {
     }
   });
 
-  it('leaves no timer or listener behind when the watch stops', () => {
+  it('leaves no timer or listener behind when the watch stops', async () => {
     const { listeners } = watch();
     hide();
     stop!();
@@ -153,7 +166,7 @@ describe('being away', () => {
     show('visible');
     hide();
     expect(vi.getTimerCount()).toBe(0);
-    wait(10 * MINUTE);
+    await wait(10 * MINUTE);
     expect(isAway()).toBe(false);
   });
 
@@ -161,7 +174,7 @@ describe('being away', () => {
     watch();
     await whenBack(); // not away: at once
     hide();
-    wait(5 * MINUTE);
+    await wait(5 * MINUTE);
     let back = false;
     void whenBack().then(() => (back = true));
     await vi.advanceTimersByTimeAsync(60 * MINUTE);
@@ -169,5 +182,60 @@ describe('being away', () => {
     show('visible');
     await vi.advanceTimersByTimeAsync(0);
     expect(back).toBe(true);
+  });
+
+  it('asks the server before closing, and stays when something it never heard of is running', async () => {
+    const { server, checkBusy } = watch();
+    server.busy = true; // started without the tab hearing of it
+    hide();
+    await wait(60 * MINUTE);
+    expect(isAway()).toBe(false);
+    expect(checkBusy).toHaveBeenCalled();
+  });
+
+  it('stays when follow-on work the tab did not hear of appears after a run ends', async () => {
+    const { setBusy, server } = watch(true);
+    hide();
+    await wait(10 * MINUTE);
+    setBusy(false);
+    await wait(awayTiming.settleMs / 2);
+    server.busy = true;
+    await wait(60 * MINUTE);
+    expect(isAway()).toBe(false);
+  });
+
+  it('counts "could not find out" as running, and asks again', async () => {
+    const { server, checkBusy } = watch();
+    server.failing = true;
+    hide();
+    await wait(30 * MINUTE);
+    expect(isAway()).toBe(false);
+    expect(checkBusy.mock.calls.length).toBeGreaterThan(2);
+    server.failing = false;
+    await wait(2 * awayTiming.settleMs);
+    expect(isAway()).toBe(true);
+  });
+
+  it('still closes when the news that the work ended never arrived', async () => {
+    const { server } = watch(true);
+    hide();
+    await wait(7 * MINUTE);
+    server.busy = false;
+    await wait(5 * MINUTE + awayTiming.settleMs);
+    expect(isAway()).toBe(true);
+  });
+
+  it('drops an answer that arrives after the tab was shown again', async () => {
+    let answer: (busy: boolean) => void = () => undefined;
+    const checkBusy = vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    stop = startAwayWatch({ isBusy: () => false, subscribeBusy: () => () => undefined, checkBusy });
+    hide();
+    await wait(5 * MINUTE);
+    expect(checkBusy).toHaveBeenCalledTimes(1);
+    show('visible');
+    answer(false);
+    await wait(60 * MINUTE);
+    expect(isAway()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

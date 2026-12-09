@@ -14,7 +14,7 @@ import { useJobLogs } from '@/features/terminal/useJobLogs.ts';
 import { noAuth } from '@/shared/api/auth.ts';
 import { createApi } from '@/shared/api/client.ts';
 import { awayTiming, isAway } from '@/shared/lib/idleAway.ts';
-import { mockApi } from '@/test/mockApi.ts';
+import { json, mockApi } from '@/test/mockApi.ts';
 import { RealtimeProvider } from './RealtimeProvider.tsx';
 
 const USER = '/api/v1/me/job-updates';
@@ -49,11 +49,12 @@ interface StreamCall {
   signal: AbortSignal;
 }
 
-/** A stream that sends one frame and then stays open until the app closes it. */
-function openStream(frame: string, signal: AbortSignal): Response {
+/** A stream that sends one frame and then stays open until the app closes it. `onSend` gets the way to send more. */
+function openStream(frame: string, signal: AbortSignal, onSend: (send: (frame: string) => void) => void): Response {
   const body = new ReadableStream({
     start(controller) {
       controller.enqueue(new TextEncoder().encode(frame));
+      onSend((next) => controller.enqueue(new TextEncoder().encode(next)));
       signal.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')));
     },
   });
@@ -63,6 +64,10 @@ function openStream(frame: string, signal: AbortSignal): Response {
 function mount({ strict = false } = {}) {
   const mock = mockApi();
   mock.on('POST', '/api/v1/jobs/:id/video-ticket', () => ({ ticket: 't', expiresIn: 300 }));
+  /** What the server says is running. */
+  const server = { items: [] as unknown[], failing: false };
+  mock.on('GET', '/api/v1/me/activity', () => (server.failing ? json({ code: 'http.500' }, 500) : { items: server.items }));
+  let sendToUser: (frame: string) => void = () => undefined;
   const streams: StreamCall[] = [];
   const streamFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
@@ -73,7 +78,9 @@ function mount({ strict = false } = {}) {
       path === USER
         ? { jobId: '1005', percent: n }
         : { id: `${n}00-0`, ts: '2026-11-14T10:00:00+00:00', jobId: '1005', scope: 'tracking', type: 'log', level: 'info', event: 'x', message: 'm', data: {} };
-    return openStream(`id: ${n}00-0\nevent: update\ndata: ${JSON.stringify(data)}\n\n`, signal);
+    return openStream(`id: ${n}00-0\nevent: update\ndata: ${JSON.stringify(data)}\n\n`, signal, (send) => {
+      if (path === USER) sendToUser = send;
+    });
   }) as typeof fetch;
   const api = createApi({ baseUrl: 'http://api.test', fetch: mock.fetch as typeof fetch });
   const services: Services = { api, config: { apiBaseUrl: 'http://api.test' }, auth: noAuth, session: null, streamFetch };
@@ -101,7 +108,15 @@ function mount({ strict = false } = {}) {
       expect(open(LOGS)).toHaveLength(1);
       expect(useLogStore.getState().jobs['1005']?.lastEventId).toBeTruthy();
     });
-  return { ...view, api, mock, queryClient, streams, open, of, connected };
+  const send = (frame: string) => act(async () => sendToUser(frame));
+  const closed = () => waitFor(() => expect(streams.every((s) => s.signal.aborted)).toBe(true));
+  const bothOpen = () => {
+    expect(open(USER)).toHaveLength(1);
+    expect(open(LOGS)).toHaveLength(1);
+    expect(streams).toHaveLength(2);
+  };
+  const reads = () => mock.callsTo('/api/v1/me/activity').length;
+  return { ...view, api, mock, server, queryClient, streams, open, of, connected, send, closed, bothOpen, reads };
 }
 
 const running = { items: [{ jobId: '1005', kind: 'tracking' }] };
@@ -120,6 +135,7 @@ describe('the live streams of a hidden tab', () => {
 
   it('stay open while a run is active', async () => {
     const app = mount();
+    app.server.items = running.items;
     app.queryClient.setQueryData(activityCenterKey, running);
     await app.connected();
     await show('hidden');
@@ -132,17 +148,83 @@ describe('the live streams of a hidden tab', () => {
   it('close shortly after the run ends, not at once', async () => {
     Object.assign(awayTiming, { settleMs: 120 });
     const app = mount();
+    app.server.items = running.items;
     app.queryClient.setQueryData(activityCenterKey, running);
     await app.connected();
     await show('hidden');
     await pause(80);
     act(() => {
+      app.server.items = [];
       app.queryClient.setQueryData(activityCenterKey, { items: [] });
     });
     await pause(40);
     expect(app.open(USER)).toHaveLength(1);
     expect(app.open(LOGS)).toHaveLength(1);
     await waitFor(() => expect(app.streams.every((s) => s.signal.aborted)).toBe(true));
+  });
+
+  it.each([
+    ['says nothing is running', { items: [] }],
+    ['has not been read', undefined],
+  ])('stay open for a run started after the cached list was read, when it %s', async (_name, cached) => {
+    const app = mount();
+    if (cached) app.queryClient.setQueryData(activityCenterKey, cached);
+    app.server.items = running.items;
+    await app.connected();
+    await show('hidden');
+    await pause(200);
+    app.bothOpen();
+    expect(app.reads()).toBeGreaterThan(0);
+  });
+
+  it('stay open for follow-on work that appears just after a run ends', async () => {
+    Object.assign(awayTiming, { settleMs: 120 });
+    const app = mount();
+    app.server.items = running.items;
+    app.queryClient.setQueryData(activityCenterKey, running);
+    await app.connected();
+    await show('hidden');
+    act(() => {
+      app.server.items = [];
+      app.queryClient.setQueryData(activityCenterKey, { items: [] });
+    });
+    await pause(40);
+    app.server.items = [{ jobId: '1005', kind: 'quality' }];
+    await pause(250);
+    app.bothOpen();
+  });
+
+  it('stay open while what is running cannot be read, and ask again', async () => {
+    const app = mount();
+    app.server.failing = true;
+    await app.connected();
+    await show('hidden');
+    await waitFor(() => expect(app.reads()).toBeGreaterThan(2));
+    app.bothOpen();
+    app.server.failing = false;
+    await app.closed();
+  });
+
+  it('close in the end when the cached list still shows a run that is over', async () => {
+    const app = mount();
+    app.queryClient.setQueryData(activityCenterKey, running);
+    await app.connected();
+    await show('hidden');
+    await app.closed();
+  });
+
+  it('deliver the completion notification of a run before they close', async () => {
+    const app = mount();
+    app.queryClient.setQueryData(notificationsKey, { pageParams: [undefined], pages: [{ items: [], unreadCount: 0, nextCursor: null }] });
+    app.server.items = running.items;
+    await app.connected();
+    await show('hidden');
+    await pause(150);
+    app.server.items = [];
+    const notification = { id: 'n1', type: 'tracking.completed', title: 'Tracking finished' };
+    await app.send(`id: 150-0\nevent: update\ndata: ${JSON.stringify({ kind: 'notification', notification })}\n\n`);
+    await waitFor(() => expect(JSON.stringify(app.queryClient.getQueryData(notificationsKey))).toContain('Tracking finished'));
+    await app.closed();
   });
 
   it('open again once when the tab is shown, from the last event, and the lists and notifications are re-read', async () => {

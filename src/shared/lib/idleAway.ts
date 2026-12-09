@@ -7,7 +7,10 @@ import { useSyncExternalStore } from 'react';
 export const awayTiming = {
   /** How long the tab has to be hidden, without a break. */
   hiddenMs: 5 * 60_000,
-  /** How long after the last run ends in a hidden tab: its notification arrives first, and a follow-on run has time to appear. */
+  /**
+   * How long there has to have been nothing running, as far as the server says: after the last run ends in a hidden tab, its
+   * notification arrives first and a follow-on run has time to appear. Also the wait before asking again after a failed read.
+   */
   settleMs: 30_000,
 };
 
@@ -48,46 +51,102 @@ export function whenBack(): Promise<void> {
 }
 
 interface AwayWatchOptions {
-  /** Whether anything is waiting or running. While it is, the app is never away. */
+  /** What is known here about running work, without asking. It may be out of date, so it only decides when to ask. */
   isBusy: () => boolean;
   /** Call `onChange` whenever the answer of `isBusy` may have changed. */
   subscribeBusy: (onChange: () => void) => () => void;
+  /** Ask the server whether anything is waiting or running. Rejects when that cannot be found out. */
+  checkBusy: () => Promise<boolean>;
 }
 
-/** Watch the tab's visibility and the running work. Returns the function that stops watching (and ends being away). */
-export function startAwayWatch({ isBusy, subscribeBusy }: AwayWatchOptions): () => void {
+/**
+ * Watch the tab's visibility and the running work. Returns the function that stops watching (and ends being away).
+ *
+ * The app is away only when the server has said twice, `settleMs` apart, that nothing is running, the second time after the tab
+ * has been hidden for `hiddenMs`. Runs start without this tab hearing of it, so what it knows by itself is never enough, and
+ * "could not find out" counts as running. While something runs it asks again every `hiddenMs`, in case the news that it ended
+ * got lost.
+ */
+export function startAwayWatch({ isBusy, subscribeBusy, checkBusy }: AwayWatchOptions): () => void {
   let busy = isBusy();
   let hiddenSince: number | null = null;
-  let idleSince = Number.NEGATIVE_INFINITY;
+  /** Since when nothing has been running, according to the server; null until it has said so. */
+  let quietSince: number | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let checking = false;
+  /** Goes up whenever the tab is hidden or shown, or the watch stops: an answer asked for before that is dropped. */
+  let round = 0;
 
   const cancel = () => {
     clearTimeout(timer);
     timer = undefined;
   };
-  // One timer at most: for the later of "hidden long enough" and "idle long enough".
-  const plan = () => {
+  // One timer at most, and none while an answer is awaited.
+  const schedule = (at: number) => {
     cancel();
-    if (away || busy || hiddenSince === null) return;
-    const at = Math.max(hiddenSince + awayTiming.hiddenMs, idleSince + awayTiming.settleMs);
-    timer = setTimeout(() => setAway(true), Math.max(0, at - Date.now()));
+    if (away || checking || hiddenSince === null) return;
+    timer = setTimeout(() => void check(), Math.max(0, at - Date.now()));
+  };
+  const plan = () => {
+    if (hiddenSince === null) return;
+    if (busy) schedule(Date.now() + awayTiming.hiddenMs);
+    // The first question comes early enough for the second to fall on the moment the tab has been hidden long enough.
+    else schedule(hiddenSince + awayTiming.hiddenMs - awayTiming.settleMs);
+  };
+  const learn = (now: boolean) => {
+    if (now === busy) return false;
+    busy = now;
+    quietSince = null;
+    return true;
+  };
+
+  async function check(): Promise<void> {
+    const asked = round;
+    checking = true;
+    let answer: boolean | null;
+    try {
+      answer = await checkBusy();
+    } catch {
+      answer = null;
+    }
+    if (asked !== round) return;
+    checking = false;
+    const now = Date.now();
+    if (answer === null) {
+      quietSince = null;
+      schedule(now + awayTiming.settleMs);
+      return;
+    }
+    learn(answer);
+    if (answer) {
+      plan();
+      return;
+    }
+    quietSince ??= now;
+    const at = Math.max((hiddenSince ?? now) + awayTiming.hiddenMs, quietSince + awayTiming.settleMs);
+    if (now >= at) setAway(true);
+    else schedule(at);
+  }
+
+  const reset = () => {
+    round += 1;
+    checking = false;
+    quietSince = null;
+    cancel();
   };
   const onVisibility = () => {
     if (document.visibilityState !== 'hidden') {
       hiddenSince = null;
-      cancel();
+      reset();
       setAway(false);
     } else if (hiddenSince === null) {
+      reset();
       hiddenSince = Date.now();
       plan();
     }
   };
   const unsubscribeBusy = subscribeBusy(() => {
-    const now = isBusy();
-    if (now === busy) return;
-    busy = now;
-    if (!busy) idleSince = Date.now();
-    plan();
+    if (learn(isBusy())) plan();
   });
   document.addEventListener('visibilitychange', onVisibility);
   onVisibility(); // the tab may be hidden already
@@ -96,7 +155,7 @@ export function startAwayWatch({ isBusy, subscribeBusy }: AwayWatchOptions): () 
     unsubscribeBusy();
     document.removeEventListener('visibilitychange', onVisibility);
     hiddenSince = null;
-    cancel();
+    reset();
     setAway(false);
   };
 }

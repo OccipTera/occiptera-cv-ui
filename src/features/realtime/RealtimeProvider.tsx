@@ -13,20 +13,26 @@ import { followJobUpdates, type ResumePoint } from './jobUpdates.ts';
  * closes it too (see `idleAway.ts`), and opens it again from the last event when the tab is shown.
  */
 export function RealtimeProvider({ children }: { children: ReactNode }) {
-  const { config, auth, streamFetch } = useServices();
+  const { api, config, auth, streamFetch } = useServices();
   const queryClient = useQueryClient();
   const away = useAway();
   const resume = useRef<ResumePoint>({ lastEventId: null });
   const wasAway = useRef(false);
 
-  // "Busy" is the server's list of waiting and running work, which the stream keeps current while it is open.
+  // "Busy" is the server's list of waiting and running work. The cached copy is not told when a run starts, so before the
+  // streams are closed the list is read again.
   useEffect(
     () =>
       startAwayWatch({
         isBusy: () => (queryClient.getQueryData<{ items: unknown[] }>(activityCenterKey)?.items.length ?? 0) > 0,
         subscribeBusy: (onChange) => queryClient.getQueryCache().subscribe(onChange),
+        checkBusy: async () => {
+          const data = (await api.GET('/api/v1/me/activity')).data!;
+          queryClient.setQueryData(activityCenterKey, data);
+          return data.items.length > 0;
+        },
       }),
-    [queryClient],
+    [api, queryClient],
   );
 
   useEffect(() => {
