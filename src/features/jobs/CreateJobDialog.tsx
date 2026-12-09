@@ -4,7 +4,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { usePreferences } from '@/features/settings/preferences.ts';
 import { readVideoFacts, type VideoFacts } from '@/features/uploads/videoFacts.ts';
-import { sizeText, useVideoUpload } from '@/features/uploads/useVideoUpload.ts';
+import { isFileRefusal, sizeText, useVideoUpload } from '@/features/uploads/useVideoUpload.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { FileVideo, Info, Plus, Upload, X } from 'lucide-react';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -38,10 +38,21 @@ export function validateNewJob(labels: Array<{ name: string }>, file: File | nul
 let nextKey = 1;
 const newRow = (index: number, palette?: readonly string[]): LabelRow => ({ key: nextKey++, name: '', color: nextPaletteColor(index, palette) });
 
+// The server's default tunable accepts these extensions; a file with any other one is
+// refused as soon as it is chosen or dropped, before a job is made.
+const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.webm'];
+const UNSUPPORTED_TYPE = 'That file type is not supported. MP4, MOV or WebM only.';
+
+function isSupportedVideo(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return VIDEO_EXTENSIONS.some((extension) => name.endsWith(extension));
+}
+
 /**
  * Create a job: name the labels, pick the video, and the video uploads in blocks straight
  * to storage while this dialog shows progress. A failed upload keeps the new (draft) job,
- * so "Try again" resumes it instead of making another one.
+ * so "Try again" resumes it instead of making another one; a file the server refuses for
+ * what it is removes the empty job at once, and the form is ready for a different file.
  */
 export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void; initialFile?: File }) {
   const api = useApi();
@@ -50,8 +61,10 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   const upload = useVideoUpload();
   const palette = usePreferences().classPalette;
   const [labels, setLabels] = useState<LabelRow[]>([]);
-  const [file, setFile] = useState<File | null>(initialFile ?? null);
-  const [errors, setErrors] = useState<LabelErrors>({});
+  // A file dropped on the page arrives here already chosen: refuse it at once if it is not a
+  // video, so no job is ever made from it.
+  const [file, setFile] = useState<File | null>(initialFile && isSupportedVideo(initialFile) ? initialFile : null);
+  const [errors, setErrors] = useState<LabelErrors>(initialFile && !isSupportedVideo(initialFile) ? { video: UNSUPPORTED_TYPE } : {});
   const [jobId, setJobId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   // What the chosen video says about itself (length, pixel size): a note under the file row when it
@@ -82,16 +95,28 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
       id = created.jobId;
       setJobId(id);
     }
-    const ok = await upload.start(id, file);
+    const result = await upload.start(id, file);
     void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
-    if (ok) {
+    if (result.ok) {
       onClose();
       void navigate({ to: '/jobs/$jobId/annotate', params: { jobId: id } });
+      return;
+    }
+    // The server refused the file itself: the empty job is removed at once, so the jobs list
+    // keeps no draft nobody can fill, the labels become editable again, and closing the
+    // dialog leaves nothing behind. A failure worth retrying keeps the job and "Try again".
+    if (isFileRefusal(result.code)) {
+      void api.DELETE('/api/v1/jobs/{job_id}', { params: { path: { job_id: id } } }).catch(() => undefined);
+      setJobId(null);
     }
   }
 
   function choose(picked: File | undefined) {
     if (!picked) return;
+    if (!isSupportedVideo(picked)) {
+      setErrors((e) => ({ ...e, video: UNSUPPORTED_TYPE }));
+      return;
+    }
     setFile(picked);
     setErrors((e) => ({ ...e, video: undefined }));
     upload.reset();
@@ -100,14 +125,16 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
     setRead({ file: picked, facts: null });
   }
 
-  // A file the server refuses for size is gone from the form: the person must pick a smaller one.
-  // Cleared during render (not in an effect), so the refused file is never shown as attached.
-  const tooLarge = state.phase === 'error' && state.code === 'upload.too_large';
+  // A file the server refuses for what it is (type, codec, container, dimensions, size) can
+  // never work: it is gone from the form and the empty job is removed, so the person picks
+  // another file and closing the dialog leaves nothing behind. Cleared during render (not in
+  // an effect), so the refused file is never shown as attached.
+  const refused = state.phase === 'error' && isFileRefusal(state.code);
   const [clearedFor, setClearedFor] = useState<string | null>(null);
-  if (tooLarge && clearedFor !== 'too-large') {
-    setClearedFor('too-large');
+  if (refused && clearedFor !== 'refused') {
+    setClearedFor('refused');
     setFile(null);
-  } else if (!tooLarge && clearedFor !== null) {
+  } else if (!refused && clearedFor !== null) {
     setClearedFor(null);
   }
 
@@ -146,7 +173,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
       }
     >
       <div className="create-job-form">
-        <div className={`create-job-section${errors.video || tooLarge ? ' create-job-section--invalid' : ''}`}>
+        <div className={`create-job-section${errors.video || refused ? ' create-job-section--invalid' : ''}`}>
           <div
             className={`create-job-video-zone${dragging ? ' create-job-video-zone--dragover' : ''}`}
             onDragOver={(e) => {

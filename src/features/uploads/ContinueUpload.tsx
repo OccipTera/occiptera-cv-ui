@@ -20,7 +20,7 @@ export function ContinueUpload({ jobId }: { jobId: string }) {
 
   async function choose(file: File | undefined) {
     if (!file) return;
-    const ok = await upload.start(jobId, file);
+    const { ok } = await upload.start(jobId, file);
     if (ok) {
       void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
       void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });

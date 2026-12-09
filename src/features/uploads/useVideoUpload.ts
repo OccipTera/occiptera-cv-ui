@@ -14,6 +14,16 @@ type UploadState =
 
 const NEEDS_NEW_FILE = new Set(['upload.invalid_codec', 'upload.invalid_container', 'upload.too_large_dimensions']);
 
+// The server's stable codes for a file it refuses for what it is: no retry of the same file
+// can help, the person must choose a different one. `unsupported_type` and `too_large` are
+// refused before any byte is sent; the others after the video is checked.
+const FILE_REFUSALS = new Set(['upload.unsupported_type', 'upload.invalid_container', 'upload.invalid_codec', 'upload.too_large_dimensions', 'upload.too_large']);
+
+/** True when the server refused the file itself (type, codec, container, dimensions, size). */
+export function isFileRefusal(code: string | undefined): boolean {
+  return code !== undefined && FILE_REFUSALS.has(code);
+}
+
 /** A file size the way the upload screen shows it: one decimal place in GB once it is a GB, else whole MB. */
 export function sizeText(bytes: number): string {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
@@ -72,8 +82,8 @@ export function useVideoUpload() {
   useUnloadWarning(state.phase === 'uploading' || state.phase === 'verifying');
 
   const start = useCallback(
-    async (jobId: string, file: File): Promise<boolean> => {
-      if (controller.current) return false;
+    async (jobId: string, file: File): Promise<{ ok: boolean; code?: string }> => {
+      if (controller.current) return { ok: false };
       const abort = new AbortController();
       controller.current = abort;
       setState({ phase: 'uploading', sent: 0, total: file.size });
@@ -84,10 +94,15 @@ export function useVideoUpload() {
             setState(sent >= total ? { phase: 'verifying', total } : { phase: 'uploading', sent, total }),
         });
         setState({ phase: 'done' });
-        return true;
+        return { ok: true };
       } catch (error) {
-        setState(error instanceof UploadCancelled ? { phase: 'idle' } : { phase: 'error', ...describeUploadError(error, file.size) });
-        return false;
+        if (error instanceof UploadCancelled) {
+          setState({ phase: 'idle' });
+          return { ok: false };
+        }
+        const described = describeUploadError(error, file.size);
+        setState({ phase: 'error', ...described });
+        return { ok: false, code: described.code };
       } finally {
         controller.current = null;
       }

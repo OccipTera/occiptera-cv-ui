@@ -90,6 +90,7 @@ describe('the upload hints and the limits', () => {
     const mock = mockApi();
     uploadApi(mock);
     mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => json({ code: 'upload.too_large', detail: 'The video is too large.' }, 413));
+    mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
     mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
     mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
     mock.on('GET', '/api/v1/models', () => []);
@@ -105,8 +106,9 @@ describe('the upload hints and the limits', () => {
     await userEvent.upload(screen.getByLabelText('Video file'), big);
     await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
     expect(await screen.findByText(/This file is 39\.0 GB\. The most we accept is 20 GB\. Split or trim the recording, then upload the parts as separate jobs\./, {}, { timeout: 5000 })).toBeInTheDocument();
-    // The refused file's row is gone: the person must pick a smaller one.
+    // The refused file's row is gone: the person must pick a smaller one, and the empty job is removed.
     expect(screen.queryByText(/big\.mp4/)).toBeNull();
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE' && c.url.pathname === '/api/v1/jobs/2001')).toBe(true), { timeout: 5000 });
   }, 20000);
 
   it('notes a video longer than the tested hour, and resets the note for a new file', async () => {
@@ -199,9 +201,26 @@ describe('creating a job', () => {
     expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(0);
   });
 
-  it('shows the reason a video is rejected and keeps the job so a different file can be tried', async () => {
+  it('refuses a file that is not a video as soon as it is chosen, and makes no job', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    // The picker's accept attribute lets a video MIME through, but the name says it is not a video.
+    await userEvent.upload(screen.getByLabelText('Video file'), new File(['x'], 'notes.txt', { type: 'video/mp4' }));
+    expect(await screen.findByText(/That file type is not supported/)).toBeInTheDocument();
+    expect(screen.queryByText(/notes\.txt/)).toBeNull();
+    // Nothing was created: the form still asks for a video and no job exists.
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/Attach a video to create the job\./)).toBeInTheDocument();
+    expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(0);
+  });
+
+  it('shows the reason a video is rejected, drops the file and removes the empty job', async () => {
     const mock = mockApi();
     uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' }]);
+    mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
     const store = storage();
     await openDialog(mock, store.options);
     await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
@@ -210,10 +229,10 @@ describe('creating a job', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
 
     expect(await screen.findByText(/That video format is not supported\. Choose a different video\./, {}, { timeout: 5000 })).toBeInTheDocument();
-    // The job exists; trying again must not create a second one.
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(mock.callsTo('/api/v1/jobs/2001/video-uploads').length).toBeGreaterThan(1), { timeout: 5000 });
-    expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(1);
+    // The refused file is gone from the form and the empty job is removed, so the labels are editable again.
+    expect(screen.queryByText(/clip\.mp4/)).toBeNull();
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE' && c.url.pathname === '/api/v1/jobs/2001')).toBe(true), { timeout: 5000 });
+    expect(screen.getByLabelText('Class name 1')).not.toBeDisabled();
   });
 
   it('says the upload failed because of a server error, quoting the trace id', async () => {
