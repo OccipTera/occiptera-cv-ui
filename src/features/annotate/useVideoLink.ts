@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { useServices } from '@/app/services.tsx';
 import type { Api } from '@/shared/api/client.ts';
 import { isApiError } from '@/shared/api/problem.ts';
+import { isAway, whenBack } from '@/shared/lib/idleAway.ts';
 import { MediaLinkKeeper, swapVideoSource } from '@/shared/lib/mediaLink.ts';
 
 /** Which file a link plays: the smooth copy made for playback, or the uploaded original. */
@@ -42,6 +43,8 @@ export const isCopyNotReady = (error: unknown): boolean => isApiError(error) && 
 
 /** A fresh ticket, as a link the player can load. The player asks the API directly, so the link is absolute. */
 async function mintTicket(api: Api, apiBaseUrl: string, jobId: string, url: string, rendition: Rendition) {
+  // A hidden, idle tab asks for nothing: a renewal or retry that falls due then waits until the tab is shown.
+  if (isAway()) await whenBack();
   const { data } = await api.POST('/api/v1/jobs/{job_id}/video-ticket', { params: { path: { job_id: jobId } }, body: { rendition } });
   if (!data?.ticket) return { url: '', expiresAt: null };
   const absolute = /^https?:\/\//.test(url) ? url : `${apiBaseUrl.replace(/\/$/, '')}${url}`;
