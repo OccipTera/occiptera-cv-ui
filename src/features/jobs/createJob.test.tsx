@@ -768,14 +768,72 @@ describe('leaving the New job dialog', () => {
     act(() => {
       void router.navigate({ to: '/datasets' });
     });
-    const question = await screen.findByRole('dialog', { name: 'Discard this new job?' });
-    await userEvent.click(within(question).getByRole('button', { name: 'Discard' }));
+    // The job is already on its way to the server, so the question speaks of a draft.
+    const question = await screen.findByRole('dialog', { name: 'Close without finishing the upload?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Close anyway' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/datasets'));
     // Release the creation: the job is made, but no upload starts for it.
     releaseCreate();
     await waitFor(() => expect(mock.calls.some((c) => c.method === 'POST' && c.url.pathname === '/api/v1/jobs')).toBe(true), { timeout: 5000 });
     expect(mock.calls.some((c) => c.url.pathname === '/api/v1/jobs/2001/video-uploads')).toBe(false);
     expect(router.state.location.pathname).toBe('/datasets');
+  });
+
+  it.each([
+    { verdict: 'probing', deletes: true },
+    { verdict: 'ready', deletes: false },
+  ])('k. leaving while the video is checked ($verdict) never jumps to Annotate', async ({ verdict, deletes }) => {
+    const mock = mockApi();
+    uploadApi(mock);
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
+    // "complete" is in flight when the person leaves, and answers afterwards.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads/:upload/complete', async () => {
+      await gate;
+      return { uploadId: 'u1', status: verdict };
+    });
+    const { router } = await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    await waitFor(() => expect(mock.calls.some((c) => c.url.pathname.endsWith('/complete'))).toBe(true));
+    act(() => {
+      void router.navigate({ to: '/datasets' });
+    });
+    const question = await screen.findByRole('dialog', { name: 'Leave and stop the upload?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/datasets'));
+    await act(async () => {
+      release();
+      // Longer than the first wait between two status checks.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    });
+    expect(router.state.location.pathname).toBe('/datasets');
+    expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(deletes);
+  });
+
+  it('l. a reload or tab close warns only with something to lose', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    window.history.replaceState(null, '', '/jobs');
+    const history = createBrowserHistory();
+    await renderApp('/jobs', mock, {}, history);
+    await userEvent.click(await screen.findByRole('button', { name: 'New job' }));
+    await screen.findByRole('dialog', { name: 'New job' });
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leave()).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    expect(leave()).toBe(true);
+    history.destroy();
+    window.history.replaceState(null, '', '/');
   });
 });
 

@@ -131,6 +131,8 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
     // pressing the button again shows only the form's own message.
     if (refused && (found.labels || found.video || !file)) upload.reset();
     if (found.labels || found.video || !file) return;
+    // Still here and starting: an earlier "leave" that never took the dialog away no longer counts.
+    abandoned.current = false;
     let id = jobId;
     if (!id) {
       const created = await createJob.mutateAsync().catch(() => null);
@@ -149,6 +151,8 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
     if (result.mayBeStored) mayHoldVideo.current = id;
     void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
     if (result.ok) {
+      // The video arrived after the person chose to leave: they stay on the page they went to.
+      if (abandoned.current) return;
       // A ref, not state: submit() navigates before React has rendered again, so the blocker must see this at once.
       finished.current = true;
       onClose();
@@ -221,7 +225,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   const ask = asking || blocker.status === 'blocked';
   const question = uploading
     ? { title: 'Leave and stop the upload?', text: 'The job stays in your jobs list as a draft; open it to add the video.', confirmLabel: 'Leave', danger: true }
-    : jobId
+    : jobId || createJob.isPending
       ? { title: 'Close without finishing the upload?', text: 'The job stays in your jobs list as a draft; open it to add the video.', confirmLabel: 'Close anyway', danger: false }
       : { title: 'Discard this new job?', text: 'The video and labels you entered will be lost.', confirmLabel: 'Discard', danger: true };
   return (

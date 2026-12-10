@@ -273,6 +273,8 @@ async function waitForVerdict(
       throw new UploadRejected(current.reasonCode ?? 'upload.rejected', current.reason ?? 'The video was rejected.');
     }
     if (deps.now() > deadline) throw new Error('The video check is taking too long. Check the job in a moment.');
+    // A cancel that landed while a request was in flight: the sleep below only hears a later one.
+    throwIfCancelled(signal);
     await deps.sleep(delay, signal);
     delay = Math.min(delay * 1.4, 3000);
     current = await deps.status(uploadId);
