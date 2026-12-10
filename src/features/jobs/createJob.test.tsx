@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UploadHttpError, type UploadDeps } from '@/features/uploads/blockUploader.ts';
@@ -90,6 +90,7 @@ describe('the upload hints and the limits', () => {
     const mock = mockApi();
     uploadApi(mock);
     mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => json({ code: 'upload.too_large', detail: 'The video is too large.' }, 413));
+    mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
     mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
     mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
     mock.on('GET', '/api/v1/models', () => []);
@@ -105,8 +106,9 @@ describe('the upload hints and the limits', () => {
     await userEvent.upload(screen.getByLabelText('Video file'), big);
     await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
     expect(await screen.findByText(/This file is 39\.0 GB\. The most we accept is 20 GB\. Split or trim the recording, then upload the parts as separate jobs\./, {}, { timeout: 5000 })).toBeInTheDocument();
-    // The refused file's row is gone: the person must pick a smaller one.
+    // The refused file's row is gone: the person must pick a smaller one, and the empty job is removed.
     expect(screen.queryByText(/big\.mp4/)).toBeNull();
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE' && c.url.pathname === '/api/v1/jobs/2001')).toBe(true), { timeout: 5000 });
   }, 20000);
 
   it('notes a video longer than the tested hour, and resets the note for a new file', async () => {
@@ -199,21 +201,105 @@ describe('creating a job', () => {
     expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(0);
   });
 
-  it('shows the reason a video is rejected and keeps the job so a different file can be tried', async () => {
+  it('refuses a file that is not a video as soon as it is chosen, and makes no job', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    // The picker's accept attribute lets a video MIME through, but the name says it is not a video.
+    await userEvent.upload(screen.getByLabelText('Video file'), new File(['x'], 'notes.txt', { type: 'video/mp4' }));
+    expect(await screen.findByText(/That file type is not supported/)).toBeInTheDocument();
+    expect(screen.queryByText(/notes\.txt/)).toBeNull();
+    // Nothing was created: the form still asks for a video and no job exists.
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/Attach a video to create the job\./)).toBeInTheDocument();
+    expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(0);
+  });
+
+  it('shows the reason a video is rejected, drops the file and removes the empty job', async () => {
     const mock = mockApi();
     uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' }]);
+    mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
     const store = storage();
-    await openDialog(mock, store.options);
+    const { router } = await openDialog(mock, store.options);
     await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
     await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
     await userEvent.upload(screen.getByLabelText('Video file'), video());
     await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
 
     expect(await screen.findByText(/That video format is not supported\. Choose a different video\./, {}, { timeout: 5000 })).toBeInTheDocument();
-    // The job exists; trying again must not create a second one.
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(mock.callsTo('/api/v1/jobs/2001/video-uploads').length).toBeGreaterThan(1), { timeout: 5000 });
-    expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(1);
+    // The refused file is gone from the form and the empty job is removed, so the labels are editable again.
+    expect(screen.queryByText(/clip\.mp4/)).toBeNull();
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE' && c.url.pathname === '/api/v1/jobs/2001')).toBe(true), { timeout: 5000 });
+    expect(screen.getByLabelText('Class name 1')).not.toBeDisabled();
+    // A refused file never offers "Try again": the primary button reads "Create & start".
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Create & start' })).toBeInTheDocument();
+    // Choosing a good file again and submitting makes exactly one new job: the refused one and this one.
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/2001/annotate'), { timeout: 4000 });
+    expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(2);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it.each(['upload.too_long', 'upload.too_many_frames', 'media.bad_index', 'upload.invalid_container', 'upload.too_large_dimensions'])('removes the empty job when the video check refuses it as %s', async (reasonCode) => {
+    const mock = mockApi();
+    uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode, reason: 'The video is not accepted.' }]);
+    mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE' && c.url.pathname === '/api/v1/jobs/2001')).toBe(true), { timeout: 5000 });
+    expect(screen.queryByText(/clip\.mp4/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('the removed job leaves the list even when the delete is slow', async () => {
+    const mock = mockApi();
+    uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' }]);
+    let jobs: Array<ReturnType<typeof card>> = [];
+    mock.on('GET', '/api/v1/jobs', () => ({ items: jobs, total: jobs.length, nextCursor: null }));
+    mock.on('POST', '/api/v1/jobs', () => {
+      jobs = [card({ jobId: '2001', videoFile: 'clip.mp4' })];
+      return json({ jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0 }, 201);
+    });
+    let releaseDelete!: () => void;
+    const deleteGate = new Promise<void>((resolve) => { releaseDelete = resolve; });
+    mock.on('DELETE', '/api/v1/jobs/:id', async () => {
+      await deleteGate;
+      jobs = [];
+      return { orphanedArtifacts: [] };
+    });
+    const store = storage();
+    await openDialog(mock, store.options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    // The refusal shows; the job is in the list because the first refetch happened before the slow DELETE answered.
+    expect(await screen.findByText(/That video format is not supported\. Choose a different video\./, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByRole('row', { name: /clip/ })).toBeInTheDocument();
+    // There is no job any more, so the footer button reads "Cancel".
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    releaseDelete();
+    await waitFor(() => expect(screen.queryByRole('row', { name: /clip/ })).toBeNull(), { timeout: 5000 });
+  });
+
+  it('says so when the empty job cannot be removed', async () => {
+    const mock = mockApi();
+    uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' }]);
+    mock.on('DELETE', '/api/v1/jobs/:id', () => json({ code: 'server.error', detail: 'x' }, 500));
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText('The empty job could not be removed. You can delete it from the jobs list.', {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('says the upload failed because of a server error, quoting the trace id', async () => {
@@ -227,6 +313,150 @@ describe('creating a job', () => {
     await userEvent.upload(screen.getByLabelText('Video file'), video());
     await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
     expect(await screen.findByText(/The upload failed because of a server error\. Try again\. \(ref trace-abc\)/, {}, { timeout: 5000 })).toBeInTheDocument();
+    // A retryable failure keeps the job: "Try again" is shown and no DELETE is sent.
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mock.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/api/v1/jobs/2001/video-uploads')).toHaveLength(2), { timeout: 5000 });
+    expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(1);
+  });
+
+  it('keeps a job whose first video may have arrived when a later file is refused', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    // The first status poll loses its answer: the attempt ends with a server error although
+    // every byte of the first video was sent. Later polls report the refusal of the next file.
+    let statusCalls = 0;
+    mock.on('GET', '/api/v1/jobs/:id/video-uploads/:upload', () => {
+      statusCalls += 1;
+      return statusCalls === 1
+        ? json({ code: 'server.error', detail: 'x' }, 500)
+        : { uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' };
+    });
+    const store = storage();
+    await openDialog(mock, store.options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByRole('button', { name: 'Try again' }, { timeout: 5000 })).toBeInTheDocument();
+    // A later file is refused for what it is: the job may still hold the first video, so it is kept.
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('The earlier upload may have reached the server, so its job was kept. You can check it in the jobs list.', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(mock.calls.some((c) => c.method === 'DELETE' && c.url.pathname === '/api/v1/jobs/2001')).toBe(false);
+  }, 20000);
+
+  it('keeps a job whose first video may have arrived when the complete answer is lost', async () => {
+    const mock = mockApi();
+    uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' }]);
+    // The first complete call loses its answer: the attempt ends with a server error although
+    // every byte of the first video was sent.
+    let completeCalls = 0;
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads/:upload/complete', () => {
+      completeCalls += 1;
+      return completeCalls === 1 ? json({ code: 'server.error', detail: 'x' }, 500) : { uploadId: 'u1', status: 'probing' };
+    });
+    const store = storage();
+    await openDialog(mock, store.options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByRole('button', { name: 'Try again' }, { timeout: 5000 })).toBeInTheDocument();
+    // A later file is refused for what it is: the job may still hold the first video, so it is kept.
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('The earlier upload may have reached the server, so its job was kept. You can check it in the jobs list.', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(mock.calls.some((c) => c.method === 'DELETE' && c.url.pathname === '/api/v1/jobs/2001')).toBe(false);
+  }, 20000);
+
+  it('removes the empty job when a failure before the last byte is followed by a refused file', async () => {
+    const mock = mockApi();
+    uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' }]);
+    // The first attempt fails before any byte is sent: the job holds nothing.
+    let createCalls = 0;
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => {
+      createCalls += 1;
+      return createCalls === 1 ? json({ code: 'server.error', detail: 'x' }, 500) : json(TICKET, 201);
+    });
+    mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
+    const store = storage();
+    await openDialog(mock, store.options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByRole('button', { name: 'Try again' }, { timeout: 5000 })).toBeInTheDocument();
+    // A later file is refused for what it is: the job holds no video, so it is removed.
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE' && c.url.pathname === '/api/v1/jobs/2001')).toBe(true), { timeout: 5000 });
+  }, 20000);
+
+  it('after a refusal, pressing the primary button with no new file shows only the form\'s own message', async () => {
+    const mock = mockApi();
+    uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' }]);
+    mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/That video format is not supported\. Choose a different video\./, {}, { timeout: 5000 })).toBeInTheDocument();
+    // The refused file is gone; pressing the primary button again asks for a video, not the old server message.
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/Attach a video to create the job\./)).toBeInTheDocument();
+    expect(screen.queryByText(/That video format is not supported/)).toBeNull();
+  }, 20000);
+
+  it('removes the empty job when the server refuses the file type before any byte is sent', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => json({ code: 'upload.unsupported_type', detail: 'That file type is not supported.' }, 415));
+    mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/That file type is not supported\./, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText(/clip\.mp4/)).toBeNull();
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE' && c.url.pathname === '/api/v1/jobs/2001')).toBe(true), { timeout: 5000 });
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  }, 20000);
+
+  it('a drop on the Jobs page with no dialog open opens the New job dialog and refuses a non-video', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    await renderApp('/jobs', mock);
+    fireEvent.drop(screen.getByRole('heading', { name: 'Jobs' }), { dataTransfer: { types: ['Files'], files: [new File(['x'], 'notes.txt')] } });
+    expect(await screen.findByRole('dialog', { name: 'New job' })).toBeInTheDocument();
+    expect(screen.getByText(/That file type is not supported/)).toBeInTheDocument();
+    // The refused file is not attached: with a label in place, creating still makes no job.
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/Attach a video to create the job\./)).toBeInTheDocument();
+    expect(screen.queryByText(/notes\.txt/)).toBeNull();
+    expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(0);
+  });
+
+  it('after a refusal, choosing a file that is not a video shows only the type message', async () => {
+    const mock = mockApi();
+    uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' }]);
+    mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/That video format is not supported\. Choose a different video\./, {}, { timeout: 5000 })).toBeInTheDocument();
+    // Choosing a file that is not a video now: only the type message shows, and there is no "Try again".
+    await userEvent.upload(screen.getByLabelText('Video file'), new File(['x'], 'notes.txt', { type: 'video/mp4' }));
+    expect(await screen.findByText(/That file type is not supported/)).toBeInTheDocument();
+    expect(screen.queryByText(/That video format is not supported/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
   it('says it could not reach the server when the upload gets no answer', async () => {

@@ -44,6 +44,8 @@ function mockApi(page, { picture = 'ok', tooLarge = false, state = {} } = {}) {
     if (path === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
     if (path === '/api/v1/jobs' && method === 'POST') return json(route, { jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0 }, 201);
     if (path === '/api/v1/jobs' && method === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
+    // The refused-file flow removes the empty job; without this the DELETE falls to the 404 fallback.
+    if (/^\/api\/v1\/jobs\/[^/]+$/.test(path) && method === 'DELETE') return json(route, { orphanedArtifacts: [] });
     if (path === '/api/v1/jobs/1001' && method === 'GET') {
       return json(route, {
         ...workspaceFixture,
