@@ -15,31 +15,11 @@ const STEPS: Step[] = [
   { title: 'Settings', body: 'Use the gear icon anytime to change the theme, the label colours and the training defaults.' },
 ];
 
-const STORAGE_KEY = 'onboarding_done';
-
-/** First visit only: has this browser finished (or skipped) the tour before? */
-export function shouldShowOnboarding(): boolean {
-  try {
-    return !window.localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return false; // storage blocked: do not nag on every page load
-  }
-}
-
-/** The guided tour: a short walk through the four steps. Skip or finish remembers that it was seen. */
+/** The guided tour: a short walk through the steps, opened from the Help button. Skip or Get started closes it. */
 export function Onboarding({ onClose }: { onClose: () => void }) {
   const [index, setIndex] = useState(0);
   const step = STEPS[index]!;
   const last = index === STEPS.length - 1;
-
-  function finish() {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, '1');
-    } catch {
-      // seen for now; it may show again next visit
-    }
-    onClose();
-  }
 
   return (
     <div className="onboarding-root" role="dialog" aria-modal="true" aria-label="Guided tour">
@@ -56,12 +36,12 @@ export function Onboarding({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           <div className="onboarding-actions">
-            <Button variant="ghost" onClick={finish}>
+            <Button variant="ghost" onClick={onClose}>
               Skip
             </Button>
             <div className="onboarding-nav">
               {index > 0 ? <Button onClick={() => setIndex(index - 1)}>Back</Button> : <span />}
-              <Button variant="primary" onClick={() => (last ? finish() : setIndex(index + 1))}>
+              <Button variant="primary" onClick={() => (last ? onClose() : setIndex(index + 1))}>
                 {last ? 'Get started' : 'Next'}
               </Button>
             </div>
