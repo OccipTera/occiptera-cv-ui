@@ -145,7 +145,7 @@ export function mockFacts(mock, usage) {
 // navigates to the job's step (optionally with a search string, e.g. "filter=all"). Returns { page,
 // getFacts }. The workspace response is captured so the caller can read fps/frameCount even without a
 // mock (real app).
-export async function openAppPage({ launcher, app, job, mock, step = 'annotate', mbps = 0, search, viewport, initScript, onWorkspace, onFrameTable, usage = '' }) {
+export async function openAppPage({ launcher, app, job, mock, copy, copyReadyAfterMs, step = 'annotate', mbps = 0, search, viewport, initScript, onWorkspace, onFrameTable, usage = '' }) {
   const page = await launcher.newPage();
   if (viewport) await page.setViewportSize(viewport);
   await page.addInitScript(() => {
@@ -160,7 +160,7 @@ export async function openAppPage({ launcher, app, job, mock, step = 'annotate',
   let facts = null;
   if (mock) {
     const { routeMockApi } = await import('./mock-app.mjs');
-    facts = await routeMockApi(page, { mock, usage });
+    facts = await routeMockApi(page, { mock, copy, copyReadyAfterMs, usage });
   }
   // Capture the workspace response in every mode so fps/frameCount are available from the real app too.
   page.on('response', async (response) => {

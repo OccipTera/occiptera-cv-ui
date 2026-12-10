@@ -1032,6 +1032,10 @@ export interface paths {
          * A short-lived ticket for the video route
          * @description A ticket that lets the ``<video>`` element (which cannot send a bearer
          *     token) read this job's video, as you, until it expires.
+         *
+         *     ``{"rendition": "playback"}`` asks for the smaller playback copy; it is
+         *     issued only while the copy is ready (409 ``video.playback_not_ready``
+         *     otherwise). No body, or ``source``, reads the uploaded video as today.
          */
         post: operations["jobs_createVideoTicket"];
         delete?: never;
@@ -2742,8 +2746,18 @@ export interface components {
         VideoTicket: {
             /** Expiresin */
             expiresIn: number;
+            /** Rendition */
+            rendition: string;
             /** Ticket */
             ticket: string;
+        };
+        /**
+         * VideoTicketRequest
+         * @description The optional body of POST /video-ticket: which rendition of the video the ticket reads.
+         */
+        VideoTicketRequest: {
+            /** Rendition */
+            rendition?: ("source" | "playback") | null;
         };
         /**
          * Waiting
@@ -2780,12 +2794,28 @@ export interface components {
             frameTableState: "ready" | "pending" | "failed";
             /** Frametableurl */
             frameTableUrl?: string | null;
+            playback?: components["schemas"]["WorkspacePlayback"] | null;
             /** Scruburl */
             scrubUrl?: string | null;
             /** Vfr */
             vfr?: boolean | null;
             /** Videourl */
             videoUrl: string;
+        };
+        /**
+         * WorkspacePlayback
+         * @description The playback copy of the job's video: its state, and what the player needs to know about it.
+         */
+        WorkspacePlayback: {
+            /** Height */
+            height?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "pending" | "ready" | "failed" | "skipped";
         };
     };
     responses: never;
@@ -4887,7 +4917,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VideoTicketRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

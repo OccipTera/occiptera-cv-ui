@@ -308,6 +308,14 @@ describe('following a job', () => {
     await expect(fetchHistory(api, '1005')).rejects.toMatchObject({ status: 503 });
   });
 
+  it('does not open the stream when it is closed while the history is loading', async () => {
+    const f = follower({ stream: () => sseResponse([]) });
+    const running = f.run();
+    f.controller.abort();
+    await running;
+    expect(f.requests).toHaveLength(0);
+  });
+
   it('returning to a job resumes from what its buffer holds, not from scratch', async () => {
     const first = follower({ stream: () => sseResponse([(framesFixture as string[])[0]!]), history: { items: [], hasOlder: false } });
     await first.run();

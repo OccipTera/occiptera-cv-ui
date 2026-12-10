@@ -48,6 +48,11 @@ interface Options {
   table: FrameTable | null;
   /** The link on the `<video>`; the element is looked at again when it changes. */
   src: string | undefined;
+  /**
+   * Which file the element plays (the original or the smooth copy). Each has its own first-frame time, so the table is lined up
+   * again when this changes, and the frame that was on screen is put back.
+   */
+  source?: string;
   onFrame?: (frame: number) => void;
 }
 
@@ -61,7 +66,7 @@ interface Options {
  * At most one seek is in flight; the latest target wins when `seeked` fires. Nothing runs while the video is idle: the frame
  * callback only fires when a new picture is presented.
  */
-export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mode, table, src, onFrame }: Options) {
+export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mode, table, src, source = '', onFrame }: Options) {
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [time, setTime] = useState(0);
@@ -71,12 +76,22 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
   /** The media time the browser reports for frame 0. */
   const [origin, setOrigin] = useState<number | null>(null);
 
+  /** True from a change of source until the new one has shown its first picture: nothing may be drawn on a black element. */
+  const [recalibrating, setRecalibrating] = useState(false);
+  const awaitingPicture = useRef(false);
+
   const lined = useMemo(() => (table && origin !== null ? table.calibrate(origin) : null), [table, origin]);
   const effective: FrameMode = mode === 'exact' && !lined ? 'indexing' : mode;
 
   // What the event handlers read, so they are registered once.
   const now = useRef({ mode: effective, lined, fps, onFrame });
   const originRef = useRef(origin);
+  const sourceRef = useRef(source);
+  /** The first-frame time found for each source, so going back to one needs no new look. */
+  const origins = useRef(new Map<string, number>());
+  const lastFrame = useRef<number | null>(null);
+  /** The frame to put back once a new source is lined up. */
+  const restoreFrame = useRef<number | null>(null);
   const lastPresented = useRef<number | null>(null);
   const busy = useRef(false);
   const queued = useRef<number | null>(null);
@@ -100,6 +115,22 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
   useEffect(() => {
     now.current = { mode: effective, lined, fps, onFrame };
   });
+
+  // A different file is playing: its own first frame is looked for again (or remembered), and the frame on screen is kept.
+  useEffect(() => {
+    if (sourceRef.current === source) return;
+    sourceRef.current = source;
+    const known = origins.current.get(source) ?? null;
+    originRef.current = known;
+    setOrigin(known);
+    // Only a picture that was already shown has to come back; a source chosen before anything played is just the first one.
+    awaitingPicture.current = lastPresented.current !== null;
+    setRecalibrating(awaitingPicture.current);
+    moved.current = false;
+    lastPresented.current = null;
+    returnTo.current = null;
+    restoreFrame.current = lastFrame.current;
+  }, [source]);
 
   const seek = useCallback(
     (to: number) => {
@@ -233,7 +264,10 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
     /** The frame shown, judged from a media time (the presented one when the browser tells it). */
     const report = (mediaTime: number) => {
       const { mode: m, lined: t, fps: rate, onFrame: tell } = now.current;
-      if (m === 'exact' && t) tell?.(t.frameAt(mediaTime));
+      if (m === 'exact' && t) {
+        lastFrame.current = t.frameAt(mediaTime);
+        tell?.(lastFrame.current);
+      }
       else if (m === 'approximate') tell?.(frameAtTime(video.currentTime, rate));
     };
 
@@ -241,11 +275,16 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
       if (stopped) return;
       handle = video.requestVideoFrameCallback(presented);
       lastPresented.current = meta.mediaTime;
+      if (awaitingPicture.current) {
+        awaitingPicture.current = false;
+        setRecalibrating(false);
+      }
       setTime(video.currentTime);
       // A video whose first frame is later than 0 opens at that frame's own time.
       const atStart = video.currentTime === 0 || (!moved.current && video.currentTime <= meta.mediaTime + 0.001);
       if (originRef.current === null && video.paused && !video.seeking && atStart) {
         originRef.current = meta.mediaTime;
+        origins.current.set(sourceRef.current, meta.mediaTime);
         setOrigin(meta.mediaTime);
         const back = returnTo.current;
         returnTo.current = null;
@@ -419,6 +458,14 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
     [ref, seek, endGoal],
   );
 
+  // A new source is lined up: show the frame that was on screen.
+  useEffect(() => {
+    const frame = restoreFrame.current;
+    if (frame === null || !lined) return;
+    restoreFrame.current = null;
+    aimAt(frame);
+  }, [lined, aimAt]);
+
   const seekToFrame = useCallback(
     (frame: number) => {
       forget();
@@ -488,8 +535,9 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
       const video = ref.current;
       if (m !== 'exact' || !t || !video) {
         // A held key moves at most once per `PACE_MS`, the same rule as in exact mode; a single press is never delayed.
-        if (repeat && video) {
-          const time = frameToTime(from + delta, now.current.fps);
+        if (repeat && video && now.current.fps > 0) {
+          // The time `aimAt` will seek to, so the buffered check and the seek agree.
+          const time = frameToTime(Math.max(0, from + delta), now.current.fps) + SEEK_NUDGE / now.current.fps;
           if (performance.now() - lastPaced.current < PACE_MS && !isBuffered(video, time)) return;
           if (!isBuffered(video, time)) lastPaced.current = performance.now();
         }
@@ -534,5 +582,8 @@ export function useVideoFrame(ref: RefObject<HTMLVideoElement | null>, { fps, mo
     }
   }, [ref, forget, endGoal]);
 
-  return { flushSeek, mode: effective, table: lined, playing, duration, time, seeking: seeking || correcting, correcting, seekToFrame, seekToTime, step, toggle };
+  /** The first-frame time seen on a source, once it has been played here. */
+  const originOf = useCallback((name: string) => origins.current.get(name) ?? null, []);
+
+  return { flushSeek, originOf, recalibrating, mode: recalibrating && effective === 'exact' ? 'indexing' : effective, table: lined, playing, duration, time, seeking: seeking || correcting, correcting, seekToFrame, seekToTime, step, toggle };
 }

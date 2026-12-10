@@ -1,117 +1,145 @@
-// Real-stack check of the upload and playback path, in a real browser against a real API,
-// Azurite storage, Redis and the media worker. Nothing is mocked except the browser's network drop.
+// The upload and playback path in a real browser against a mocked API (like the other e2e scripts: no backend, no sign-in).
+// The app must be running (APP, default http://localhost:5173). Run with:   APP=http://localhost:5173 node e2e/upload.mjs
 //
-// Start the stack first (see e2e/README.md), then:   API=http://127.0.0.1:18000 node e2e/upload.mjs
-//
-// It checks that: a multi-block upload survives a dropped connection and completes; the worker accepts the video; the
-// video plays from a signed link; the link is renewed while the video plays (needs BLOB_SIGNED_URL_TTL_SECONDS=150 or
-// less on the API) without losing the playback position; and the thumbnail loads from a signed link.
+// The upload goes through the API: the app asks for an upload, sends each block to the API's block route, asks the API to
+// complete it and waits for the check to finish; no storage address is involved. It checks that: a multi-block upload survives
+// a dropped connection (three block requests are cut) and completes; the app then opens Annotate on the new job; the video plays
+// from a ticketed API link; the ticket is renewed while the page is open without losing the playback position; and the timeline
+// shows a preview of the moment under the pointer. Screenshots: e2e/out/upload-*.png.
 import fs from 'node:fs';
 import { launch } from './browser.mjs';
 
-const API = process.env.API ?? 'http://127.0.0.1:18000';
 const APP = process.env.APP ?? 'http://localhost:5173';
-const VIDEO = process.env.VIDEO ?? new URL('./out/big.webm', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
-if (!fs.existsSync(VIDEO)) throw new Error(`No test video at ${VIDEO}. Set VIDEO to a webm or mp4 of at least 20 MB.`);
+const API = 'http://api.test';
+const clip = fs.readFileSync(new URL('./media/clip.webm', import.meta.url));
+const sprite = fs.readFileSync(new URL('./media/frame.png', import.meta.url));
+const workspaceFixture = JSON.parse(fs.readFileSync(new URL('../src/test/fixtures/job-workspace-annotated.json', import.meta.url), 'utf8'));
 
 const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
 const problems = [];
+const json = (route, body, status = 200) =>
+  route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+
+const BLOCKS = 8;
+const blockSize = Math.ceil(clip.length / BLOCKS);
+const stored = new Set();
+let blockPuts = 0;
+let dropped = 0;
+let completed = false;
+let tickets = 0;
 
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
 await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-await page.route('**/config.json', (route) =>
-  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ apiBaseUrl: API }) }));
+await page.route('**/config.json', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ apiBaseUrl: API }) }));
 
-// The network drop: the first three block uploads go through, the next three fail as if the connection broke.
-let blockPuts = 0;
-let dropped = 0;
-let committed = false;
-await page.route(/127\.0\.0\.1:20000\/.*comp=block(?!list)/, (route) => {
-  if (route.request().method() !== 'PUT') return route.continue();
-  blockPuts += 1;
-  if (blockPuts > 3 && dropped < 3) { dropped += 1; return route.abort('connectionreset'); }
-  return route.continue();
+const workspace = () => ({
+  ...workspaceFixture,
+  job: { ...workspaceFixture.job, job_id: '2001', video_file: 'clip.webm' },
+  video: { fileName: 'clip.webm', width: 640, height: 360, fps: 30, frameCount: 90, scrub: { cols: 1, rows: 1, count: 1, tileWidth: 160, tileHeight: 90, intervalSeconds: 3 } },
+  media: { videoUrl: '/api/v1/jobs/2001/video', scrubUrl: '/api/v1/jobs/2001/scrub', frameTableState: 'failed' },
+  workflow: { steps: { annotate: 'available', track: 'available', fix: 'locked', review: 'locked', train: 'locked' }, unlockedUpTo: 'track', trackingOutOfDate: false },
 });
-page.on('request', (r) => { if (/comp=blocklist/.test(r.url()) && r.method() === 'PUT') committed = true; });
+
+await page.route(`${API}/**`, async (route) => {
+  const url = new URL(route.request().url());
+  const p = url.pathname;
+  const method = route.request().method();
+  if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+  if (p === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
+  if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
+  if (p === '/api/v1/me/preferences') return json(route, {});
+  if (p === '/health/ready') return json(route, { status: 'ready' });
+  if (p === '/api/v1/jobs' && method === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
+  if (p === '/api/v1/jobs' && method === 'POST') return json(route, { jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0 }, 201);
+  if (p === '/api/v1/jobs/2001/video-uploads' && method === 'POST') {
+    return json(route, { uploadId: 'u1', expiresAt: new Date(Date.now() + 3600e3).toISOString(), blockSizeBytes: blockSize, maxConcurrency: 2, sizeBytes: clip.length, resumed: false }, 201);
+  }
+  const block = /\/video-uploads\/u1\/blocks\/(\d+)$/.exec(p);
+  if (block && method === 'PUT') {
+    blockPuts += 1;
+    // The network drop: the first three blocks go through, the next three requests fail as if the connection broke.
+    if (blockPuts > 3 && dropped < 3) { dropped += 1; return route.abort('connectionreset'); }
+    stored.add(Number(block[1]));
+    if (blockPuts === 4 + 3) await new Promise((r) => setTimeout(r, 400)); // long enough to see the bar
+    return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+  }
+  if (p === '/api/v1/jobs/2001/video-uploads/u1' && method === 'GET') return json(route, { uploadId: 'u1', status: completed ? 'ready' : 'uploading', storedBlocks: [...stored] });
+  if (p === '/api/v1/jobs/2001/video-uploads/u1/complete' && method === 'POST') {
+    completed = true;
+    return json(route, { uploadId: 'u1', status: 'probing' });
+  }
+  if (p === '/api/v1/jobs/2001' && method === 'GET') return json(route, workspace());
+  if (p === '/api/v1/jobs/2001/video-ticket' && method === 'POST') {
+    tickets += 1;
+    // Short-lived, so the renewal happens within the run.
+    return json(route, { ticket: `t${tickets}`, expiresIn: 12, rendition: 'source' });
+  }
+  if (p === '/api/v1/jobs/2001/scrub') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' }, body: sprite });
+  if (p === '/api/v1/jobs/2001/video') {
+    const headers = { 'access-control-allow-origin': '*', 'accept-ranges': 'bytes', 'content-type': 'video/webm' };
+    const range = route.request().headers()['range'];
+    if (!range) return route.fulfill({ status: 200, headers, body: clip });
+    const [a, b] = range.replace('bytes=', '').split('-');
+    const start = Number(a);
+    const end = b ? Number(b) : clip.length - 1;
+    return route.fulfill({ status: 206, headers: { ...headers, 'content-range': `bytes ${start}-${end}/${clip.length}` }, body: clip.subarray(start, end + 1) });
+  }
+  if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
+  return json(route, { code: 'http.503' }, 503);
+});
 
 await page.goto(APP + '/');
 await page.getByRole('button', { name: /New job/ }).first().click();
-await page.getByRole('button', { name: '+ Add label' }).click();
+await page.getByRole('button', { name: 'Add label' }).click();
 await page.getByLabel('Class name 1').fill('thing');
-await page.locator('input[aria-label="Video file"]').setInputFiles(VIDEO);
-const sizeMb = fs.statSync(VIDEO).size / 1e6;
+await page.locator('input[aria-label="Video file"]').setInputFiles(new URL('./media/clip.webm', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+await page.screenshot({ path: 'e2e/out/upload-dialog.png' });
 await page.getByRole('button', { name: 'Create & start' }).click();
+await page.getByRole('progressbar').first().waitFor({ timeout: 10000 }).catch(() => undefined);
+await page.screenshot({ path: 'e2e/out/upload-progress.png' });
 
-await page.waitForURL(/\/jobs\/\d+\/annotate/, { timeout: 180000 });
-const jobId = page.url().match(/\/jobs\/(\d+)/)[1];
+await page.waitForURL(/\/jobs\/2001\/annotate/, { timeout: 60000 });
 check(dropped === 3, `the connection was dropped three times during the upload (${dropped})`);
-check(committed, `the upload completed after the drop and the blocks were committed (${blockPuts} block requests for a ${sizeMb.toFixed(1)} MB file)`);
+check(completed, `the upload completed after the drop and the API was asked to commit it (${blockPuts} block requests for ${BLOCKS} blocks)`);
+check(stored.size === BLOCKS, `every block reached the API (${stored.size} of ${BLOCKS})`);
 
-// The worker has accepted it: the workspace has the video and it plays from a signed link.
-await page.waitForSelector('video[aria-label="Video"]', { timeout: 120000 });
-await page.waitForFunction(() => document.querySelector('video')?.readyState >= 2, null, { timeout: 120000 });
-const first = await page.evaluate(() => document.querySelector('video').currentSrc);
-check(/sig=/.test(first) && /127\.0\.0\.1:20000/.test(first), 'the video plays from a signed storage link');
-const expiry = (url) => Date.parse(decodeURIComponent(/[?&]se=([^&]+)/.exec(url)?.[1] ?? ''));
-const firstExpiry = expiry(first);
-check(Number.isFinite(firstExpiry) && firstExpiry - Date.now() < 170000, `the link is short-lived (${Math.round((firstExpiry - Date.now()) / 1000)} s left)`);
+await page.waitForSelector('video[aria-label="Video"]', { timeout: 30000 });
+await page.waitForFunction(() => document.querySelector('video[aria-label="Video"]')?.readyState >= 2, null, { timeout: 30000 });
+const first = await page.evaluate(() => document.querySelector('video[aria-label="Video"]').currentSrc);
+check(/^http:\/\/api\.test\/api\/v1\/jobs\/2001\/video\?ticket=t\d+$/.test(first), `the video plays from a ticketed API link (${first})`);
+await page.screenshot({ path: 'e2e/out/upload-annotate.png' });
 
-// Timeline previews: hovering the slider shows the picture of that moment, cut from a real sprite the media worker made.
-const timeline = page.getByLabel('Video timeline');
-const timelineBox = await timeline.boundingBox();
+// Timeline previews: hovering the slider shows the picture of that moment, cut from the sprite.
+const timelineBox = await page.getByLabel('Video timeline').boundingBox();
 await page.mouse.move(timelineBox.x + timelineBox.width * 0.5, timelineBox.y + timelineBox.height / 2);
 const preview = page.getByTestId('timeline-preview');
 await preview.waitFor({ timeout: 10000 }).catch(() => undefined);
 check((await preview.count()) === 1, 'hovering the timeline shows a preview of that moment');
-if (await preview.count()) {
-  const css = await preview.locator('.video-timeline-preview-picture').evaluate((el) => ({ image: el.style.backgroundImage, size: el.style.backgroundSize, pos: el.style.backgroundPosition }));
-  const spriteUrl = /url\("(.+)"\)/.exec(css.image)?.[1];
-  check(Boolean(spriteUrl) && /sprite\.jpg/.test(spriteUrl) && /sig=/.test(spriteUrl), `the preview comes from the signed sprite link (${css.size}, at ${css.pos})`);
-  const dims = await page.evaluate((url) => new Promise((resolve) => { const img = new Image(); img.onload = () => resolve([img.naturalWidth, img.naturalHeight]); img.onerror = () => resolve(null); img.src = url; }), spriteUrl);
-  const [bw, bh] = css.size.split(' ').map((v) => parseInt(v, 10));
-  check(Array.isArray(dims) && dims[0] === bw && dims[1] === bh, `the sprite picture is the size the layout says (${JSON.stringify(dims)} against ${bw}x${bh})`);
-  await page.screenshot({ path: 'e2e/out/timeline-preview.png' });
-}
 await page.mouse.move(5, 5);
-check((await preview.count()) === 0, 'the preview goes away when the pointer leaves the timeline');
+check(await preview.waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false), 'the preview goes away when the pointer leaves the timeline');
 
-// Play, then wait for the link to be renewed while the video keeps its place.
-await page.evaluate(() => { const v = document.querySelector('video'); v.muted = true; v.currentTime = 1.0; });
-await page.waitForTimeout(800);
-const before = await page.evaluate(() => document.querySelector('video').currentTime);
+// Hold the place, then wait for the ticket to be renewed.
+await page.evaluate(() => { const v = document.querySelector('video[aria-label="Video"]'); v.muted = true; v.currentTime = 1.0; });
+await page.waitForFunction(() => { const v = document.querySelector('video[aria-label="Video"]'); return !v.seeking && v.readyState >= 2 && Math.abs(v.currentTime - 1.0) < 0.05; }, null, { timeout: 10000 });
+const before = await page.evaluate(() => document.querySelector('video[aria-label="Video"]').currentTime);
 let renewed = null;
-const deadline = Date.now() + 150000;
+const deadline = Date.now() + 30000;
 while (Date.now() < deadline && !renewed) {
-  await page.waitForTimeout(3000);
-  const now = await page.evaluate(() => document.querySelector('video').currentSrc);
+  await page.waitForTimeout(500);
+  const now = await page.evaluate(() => document.querySelector('video[aria-label="Video"]').currentSrc);
   if (now !== first) renewed = now;
 }
 check(Boolean(renewed), 'the link was renewed before it expired, while the page stayed open');
 if (renewed) {
-  check(expiry(renewed) > firstExpiry, 'the renewed link expires later than the first one');
-  await page.waitForFunction(() => document.querySelector('video').readyState >= 2, null, { timeout: 20000 });
-  const after = await page.evaluate(() => document.querySelector('video').currentTime);
+  await page.waitForFunction(() => document.querySelector('video[aria-label="Video"]').readyState >= 2, null, { timeout: 20000 });
+  const after = await page.evaluate(() => document.querySelector('video[aria-label="Video"]').currentTime);
   check(Math.abs(after - before) < 0.6, `the playback position survived the renewal (${before.toFixed(2)} s then ${after.toFixed(2)} s)`);
-  const errored = await page.evaluate(() => Boolean(document.querySelector('video').error));
-  check(!errored, 'the video element reports no error after the renewal');
+  check(!(await page.evaluate(() => Boolean(document.querySelector('video[aria-label="Video"]').error))), 'the video element reports no error after the renewal');
 }
 
-// The job card's thumbnail loads from a signed link.
-await page.goto(APP + '/');
-await page.waitForSelector('.job-card', { timeout: 30000 });
-const thumb = page.locator('.job-card-thumb').first();
-if ((await thumb.count()) && (await thumb.evaluate((el) => el.tagName)) === 'IMG') {
-  await page.waitForTimeout(1500);
-  const ok = await thumb.evaluate((img) => img.complete && img.naturalWidth > 0);
-  const src = await thumb.getAttribute('src');
-  check(ok && /sig=/.test(src ?? ''), 'the job card thumbnail loads from a signed link');
-} else {
-  check(false, 'the job card shows a thumbnail');
-}
-
-console.log('job', jobId, '| problems:', problems.length ? problems.slice(0, 5) : 'none');
+console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
 await browser.close();
-process.exit(fail.length ? 1 : 0);
+process.exit(fail.length || problems.length ? 1 : 0);

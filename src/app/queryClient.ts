@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { isApiError } from '@/shared/api/problem.ts';
+import { isAway } from '@/shared/lib/idleAway.ts';
 import { toast } from '@/shared/ui/toast.ts';
 
 /**
@@ -36,6 +37,8 @@ export function createQueryClient(): QueryClient {
       queries: {
         staleTime: 15_000,
         refetchOnWindowFocus: true,
+        // A hidden, idle tab asks for nothing, also when the network comes back; showing it refetches anyway.
+        refetchOnReconnect: () => !isAway(),
         // Retry only what is safe to repeat: network failures and server errors, not 4xx.
         retry: (count, error) => count < 2 && (!isApiError(error) || error.status >= 500),
       },
