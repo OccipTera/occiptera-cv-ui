@@ -11,6 +11,7 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
+import { toast } from '@/shared/ui/toast.ts';
 import { jobKeys } from './queries.ts';
 
 interface LabelRow {
@@ -81,6 +82,11 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   });
 
   const state = upload.state;
+  // A file the server refuses for what it is (type, codec, container, dimensions, length,
+  // frame count, index, size) can never work: it is gone from the form and the empty job is
+  // removed, so the person picks another file and closing the dialog leaves nothing behind.
+  // Cleared during render (not in an effect), so the refused file is never shown as attached.
+  const refused = state.phase === 'error' && isFileRefusal(state.code);
   const uploading = state.phase === 'uploading' || state.phase === 'verifying';
   const working = createJob.isPending || uploading;
 
@@ -106,8 +112,13 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
     // keeps no draft nobody can fill, the labels become editable again, and closing the
     // dialog leaves nothing behind. A failure worth retrying keeps the job and "Try again".
     if (isFileRefusal(result.code)) {
-      void api.DELETE('/api/v1/jobs/{job_id}', { params: { path: { job_id: id } } }).catch(() => undefined);
       setJobId(null);
+      try {
+        await api.DELETE('/api/v1/jobs/{job_id}', { params: { path: { job_id: id } } });
+      } catch {
+        toast.error('The empty job could not be removed. You can delete it from the jobs list.', 'empty-job-not-removed');
+      }
+      void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
     }
   }
 
@@ -115,6 +126,9 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
     if (!picked) return;
     if (!isSupportedVideo(picked)) {
       setErrors((e) => ({ ...e, video: UNSUPPORTED_TYPE }));
+      // After a server refusal the error state still holds the server's message: reset it, so
+      // only the type message shows and there is no "Try again".
+      if (refused) upload.reset();
       return;
     }
     setFile(picked);
@@ -125,11 +139,6 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
     setRead({ file: picked, facts: null });
   }
 
-  // A file the server refuses for what it is (type, codec, container, dimensions, size) can
-  // never work: it is gone from the form and the empty job is removed, so the person picks
-  // another file and closing the dialog leaves nothing behind. Cleared during render (not in
-  // an effect), so the refused file is never shown as attached.
-  const refused = state.phase === 'error' && isFileRefusal(state.code);
   const [clearedFor, setClearedFor] = useState<string | null>(null);
   if (refused && clearedFor !== 'refused') {
     setClearedFor('refused');
@@ -167,7 +176,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
             </Button>
           )}
           <Button variant="primary" className="create-job-create" busy={working} onClick={() => void submit()}>
-            {state.phase === 'error' || (state.phase === 'idle' && jobId) ? 'Try again' : 'Create & start'}
+            {(state.phase === 'error' && !refused) || (state.phase === 'idle' && jobId) ? 'Try again' : 'Create & start'}
           </Button>
         </>
       }

@@ -12,14 +12,15 @@ type UploadState =
   | { phase: 'done' }
   | { phase: 'error'; message: string; code?: string };
 
-const NEEDS_NEW_FILE = new Set(['upload.invalid_codec', 'upload.invalid_container', 'upload.too_large_dimensions']);
+// The codes the server's video check rejects: no retry of the same file can help, the person
+// must choose a different one. They all get " Choose a different video."
+const NEEDS_NEW_FILE = new Set(['upload.invalid_codec', 'upload.invalid_container', 'upload.too_large_dimensions', 'upload.too_long', 'upload.too_many_frames', 'media.bad_index']);
 
-// The server's stable codes for a file it refuses for what it is: no retry of the same file
-// can help, the person must choose a different one. `unsupported_type` and `too_large` are
-// refused before any byte is sent; the others after the video is checked.
-const FILE_REFUSALS = new Set(['upload.unsupported_type', 'upload.invalid_container', 'upload.invalid_codec', 'upload.too_large_dimensions', 'upload.too_large']);
+// The server's stable codes for a file it refuses for what it is: NEEDS_NEW_FILE plus
+// `unsupported_type` and `too_large`, which are refused before any byte is sent.
+const FILE_REFUSALS = new Set([...NEEDS_NEW_FILE, 'upload.unsupported_type', 'upload.too_large']);
 
-/** True when the server refused the file itself (type, codec, container, dimensions, size). */
+/** True when the server refused the file itself (type, codec, container, dimensions, length, frame count, index, size). */
 export function isFileRefusal(code: string | undefined): boolean {
   return code !== undefined && FILE_REFUSALS.has(code);
 }
