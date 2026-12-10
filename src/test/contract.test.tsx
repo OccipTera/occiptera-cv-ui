@@ -29,11 +29,8 @@ describe('against real API responses', () => {
     expect(within(running).getByText('Tracking 42%')).toBeInTheDocument();
   });
 
-  // A draft shows as a draft even though the server's status field says QUEUED (the state a new
-  // draft is in, job_service.py:400). it.fails: statusOf (web/src/shared/ui/status.ts:38) checks
-  // QUEUED before the draft fallback, so the card shows "Queued", not "Draft" as design contract
-  // section 6 requires.
-  it.fails('shows a draft job as Draft, not Queued', async () => {
+  // A new draft has status QUEUED on the server, but nothing is waiting to run.
+  it('shows a draft job as Draft, not Queued', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs', () => jobsList);
     await renderApp('/jobs', mock);

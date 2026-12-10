@@ -35,7 +35,7 @@ export function statusOf(job: JobStatusInput): Status {
   const status = job.status.toUpperCase();
   if (status === 'FAILED') return { key: 'failed', label: 'Failed' };
   if (status === 'CANCELLED') return { key: 'stopped', label: 'Stopped' };
-  if (status === 'QUEUED' || job.stage === 'queued') return { key: 'queued', label: 'Queued' };
+  if ((status === 'QUEUED' && !job.draft) || job.stage === 'queued') return { key: 'queued', label: 'Queued' };
   if (ACTIVE.has(status)) {
     const verb = status === 'QUALITY_CHECK' || job.stage === 'quality' ? 'Quality check' : status === 'EXPORTING' ? 'Exporting' : job.stage === 'training' ? 'Training' : 'Tracking';
     return { key: 'running', label: `${verb}${shown(job.percent)}` };
