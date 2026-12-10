@@ -53,7 +53,9 @@ function isSupportedVideo(file: File): boolean {
  * Create a job: name the labels, pick the video, and the video uploads in blocks straight
  * to storage while this dialog shows progress. A failed upload keeps the new (draft) job,
  * so "Try again" resumes it instead of making another one; a file the server refuses for
- * what it is removes the empty job at once, and the form is ready for a different file.
+ * what it is removes the empty job at once — unless an earlier upload to that job may
+ * have stored a video, in which case the job is kept — and the form is ready for a
+ * different file.
  */
 export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void; initialFile?: File }) {
   const api = useApi();
@@ -67,6 +69,10 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   const [file, setFile] = useState<File | null>(initialFile && isSupportedVideo(initialFile) ? initialFile : null);
   const [errors, setErrors] = useState<LabelErrors>(initialFile && !isSupportedVideo(initialFile) ? { video: UNSUPPORTED_TYPE } : {});
   const [jobId, setJobId] = useState<string | null>(null);
+  // The job whose upload ended after every byte was sent: the server may hold that video,
+  // so a later refusal of another file must not delete the job. Never cleared by a later
+  // failed attempt on the same job.
+  const mayHoldVideo = useRef<string | null>(null);
   const [dragging, setDragging] = useState(false);
   // What the chosen video says about itself (length, pixel size): a note under the file row when it
   // goes beyond what this feature tests for. A newly chosen file resets it.
@@ -84,7 +90,8 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   const state = upload.state;
   // A file the server refuses for what it is (type, codec, container, dimensions, length,
   // frame count, index, size) can never work: it is gone from the form and the empty job is
-  // removed, so the person picks another file and closing the dialog leaves nothing behind.
+  // removed — kept only when an earlier upload to that job may have stored a video — so the
+  // person picks another file and closing the dialog leaves nothing behind.
   // Cleared during render (not in an effect), so the refused file is never shown as attached.
   const refused = state.phase === 'error' && isFileRefusal(state.code);
   const uploading = state.phase === 'uploading' || state.phase === 'verifying';
@@ -93,6 +100,9 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   async function submit() {
     const found = validateNewJob(labels, file);
     setErrors(found);
+    // After a server refusal the error state still holds the server's message: reset it, so
+    // pressing the button again shows only the form's own message.
+    if (refused && (found.labels || found.video || !file)) upload.reset();
     if (found.labels || found.video || !file) return;
     let id = jobId;
     if (!id) {
@@ -102,6 +112,9 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
       setJobId(id);
     }
     const result = await upload.start(id, file);
+    // An attempt that ended after the last byte may have left the video on the server:
+    // remember it, so a later refusal of another file does not delete the job.
+    if (result.mayBeStored) mayHoldVideo.current = id;
     void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
     if (result.ok) {
       onClose();
@@ -110,13 +123,19 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
     }
     // The server refused the file itself: the empty job is removed at once, so the jobs list
     // keeps no draft nobody can fill, the labels become editable again, and closing the
-    // dialog leaves nothing behind. A failure worth retrying keeps the job and "Try again".
+    // dialog leaves nothing behind — unless an earlier upload to this job may have stored a
+    // video: then the job is kept and the person is told to check the jobs list. A failure
+    // worth retrying keeps the job and "Try again".
     if (isFileRefusal(result.code)) {
       setJobId(null);
-      try {
-        await api.DELETE('/api/v1/jobs/{job_id}', { params: { path: { job_id: id } } });
-      } catch {
-        toast.error('The empty job could not be removed. You can delete it from the jobs list.', 'empty-job-not-removed');
+      if (mayHoldVideo.current === id) {
+        toast.info('The earlier upload may have reached the server, so its job was kept. You can check it in the jobs list.', 'job-kept');
+      } else {
+        try {
+          await api.DELETE('/api/v1/jobs/{job_id}', { params: { path: { job_id: id } } });
+        } catch {
+          toast.error('The empty job could not be removed. You can delete it from the jobs list.', 'empty-job-not-removed');
+        }
       }
       void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
     }

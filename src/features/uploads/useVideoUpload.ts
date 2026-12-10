@@ -71,6 +71,8 @@ function describeUploadError(error: unknown, fileSize: number): { message: strin
 /**
  * Upload one video to a job and report progress. Starting while an upload runs is ignored;
  * leaving the page (unmount) cancels the upload and removes it on the server.
+ * `start` reports `mayBeStored` when the attempt ended after every byte was sent: the
+ * server may hold the whole video even though the answer was lost or the attempt failed.
  */
 export function useVideoUpload() {
   const { api, auth, uploads, config } = useServices();
@@ -83,27 +85,35 @@ export function useVideoUpload() {
   useUnloadWarning(state.phase === 'uploading' || state.phase === 'verifying');
 
   const start = useCallback(
-    async (jobId: string, file: File): Promise<{ ok: boolean; code?: string }> => {
+    async (jobId: string, file: File): Promise<{ ok: boolean; code?: string; mayBeStored?: boolean }> => {
       if (controller.current) return { ok: false };
       const abort = new AbortController();
       controller.current = abort;
       setState({ phase: 'uploading', sent: 0, total: file.size });
+      // True once every byte has been sent: after that the server may hold the whole
+      // video, even when the attempt ends with an error.
+      let allSent = false;
       try {
         await uploadInBlocks(file, createUploadDeps(api, jobId, auth, { ...(deps ?? {}), baseUrl: config.apiBaseUrl }), {
           signal: abort.signal,
-          onProgress: (sent, total) =>
-            setState(sent >= total ? { phase: 'verifying', total } : { phase: 'uploading', sent, total }),
+          onProgress: (sent, total) => {
+            if (sent >= total) allSent = true;
+            setState(sent >= total ? { phase: 'verifying', total } : { phase: 'uploading', sent, total });
+          },
         });
         setState({ phase: 'done' });
         return { ok: true };
       } catch (error) {
         if (error instanceof UploadCancelled) {
           setState({ phase: 'idle' });
-          return { ok: false };
+          return { ok: false, mayBeStored: allSent };
         }
         const described = describeUploadError(error, file.size);
         setState({ phase: 'error', ...described });
-        return { ok: false, code: described.code };
+        // A refused file was not kept by the server; any other failure after the last
+        // byte may have stored the whole video.
+        const mayBeStored = allSent && !(error instanceof UploadRejected) && !isFileRefusal(described.code);
+        return { ok: false, code: described.code, mayBeStored };
       } finally {
         controller.current = null;
       }
