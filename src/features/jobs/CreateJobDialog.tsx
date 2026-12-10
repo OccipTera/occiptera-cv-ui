@@ -169,6 +169,8 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   function onDrop(event: DragEvent) {
     event.preventDefault();
     setDragging(false);
+    // While an upload runs a dropped file must not replace the video or reset the upload.
+    if (working) return;
     choose(event.dataTransfer.files[0]);
   }
 
@@ -203,9 +205,14 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
       <div className="create-job-form">
         <div className={`create-job-section${errors.video || refused ? ' create-job-section--invalid' : ''}`}>
           <div
-            className={`create-job-video-zone${dragging ? ' create-job-video-zone--dragover' : ''}`}
+            className={`create-job-video-zone${dragging && !working ? ' create-job-video-zone--dragover' : ''}`}
             onDragOver={(e) => {
               e.preventDefault();
+              // While an upload runs the zone refuses the drag: no highlight, and the drop is refused too.
+              if (working) {
+                e.dataTransfer.dropEffect = 'none';
+                return;
+              }
               setDragging(true);
             }}
             onDragLeave={() => setDragging(false)}
