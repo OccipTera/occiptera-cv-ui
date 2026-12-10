@@ -442,6 +442,61 @@ describe('creating a job', () => {
     expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(0);
   });
 
+  it('a file dropped on the open New job dialog stays in that dialog', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    const view = await openDialog(mock, storage().options);
+    const dropData = { dataTransfer: { types: ['Files'], files: [video()] } };
+    // On the drop zone: the file is attached there, and no second dialog opens.
+    fireEvent.dragOver(screen.getByText('Drop a video here'), dropData);
+    expect(fireEvent.drop(screen.getByText('Drop a video here'), dropData)).toBe(false);
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByText(/clip\.mp4/)).toBeInTheDocument();
+    expect(document.querySelector('.jobs-drop')).toBeNull();
+    // Elsewhere on the dialog and on the backdrop: the drop is cancelled, and still one dialog.
+    const dialog = screen.getByRole('dialog', { name: 'New job' });
+    expect(fireEvent.drop(within(dialog).getByRole('heading', { name: 'New job' }), dropData)).toBe(false);
+    expect(fireEvent.drop(document.querySelector('.modal-backdrop')!, dropData)).toBe(false);
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(document.querySelector('.jobs-drop')).toBeNull();
+    view.unmount();
+    // The same on the Home page: a drop on the dialog heading is cancelled.
+    const home = mockApi();
+    uploadApi(home);
+    home.on('GET', '/api/v1/datasets', () => ({ items: [] }));
+    home.on('GET', '/api/v1/models', () => []);
+    home.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
+    await renderApp('/', home);
+    await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' });
+    await userEvent.click(screen.getByRole('button', { name: 'New job' }));
+    const homeDialog = await screen.findByRole('dialog', { name: 'New job' });
+    expect(fireEvent.drop(within(homeDialog).getByRole('heading', { name: 'New job' }), dropData)).toBe(false);
+  });
+
+  it('a file dropped on the dialog while an upload is running changes nothing', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    // The upload never finishes: the first block PUT hangs, so the dialog stays in "uploading".
+    await openDialog(mock, { putBlock: () => new Promise<void>(() => {}) });
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    await screen.findByText(/Uploading .* of /);
+    const dropData = { dataTransfer: { types: ['Files'], files: [new File(['abcdefgh'], 'other.mp4', { type: 'video/mp4' })] } };
+    // The drop zone refuses the drag and the drop while the upload runs: no highlight, no new file.
+    expect(fireEvent.dragOver(screen.getByText('Drop a video here'), dropData)).toBe(false);
+    expect(document.querySelector('.create-job-video-zone')).not.toHaveClass('create-job-video-zone--dragover');
+    expect(fireEvent.drop(screen.getByText('Drop a video here'), dropData)).toBe(false);
+    // The running upload is untouched: the original file, the progress and the cancel button stay.
+    expect(screen.getByText(/clip\.mp4/)).toBeInTheDocument();
+    expect(screen.queryByText(/other\.mp4/)).toBeNull();
+    expect(screen.getByText(/Uploading .* of /)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel upload' })).toBeInTheDocument();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(mock.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/api/v1/jobs/2001/video-uploads')).toHaveLength(1);
+  });
+
   it('after a refusal, choosing a file that is not a video shows only the type message', async () => {
     const mock = mockApi();
     uploadApi(mock, [{ uploadId: 'u1', status: 'rejected', reasonCode: 'upload.invalid_codec', reason: 'That video format is not supported.' }]);
