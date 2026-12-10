@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { createBrowserHistory } from '@tanstack/react-router';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UploadHttpError, type UploadDeps } from '@/features/uploads/blockUploader.ts';
@@ -283,9 +284,11 @@ describe('creating a job', () => {
     // The refusal shows; the job is in the list because the first refetch happened before the slow DELETE answered.
     expect(await screen.findByText(/That video format is not supported\. Choose a different video\./, {}, { timeout: 5000 })).toBeInTheDocument();
     expect(await screen.findByRole('row', { name: /clip/ })).toBeInTheDocument();
-    // There is no job any more, so the footer button reads "Cancel".
+    // There is no job any more, so the footer button reads "Cancel"; the label makes the form dirty, so it asks.
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const question = await screen.findByRole('dialog', { name: 'Discard this new job?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Discard' }));
     releaseDelete();
     await waitFor(() => expect(screen.queryByRole('row', { name: /clip/ })).toBeNull(), { timeout: 5000 });
   });
@@ -565,6 +568,214 @@ describe('creating a job', () => {
     await waitFor(() => expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(true), { timeout: 4000 });
     expect(screen.getByRole('dialog', { name: 'New job' })).toBeInTheDocument();
     release();
+  });
+});
+
+describe('leaving the New job dialog', () => {
+  it('a. each of the four close controls asks when a label was added, and Keep editing leaves the form', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+
+    // The four controls, one after another; after each, "Keep editing" leaves the form untouched.
+    const controls: Array<() => Promise<void>> = [
+      async () => {
+        await userEvent.click(within(screen.getByRole('dialog', { name: 'New job' })).getByRole('button', { name: 'Close dialog' }));
+      },
+      async () => {
+        await userEvent.keyboard('{Escape}');
+      },
+      async () => {
+        // The backdrop closes on mousedown, and the event is cancelled (it returns false).
+        expect(fireEvent.mouseDown(document.querySelector('.modal-backdrop')!)).toBe(false);
+      },
+      async () => {
+        await userEvent.click(within(screen.getByRole('dialog', { name: 'New job' })).getByRole('button', { name: 'Cancel' }));
+      },
+    ];
+    for (const close of controls) {
+      await close();
+      const question = await screen.findByRole('dialog', { name: 'Discard this new job?' });
+      expect(within(question).getByText('The video and labels you entered will be lost.')).toBeInTheDocument();
+      await userEvent.click(within(question).getByRole('button', { name: 'Keep editing' }));
+      expect(screen.queryByRole('dialog', { name: 'Discard this new job?' })).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'New job' })).toBeInTheDocument();
+      expect(screen.getByLabelText('Class name 1')).toHaveValue('Car');
+    }
+  });
+
+  it('b. a chosen video alone also asks, and Keep editing leaves it shown', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    await openDialog(mock, storage().options);
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    // No label: the form is dirty only because of the video.
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'New job' })).getByRole('button', { name: 'Cancel' }));
+    const question = await screen.findByRole('dialog', { name: 'Discard this new job?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Keep editing' }));
+    expect(screen.queryByRole('dialog', { name: 'Discard this new job?' })).toBeNull();
+    expect(screen.getByText(/clip\.mp4/)).toBeInTheDocument();
+  });
+
+  it('c. Discard closes both dialogs', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'New job' })).getByRole('button', { name: 'Cancel' }));
+    const question = await screen.findByRole('dialog', { name: 'Discard this new job?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Discard' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('d. an untouched form closes at once with each control, and a dropped non-video leaves it clean', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    // The header close button.
+    const first = await openDialog(mock, storage().options);
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'New job' })).getByRole('button', { name: 'Close dialog' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Escape.
+    await userEvent.click(screen.getByRole('button', { name: 'New job' }));
+    await screen.findByRole('dialog', { name: 'New job' });
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // The backdrop.
+    await userEvent.click(screen.getByRole('button', { name: 'New job' }));
+    await screen.findByRole('dialog', { name: 'New job' });
+    expect(fireEvent.mouseDown(document.querySelector('.modal-backdrop')!)).toBe(false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // The footer Cancel.
+    await userEvent.click(screen.getByRole('button', { name: 'New job' }));
+    await screen.findByRole('dialog', { name: 'New job' });
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'New job' })).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // A non-video dropped on the page is refused and not attached: the footer Cancel still closes at once.
+    first.unmount();
+    await renderApp('/jobs', mock);
+    fireEvent.drop(screen.getByRole('heading', { name: 'Jobs' }), { dataTransfer: { types: ['Files'], files: [new File(['x'], 'notes.txt')] } });
+    await screen.findByRole('dialog', { name: 'New job' });
+    expect(screen.getByText(/That file type is not supported/)).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'New job' })).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('f. after a failed upload, Close asks about the draft and Close anyway closes without a DELETE', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads', () =>
+      json({ code: 'server.error', detail: 'Something broke on the server.', traceId: 'trace-abc' }, 500));
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/The upload failed because of a server error/, {}, { timeout: 5000 })).toBeInTheDocument();
+    // A draft job exists, so the footer button reads "Close".
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'New job' })).getByRole('button', { name: 'Close' }));
+    const question = await screen.findByRole('dialog', { name: 'Close without finishing the upload?' });
+    expect(within(question).getByText('The job stays in your jobs list as a draft; open it to add the video.')).toBeInTheDocument();
+    await userEvent.click(within(question).getByRole('button', { name: 'Close anyway' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mock.calls.some((c) => c.method === 'DELETE')).toBe(false);
+  });
+
+  it('g. navigating while uploading asks, and Leave reaches the new page', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
+    // The upload never finishes: the first block PUT hangs, so the dialog stays in "uploading".
+    const { router } = await openDialog(mock, { putBlock: () => new Promise<void>(() => {}) });
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    await screen.findByText(/Uploading .* of /);
+    // Navigate away while the upload runs: the blocker asks.
+    act(() => {
+      void router.navigate({ to: '/datasets' });
+    });
+    const question = await screen.findByRole('dialog', { name: 'Leave and stop the upload?' });
+    expect(within(question).getByText('The job stays in your jobs list as a draft; open it to add the video.')).toBeInTheDocument();
+    // Keep editing: the path stays /jobs and the progress is still shown.
+    await userEvent.click(within(question).getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs'));
+    expect(screen.queryByRole('dialog', { name: 'Leave and stop the upload?' })).toBeNull();
+    expect(screen.getByText(/Uploading .* of /)).toBeInTheDocument();
+    // Navigate again and Leave: the path becomes /datasets.
+    act(() => {
+      void router.navigate({ to: '/datasets' });
+    });
+    const question2 = await screen.findByRole('dialog', { name: 'Leave and stop the upload?' });
+    await userEvent.click(within(question2).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/datasets'));
+  });
+
+  it('h. browser Back asks, and both answers work', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
+    mock.on('GET', '/api/v1/models', () => []);
+    mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
+    // The memory history does not run blockers on back(); only the browser history does.
+    window.history.replaceState(null, '', '/');
+    const history = createBrowserHistory();
+    const { router } = await renderApp('/', mock, {}, history);
+    await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' });
+    await act(() => router.navigate({ to: '/jobs' }));
+    await userEvent.click(screen.getByRole('button', { name: 'New job' }));
+    await screen.findByRole('dialog', { name: 'New job' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    // Browser Back: the blocker asks.
+    act(() => window.history.back());
+    const question = await screen.findByRole('dialog', { name: 'Discard this new job?' });
+    // Keep editing: the path stays /jobs and the label is unchanged.
+    await userEvent.click(within(question).getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/jobs'));
+    expect(screen.getByLabelText('Class name 1')).toHaveValue('Car');
+    // Back again and Discard: the path becomes /.
+    act(() => window.history.back());
+    const question2 = await screen.findByRole('dialog', { name: 'Discard this new job?' });
+    await userEvent.click(within(question2).getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    history.destroy();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('i. leaving during job creation starts no upload', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
+    // The job creation waits on a promise the test releases later.
+    let releaseCreate!: () => void;
+    const createGate = new Promise<void>((resolve) => {
+      releaseCreate = resolve;
+    });
+    mock.on('POST', '/api/v1/jobs', async () => {
+      await createGate;
+      return json({ jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0 }, 201);
+    });
+    const { router } = await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    // Navigate away while the job is being created, then confirm leaving.
+    act(() => {
+      void router.navigate({ to: '/datasets' });
+    });
+    const question = await screen.findByRole('dialog', { name: 'Discard this new job?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/datasets'));
+    // Release the creation: the job is made, but no upload starts for it.
+    releaseCreate();
+    await waitFor(() => expect(mock.calls.some((c) => c.method === 'POST' && c.url.pathname === '/api/v1/jobs')).toBe(true), { timeout: 5000 });
+    expect(mock.calls.some((c) => c.url.pathname === '/api/v1/jobs/2001/video-uploads')).toBe(false);
+    expect(router.state.location.pathname).toBe('/datasets');
   });
 });
 

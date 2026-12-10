@@ -62,7 +62,7 @@ export function Modal({ title, onClose, dismissible = true, children, footer, si
   // Clicks stay inside the dialog: React lets events from a portal bubble to whatever rendered it (such as a clickable card).
   return createPortal(
     <div className="modal-root" onClick={(event) => event.stopPropagation()} onDragOver={keepDrag} onDrop={keepDrag}>
-      <div className="modal-backdrop" onMouseDown={() => dismissible && onClose?.()} />
+      <div className="modal-backdrop" onMouseDown={(event) => { event.preventDefault(); if (dismissible) onClose?.(); }} />
       <div
         ref={panel}
         className={`modal-panel${size ? ` modal-${size}` : ''}`}

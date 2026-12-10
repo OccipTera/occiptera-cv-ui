@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { useRef, useState, type DragEvent } from 'react';
+import { useBlocker, useNavigate } from '@tanstack/react-router';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { usePreferences } from '@/features/settings/preferences.ts';
 import { readVideoFacts, type VideoFacts } from '@/features/uploads/videoFacts.ts';
@@ -8,6 +8,7 @@ import { isFileRefusal, sizeText, useVideoUpload } from '@/features/uploads/useV
 import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { FileVideo, Info, Plus, Upload, X } from 'lucide-react';
 import { Button } from '@/shared/ui/Button.tsx';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
@@ -81,6 +82,32 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   // Facts belong to one file: a late answer for an earlier choice, or for a removed file, says nothing.
   const facts = file && read?.file === file ? read.facts : null;
   const lastName = useRef<HTMLInputElement | null>(null);
+  // Something to lose: a chosen video or a label. Every way of leaving the dialog asks first while it is true.
+  const dirty = file !== null || labels.length > 0;
+  // The question shows when the person asked to close (asking) or the router blocked a navigation.
+  const [asking, setAsking] = useState(false);
+  // A ref, not state: submit() navigates before React has rendered again, so the blocker must see this at once.
+  const finished = useRef(false);
+  // True once the person confirmed leaving, or once this dialog unmounted: a job created after that starts no upload.
+  const abandoned = useRef(false);
+  useEffect(() => {
+    abandoned.current = false;
+    return () => {
+      abandoned.current = true;
+    };
+  }, []);
+  const blocker = useBlocker({
+    shouldBlockFn: ({ current, next }) => !finished.current && dirty && current.pathname !== next.pathname,
+    withResolver: true,
+    enableBeforeUnload: dirty,
+  });
+
+  // All four close controls (header, Escape, backdrop, footer) go through here: ask when there is
+  // something to lose, close at once when the form is untouched.
+  function requestClose() {
+    if (dirty) setAsking(true);
+    else onClose();
+  }
 
   const createJob = useMutation({
     mutationFn: async () =>
@@ -108,6 +135,11 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
     if (!id) {
       const created = await createJob.mutateAsync().catch(() => null);
       if (!created) return; // the failure is already shown as a toast
+      // The person left while the job was being created: start no upload for it.
+      if (abandoned.current) {
+        void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
+        return;
+      }
       id = created.jobId;
       setJobId(id);
     }
@@ -117,6 +149,8 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
     if (result.mayBeStored) mayHoldVideo.current = id;
     void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
     if (result.ok) {
+      // A ref, not state: submit() navigates before React has rendered again, so the blocker must see this at once.
+      finished.current = true;
       onClose();
       void navigate({ to: '/jobs/$jobId/annotate', params: { jobId: id } });
       return;
@@ -182,17 +216,26 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   }
 
   const locked = working || Boolean(jobId);
+  // The one question, shown when the person asked to close or the router blocked a navigation.
+  // Its wording follows the state: an upload in flight, a draft job that exists, or nothing yet.
+  const ask = asking || blocker.status === 'blocked';
+  const question = uploading
+    ? { title: 'Leave and stop the upload?', text: 'The job stays in your jobs list as a draft; open it to add the video.', confirmLabel: 'Leave', danger: true }
+    : jobId
+      ? { title: 'Close without finishing the upload?', text: 'The job stays in your jobs list as a draft; open it to add the video.', confirmLabel: 'Close anyway', danger: false }
+      : { title: 'Discard this new job?', text: 'The video and labels you entered will be lost.', confirmLabel: 'Discard', danger: true };
   return (
+    <>
     <Modal
       title="New job"
       dismissible={!working}
-      onClose={onClose}
+      onClose={requestClose}
       footer={
         <>
           {uploading ? (
             <Button onClick={upload.cancel}>Cancel upload</Button>
           ) : (
-            <Button className="create-job-cancel" onClick={onClose} disabled={working}>
+            <Button className="create-job-cancel" onClick={requestClose} disabled={working}>
               {jobId ? 'Close' : 'Cancel'}
             </Button>
           )}
@@ -314,5 +357,27 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
 
       </div>
     </Modal>
+    {ask ? (
+      <ConfirmDialog
+        title={question.title}
+        cancelLabel="Keep editing"
+        confirmLabel={question.confirmLabel}
+        danger={question.danger}
+        onConfirm={() => {
+          // The person confirmed leaving: no upload may start for a job made from here on.
+          abandoned.current = true;
+          setAsking(false);
+          if (blocker.status === 'blocked') blocker.proceed();
+          else onClose();
+        }}
+        onCancel={() => {
+          setAsking(false);
+          if (blocker.status === 'blocked') blocker.reset();
+        }}
+      >
+        <p>{question.text}</p>
+      </ConfirmDialog>
+    ) : null}
+    </>
   );
 }
