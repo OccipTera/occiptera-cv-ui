@@ -14,10 +14,12 @@ type UploadState =
 
 const NEEDS_NEW_FILE = new Set(['upload.invalid_codec', 'upload.invalid_container', 'upload.too_large_dimensions']);
 
-/** A file size the way the upload screen shows it: one decimal place in GB once it is a GB, else whole MB. */
+/** A file size the way the upload screen shows it: bytes under 1 KB, whole KB under 1 MB, whole MB under 1 GB, one decimal place in GB above that. */
 export function sizeText(bytes: number): string {
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-  return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
+  if (bytes < 1024) return `${bytes} ${bytes === 1 ? 'byte' : 'bytes'}`;
+  if (Math.round(bytes / 1024) < 1024) return `${Math.round(bytes / 1024)} KB`;
+  if (bytes < 1024 ** 3) return `${Math.round(bytes / 1024 ** 2)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
 const tooLargeMessage = (fileSize: number) =>
