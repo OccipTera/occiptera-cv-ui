@@ -202,6 +202,9 @@ export function TrackPage() {
         ? 'A run is already in progress.'
         : null;
 
+  // When everything is tracked and nothing blocks, the primary button offers to track again instead of a disabled "Track 0 objects".
+  const retrack = toTrack === 0 && objects.length > 0 && !blocker;
+
   const estimateBase = MODEL_BASE_FRAMES_PER_SEC.find(([key]) => chosen.includes(key))?.[1];
   const estimate = estimateBase && frames && objects.length ? `Est. ~${formatEta((frames / (estimateBase / objects.length)))} — ${frames} frames, ${objects.length} object${objects.length === 1 ? '' : 's'} (${chosen})` : '';
 
@@ -361,8 +364,8 @@ export function TrackPage() {
               {sessionActive && placementMachine === null ? waitingHint({ waiting, since: trackingRun?.queuedAt, nowMs: waitingNow, place: trackingRun?.queuePosition }) ?? '' : ''}
             </div>
             <div className="trackfix-run-actions">
-              <Button variant="primary" busy={start.isPending} disabled={Boolean(blocker) || toTrack === 0 || placeLoading || placeUnknown} title={blocker ?? (toTrack === 0 ? 'Nothing to track' : undefined)} onClick={() => start.mutate({ scope: 'changed' })}>
-                Track {toTrack} object{toTrack === 1 ? '' : 's'}
+              <Button variant="primary" busy={start.isPending} disabled={retrack ? placeLoading || placeUnknown : Boolean(blocker) || toTrack === 0 || placeLoading || placeUnknown} title={retrack ? undefined : blocker ?? (toTrack === 0 ? 'Nothing to track' : undefined)} onClick={() => (retrack ? setConfirmRetrack(true) : start.mutate({ scope: 'changed' }))}>
+                {retrack ? 'Re-track' : `Track ${toTrack} object${toTrack === 1 ? '' : 's'}`}
               </Button>
               <Menu
                 trigger={

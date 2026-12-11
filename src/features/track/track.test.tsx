@@ -138,12 +138,45 @@ describe('tracking only what changed', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Track 2 objects' })).toBeEnabled());
   });
 
-  it('disables the button and says nothing to track when every object is tracked', async () => {
+  it('offers Re-track when every object is tracked', async () => {
     const ws = workspace({ objects: [object({ track_state: 'tracked', end_frame: 299 })] });
+    const s = server([], ws);
+    await renderApp('/jobs/1001/track', s.mock);
+    const button = await screen.findByRole('button', { name: 'Re-track' });
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(screen.queryByRole('button', { name: 'Track 0 objects' })).toBeNull();
+    await userEvent.click(button);
+    const dialog = await screen.findByRole('dialog', { name: 'Re-track everything?' });
+    expect(s.starts).toHaveLength(0); // nothing starts until the dialog is confirmed
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Re-track everything?' })).toBeNull();
+    expect(s.starts).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Re-track' }));
+    const again = await screen.findByRole('dialog', { name: 'Re-track everything?' });
+    await userEvent.click(within(again).getByRole('button', { name: 'Re-track everything' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ scope: 'all' }));
+  });
+
+  it('keeps Track N objects while something is new', async () => {
+    const ws = workspace({
+      objects: [
+        object({ track_state: 'new' }),
+        object({ object_id: 2, track_state: 'tracked', end_frame: 299 }),
+      ],
+    });
     await renderApp('/jobs/1001/track', server([], ws).mock);
-    const button = await screen.findByRole('button', { name: 'Track 0 objects' });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAttribute('title', 'Nothing to track');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeEnabled());
+    expect(screen.queryByRole('button', { name: 'Re-track' })).toBeNull();
+  });
+
+  it('keeps the button disabled while a run is active', async () => {
+    const ws = workspace({ objects: [object({ track_state: 'tracked', end_frame: 299 })] });
+    const s = server([run({ state: 'RUNNING', progress: 40, stage: 'tracking', currentFrame: 120, totalFrames: 300 })], ws);
+    await renderApp('/jobs/1001/track', s.mock);
+    await screen.findByText('Tracking · 36%'); // the run has loaded, so the page knows one is active
+    expect(screen.queryByRole('button', { name: 'Re-track' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Track 0 objects' })).toBeDisabled();
   });
 
   it('starts a run with the chosen model and scope changed, and shows it waiting', async () => {
