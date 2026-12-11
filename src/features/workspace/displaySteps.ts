@@ -4,7 +4,7 @@ import type { Step } from '@/features/jobs/paths.ts';
 /** A place in the job's pages: one of the four steps, or a page that belongs to one (Fix is part of Review). */
 export type Place = Step | 'fix';
 
-interface DisplayStep {
+export interface DisplayStep {
   step: Step;
   label: string;
   /** Where clicking the step goes. */
@@ -29,6 +29,18 @@ interface DisplayState {
   completed: boolean;
   locked: boolean;
   attention: boolean;
+}
+
+/** Why a step is locked, in one short sentence; null when the step is open. The server's reason wins over the unsaved-edits one. */
+export function lockedReason(step: Step, workflow: Workflow, unsaved: boolean): string | null {
+  const serverLocked = !isUnlocked(workflow, step);
+  if (!serverLocked && !(unsaved && step !== 'annotate')) return null;
+  if (serverLocked) {
+    if (step === 'track') return 'Box at least one object first.';
+    if (step === 'review') return 'Track the objects first.';
+    return 'Finish the earlier steps first.';
+  }
+  return 'Saving your changes first.';
 }
 
 /** How one step looks right now, from the server's workflow and the page in view. */
