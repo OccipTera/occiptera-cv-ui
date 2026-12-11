@@ -56,7 +56,6 @@
 .job-step-connector { width: 28px; height: 2px; margin: 0 2px; border-radius: 1px; background: var(--border); flex: none; }
 
 .job-bar-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; justify-self: end; }
-.job-bar-save { color: var(--faint); font-size: var(--text-xs); white-space: nowrap; }
 
 @media (max-width: 1100px) {
   .job-step em { display: none; }
