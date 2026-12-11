@@ -326,6 +326,29 @@ describe('the fix step', () => {
     expect(screen.getByRole('button', { name: 'Next flagged frame' })).toBeDisabled();
   });
 
+  it('shows the server total in the frame counter before every page has loaded', async () => {
+    const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'pending' });
+    // One frame is loaded, but the server counts 223 flagged frames for this filter and offers a next page.
+    const pageOne = { items: [frame('000000')], summary: { flaggedFrames: 223, goodFrames: 0, totalFrames: 223 }, total: 223, nextCursor: 'c1' };
+    await open(server(pageOne));
+    expect(await screen.findByText('Frame 1 of 223')).toBeInTheDocument();
+  });
+
+  it('counts the chosen filter', async () => {
+    const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'accepted' });
+    const s = server();
+    // The server's total belongs to the chosen filter: 5 for Accepted, the fixture's 2 for everything else.
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => {
+      s.issueRequests.push(new URL(request.url).searchParams);
+      return new URL(request.url).searchParams.get('status') === 'accepted'
+        ? { items: [frame('000000')], summary: { flaggedFrames: 5, goodFrames: 0, totalFrames: 5 }, total: 5, nextCursor: null }
+        : issuesFixture;
+    });
+    await open(s);
+    await userEvent.selectOptions(screen.getByLabelText('Show'), 'accepted');
+    expect(await screen.findByText('Frame 1 of 5')).toBeInTheDocument();
+  });
+
   it('sends the status filter to the server', async () => {
     const s = server();
     await open(s);
@@ -399,6 +422,72 @@ describe('moving between flagged frames', () => {
     fail = false;
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 0' })).toBeInTheDocument());
+  });
+
+  it('Next stays enabled and loads the next page at the end of the loaded frames', async () => {
+    const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'pending' });
+    const pageOne = { items: [frame('000000')], summary: { flaggedFrames: 2, goodFrames: 38, totalFrames: 40 }, total: 2, nextCursor: 'c1' };
+    const pageTwo = { items: [frame('000020')], summary: { flaggedFrames: 2, goodFrames: 38, totalFrames: 40 }, total: 2, nextCursor: null };
+    const s = server(pageOne);
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => {
+      s.issueRequests.push(new URL(request.url).searchParams);
+      return new URL(request.url).searchParams.get('cursor') === 'c1' ? pageTwo : pageOne;
+    });
+    await open(s);
+    // The only loaded frame is the last one, but the server holds a next page, so Next is not dead.
+    expect(screen.getByRole('button', { name: 'Next flagged frame' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Next flagged frame' }));
+    expect(await screen.findByText('Frame 2 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Frame 20' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(s.issueRequests.some((q) => q.get('cursor') === 'c1')).toBe(true));
+  });
+
+  it('Select all to check picks the frames of every page', async () => {
+    const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'pending' });
+    const pageOne = { items: [frame('000000'), frame('000010')], summary: { flaggedFrames: 3, goodFrames: 0, totalFrames: 3 }, total: 3, nextCursor: 'c1' };
+    const pageTwo = { items: [frame('000020')], summary: { flaggedFrames: 3, goodFrames: 0, totalFrames: 3 }, total: 3, nextCursor: null };
+    const s = server(pageOne);
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => {
+      s.issueRequests.push(new URL(request.url).searchParams);
+      return new URL(request.url).searchParams.get('cursor') === 'c1' ? pageTwo : pageOne;
+    });
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Select all to check' }));
+    expect(await screen.findByText('3 frames selected')).toBeInTheDocument();
+  });
+  it('Select all to check ends when a page fails to load, keeps the loaded frames and can be used again', async () => {
+    const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'pending' });
+    const pageOne = { items: [frame('000000'), frame('000010')], summary: { flaggedFrames: 3, goodFrames: 0, totalFrames: 3 }, total: 3, nextCursor: 'c1' };
+    const s = server(pageOne);
+    let cursorRequests = 0;
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => {
+      if (new URL(request.url).searchParams.get('cursor') === 'c1') {
+        cursorRequests += 1;
+        return json({ title: 'boom' }, 500);
+      }
+      return pageOne;
+    });
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Select all to check' }));
+    expect(await screen.findByText('2 frames selected')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Select all to check' })).toBeEnabled());
+    const seen = cursorRequests;
+    expect(seen).toBeGreaterThan(0);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(cursorRequests).toBe(seen);
+  });
+
+  it('Select all to check is enabled and works when the first page has no pending frame but the next does', async () => {
+    const frame = (id: string, status: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status });
+    const pageOne = { items: [frame('000000', 'accepted'), frame('000010', 'accepted')], summary: { flaggedFrames: 4, goodFrames: 0, totalFrames: 4 }, total: 4, nextCursor: 'c1' };
+    const pageTwo = { items: [frame('000020', 'pending'), frame('000030', 'pending')], summary: { flaggedFrames: 4, goodFrames: 0, totalFrames: 4 }, total: 4, nextCursor: null };
+    const s = server(pageOne);
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => (new URL(request.url).searchParams.get('cursor') === 'c1' ? pageTwo : pageOne));
+    await open(s);
+    const button = screen.getByRole('button', { name: 'Select all to check' });
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(await screen.findByText('2 frames selected')).toBeInTheDocument();
   });
 });
 
