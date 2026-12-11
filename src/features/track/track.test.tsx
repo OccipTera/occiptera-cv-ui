@@ -134,7 +134,8 @@ describe('tracking only what changed', () => {
       ],
     });
     await renderApp('/jobs/1001/track', server([], ws).mock);
-    expect(await screen.findByRole('button', { name: 'Track 2 objects' })).toBeEnabled();
+    // Start waits until the place to run has loaded.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Track 2 objects' })).toBeEnabled());
   });
 
   it('disables the button and says nothing to track when every object is tracked', async () => {
@@ -258,6 +259,24 @@ describe('tracking only what changed', () => {
     await renderApp('/jobs/1001/track', s.mock);
     await userEvent.click(await screen.findByRole('button', { name: 'Track 1 object' }));
     expect(await screen.findByText(/already/i)).toBeInTheDocument();
+  });
+
+  it('shows the paired machine when the remembered one is gone, and sends it', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/me/preferences', () => ({ computeTargets: { 'tracking.run': 'machine:GONE' } }));
+    s.mock.on('GET', '/api/v1/compute/targets', () => ({
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true },
+      ],
+    }));
+    await renderApp('/jobs/1001/track', s.mock);
+    const list = await screen.findByRole('radiogroup', { name: 'Linked Resources' });
+    expect(within(list).getByRole('radio', { name: /Desk PC/ })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Track 1 object' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'machine', machineId: 'AG01' } }));
   });
 });
 

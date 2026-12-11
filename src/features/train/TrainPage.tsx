@@ -10,7 +10,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { ComputeTargetPicker } from '@/features/compute/ComputeTargetPicker.tsx';
 import { RunPlacementStatus } from '@/features/compute/RunPlacementStatus.tsx';
-import { startTargetFor, targetsOptions, useSavedTargets } from '@/features/compute/queries.ts';
+import { savedTargetsOptions, targetsOptions } from '@/features/compute/queries.ts';
+import { parseTargetValue, shownTargetFor } from '@/features/compute/types.ts';
 import { libraryKeys } from '@/features/library/queries.ts';
 import { datasetOptions, datasetOutputsOptions, datasetVersionOptions, openLink, publishedKeys } from '@/features/published/queries.ts';
 import { usePreferences } from '@/features/settings/preferences.ts';
@@ -86,10 +87,14 @@ export function TrainPage() {
   // Where to run: the saved choice for training, else the server's default. The picker is hidden
   // entirely when the user has no machines (a link leads to Linked Resources).
   const targets = useQuery(targetsOptions(api, 'training.run'));
-  const savedTargets = useSavedTargets();
+  const saved = useQuery(savedTargetsOptions(api));
+  const savedTargets = saved.data ?? {};
   const [targetChoice, pickTarget] = useState<string | null>(null);
   const hasMachines = (targets.data?.targets ?? []).some((t) => t.type === 'machine');
-  const targetValueNow = targetChoice ?? savedTargets['training.run'] ?? targets.data?.default ?? 'cloud';
+  // Start waits until the place to run is known, but not when either list failed to load.
+  const placeLoading = targets.isPending || saved.isPending;
+  // The value that is shown and sent: the remembered one while it is valid, else a valid fallback.
+  const targetValueNow = shownTargetFor(targets.data, targetChoice ?? savedTargets['training.run'] ?? targets.data?.default ?? 'cloud');
 
   // One key per attempt, so retrying a request that may have arrived cannot start a second run.
   const attemptKey = useRef<string | null>(null);
@@ -104,7 +109,7 @@ export function TrainPage() {
             epochs: Number(values.epochs),
             batchSize: Number(values.batchSize),
             imageSize: Number(values.imageSize),
-            target: startTargetFor(targets.data, targetValueNow),
+            target: parseTargetValue(targetValueNow),
           },
         })
       ).data!;
@@ -204,7 +209,7 @@ export function TrainPage() {
               Stop training
             </Button>
           ) : null}
-          <Button variant="primary" icon={<Play />} busy={start.isPending} disabled={Boolean(blocker)} title={blocker ?? undefined} onClick={() => start.mutate()}>
+          <Button variant="primary" icon={<Play />} busy={start.isPending} disabled={Boolean(blocker) || placeLoading} title={blocker ?? undefined} onClick={() => start.mutate()}>
             Start training
           </Button>
         </div>

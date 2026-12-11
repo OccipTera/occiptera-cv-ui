@@ -291,6 +291,98 @@ describe('the train page', () => {
   });
 });
 
+describe('the place to run', () => {
+  const oneMachine = {
+    default: 'cloud',
+    targets: [
+      { type: 'cloud', available: true },
+      { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true },
+    ],
+  };
+
+  it('shows the paired machine when the remembered one is gone, and sends it', async () => {
+    const s = server([], { computeTargets: { 'training.run': 'machine:GONE' } });
+    s.mock.on('GET', '/api/v1/compute/targets', () => oneMachine);
+    s.mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
+    await open(s);
+    const list = await screen.findByRole('radiogroup', { name: 'Linked Resources' });
+    expect(within(list).getByRole('radio', { name: /Desk PC/ })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'machine', machineId: 'AG01' } }));
+    // The fallback is only shown and sent: nothing was saved.
+    expect(s.mock.callsTo('/api/v1/me/preferences').filter((call) => call.method === 'PATCH')).toHaveLength(0);
+  });
+
+  it('sends the cloud when the remembered machine is gone and none is paired', async () => {
+    const s = server([], { computeTargets: { 'training.run': 'machine:GONE' } });
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'cloud' } }));
+  });
+
+  it('holds Start until the targets list has loaded', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/compute/targets', async () => {
+      await gate;
+      return oneMachine;
+    });
+    await open(s);
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled());
+  });
+
+  it('holds Start until the saved choice has loaded', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/me/preferences', async () => {
+      await gate;
+      return {};
+    });
+    await open(s);
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled());
+  });
+
+  it('does not hold Start when the targets list failed to load', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => json({ code: 'http.500', detail: 'boom' }, 500));
+    await open(s);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled(), { timeout: 10000 });
+  });
+
+  it('shows the new choice again when the person comes back before the save has answered', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => oneMachine);
+    s.mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
+    // The save never answers.
+    s.mock.on('PATCH', '/api/v1/me/preferences', () => new Promise<Response>(() => {}));
+    const { router } = await open(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    const list = await screen.findByRole('radiogroup', { name: 'Linked Resources' });
+    expect(within(list).getByRole('radio', { name: /Desk PC/ })).toBeChecked();
+    // Leave and come back: the optimistic choice is still shown.
+    await act(async () => {
+      await router.navigate({ to: '/jobs' });
+    });
+    await act(async () => {
+      await router.navigate({ to: '/datasets/$datasetId/$versionId/$optionId', params: { datasetId: 'ds_1', versionId: 'dsv_2', optionId: 'train' } });
+    });
+    const listAgain = await screen.findByRole('radiogroup', { name: 'Linked Resources' });
+    expect(within(listAgain).getByRole('radio', { name: /Desk PC/ })).toBeChecked();
+  });
+});
+
 describe('the dataset files (Export on a job card)', () => {
   it('opens folders in place and previews a picture', async () => {
     await openExport(server());
