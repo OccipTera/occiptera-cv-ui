@@ -9,8 +9,8 @@ import { pollUntil } from '@/shared/lib/poll.ts';
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
-import { machinesOptions, useSavedTargets } from '@/features/compute/queries.ts';
-import { parseTargetValue } from '@/features/compute/types.ts';
+import { machinesOptions, targetsOptions, useSavedTargets } from '@/features/compute/queries.ts';
+import { parseTargetValue, shownTargetFor } from '@/features/compute/types.ts';
 import { isApiError } from '@/shared/api/problem.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { FramePicture } from '@/features/review/FramePicture.tsx';
@@ -126,11 +126,16 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
   }, [frame]);
 
   // Re-anchors have no picker: they go where the user saved `reanchor.run` (the server falls
-  // back to the tracking choice, then the cloud). The result line names the machine from the
-  // saved choice, because the operation view does not carry the placement.
+  // back to the tracking choice, then the cloud). The saved value is checked against the targets
+  // list with the same rule as the pickers, so a machine that is gone falls back instead of
+  // earning a 404. The result line names the machine, because the operation view does not carry
+  // the placement.
   const savedTargets = useSavedTargets();
   const machines = useQuery(machinesOptions(api));
-  const reanchorChoice = savedTargets['reanchor.run'] ?? savedTargets['tracking.run'] ?? null;
+  const reanchorTargets = useQuery(targetsOptions(api, 'reanchor.run'));
+  const remembered = savedTargets['reanchor.run'] ?? savedTargets['tracking.run'] ?? null;
+  // The same rule as the pickers, once the list is there; until then the saved value as it is.
+  const reanchorChoice = remembered && reanchorTargets.data ? shownTargetFor(reanchorTargets.data, remembered) : remembered;
   const reanchorTarget = reanchorChoice ? parseTargetValue(reanchorChoice) : null;
   const reanchorMachineName = (() => {
     if (!reanchorTarget || reanchorTarget.type === 'cloud') return null;

@@ -91,8 +91,10 @@ export function TrainPage() {
   const savedTargets = saved.data ?? {};
   const [targetChoice, pickTarget] = useState<string | null>(null);
   const hasMachines = (targets.data?.targets ?? []).some((t) => t.type === 'machine');
-  // Start waits until the place to run is known, but not when either list failed to load.
-  const placeLoading = targets.isPending || saved.isPending;
+  // Loading means the first try: a later try after a failure puts the query back to pending, and that must not change the buttons.
+  const placeLoading = (targets.isPending && targets.errorUpdateCount === 0) || (saved.isPending && saved.errorUpdateCount === 0);
+  // Without the targets list the picker is not shown, so only a saved cloud (or nothing saved) may be sent.
+  const placeUnknown = !targets.data && (!saved.data || (savedTargets['training.run'] ?? 'cloud') !== 'cloud');
   // The value that is shown and sent: the remembered one while it is valid, else a valid fallback.
   const targetValueNow = shownTargetFor(targets.data, targetChoice ?? savedTargets['training.run'] ?? targets.data?.default ?? 'cloud');
 
@@ -209,7 +211,7 @@ export function TrainPage() {
               Stop training
             </Button>
           ) : null}
-          <Button variant="primary" icon={<Play />} busy={start.isPending} disabled={Boolean(blocker) || placeLoading} title={blocker ?? undefined} onClick={() => start.mutate()}>
+          <Button variant="primary" icon={<Play />} busy={start.isPending} disabled={Boolean(blocker) || placeLoading || placeUnknown} title={blocker ?? undefined} onClick={() => start.mutate()}>
             Start training
           </Button>
         </div>
@@ -267,6 +269,11 @@ export function TrainPage() {
               </Link>
             ) : null}
             {blocker && !active ? <p className="muted train-blocker">{blocker}</p> : null}
+            {placeUnknown && !placeLoading && !blocker ? (
+              <p className="muted train-blocker" role="status">
+                Could not check where to run. Trying again.
+              </p>
+            ) : null}
           </div>
         </section>
 

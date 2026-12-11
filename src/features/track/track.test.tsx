@@ -280,6 +280,55 @@ describe('tracking only what changed', () => {
   });
 });
 
+describe('the place to run on Track', () => {
+  it('holds both buttons and says so when both lists fail to load', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => json({ code: 'http.500', detail: 'boom' }, 500));
+    s.mock.on('GET', '/api/v1/me/preferences', () => json({ code: 'http.500', detail: 'boom' }, 500));
+    await renderApp('/jobs/1001/track', s.mock);
+    expect(await screen.findByText('Could not check where to run. Trying again.', {}, { timeout: 10000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'More ways to track' })).toBeDisabled();
+    expect(s.starts).toHaveLength(0);
+  }, 20000);
+
+  it('holds both buttons until the targets list has loaded', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/compute/targets', async () => {
+      await gate;
+      return { default: 'cloud', targets: [{ type: 'cloud', available: true }] };
+    });
+    await renderApp('/jobs/1001/track', s.mock);
+    expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'More ways to track' })).toBeDisabled();
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'More ways to track' })).toBeEnabled();
+  });
+
+  it('holds both buttons until the saved choice has loaded', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/me/preferences', async () => {
+      await gate;
+      return {};
+    });
+    await renderApp('/jobs/1001/track', s.mock);
+    expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'More ways to track' })).toBeDisabled();
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'More ways to track' })).toBeEnabled();
+  });
+});
+
 describe('re-tracking everything', () => {
   it('shows the preview numbers and posts scope all only after the confirmation', async () => {
     const s = server();

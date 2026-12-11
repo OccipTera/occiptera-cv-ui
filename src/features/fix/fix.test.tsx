@@ -8,7 +8,9 @@ import reanchorStarted from '@/test/fixtures/reanchor-started.json';
 import reviewFrame from '@/test/fixtures/review-frame.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+import { computeKeys } from '@/features/compute/queries.ts';
 import { polling as runsPolling } from '@/features/runs/jobRuns.ts';
+import { useToasts } from '@/shared/ui/toast.ts';
 import { operationPolling } from './FrameEditor.tsx';
 
 function workspace() {
@@ -67,6 +69,9 @@ beforeEach(() => {
 afterEach(() => {
   runsPolling.ms = 5000;
   operationPolling.ms = 1500;
+  // The toast store is shared by every test in the file and de-duplicates by key: a toast an
+  // earlier test showed would swallow the one a later test looks for.
+  useToasts.setState({ toasts: [] });
 });
 
 async function open(s: Server) {
@@ -482,6 +487,60 @@ describe('re-anchoring from a flagged frame', () => {
     await waitFor(() => expect(s.reanchors).toHaveLength(1));
     // The saved choice is sent with the re-anchor (the result line names the machine, which the operation view lacks).
     expect(s.reanchors[0]!.target).toEqual({ type: 'machine', machineId: 'AG01' });
+  });
+
+  it('sends the machine the targets list shows when the saved re-anchor machine is gone', async () => {
+    const s = server();
+    // The user saved a machine for re-anchors that is no longer paired (registered before the page renders).
+    s.mock.on('GET', '/api/v1/me/preferences', () => ({ computeTargets: { 'reanchor.run': 'machine:GONE' } }));
+    s.mock.on('GET', '/api/v1/compute/targets', () => ({
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true },
+      ],
+    }));
+    const view = await open(s);
+    // Wait until the targets list has been made and answered, so the saved choice is checked against it.
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/compute/targets')).toHaveLength(1));
+    await waitFor(() => expect(view.queryClient.getQueryState(computeKeys.targets('reanchor.run'))?.status).toBe('success'));
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 }).catch(() => within(editor).getAllByRole('button').find((el) => el.getAttribute('data-object-id') === '1')!);
+    fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    await userEvent.click(screen.getByRole('button', { name: /Re-annotate from this frame/ }));
+    await waitFor(() => expect(s.reanchors).toHaveLength(1));
+    // The saved machine is gone: the re-anchor goes to the machine the list shows instead of earning a 404.
+    expect(s.reanchors[0]!.target).toEqual({ type: 'machine', machineId: 'AG01' });
+    // The result line names the machine (the machines list is empty here, so it says "your machine").
+    expect(await screen.findByText(/^Re-anchored on /)).toBeInTheDocument();
+    // The fallback is only sent: nothing was saved.
+    expect(s.mock.callsTo('/api/v1/me/preferences').filter((call) => call.method === 'PATCH')).toHaveLength(0);
+  });
+
+  it('sends the cloud when the saved re-anchor machine is gone and none is paired', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/me/preferences', () => ({ computeTargets: { 'reanchor.run': 'machine:GONE' } }));
+    s.mock.on('GET', '/api/v1/compute/targets', () => ({ default: 'cloud', targets: [{ type: 'cloud', available: true }] }));
+    const view = await open(s);
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/compute/targets')).toHaveLength(1));
+    await waitFor(() => expect(view.queryClient.getQueryState(computeKeys.targets('reanchor.run'))?.status).toBe('success'));
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 }).catch(() => within(editor).getAllByRole('button').find((el) => el.getAttribute('data-object-id') === '1')!);
+    fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    await userEvent.click(screen.getByRole('button', { name: /Re-annotate from this frame/ }));
+    await waitFor(() => expect(s.reanchors).toHaveLength(1));
+    // The saved machine is gone and none is paired: the re-anchor goes to the cloud.
+    expect(s.reanchors[0]!.target).toEqual({ type: 'cloud' });
   });
 
   it('a keyboard move of a box enables Re-annotate, just like a drag', async () => {

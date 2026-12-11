@@ -132,8 +132,10 @@ export function TrackPage() {
   const savedTargets = saved.data ?? {};
   const [targetChoice, pickTarget] = useState<string | null>(null);
   const hasMachines = (targets.data?.targets ?? []).some((t) => t.type === 'machine');
-  // Start waits until the place to run is known, but not when either list failed to load.
-  const placeLoading = targets.isPending || saved.isPending;
+  // Loading means the first try: a later try after a failure puts the query back to pending, and that must not change the buttons.
+  const placeLoading = (targets.isPending && targets.errorUpdateCount === 0) || (saved.isPending && saved.errorUpdateCount === 0);
+  // Without the targets list the picker is not shown, so only a saved cloud (or nothing saved) may be sent.
+  const placeUnknown = !targets.data && (!saved.data || (savedTargets['tracking.run'] ?? 'cloud') !== 'cloud');
   // The value that is shown and sent: the remembered one while it is valid, else a valid fallback.
   const targetValueNow = shownTargetFor(targets.data, targetChoice ?? savedTargets['tracking.run'] ?? targets.data?.default ?? 'cloud');
 
@@ -359,12 +361,12 @@ export function TrackPage() {
               {sessionActive && placementMachine === null ? waitingHint({ waiting, since: trackingRun?.queuedAt, nowMs: waitingNow, place: trackingRun?.queuePosition }) ?? '' : ''}
             </div>
             <div className="trackfix-run-actions">
-              <Button variant="primary" busy={start.isPending} disabled={Boolean(blocker) || toTrack === 0 || placeLoading} title={blocker ?? (toTrack === 0 ? 'Nothing to track' : undefined)} onClick={() => start.mutate({ scope: 'changed' })}>
+              <Button variant="primary" busy={start.isPending} disabled={Boolean(blocker) || toTrack === 0 || placeLoading || placeUnknown} title={blocker ?? (toTrack === 0 ? 'Nothing to track' : undefined)} onClick={() => start.mutate({ scope: 'changed' })}>
                 Track {toTrack} object{toTrack === 1 ? '' : 's'}
               </Button>
               <Menu
                 trigger={
-                  <IconButton label="More ways to track" bordered disabled={Boolean(blocker) || objects.length === 0 || placeLoading}>
+                  <IconButton label="More ways to track" bordered disabled={Boolean(blocker) || objects.length === 0 || placeLoading || placeUnknown}>
                     <Ellipsis />
                   </IconButton>
                 }
@@ -379,6 +381,11 @@ export function TrackPage() {
                 Stop
               </Button>
               {blocker && !sessionActive ? <span className="muted" style={{ alignSelf: 'center', fontSize: 13 }}>{blocker}</span> : null}
+              {placeUnknown && !placeLoading && !blocker ? (
+                <span className="muted" role="status" style={{ alignSelf: 'center', fontSize: 13 }}>
+                  Could not check where to run. Trying again.
+                </span>
+              ) : null}
             </div>
           </div>
         </div>
