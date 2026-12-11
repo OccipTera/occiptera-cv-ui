@@ -485,7 +485,7 @@ export function AnnotatePage() {
           {playbackState === 'pending' && rendition === 'source' && !noteDismissed ? (
             <div className="player-note" role="status">
               <span className="mini-spin" aria-hidden="true" />
-              <span>Playing the original. A smoother copy for this {height >= 2000 ? '4K ' : ''}video is being prepared</span>
+              <span>Showing the original video. A smoother copy for this {height >= 2000 ? '4K ' : ''}video is being prepared</span>
               <IconButton label="Dismiss" size="sm" onClick={() => setDismissedJob(jobId)}>
                 <X />
               </IconButton>
@@ -495,7 +495,7 @@ export function AnnotatePage() {
           {(playbackState === 'failed' || copyRefused) && rendition === 'source' ? (
             <div className="player-note muted" role="status">
               <Info aria-hidden="true" />
-              <span>{playbackState === 'failed' ? 'Playing the original; the smoother copy could not be made.' : 'Playing the original; the smoother copy could not be loaded.'}</span>
+              <span>{playbackState === 'failed' ? 'Showing the original video; the smoother copy could not be made.' : 'Showing the original video; the smoother copy could not be loaded.'}</span>
             </div>
           ) : null}
 

@@ -163,7 +163,7 @@ describe('which file plays', () => {
     await waitFor(() => expect(main().getAttribute('src')).toContain('ticket=t-source'));
     expect(tickets.map((t) => t.rendition)).toEqual(['playback', 'source']);
     expect(screen.queryByRole('button', { name: /Smooth copy/ })).toBeNull();
-    expect(screen.getByText('Playing the original; the smoother copy could not be loaded.')).toBeInTheDocument();
+    expect(screen.getByText('Showing the original video; the smoother copy could not be loaded.')).toBeInTheDocument();
   });
 
   it('moves to the copy at the next pause, on the same frame, when it turns ready during the session', async () => {
@@ -301,14 +301,14 @@ describe('a copy that cannot be had or kept', () => {
 describe('the notes and the chip', () => {
   it('says the copy is being prepared, and lets the person dismiss it', async () => {
     await open(copy('pending'));
-    expect(await screen.findByText(/A smoother copy for this 4K video is being prepared/)).toBeInTheDocument();
+    expect(await screen.findByText(/Showing the original video\. A smoother copy for this 4K video is being prepared/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(/is being prepared/)).toBeNull();
   });
 
   it('says the original is playing when the copy could not be made', async () => {
     await open(copy('failed'));
-    expect(await screen.findByText('Playing the original; the smoother copy could not be made.')).toBeInTheDocument();
+    expect(await screen.findByText('Showing the original video; the smoother copy could not be made.')).toBeInTheDocument();
   });
 
   it('names the copy and its height', async () => {
