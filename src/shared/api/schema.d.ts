@@ -1781,6 +1781,8 @@ export interface components {
             notes: string;
             /** Number */
             number: number;
+            /** Sizebytes */
+            sizeBytes?: number | null;
             /**
              * Source
              * @default draft
@@ -1828,6 +1830,8 @@ export interface components {
              * @default 0
              */
             outputsCount: number;
+            /** Sizebytes */
+            sizeBytes?: number | null;
             /** Sourcejobids */
             sourceJobIds: string[];
             /** Sourcevideo */

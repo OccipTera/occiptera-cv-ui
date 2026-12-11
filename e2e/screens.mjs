@@ -11,8 +11,8 @@ const list = fx('jobs-list.json');
 const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
 
-const v1 = { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', datasetName: 'Street cars', number: 1, name: 'v1', notes: '', createdAt: '2026-11-18T10:00:00+00:00', source: 'draft', state: 'ready', error: null, frameCount: 353, classCounts: { car: 280, bus: 73 }, split: { train: 282, val: 71 } };
-const dataset = { datasetId: 'ds_1', name: 'Street cars', createdAt: '2026-11-18T10:00:00+00:00', updatedAt: '2026-11-18T10:00:00+00:00', sourceJobIds: ['1001'], sourceVideo: 'street.mp4', jobDeleted: false, versionCount: 1, newestVersion: v1, frameCount: 353, classCounts: v1.classCounts, outputsCount: 1 };
+const v1 = { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', datasetName: 'Street cars', number: 1, name: 'v1', notes: '', createdAt: '2026-11-18T10:00:00+00:00', source: 'draft', state: 'ready', error: null, frameCount: 353, classCounts: { car: 280, bus: 73 }, split: { train: 282, val: 71 }, sizeBytes: 1572864 };
+const dataset = { datasetId: 'ds_1', name: 'Street cars', createdAt: '2026-11-18T10:00:00+00:00', updatedAt: '2026-11-18T10:00:00+00:00', sourceJobIds: ['1001'], sourceVideo: 'street.mp4', jobDeleted: false, versionCount: 1, newestVersion: v1, frameCount: 353, classCounts: v1.classCounts, outputsCount: 1, sizeBytes: 1572864 };
 const model = { runId: 'train-1', jobId: '1001', datasetId: 'ds_1', datasetName: 'Street cars', versionId: 'dsv_1', versionName: 'v1', versionNumber: 1, modelId: 'yolov8n', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.71 } };
 
 const notes = [

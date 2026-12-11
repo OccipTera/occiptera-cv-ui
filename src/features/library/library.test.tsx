@@ -46,6 +46,29 @@ describe('the Datasets library', () => {
     expect(within(rows[1]!).getByRole('link', { name: 'harbour' })).toHaveAttribute('href', '/datasets/ds_2');
   });
 
+  it('shows each dataset size in a readable unit, and a dash when the size is not known', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({
+      items: [
+        dataset({ datasetId: 'ds_1', sizeBytes: 1572864 }),
+        dataset({ datasetId: 'ds_2', name: 'harbour', sizeBytes: null }),
+        dataset({ datasetId: 'ds_3', name: 'bridge' }),
+      ],
+    }));
+    await renderApp('/datasets', mock);
+    const table = await screen.findByRole('table');
+    const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent);
+    // The Size column sits right after Frames.
+    expect(headers[headers.indexOf('Size') - 1]).toBe('Frames');
+    // The cell is found by the position of the Size header, so a dash of another column cannot satisfy the test.
+    const size = headers.indexOf('Size');
+    const rows = within(table).getAllByRole('row').slice(1);
+    const sizeCell = (row: HTMLElement) => row.children[size]!;
+    expect(sizeCell(rows[0]!)).toHaveTextContent('1.5 MB');
+    expect(sizeCell(rows[1]!)).toHaveTextContent('—');
+    expect(sizeCell(rows[2]!)).toHaveTextContent('—');
+  });
+
   it('marks a dataset whose newest version is queued or publishing, and not one that is ready', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/datasets', () => ({

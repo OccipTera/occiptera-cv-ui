@@ -32,6 +32,8 @@ What each script covers:
   per refresh (about 16.7 ms, headless).
 - `screens.mjs`: screenshots of Home, All jobs, Datasets, Models, Settings and a job's Annotate step in both themes (`e2e/out/screen-*.png`), for
   comparing the look before and after a design change.
+- `datasets-size.mjs`: the Size column of the Datasets page at 1366x768 in both themes: sizes in MB and GB, a dash when unknown, and no
+  sideways scroll (`e2e/out/datasets-size*.png`).
 - `cards.mjs`: a running job's card moves on Home and on All jobs from the live update stream.
 - `review-states.mjs`: one screenshot per state and theme of the Review views (All frames and Flagged: ready, loading, error,
   zoomed) and the New job dialog (default, too-large, beyond-tested), at the owner's mock pixel size (`e2e/out/review-frames-*.png`,

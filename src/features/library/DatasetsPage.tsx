@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
+import { formatBytes } from '@/features/dataset/datasetQueries.ts';
 import { relativeTime } from '@/shared/lib/format.ts';
 import { Database } from 'lucide-react';
 import { EmptyState } from '@/shared/ui/EmptyState.tsx';
@@ -65,6 +66,7 @@ export function DatasetsPage() {
                 <th scope="col">From</th>
                 <th scope="col">Classes</th>
                 <th scope="col" className="num">Frames</th>
+                <th scope="col" className="num">Size</th>
                 <th scope="col" className="num">Made from it</th>
                 <th scope="col" className="num">Updated</th>
               </tr>
@@ -96,6 +98,7 @@ export function DatasetsPage() {
                     <ClassMix counts={d.classCounts ?? {}} />
                   </td>
                   <td className="num">{d.frameCount}</td>
+                  <td className="num">{typeof d.sizeBytes === 'number' ? formatBytes(d.sizeBytes) : '—'}</td>
                   <td className="num">{d.outputsCount}</td>
                   <td className="num muted">{relativeTime(d.updatedAt)}</td>
                 </tr>
