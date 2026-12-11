@@ -50,6 +50,8 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
   // The frame last clicked: it is the one in view, and where a Shift-click range starts.
   const [anchor, setAnchor] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  // True while "Select all to check" is walking the pages in, so the button is held disabled.
+  const [loadingAll, setLoadingAll] = useState(false);
   const quality = useQualityCheck(jobId);
   const { latestOf } = useJobRuns(jobId);
   // The check's own run, with the stage name the shared progress bar knows (the worker reports "checking").
@@ -75,9 +77,36 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
     if (mode !== 'range') setAnchor(frameId);
   }
 
-  function step(delta: number) {
+  async function step(delta: number) {
     const next = order[position + delta];
-    if (next) pick(next, 'single');
+    if (next) {
+      pick(next, 'single');
+      return;
+    }
+    // Next at the last loaded frame while the server holds more pages: load the next page, then pick its first frame.
+    if (delta === 1 && issues.hasNextPage) {
+      const result = await issues.fetchNextPage();
+      const ids = result.data?.pages.flatMap((page) => page.items).map((i) => i.frameId) ?? [];
+      const firstOfNewPage = ids[order.length];
+      if (firstOfNewPage) pick(firstOfNewPage, 'single');
+    }
+  }
+
+  // "Select all to check" must reach every page, not just the loaded ones: walk the pages in, then pick every pending frame.
+  async function selectAllPending() {
+    setLoadingAll(true);
+    try {
+      let hasNext = issues.hasNextPage;
+      let items = list;
+      while (hasNext) {
+        const result = await issues.fetchNextPage();
+        if (result.data) items = result.data.pages.flatMap((page) => page.items);
+        hasNext = result.hasNextPage;
+      }
+      setSelected(items.filter((i) => i.status === 'pending').map((i) => i.frameId));
+    } finally {
+      setLoadingAll(false);
+    }
   }
 
   // Warm the frames around the one in view: the next 2 and the previous 1 flagged frames, their data
@@ -145,11 +174,11 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
       <div className="trackfix-content">
         <div className="trackfix-flagged-mode">
           <div className="view-toolbar trackfix-flagged-toolbar" role="toolbar" aria-label="Flagged frames">
-            <IconButton label="Previous flagged frame" shortcut="[" disabled={position <= 0} onClick={() => step(-1)}>
+            <IconButton label="Previous flagged frame" shortcut="[" disabled={position <= 0} onClick={() => void step(-1)}>
               <ArrowUp />
             </IconButton>
-            <span className="muted">{focus ? `Frame ${position + 1} of ${list.length}` : ''}</span>
-            <IconButton label="Next flagged frame" shortcut="]" disabled={position < 0 || position >= list.length - 1} onClick={() => step(1)}>
+            <span className="muted">{focus ? `Frame ${position + 1} of ${Math.max(issues.data?.pages[0]?.total ?? 0, list.length)}` : ''}</span>
+            <IconButton label="Next flagged frame" shortcut="]" disabled={position < 0 || (position >= list.length - 1 && !issues.hasNextPage)} onClick={() => void step(1)}>
               <ArrowDown />
             </IconButton>
             <label className="muted" style={{ marginLeft: 'auto' }}>
@@ -217,7 +246,7 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
                   onEnd={() => void issues.fetchNextPage()}
                 />
                 <div className="reannotate-selection-bar" role="group" aria-label="Pick frames">
-                  <Button size="sm" disabled={pendingCount === 0} onClick={() => setSelected(list.filter((i) => i.status === 'pending').map((i) => i.frameId))}>
+                  <Button size="sm" disabled={pendingCount === 0} busy={loadingAll} onClick={() => void selectAllPending()}>
                     Select all to check
                   </Button>
                 </div>
