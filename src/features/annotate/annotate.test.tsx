@@ -420,6 +420,19 @@ describe('the save state in the toolbar', () => {
     expect(screen.queryByText(/Unsaved changes\. Click Save to keep them\./)).toBeNull();
   });
 
+  it('shows the save state once on the page: the job bar adds none', async () => {
+    const s = server();
+    await open(s);
+    const saveTexts = () => screen.queryAllByText(/^(Saved|Saving…|Unsaved changes)$/).filter((el) => !el.closest('.visually-hidden'));
+    expect(saveTexts()).toHaveLength(1);
+    expect(saveTexts()[0]).toHaveClass('annotate-save-state');
+    expect(pageStatus()).toHaveTextContent('All changes saved');
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
+    drag(sizeStage(), [100, 50], [300, 200]);
+    expect(saveTexts()).toHaveLength(1);
+    expect(pageStatus()).toHaveTextContent('Unsaved changes');
+  });
+
   it('goes back to Saved once the changes are saved', async () => {
     const s = server();
     await open(s);

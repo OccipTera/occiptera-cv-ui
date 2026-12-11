@@ -38,7 +38,6 @@ export function JobBar({ jobId, workflow, place, unsaved = false }: Props) {
       </nav>
 
       <div className="job-bar-right">
-        {place === 'annotate' ? <span className="job-bar-save">{unsaved ? 'Unsaved changes' : 'Saved'}</span> : null}
         {next ? (
           next.disabled && next.reason ? (
             <Tooltip content={next.reason}>
