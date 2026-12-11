@@ -134,7 +134,8 @@ describe('tracking only what changed', () => {
       ],
     });
     await renderApp('/jobs/1001/track', server([], ws).mock);
-    expect(await screen.findByRole('button', { name: 'Track 2 objects' })).toBeEnabled();
+    // Start waits until the place to run has loaded.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Track 2 objects' })).toBeEnabled());
   });
 
   it('disables the button and says nothing to track when every object is tracked', async () => {
@@ -258,6 +259,73 @@ describe('tracking only what changed', () => {
     await renderApp('/jobs/1001/track', s.mock);
     await userEvent.click(await screen.findByRole('button', { name: 'Track 1 object' }));
     expect(await screen.findByText(/already/i)).toBeInTheDocument();
+  });
+
+  it('shows the paired machine when the remembered one is gone, and sends it', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/me/preferences', () => ({ computeTargets: { 'tracking.run': 'machine:GONE' } }));
+    s.mock.on('GET', '/api/v1/compute/targets', () => ({
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true },
+      ],
+    }));
+    await renderApp('/jobs/1001/track', s.mock);
+    const list = await screen.findByRole('radiogroup', { name: 'Linked Resources' });
+    expect(within(list).getByRole('radio', { name: /Desk PC/ })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Track 1 object' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'machine', machineId: 'AG01' } }));
+  });
+});
+
+describe('the place to run on Track', () => {
+  it('holds both buttons and says so when both lists fail to load', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => json({ code: 'http.500', detail: 'boom' }, 500));
+    s.mock.on('GET', '/api/v1/me/preferences', () => json({ code: 'http.500', detail: 'boom' }, 500));
+    await renderApp('/jobs/1001/track', s.mock);
+    expect(await screen.findByText('Could not check where to run. Trying again.', {}, { timeout: 10000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'More ways to track' })).toBeDisabled();
+    expect(s.starts).toHaveLength(0);
+  }, 20000);
+
+  it('holds both buttons until the targets list has loaded', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/compute/targets', async () => {
+      await gate;
+      return { default: 'cloud', targets: [{ type: 'cloud', available: true }] };
+    });
+    await renderApp('/jobs/1001/track', s.mock);
+    expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'More ways to track' })).toBeDisabled();
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'More ways to track' })).toBeEnabled();
+  });
+
+  it('holds both buttons until the saved choice has loaded', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/me/preferences', async () => {
+      await gate;
+      return {};
+    });
+    await renderApp('/jobs/1001/track', s.mock);
+    expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'More ways to track' })).toBeDisabled();
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'More ways to track' })).toBeEnabled();
   });
 });
 

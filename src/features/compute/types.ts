@@ -94,6 +94,38 @@ export const parseTargetValue = (value: string): ComputeTarget => {
   return { type: 'machine', ...(id ? { machineId: id } : {}) };
 };
 
+/**
+ * The picker value that is shown and sent: the remembered one while it is still a valid choice,
+ * else a valid fallback. A remembered machine that is merely unavailable (offline, paused, …)
+ * stays selected — the cloud costs money; only a machine that is gone or not allowed for this
+ * workload falls back. The fallback is only shown and sent; it is never saved by itself.
+ */
+export function shownTargetFor(targets: Targets | undefined, remembered: string): string {
+  // The list could not be loaded: keep the remembered value as it is.
+  if (!targets) return remembered;
+  const machines = targets.targets.filter((t) => t.type === 'machine');
+  // No machines at all: the cloud is the only place.
+  if (machines.length === 0) return 'cloud';
+  if (remembered === 'cloud') return 'cloud';
+  // "Allowed" for this workload: not the machine the server says is not set to run it.
+  const allowed = machines.filter((t) => t.reason !== 'workload_not_allowed');
+  if (remembered.startsWith('machine:')) {
+    const id = remembered.slice('machine:'.length);
+    const machine = machines.find((t) => t.machineId === id);
+    // The remembered machine is still a valid choice, even when it is unavailable for any
+    // other reason: keep it rather than send the run to the cloud.
+    if (machine && machine.reason !== 'workload_not_allowed') return remembered;
+    // It is gone or not allowed for this workload: fall back to what is allowed.
+    if (allowed.length >= 2) return 'machine';
+    if (allowed.length === 1) return `machine:${allowed[0]!.machineId}`;
+    return 'cloud';
+  }
+  // A bare `machine` means "any linked machine": keep it while one is allowed.
+  if (remembered === 'machine') return allowed.length > 0 ? 'machine' : 'cloud';
+  // Anything else is not a value the picker knows.
+  return 'cloud';
+}
+
 /** The GPU line of a machine, in words: "RTX 3090 · 24 GB (21 GB free)". */
 export function gpuLine(machine: Machine): string {
   const gpus = machine.gpus;

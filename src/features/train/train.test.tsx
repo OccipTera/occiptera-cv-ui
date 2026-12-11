@@ -1,6 +1,8 @@
+import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { computeKeys } from '@/features/compute/queries.ts';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import filesFolder from '@/test/fixtures/dataset-files-folder.json';
 import filesTop from '@/test/fixtures/dataset-files-top.json';
@@ -288,6 +290,197 @@ describe('the train page', () => {
     expect(screen.getByRole('radio', { name: 'Last 10' })).toHaveAttribute('aria-checked', 'true');
     const chart = screen.getByRole('img', { name: /Box loss/ });
     expect(chart.getAttribute('aria-label')!.split(';')[0]!.split(',')).toHaveLength(10);
+  });
+});
+
+describe('the place to run', () => {
+  const oneMachine = {
+    default: 'cloud',
+    targets: [
+      { type: 'cloud', available: true },
+      { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true },
+    ],
+  };
+
+  it('shows the paired machine when the remembered one is gone, and sends it', async () => {
+    const s = server([], { computeTargets: { 'training.run': 'machine:GONE' } });
+    s.mock.on('GET', '/api/v1/compute/targets', () => oneMachine);
+    s.mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
+    await open(s);
+    const list = await screen.findByRole('radiogroup', { name: 'Linked Resources' });
+    expect(within(list).getByRole('radio', { name: /Desk PC/ })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'machine', machineId: 'AG01' } }));
+    // The fallback is only shown and sent: nothing was saved.
+    expect(s.mock.callsTo('/api/v1/me/preferences').filter((call) => call.method === 'PATCH')).toHaveLength(0);
+  });
+
+  it('sends the cloud when the remembered machine is gone and none is paired', async () => {
+    const s = server([], { computeTargets: { 'training.run': 'machine:GONE' } });
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'cloud' } }));
+  });
+
+  it('holds Start until the targets list has loaded', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/compute/targets', async () => {
+      await gate;
+      return oneMachine;
+    });
+    await open(s);
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled());
+  });
+
+  it('holds Start until the saved choice has loaded', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/me/preferences', async () => {
+      await gate;
+      return {};
+    });
+    await open(s);
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled());
+  });
+
+  it('does not hold Start when the targets list failed to load', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => json({ code: 'http.500', detail: 'boom' }, 500));
+    await open(s);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled(), { timeout: 10000 });
+  });
+
+  it('holds Start and says so when both lists fail to load', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => json({ code: 'http.500', detail: 'boom' }, 500));
+    s.mock.on('GET', '/api/v1/me/preferences', () => json({ code: 'http.500', detail: 'boom' }, 500));
+    await open(s);
+    expect(await screen.findByText('Could not check where to run. Trying again.', {}, { timeout: 10000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    expect(s.starts).toHaveLength(0);
+  }, 20000);
+
+  it('holds Start when the saved place is a machine and the targets list failed', async () => {
+    const s = server([], { computeTargets: { 'training.run': 'machine:AG01' } });
+    s.mock.on('GET', '/api/v1/compute/targets', () => json({ code: 'http.500', detail: 'boom' }, 500));
+    await open(s);
+    expect(await screen.findByText('Could not check where to run. Trying again.', {}, { timeout: 10000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    expect(s.starts).toHaveLength(0);
+  }, 20000);
+
+  it('does not flicker while the targets list keeps failing, and recovers when it loads', async () => {
+    const s = server([], { computeTargets: { 'training.run': 'machine:AG01' } });
+    let calls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/compute/targets', async () => {
+      calls += 1;
+      if (calls === 1) return json({ code: 'http.400', detail: 'boom' }, 400);
+      if (calls === 2) {
+        await gate;
+        return json({ code: 'http.400', detail: 'boom' }, 400);
+      }
+      return oneMachine;
+    });
+    s.mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
+    const view = await open(s);
+    expect(await screen.findByText('Could not check where to run. Trying again.', {}, { timeout: 10000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    // A later try after a failure must not change the buttons while its answer is still on the way.
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/compute/targets')).toHaveLength(2), { timeout: 10000 });
+    expect(screen.getByText('Could not check where to run. Trying again.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    // The list loads on a later try: the message goes and Start is offered.
+    release();
+    // A refetch while a fetch is in flight is folded into the one under way, so wait for the
+    // released call to be answered before asking for another one.
+    await waitFor(() => expect(view.queryClient.getQueryState(computeKeys.targets('training.run'))?.fetchStatus).toBe('idle'), { timeout: 10000 });
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled(), { timeout: 10000 });
+    expect(screen.queryByText('Could not check where to run. Trying again.')).toBeNull();
+    focusManager.setFocused(undefined);
+  }, 20000);
+
+  it('keeps Start enabled while the targets list keeps failing when nothing is saved', async () => {
+    const s = server();
+    let calls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/compute/targets', async () => {
+      calls += 1;
+      if (calls === 1) return json({ code: 'http.400', detail: 'boom' }, 400);
+      if (calls === 2) {
+        await gate;
+        return json({ code: 'http.400', detail: 'boom' }, 400);
+      }
+      return oneMachine;
+    });
+    s.mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
+    const view = await open(s);
+    // Nothing is saved, so the cloud is the place: Start is offered even while the list fails.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled(), { timeout: 10000 });
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/compute/targets')).toHaveLength(2), { timeout: 10000 });
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled();
+    release();
+    // A refetch while a fetch is in flight is folded into the one under way, so wait for the
+    // released call to be answered before asking for another one.
+    await waitFor(() => expect(view.queryClient.getQueryState(computeKeys.targets('training.run'))?.fetchStatus).toBe('idle'), { timeout: 10000 });
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled(), { timeout: 10000 });
+    focusManager.setFocused(undefined);
+  }, 20000);
+
+  it('shows the new choice again when the person comes back before the save has answered', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => oneMachine);
+    s.mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
+    // The save never answers.
+    s.mock.on('PATCH', '/api/v1/me/preferences', () => new Promise<Response>(() => {}));
+    const { router } = await open(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    const list = await screen.findByRole('radiogroup', { name: 'Linked Resources' });
+    expect(within(list).getByRole('radio', { name: /Desk PC/ })).toBeChecked();
+    // Leave and come back: the optimistic choice is still shown.
+    await act(async () => {
+      await router.navigate({ to: '/jobs' });
+    });
+    await act(async () => {
+      await router.navigate({ to: '/datasets/$datasetId/$versionId/$optionId', params: { datasetId: 'ds_1', versionId: 'dsv_2', optionId: 'train' } });
+    });
+    const listAgain = await screen.findByRole('radiogroup', { name: 'Linked Resources' });
+    expect(within(listAgain).getByRole('radio', { name: /Desk PC/ })).toBeChecked();
   });
 });
 

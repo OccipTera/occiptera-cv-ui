@@ -38,7 +38,9 @@ function server(over: { targets?: unknown; saved?: Record<string, string> } = {}
     if (values.some((v) => v !== 'cloud' && v !== 'machine' && !/^machine:.+/.test(v))) {
       return json({ type: 'about:blank', title: 'Invalid', status: 422, code: 'validation_error', detail: "computeTargets must be 'cloud' or 'machine'" }, 422);
     }
-    return { computeTargets: s.saved, ...body };
+    // As the real API: the patch merges per kind, it does not replace the whole map.
+    s.saved = { ...s.saved, ...(body.computeTargets as Record<string, string> | undefined) };
+    return { computeTargets: s.saved };
   });
   return s;
 }
@@ -113,6 +115,34 @@ describe('the where-to-run picker', () => {
     await userEvent.click(await within(list).findByRole('radio', { name: /Studio/ }));
     await waitFor(() => expect(s.patches).toEqual([{ computeTargets: { 'tracking.run': 'machine:AG02' } }]));
     expect(within(list).getByRole('radio', { name: /Studio/ })).toBeChecked();
+  });
+
+  it('saves two quick clicks in order', async () => {
+    const s = server({ targets: twoMachines });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = true;
+    s.mock.on('PATCH', '/api/v1/me/preferences', async (request) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      s.patches.push(body);
+      if (held) {
+        held = false;
+        await gate;
+      }
+      s.saved = { ...s.saved, ...(body.computeTargets as Record<string, string> | undefined) };
+      return { computeTargets: s.saved };
+    });
+    mount(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    const list = await screen.findByRole('radiogroup', { name: 'Linked Resources' });
+    await userEvent.click(within(list).getByRole('radio', { name: /Studio/ }));
+    // The second click waits for the first save to finish before it is sent.
+    expect(s.patches).toHaveLength(1);
+    release();
+    await waitFor(() => expect(s.patches).toHaveLength(2));
+    expect(s.patches[1]).toEqual({ computeTargets: { 'tracking.run': 'machine:AG02' } });
   });
 
   it('goes back to the cloud from the cards', async () => {

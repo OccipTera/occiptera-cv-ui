@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '@/app/services.tsx';
 import type { Api } from '@/shared/api/client.ts';
-import { machineListSchema, targetsSchema, workloadSchema, type ComputeTarget, type Machine, type Targets } from './types.ts';
+import { machineListSchema, targetsSchema, workloadSchema, type Machine } from './types.ts';
 
 /** Machines are not on the SSE stream in the MVP: the pages that show them re-read on a timer. */
 export const machinesRefreshMs = 15_000;
@@ -10,6 +10,7 @@ export const computeKeys = {
   machines: ['compute', 'machines'] as const,
   targets: (kind: string) => ['compute', 'targets', kind] as const,
   workloads: ['compute', 'workloads'] as const,
+  savedTargets: ['compute', 'saved-targets'] as const,
 };
 
 /** The paired machines, re-read every 15 s while a page that shows them is open. */
@@ -124,7 +125,7 @@ export function savedTargetFor(preferences: unknown, kind: string): string | nul
  */
 export function savedTargetsOptions(api: Api) {
   return queryOptions({
-    queryKey: ['compute', 'saved-targets'],
+    queryKey: computeKeys.savedTargets,
     staleTime: 5 * 60_000,
     queryFn: async ({ signal }) => {
       const { data } = await api.GET('/api/v1/me/preferences', { signal });
@@ -144,25 +145,27 @@ export function useSaveTarget(kind: string) {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: ['compute', 'save-target'],
+    // Two quick clicks are sent one after the other, so the second cannot be lost.
+    scope: { id: 'compute-save-target' },
     mutationFn: async (value: string) => {
       const { data } = await api.PATCH('/api/v1/me/preferences', {
         body: { computeTargets: { [kind]: value } },
       });
       return data;
     },
-    onSuccess: () => {
+    // Show the new choice at once, so coming back before the save has answered shows it.
+    onMutate: async (value) => {
+      await queryClient.cancelQueries({ queryKey: computeKeys.savedTargets });
+      queryClient.setQueryData<Record<string, string>>(computeKeys.savedTargets, (old) => ({ ...old, [kind]: value }));
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['preferences'] });
-      void queryClient.invalidateQueries({ queryKey: ['compute', 'saved-targets'] });
+      // Only the last answer re-reads the saved choice: an earlier answer must not
+      // overwrite the value of a click that is still being saved.
+      if (queryClient.isMutating({ mutationKey: ['compute', 'save-target'] }) === 1) {
+        void queryClient.invalidateQueries({ queryKey: computeKeys.savedTargets });
+      }
     },
   });
-}
-
-/** The target to send with a start route: the user's choice, else the server's default, else the cloud. */
-export function startTargetFor(targets: Targets | undefined, saved: string | null): ComputeTarget {
-  const value = saved ?? targets?.default ?? 'cloud';
-  if (value === 'cloud') return { type: 'cloud' };
-  const machineId = value.startsWith('machine:') ? value.slice('machine:'.length) : undefined;
-  // The saved machine may have gone away since; then the server places it on any available one.
-  if (machineId && targets && !targets.targets.some((t) => t.machineId === machineId)) return { type: 'machine' };
-  return { type: 'machine', ...(machineId ? { machineId } : {}) };
 }

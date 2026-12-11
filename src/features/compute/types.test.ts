@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { savedTargetFor, startTargetFor } from './queries.ts';
-import { gpuEntries, gpuLine, mostFreeVramMb, osLine, parseTargetValue, reasonLine, targetValue, type Machine, type Targets } from './types.ts';
+import { savedTargetFor } from './queries.ts';
+import { gpuEntries, gpuLine, mostFreeVramMb, osLine, parseTargetValue, reasonLine, shownTargetFor, targetValue, type Machine, type Targets } from './types.ts';
 
 const machine = (over: Partial<Machine> = {}): Machine => ({
   machineId: 'AG01',
@@ -54,24 +54,106 @@ describe('the machine lines, in words', () => {
   });
 });
 
-describe('the target a start route sends', () => {
-  const targets: Targets = {
+describe('the place to run that is shown and sent', () => {
+  const oneMachine: Targets = {
     default: 'cloud',
     targets: [
       { type: 'cloud', available: true },
       { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true },
     ],
   };
+  const twoMachines: Targets = {
+    default: 'cloud',
+    targets: [
+      { type: 'cloud', available: true },
+      { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true },
+      { type: 'machine', machineId: 'AG02', name: 'Studio', available: true },
+    ],
+  };
+  const noMachines: Targets = { default: 'cloud', targets: [{ type: 'cloud', available: true }] };
 
-  it('uses the saved choice, else the server default, else the cloud', () => {
-    expect(startTargetFor(targets, 'machine:AG01')).toEqual({ type: 'machine', machineId: 'AG01' });
-    expect(startTargetFor(targets, null)).toEqual({ type: 'cloud' });
-    expect(startTargetFor(undefined, null)).toEqual({ type: 'cloud' });
+  it('keeps the remembered value while the list has not loaded', () => {
+    expect(shownTargetFor(undefined, 'machine:AG01')).toBe('machine:AG01');
+    expect(shownTargetFor(undefined, 'machine')).toBe('machine');
+    expect(shownTargetFor(undefined, 'cloud')).toBe('cloud');
   });
 
-  it('sends any linked machine when the saved one is gone', () => {
-    expect(startTargetFor(targets, 'machine:GONE')).toEqual({ type: 'machine' });
-    expect(startTargetFor(undefined, 'machine:AG01')).toEqual({ type: 'machine', machineId: 'AG01' });
+  it('sends the cloud when no machine is paired, whatever is remembered', () => {
+    expect(shownTargetFor(noMachines, 'machine:AG01')).toBe('cloud');
+    expect(shownTargetFor(noMachines, 'machine')).toBe('cloud');
+    expect(shownTargetFor(noMachines, 'cloud')).toBe('cloud');
+  });
+
+  it('keeps the cloud when the cloud is remembered', () => {
+    expect(shownTargetFor(oneMachine, 'cloud')).toBe('cloud');
+    expect(shownTargetFor(twoMachines, 'cloud')).toBe('cloud');
+  });
+
+  it.each(['offline', 'paused', 'not_enough_vram', 'gpus_disabled', 'update_required'])('keeps a remembered machine that is %s', (reason) => {
+    const targets: Targets = {
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: false, reason },
+        { type: 'machine', machineId: 'AG02', name: 'Studio', available: true },
+      ],
+    };
+    // The cloud costs money: an unavailable machine stays selected rather than falling back.
+    expect(shownTargetFor(targets, 'machine:AG01')).toBe('machine:AG01');
+  });
+
+  it('keeps the remembered machine when it exists and is allowed', () => {
+    expect(shownTargetFor(oneMachine, 'machine:AG01')).toBe('machine:AG01');
+    expect(shownTargetFor(twoMachines, 'machine:AG02')).toBe('machine:AG02');
+  });
+
+  it('falls back to the one allowed machine when the remembered one is gone', () => {
+    expect(shownTargetFor(oneMachine, 'machine:GONE')).toBe('machine:AG01');
+  });
+
+  it('falls back to any linked machine when the remembered one is gone and two are allowed', () => {
+    expect(shownTargetFor(twoMachines, 'machine:GONE')).toBe('machine');
+  });
+
+  it('falls back to the cloud when the remembered one is gone and none is allowed', () => {
+    const targets: Targets = {
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: false, reason: 'workload_not_allowed' },
+      ],
+    };
+    expect(shownTargetFor(targets, 'machine:GONE')).toBe('cloud');
+  });
+
+  it('falls back to the other machine when the remembered one is not allowed for this workload', () => {
+    const targets: Targets = {
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, reason: 'workload_not_allowed' },
+        { type: 'machine', machineId: 'AG02', name: 'Studio', available: true },
+      ],
+    };
+    expect(shownTargetFor(targets, 'machine:AG01')).toBe('machine:AG02');
+  });
+
+  it('keeps a bare machine while one machine is allowed, and falls back to the cloud when none is', () => {
+    expect(shownTargetFor(twoMachines, 'machine')).toBe('machine');
+    expect(shownTargetFor(oneMachine, 'machine')).toBe('machine');
+    const targets: Targets = {
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, reason: 'workload_not_allowed' },
+      ],
+    };
+    expect(shownTargetFor(targets, 'machine')).toBe('cloud');
+  });
+
+  it('falls back to the cloud for a value the picker does not know', () => {
+    expect(shownTargetFor(oneMachine, 'nonsense')).toBe('cloud');
+    expect(shownTargetFor(twoMachines, '')).toBe('cloud');
   });
 });
 
