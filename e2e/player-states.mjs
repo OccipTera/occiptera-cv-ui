@@ -106,10 +106,10 @@ for (const theme of ['light', 'dark']) {
       const copy = COPY_STATES[state].state;
       check(tickets[0] === (copy === 'ready' ? 'playback' : 'source'), `${theme} ${state}: the first ticket is for the ${tickets[0]}`);
       if (copy === 'pending') {
-        check(await page.getByText(/A smoother copy for this video is being prepared/).isVisible(), `${theme} ${state}: the preparing note shows`);
+        check(await page.getByText(/Showing the original video\. A smoother copy for this video is being prepared/).isVisible(), `${theme} ${state}: the preparing note shows`);
         check(await page.getByRole('button', { name: 'Dismiss' }).isVisible(), `${theme} ${state}: it can be dismissed`);
       } else if (copy === 'failed') {
-        check(await page.getByText('Playing the original; the smoother copy could not be made.').isVisible(), `${theme} ${state}: the failed note shows`);
+        check(await page.getByText('Showing the original video; the smoother copy could not be made.').isVisible(), `${theme} ${state}: the failed note shows`);
       } else if (state === 'copy-ready') {
         // While the copy plays the chip names it, and its menu holds the switch.
         await page.getByRole('button', { name: 'Play' }).click();
