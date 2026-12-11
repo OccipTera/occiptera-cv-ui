@@ -455,6 +455,40 @@ describe('moving between flagged frames', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select all to check' }));
     expect(await screen.findByText('3 frames selected')).toBeInTheDocument();
   });
+  it('Select all to check ends when a page fails to load, keeps the loaded frames and can be used again', async () => {
+    const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'pending' });
+    const pageOne = { items: [frame('000000'), frame('000010')], summary: { flaggedFrames: 3, goodFrames: 0, totalFrames: 3 }, total: 3, nextCursor: 'c1' };
+    const s = server(pageOne);
+    let cursorRequests = 0;
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => {
+      if (new URL(request.url).searchParams.get('cursor') === 'c1') {
+        cursorRequests += 1;
+        return json({ title: 'boom' }, 500);
+      }
+      return pageOne;
+    });
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Select all to check' }));
+    expect(await screen.findByText('2 frames selected')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Select all to check' })).toBeEnabled());
+    const seen = cursorRequests;
+    expect(seen).toBeGreaterThan(0);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(cursorRequests).toBe(seen);
+  });
+
+  it('Select all to check is enabled and works when the first page has no pending frame but the next does', async () => {
+    const frame = (id: string, status: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status });
+    const pageOne = { items: [frame('000000', 'accepted'), frame('000010', 'accepted')], summary: { flaggedFrames: 4, goodFrames: 0, totalFrames: 4 }, total: 4, nextCursor: 'c1' };
+    const pageTwo = { items: [frame('000020', 'pending'), frame('000030', 'pending')], summary: { flaggedFrames: 4, goodFrames: 0, totalFrames: 4 }, total: 4, nextCursor: null };
+    const s = server(pageOne);
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => (new URL(request.url).searchParams.get('cursor') === 'c1' ? pageTwo : pageOne));
+    await open(s);
+    const button = screen.getByRole('button', { name: 'Select all to check' });
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(await screen.findByText('2 frames selected')).toBeInTheDocument();
+  });
 });
 
 describe('thumbnails and the picture cache', () => {

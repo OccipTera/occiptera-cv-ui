@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { reviewFixFrameOptions, reviewKeys } from '@/features/review/queries.ts';
@@ -52,6 +52,17 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
   const [confirmReset, setConfirmReset] = useState(false);
   // True while "Select all to check" is walking the pages in, so the button is held disabled.
   const [loadingAll, setLoadingAll] = useState(false);
+  const filterRef = useRef(filter);
+  const mounted = useRef(true);
+  useEffect(() => {
+    filterRef.current = filter;
+  }, [filter]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const quality = useQualityCheck(jobId);
   const { latestOf } = useJobRuns(jobId);
   // The check's own run, with the stage name the shared progress bar knows (the worker reports "checking").
@@ -84,8 +95,10 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
       return;
     }
     // Next at the last loaded frame while the server holds more pages: load the next page, then pick its first frame.
+    // A failed fetch does not throw (hasNextPage stays true): leave the selection as it is.
     if (delta === 1 && issues.hasNextPage) {
       const result = await issues.fetchNextPage();
+      if (result.isError) return;
       const ids = result.data?.pages.flatMap((page) => page.items).map((i) => i.frameId) ?? [];
       const firstOfNewPage = ids[order.length];
       if (firstOfNewPage) pick(firstOfNewPage, 'single');
@@ -93,19 +106,26 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
   }
 
   // "Select all to check" must reach every page, not just the loaded ones: walk the pages in, then pick every pending frame.
+  // A failed page fetch ends the walk (it does not throw, and hasNextPage stays true): the frames that did load are selected.
   async function selectAllPending() {
+    const startFilter = filter;
     setLoadingAll(true);
     try {
       let hasNext = issues.hasNextPage;
       let items = list;
       while (hasNext) {
         const result = await issues.fetchNextPage();
+        if (!mounted.current || filterRef.current !== startFilter) return; // the page or the filter moved on: drop this walk
         if (result.data) items = result.data.pages.flatMap((page) => page.items);
+        if (result.isError) {
+          toast.error('Some flagged frames could not be loaded. The frames loaded so far are selected.', 'select-all-failed');
+          break;
+        }
         hasNext = result.hasNextPage;
       }
       setSelected(items.filter((i) => i.status === 'pending').map((i) => i.frameId));
     } finally {
-      setLoadingAll(false);
+      if (mounted.current) setLoadingAll(false); // the button is busy for any walk, so it is freed even when the filter moved on
     }
   }
 
@@ -246,7 +266,7 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
                   onEnd={() => void issues.fetchNextPage()}
                 />
                 <div className="reannotate-selection-bar" role="group" aria-label="Pick frames">
-                  <Button size="sm" disabled={pendingCount === 0} busy={loadingAll} onClick={() => void selectAllPending()}>
+                  <Button size="sm" disabled={pendingCount === 0 && !issues.hasNextPage} busy={loadingAll} onClick={() => void selectAllPending()}>
                     Select all to check
                   </Button>
                 </div>
