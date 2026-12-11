@@ -158,27 +158,38 @@ describe('the theme choice in the account menu', () => {
 });
 
 describe('the guided tour', () => {
-  it('opens on the first visit, walks through the steps, and is not shown again once finished', async () => {
-    window.localStorage.removeItem('onboarding_done');
-    const { unmount } = await renderApp('/', server().mock);
-    const tour = await screen.findByRole('dialog', { name: 'Guided tour' });
-    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
-    await userEvent.click(within(tour).getByRole('button', { name: 'Next' }));
-    expect(within(tour).getByRole('heading', { name: '1 · Annotate' })).toBeInTheDocument();
-    await userEvent.click(within(tour).getByRole('button', { name: 'Back' }));
-    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
-    await userEvent.click(within(tour).getByRole('button', { name: 'Skip' }));
-    expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
-    unmount();
+  it('does not open by itself on a first visit', async () => {
+    window.localStorage.clear();
     await renderApp('/', server().mock);
     await screen.findByRole('navigation', { name: 'Main' });
     expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
   });
 
-  it('can be opened again from the Help button', async () => {
+  it('opens from the Help button at step 1, goes forward and back, and starts again after Skip', async () => {
     await renderApp('/', server().mock);
     await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
-    expect(await screen.findByRole('dialog', { name: 'Guided tour' })).toBeInTheDocument();
+    let tour = await screen.findByRole('dialog', { name: 'Guided tour' });
+    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
+    await userEvent.click(within(tour).getByRole('button', { name: 'Next' }));
+    expect(within(tour).getByRole('heading', { name: '1 · Annotate' })).toBeInTheDocument();
+    await userEvent.click(within(tour).getByRole('button', { name: 'Back' }));
+    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
+    await userEvent.click(within(tour).getByRole('button', { name: 'Next' }));
+    await userEvent.click(within(tour).getByRole('button', { name: 'Skip' }));
+    expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Help' }));
+    tour = await screen.findByRole('dialog', { name: 'Guided tour' });
+    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
+  });
+
+  it('closes with Get started on the last step', async () => {
+    await renderApp('/', server().mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
+    const tour = await screen.findByRole('dialog', { name: 'Guided tour' });
+    for (let i = 0; i < 5; i += 1) await userEvent.click(within(tour).getByRole('button', { name: 'Next' }));
+    expect(within(tour).getByText('Step 6 of 6')).toBeInTheDocument();
+    await userEvent.click(within(tour).getByRole('button', { name: 'Get started' }));
+    expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
   });
 });
 

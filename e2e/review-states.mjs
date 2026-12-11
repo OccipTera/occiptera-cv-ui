@@ -123,12 +123,6 @@ async function openPage(theme, options) {
   return page;
 }
 
-/** The guided tour opens on a first visit; the init script suppresses it, but dismiss it if it shows. */
-async function dismissTour(page) {
-  const skip = page.getByRole('button', { name: 'Skip' });
-  await skip.waitFor({ state: 'visible', timeout: 1500 }).then(() => skip.click()).catch(() => {});
-}
-
 async function shoot(page, name) {
   await page.screenshot({ path: `e2e/out/${name}.png` });
   console.log(`shot e2e/out/${name}.png`);
@@ -148,7 +142,6 @@ for (const theme of ['light', 'dark']) {
     const state = { hold: false, never: kind === 'loading' && filter === 'flagged' ? '000030' : undefined };
     const page = await openPage(theme, { picture: kind === 'error' ? 'fail' : 'ok', state });
     await page.goto(`${APP}/jobs/1001/review?filter=${filter}`, { waitUntil: 'domcontentloaded' });
-    await dismissTour(page);
     const stage = filter === 'all' ? '.review-image-stage' : '.reannotate-image-stage';
     const picture = filter === 'all' ? 'img.review-preview' : 'img.issue-preview';
     await page.locator(stage).waitFor({ timeout: 15000 });
@@ -188,7 +181,6 @@ for (const theme of ['light', 'dark']) {
   for (const [name, options] of uploadStates) {
     const page = await openPage(theme, { picture: 'ok', tooLarge: options.tooLarge });
     await page.goto(`${APP}/`, { waitUntil: 'domcontentloaded' });
-    await dismissTour(page);
     await page.getByRole('heading', { level: 1, name: 'Video annotation projects' }).waitFor({ state: 'visible', timeout: 8000 });
     await page.getByRole('button', { name: 'New job' }).click();
     await page.getByRole('dialog', { name: 'New job' }).waitFor({ state: 'visible', timeout: 8000 });
