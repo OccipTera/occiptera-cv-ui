@@ -182,9 +182,44 @@ describe('the where-to-run picker', () => {
       },
     });
     mount(s);
-    const card = await screen.findByRole('radio', { name: /Linked Resources/ });
+    const card = await screen.findByRole('radio', { name: 'Linked Resources' });
     await waitFor(() => expect(card).toBeDisabled());
-    expect(await screen.findByText('Desk PC is offline')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Cloud GPU' })).toBeInTheDocument();
+    // The reason shows once, as the full-width warning under the cards.
+    expect(await screen.findAllByText('Desk PC is offline')).toHaveLength(1);
+  });
+
+  it('keeps the cloud hint and a single status region when the warning is shown', async () => {
+    const s = server({
+      targets: {
+        default: 'cloud',
+        targets: [
+          { type: 'cloud', available: true },
+          { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: false, reason: 'offline' },
+        ],
+      },
+    });
+    mount(s);
+    await screen.findByText('Desk PC is offline');
+    expect(screen.getByText('Counts towards your cloud runs. Remembered for next time.')).toBeInTheDocument();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Desk PC is offline');
+  });
+
+  it('says only that the choice is remembered when the warning is shown and a machine is chosen', async () => {
+    const s = server({
+      targets: {
+        default: 'cloud',
+        targets: [
+          { type: 'cloud', available: true },
+          { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: false, reason: 'offline' },
+        ],
+      },
+    });
+    mount(s, 'machine:AG01');
+    await screen.findByText('Desk PC is offline');
+    expect(screen.getByText('Remembered for next time.')).toBeInTheDocument();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
   });
 
   it('shows the not-enough-memory reason with the workload need', async () => {
@@ -198,8 +233,10 @@ describe('the where-to-run picker', () => {
       },
     });
     mount(s);
-    await screen.findByRole('radio', { name: /Linked Resources/ });
-    expect(await screen.findByText(/Not enough free GPU memory on Desk PC/)).toBeInTheDocument();
+    await screen.findByRole('radio', { name: 'Linked Resources' });
+    expect(screen.getByRole('radio', { name: 'Cloud GPU' })).toBeInTheDocument();
+    // The reason shows once, as the full-width warning under the cards.
+    expect(await screen.findAllByText(/Not enough free GPU memory on Desk PC/)).toHaveLength(1);
   });
 
   it('explains a machine whose GPUs are turned off in its connector', async () => {
@@ -213,8 +250,27 @@ describe('the where-to-run picker', () => {
       },
     });
     mount(s);
-    await screen.findByRole('radio', { name: /Linked Resources/ });
-    expect(await screen.findByText('The GPUs on Desk PC are turned off in its connector')).toBeInTheDocument();
+    await screen.findByRole('radio', { name: 'Linked Resources' });
+    expect(screen.getByRole('radio', { name: 'Cloud GPU' })).toBeInTheDocument();
+    // The reason shows once, as the full-width warning under the cards.
+    expect(await screen.findAllByText('The GPUs on Desk PC are turned off in its connector')).toHaveLength(1);
+  });
+
+  it('keeps the reason in the hint when the chosen machine is unavailable but another is free', async () => {
+    const s = server({
+      targets: {
+        default: 'cloud',
+        targets: [
+          { type: 'cloud', available: true },
+          { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true },
+          { type: 'machine', machineId: 'AG02', name: 'Laptop', available: false, reason: 'offline' },
+        ],
+      },
+    });
+    mount(s, 'machine:AG02');
+    // Several machines, one free: no full-width warning, and the hint still says why the chosen one is grey.
+    expect(screen.queryByText('None of your machines can run this right now')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Laptop is offline'));
   });
 
   it('shows the only machine checked when the saved choice is machine', async () => {
@@ -248,7 +304,8 @@ describe('the where-to-run picker', () => {
     s.machines = { items: [{ ...machinesTwoGpus.items[0], gpus: [{ name: 'NVIDIA GeForce RTX 5080', vramMb: 16384, freeVramMb: 2240 }, { name: 'NVIDIA GeForce RTX 3090', vramMb: 24576, freeVramMb: 3981 }] }] };
     s.targets = { default: 'cloud', targets: [{ type: 'cloud', available: true }, { type: 'machine', machineId: 'AG02', name: 'Studio', available: false, reason: 'not_enough_vram' }] };
     mount(s, 'machine');
-    expect((await screen.findAllByText(/Not enough free GPU memory on Studio.*most free is 3\.9 GB/)).length).toBeGreaterThan(0);
+    // The reason shows once, as the full-width warning; the row keeps only the GPU line.
+    expect(await screen.findAllByText(/Not enough free GPU memory on Studio.*most free is 3\.9 GB/)).toHaveLength(1);
     expect(screen.getByText(/RTX 5080 · 2 GB free, RTX 3090 · 4 GB free/)).toBeInTheDocument();
   });
 });

@@ -2,6 +2,12 @@
 .compute-picker { display: grid; gap: 8px; }
 .compute-picker-hint { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 
+/* The one full-width warning under the two cards when no machine can run the workload. */
+.compute-picker-warning {
+  margin: 0; padding: 8px 12px; border-left: 3px solid var(--warn); border-radius: 0 8px 8px 0;
+  background: var(--warn-soft); color: var(--warn); font-size: var(--text-sm);
+}
+
 /* The two places, side by side: Cloud GPU and Linked Resources. */
 .compute-picker-places .radio-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .compute-picker-places .radio-card { padding: 12px 14px; border-radius: 10px; }
