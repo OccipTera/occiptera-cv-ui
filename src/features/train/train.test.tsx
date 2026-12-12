@@ -1,7 +1,7 @@
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeKeys } from '@/features/compute/queries.ts';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import filesFolder from '@/test/fixtures/dataset-files-folder.json';
@@ -14,6 +14,9 @@ import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 import { outputsPolling } from '@/features/published/queries.ts';
 import { polling, validateForm } from './runs.ts';
+
+// The plot is a lazy chunk; load it once up front so a loaded machine does not time the first test out.
+beforeAll(() => import('@/shared/charts/ChartImpl.tsx'));
 
 // The tests keep a list of training runs in the shared run shape; the page reads them as the outputs of the version.
 const run = (over: Record<string, unknown> = {}) => ({
@@ -208,7 +211,11 @@ describe('the train page', () => {
     await open(s);
     const panel = await screen.findByLabelText('Training run');
     expect(within(panel).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
-    await waitFor(() => expect(within(panel).getByRole('img', { name: /Box loss: 1\.2, 0\.9; mAP50-95: 0\.1, 0\.25/ })).toBeInTheDocument());
+    expect(await within(panel).findByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
+    expect(within(panel).getByRole('img', { name: /^Accuracy\./ })).toBeInTheDocument();
+    // Each chart names its line, and only lines with data are listed.
+    expect(within(panel).getByRole('button', { name: 'Box loss' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(panel).getByRole('button', { name: 'mAP50-95' })).toBeInTheDocument();
     expect(within(panel).getByText('Epoch 2 / 50 · Running')).toBeInTheDocument();
     expect(within(panel).getByText('Final: Box loss 0.90 · mAP50-95 0.25')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
@@ -288,8 +295,21 @@ describe('the train page', () => {
     await screen.findByText(/Final: Box loss/);
     await userEvent.click(screen.getByRole('radio', { name: 'Last 10' }));
     expect(screen.getByRole('radio', { name: 'Last 10' })).toHaveAttribute('aria-checked', 'true');
-    const chart = screen.getByRole('img', { name: /Box loss/ });
-    expect(chart.getAttribute('aria-label')!.split(';')[0]!.split(',')).toHaveLength(10);
+    const table = await screen.findByRole('table', { name: 'Loss' });
+    expect(within(table).getAllByRole('row')).toHaveLength(11); // header + 10 epochs
+  });
+});
+
+describe('the charts of a run recorded before box loss was kept', () => {
+  it('lists no Box loss line and draws no Loss chart (#161)', async () => {
+    const s = server([run()]);
+    s.epochs = [{ epoch: 1, boxLoss: null, map5095: 0.1 }, { epoch: 2, boxLoss: null, map5095: 0.25 }];
+    await open(s);
+    const panel = await screen.findByLabelText('Training run');
+    expect(await within(panel).findByRole('img', { name: /^Accuracy\./ })).toBeInTheDocument();
+    expect(within(panel).queryByText('Box loss')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('img', { name: /^Loss\./ })).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'mAP50-95' })).toBeInTheDocument();
   });
 });
 

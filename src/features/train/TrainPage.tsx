@@ -19,7 +19,8 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
-import { LOSS_COLOR, MAP_COLOR, TrainingChart, formatTick, seriesFrom, windowSeries } from './TrainingChart.tsx';
+import { TrainingCharts } from './TrainingCharts.tsx';
+import { formatTick } from './series.ts';
 import {
   LIMITS,
   isActiveRun,
@@ -168,7 +169,6 @@ export function TrainPage() {
   const classCount = Object.keys(version?.classCounts ?? {}).length;
   const split = (version?.split ?? {}) as { train?: number; val?: number };
   const totalEpochs = Number(values.epochs) || LIMITS.epochs.fallback;
-  const series = windowSeries(seriesFrom(epochs), zoomWindow);
   const finalLoss = [...epochs].reverse().find((e) => e.boxLoss != null)?.boxLoss;
   const finalMap = [...epochs].reverse().find((e) => e.map5095 != null)?.map5095;
   const finalParts = [finalLoss != null ? `Box loss ${formatTick(finalLoss)}` : '', finalMap != null ? `mAP50-95 ${formatTick(finalMap)}` : ''].filter(Boolean);
@@ -313,16 +313,6 @@ export function TrainPage() {
               </p>
             ) : null}
             <div className="train-chart-controls">
-              <div className="train-sparkline-legend-row">
-                <span className="train-sparkline-legend">
-                  <span className="train-sparkline-swatch" style={{ background: LOSS_COLOR }} />
-                  Box loss (lower is better)
-                </span>
-                <span className="train-sparkline-legend">
-                  <span className="train-sparkline-swatch" style={{ background: MAP_COLOR }} />
-                  mAP50-95 (higher is better)
-                </span>
-              </div>
               <span className="muted train-chart-summary">{finalParts.length > 0 ? `Final: ${finalParts.join(' · ')}` : ''}</span>
               <Segmented
                 label="Epochs shown"
@@ -332,7 +322,7 @@ export function TrainPage() {
               />
             </div>
             <div className="train-chart-host">
-              <TrainingChart series={series} />
+              <TrainingCharts epochs={epochs} windowSize={zoomWindow} />
             </div>
           </div>
         </section>

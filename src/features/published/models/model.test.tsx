@@ -1,8 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+
+// The plot is a lazy chunk; load it once up front so a loaded machine does not time the first test out.
+beforeAll(() => import('@/shared/charts/ChartImpl.tsx'));
 
 function model(over: Record<string, unknown> = {}) {
   return {
@@ -48,7 +51,11 @@ describe('the model page', () => {
 
   it('draws the epoch chart when the run has per-epoch results', async () => {
     await renderApp('/models/train-a', server({ epochs: [{ epoch: 1, boxLoss: 1.2, map5095: 0.1 }, { epoch: 2, boxLoss: 0.9, map5095: 0.25 }] }));
-    expect(await screen.findByRole('img', { name: /Box loss: 1\.2, 0\.9; mAP50-95: 0\.1, 0\.25/ })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /^Accuracy\./ })).toBeInTheDocument();
+    // #151: each chart names its line.
+    expect(screen.getByRole('button', { name: 'Box loss' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'mAP50-95' })).toBeInTheDocument();
   });
 
   it('keeps the not-built options in the More menu, under Coming soon, and none of them starts anything', async () => {

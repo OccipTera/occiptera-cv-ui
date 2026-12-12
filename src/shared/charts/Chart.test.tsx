@@ -1,0 +1,121 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Chart } from './Chart.tsx';
+import { useHiddenSeries } from './ChartLegend.tsx';
+import type { HeatmapChartSpec, LineChartSpec } from './spec.ts';
+
+// The plot is a lazy chunk; load it once up front so a loaded machine does not time the first test out.
+beforeAll(() => import('@/shared/charts/ChartImpl.tsx'));
+
+const spec: LineChartSpec = {
+  kind: 'line',
+  title: 'Loss',
+  description: 'How wrong the model still is.',
+  x: { label: 'Epoch', values: [1, 2, 3] },
+  y: 'auto',
+  series: [
+    { id: 'a', label: 'Training', colorToken: '--accent', values: [1, 0.8, 0.6] },
+    { id: 'b', label: 'Validation', colorToken: '--teal', dashed: true, values: [1.1, 0.9, null] },
+    { id: 'c', label: 'Never recorded', colorToken: '--teal', values: [null, null, null] },
+  ],
+};
+
+function Harness({ chart = spec }: { chart?: LineChartSpec }) {
+  const [hidden, toggle] = useHiddenSeries();
+  return <Chart spec={chart} hidden={hidden} onToggle={toggle} />;
+}
+
+describe('the chart', () => {
+  it('shows its title and sentence at once, then the plot', async () => {
+    render(<Harness />);
+    expect(screen.getByText('Loss')).toBeInTheDocument();
+    expect(screen.getByText('How wrong the model still is.')).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: /^Loss\. How wrong/ })).toHaveAttribute('tabindex', '0');
+  });
+
+  it('lists exactly the series with data in its legend', () => {
+    render(<Harness />);
+    const legend = screen.getByRole('group', { name: 'Loss lines' });
+    expect(within(legend).getAllByRole('button').map((b) => b.textContent)).toEqual(['Training', 'Validation']);
+  });
+
+  it('hides a series when its legend button is toggled, and shows it again', async () => {
+    render(<Harness />);
+    const button = screen.getByRole('button', { name: 'Training' });
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('moves through the epochs with the arrow keys and says what is under the cursor', async () => {
+    render(<Harness />);
+    const plot = await screen.findByRole('img', { name: /^Loss\./ });
+    const live = document.querySelector('[aria-live="polite"]')!;
+    plot.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(live).toHaveTextContent('Epoch 1: Training 1, Validation 1.1');
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    expect(live).toHaveTextContent('Epoch 3: Training 0.60');
+    await userEvent.keyboard('{ArrowRight}');
+    expect(live).toHaveTextContent('Epoch 3: Training 0.60'); // stays at the end
+    await userEvent.keyboard('{Home}');
+    expect(live).toHaveTextContent('Epoch 1:');
+    await userEvent.keyboard('{End}{ArrowLeft}');
+    expect(live).toHaveTextContent('Epoch 2: Training 0.80, Validation 0.90');
+  });
+
+  it('leaves a hidden series out of what is announced', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('button', { name: 'Validation' }));
+    const plot = await screen.findByRole('img', { name: /^Loss\./ });
+    plot.focus();
+    await userEvent.keyboard('{Home}');
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent('Epoch 1: Training 1');
+    expect(document.querySelector('[aria-live="polite"]')).not.toHaveTextContent('Validation');
+  });
+
+  it('has a data table of the numbers for screen readers', async () => {
+    render(<Harness />);
+    const table = await screen.findByRole('table', { name: 'Loss' });
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Epoch', 'Training', 'Validation']);
+    expect(within(table).getAllByRole('row')).toHaveLength(4);
+  });
+
+  it('draws a heatmap with row and column headers in its table and moves by cell', async () => {
+    const matrix: HeatmapChartSpec = {
+      kind: 'heatmap',
+      title: 'Confusion matrix',
+      description: 'Each row is a real class.',
+      rows: ['car', 'truck'],
+      columns: ['car', 'truck'],
+      cells: [
+        { row: 0, column: 0, value: 0.9, label: '90%' },
+        { row: 0, column: 1, value: 0.1, label: '10%' },
+        { row: 1, column: 0, value: 0.2, label: '20%' },
+        { row: 1, column: 1, value: 0.8, label: '80%' },
+      ],
+    };
+    render(<Chart spec={matrix} />);
+    const table = await screen.findByRole('table', { name: 'Confusion matrix' });
+    expect(within(table).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['car', 'truck']);
+    expect(within(table).getAllByRole('row')[2]).toHaveTextContent('truck20%80%');
+    (await screen.findByRole('img', { name: /^Confusion matrix/ })).focus();
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowDown}');
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent('truck, truck: 80%');
+  });
+
+  it('follows <html data-theme> by drawing again with the new colours', async () => {
+    document.documentElement.style.setProperty('--accent', '#111111');
+    render(<Harness />);
+    await screen.findByRole('img', { name: /^Loss\./ });
+    document.documentElement.style.setProperty('--accent', '#eeeeee');
+    document.documentElement.dataset.theme = 'dark';
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.style.removeProperty('--accent');
+  });
+});

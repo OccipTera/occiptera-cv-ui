@@ -9,7 +9,7 @@ import { Menu } from '@/shared/ui/Menu.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import '@/shared/ui/Table.css';
-import { TrainingChart, seriesFrom, windowSeries } from '@/features/train/TrainingChart.tsx';
+import { TrainingCharts } from '@/features/train/TrainingCharts.tsx';
 import { trainingRunOptions } from '@/features/train/runs.ts';
 import { modelOptions, openLink } from '../queries.ts';
 import '../DatasetPage.css';
@@ -128,7 +128,7 @@ export function ModelPage() {
             </h2>
             <span className="box-count">{epochs.length ? `${epochs.length} epochs` : ''}</span>
           </div>
-          <div className="box-body">{epochs.length > 0 ? <TrainingChart series={windowSeries(seriesFrom(epochs), null)} /> : <p className="muted">No per-epoch numbers were recorded for this run.</p>}</div>
+          <div className="box-body">{epochs.length > 0 ? <TrainingCharts epochs={epochs} windowSize={null} /> : <p className="muted">No per-epoch numbers were recorded for this run.</p>}</div>
         </section>
 
         <div className="ds-side">

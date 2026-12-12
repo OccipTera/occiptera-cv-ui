@@ -71,6 +71,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/datasets/ds_1/versions/dsv_1/outputs') return json(route, { items: [{ outputId: 'run-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: 'yolo26n' }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-14T10:00:00+00:00', endedAt: '2026-11-14T10:30:00+00:00', error: null, result: { modelRunId: 'run-1' } }] });
   if (p === '/api/v1/catalog/tracking-models') return json(route, fx('tracking-models.json'));
   if (p === '/api/v1/catalog/training-models') return json(route, fx('training-models.json'));
+  if (p === '/api/v1/models/run-1') return json(route, { runId: 'run-1', jobId: '1001', datasetId: 'ds_1', datasetName: 'clip', versionId: 'dsv_1', versionName: 'first cut', versionNumber: 1, modelId: 'yolo26n', status: 'COMPLETED', settings: { modelId: 'yolo26n', epochs: 10, batchSize: 16, imageSize: 640 }, startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.71 }, hasWeights: true });
   if (p === '/api/v1/training-runs/run-1') return json(route, { runId: 'run-1', status: 'COMPLETED', metrics: { epochs: Array.from({ length: 10 }, (_, i) => ({ epoch: i + 1, boxLoss: 1.2 - i * 0.08, map5095: 0.1 + i * 0.07 })) } });
   if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
   if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);
@@ -86,10 +87,47 @@ await page.waitForSelector('.train-layout', { timeout: 15000 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: 'e2e/out/train.png' });
 check((await page.getByText('Dataset files').count()) === 0, 'no dataset file tree on the Train page');
-check((await page.locator('.training-chart-svg').count()) === 1, 'the chart is drawn');
-const box = await page.locator('.training-chart').boundingBox();
+async function chartChecks(where) {
+  // Loss and Accuracy, each with a plot drawn by the chart library (the plot is a lazy chunk).
+  await page.waitForSelector('.chart-canvas svg', { timeout: 15000 });
+  await page.waitForTimeout(500);
+  check((await page.locator('.chart').count()) === 2, where + ': two charts (Loss, Accuracy)');
+  check((await page.locator('.chart-canvas svg').count()) === 2, where + ': both plots are drawn');
+  check((await page.locator('.chart-legend-item').allTextContents()).join('|') === 'Box loss|mAP50-95', where + ': each chart names its line');
+  const strokes = () => page.locator('.chart-canvas svg path[stroke]').evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('stroke')))].join(','));
+  const light = await strokes();
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await page.waitForTimeout(500);
+  const dark = await strokes();
+  check(light !== dark, where + ': switching the theme recolours the charts (' + light.slice(0, 40) + ' -> ' + dark.slice(0, 40) + ')');
+  await page.screenshot({ path: 'e2e/out/' + where + '-charts-dark.png' });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await page.waitForTimeout(300);
+  // Keyboard: focus the first plot, step with the arrow keys, the tooltip shows and the live region says where we are.
+  await page.locator('.chart-canvas[tabindex="0"]').first().focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(300);
+  check(((await page.locator('.chart [aria-live="polite"]').first().textContent()) ?? '').startsWith('Epoch 2:'), where + ': arrow keys update the live region');
+  check((await page.locator('.chart-tip').count()) >= 1 && (await page.locator('.chart-tip').first().isVisible()), where + ': the keyboard shows the tooltip');
+  await page.screenshot({ path: 'e2e/out/' + where + '-charts-hover.png' });
+  // A legend button hides its line.
+  await page.locator('.chart-legend-item').first().click();
+  await page.waitForTimeout(300);
+  check((await page.locator('.chart-legend-item[aria-pressed="false"]').count()) === 1, where + ': the legend button is pressed off');
+  await page.locator('.chart-legend-item').first().click();
+}
+
+await chartChecks('train');
+const box = await page.locator('.chart').first().boundingBox();
 const panel = await page.getByRole('region', { name: 'Training run' }).boundingBox();
 check(box.y + box.height <= panel.y + panel.height + 1, 'the chart stays inside its panel');
 console.log('chart height', box.height);
+
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/models/run-1');
+await page.waitForSelector('.chart', { timeout: 15000 });
+await page.screenshot({ path: 'e2e/out/model.png' });
+await chartChecks('model');
+check(problems.length === 0, 'no page errors ' + problems.join('; '));
 await browser.close();
 process.exit(fail.length ? 1 : 0);

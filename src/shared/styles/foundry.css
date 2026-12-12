@@ -1899,137 +1899,20 @@ input[type='color'] {
   color: #15803d;
 }
 
-/* Train: interactive loss/mAP chart (replaces the static sparkline).
-   The SVG stretches to the container width at a FIXED height
-   (preserveAspectRatio="none"); strokes use non-scaling-stroke so lines and
-   gridlines keep a constant 1-2px weight at any width. Tick labels are an
-   HTML overlay in screen coordinates, so text is never distorted. */
+/* Train: the loss and accuracy charts (src/shared/charts) and their controls. */
 .train-chart-host {
   margin-top: 12px;
   min-width: 0;
 }
 
+.train-charts {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .train-chart-host[hidden] {
   display: none;
-}
-
-.training-chart {
-  position: relative;
-  width: 100%;
-}
-
-/* Responsive height: the chart shrinks with the viewport (e.g. when the
-   terminal dock is expanded) instead of being clipped. The axis overlay's
-   vertical insets are synced to the rendered height in trainingChart.ts. */
-.training-chart-svg {
-  width: 100%;
-  height: clamp(160px, 26vh, 240px);
-  display: block;
-  color: var(--text-muted);
-}
-
-.training-chart-grid-line {
-  stroke: currentColor;
-  stroke-opacity: .14;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.training-chart-grid-line-vert {
-  stroke: currentColor;
-  stroke-opacity: .08;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.training-chart-frame {
-  stroke: currentColor;
-  stroke-opacity: .25;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.training-chart-line {
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-
-.training-chart-dot {
-  stroke: var(--bg);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
-
-.training-chart-hover-dot {
-  stroke: var(--bg);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-
-.training-chart-crosshair {
-  stroke: currentColor;
-  stroke-opacity: .4;
-  stroke-width: 1;
-  stroke-dasharray: 3, 3;
-  vector-effect: non-scaling-stroke;
-}
-
-/* Axis tick labels: an HTML overlay aligned to the plot area. The SVG
-   margins (viewBox 1000x240) are 52/16 px left/right and 14/30 px
-   top/bottom, so the plot area is inset 5.2%/1.6% horizontally and
-   5.83%/12.5% vertically of the rendered chart. */
-.training-chart-axis {
-  position: absolute;
-  left: 5.2%;
-  right: 1.6%;
-  top: 5.83%;
-  bottom: 12.5%;
-  pointer-events: none;
-}
-
-.training-chart-tick {
-  position: absolute;
-  font-size: 10px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.training-chart-tick-y {
-  right: 100%;
-  transform: translateY(50%);
-  padding-right: 6px;
-}
-
-.training-chart-tick-x {
-  bottom: 100%;
-  transform: translateX(-50%);
-  padding-bottom: 4px;
-}
-
-.training-chart-caption {
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translate(-50%, 6px);
-  font-size: 10px;
-  letter-spacing: .05em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.training-chart-tooltip {
-  position: absolute;
-  z-index: 5;
-  pointer-events: none;
-  padding: 6px 9px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  color: var(--text);
-  font-size: 11.5px;
-  line-height: 1.5;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, .18);
-  white-space: nowrap;
 }
 
 .train-chart-summary {
@@ -2053,26 +1936,6 @@ input[type='color'] {
 
 .train-chart-controls[hidden] {
   display: none;
-}
-
-.train-sparkline-legend-row {
-  display: flex;
-  gap: 16px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.train-sparkline-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.train-sparkline-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  display: inline-block;
 }
 
 /* ---------- Publish page ---------- */
