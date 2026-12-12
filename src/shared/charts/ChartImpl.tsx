@@ -4,10 +4,9 @@ import { formatTick } from './format.ts';
 import { BASE_TOKENS, toEChartsOption, type ChartTheme } from './echartsOption.ts';
 import { seriesWithData, type ChartSpec } from './spec.ts';
 
-function readTheme(spec: ChartSpec): ChartTheme {
+function readTheme(seriesTokens: string[]): ChartTheme {
   const style = getComputedStyle(document.documentElement);
-  const names = new Set(BASE_TOKENS);
-  if (spec.kind === 'line') for (const s of spec.series) names.add(s.colorToken);
+  const names = new Set([...BASE_TOKENS, ...seriesTokens]);
   const tokens: Record<string, string> = {};
   for (const name of names) tokens[name] = style.getPropertyValue(name).trim();
   return { font: style.getPropertyValue('--sans').trim() || 'system-ui, sans-serif', tokens };
@@ -34,8 +33,11 @@ export default function ChartImpl({ spec, hidden = [] }: { spec: ChartSpec; hidd
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<ECharts | null>(null);
   const at = useRef(-1);
-  const [theme, setTheme] = useState<ChartTheme>(() => readTheme(spec));
+  // Which tokens the chart reads: the theme only needs reading again when this changes, not on every new spec object.
+  const tokenKey = spec.kind === 'line' ? spec.series.map((s) => s.colorToken).join(',') : '';
+  const [theme, setTheme] = useState<ChartTheme>(() => readTheme(tokenKey ? tokenKey.split(',') : []));
   const [live, setLive] = useState('');
+  const applied = useRef('');
 
   const option = useMemo(() => toEChartsOption(spec, theme, hidden), [spec, theme, hidden]);
 
@@ -55,23 +57,28 @@ export default function ChartImpl({ spec, hidden = [] }: { spec: ChartSpec; hidd
 
   // Colours follow the theme: re-read the tokens when <html data-theme> changes.
   useEffect(() => {
-    const watcher = new MutationObserver(() => setTheme(readTheme(spec)));
+    const watcher = new MutationObserver(() => setTheme(readTheme(tokenKey ? tokenKey.split(',') : [])));
     watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => watcher.disconnect();
-  }, [spec]);
+  }, [tokenKey]);
 
+  // Draw again only when the option differs in substance, so a re-render with the same data keeps the tooltip and the drawing.
   useEffect(() => {
+    const key = JSON.stringify(option);
+    if (key === applied.current) return;
+    applied.current = key;
     chart.current?.setOption(option, true);
   }, [option]);
 
-  const firstShown = spec.kind === 'line' ? Math.max(0, seriesWithData(spec).findIndex((s) => !hidden.includes(s.id))) : 0;
+  // The option holds only the shown series, so the series index is counted among them.
+  const shownCount = spec.kind === 'line' ? seriesWithData(spec).filter((s) => !hidden.includes(s.id)).length : 1;
 
   function show(index: number) {
     const count = positions(spec);
     if (count === 0) return;
     const next = Math.min(count - 1, Math.max(0, index));
     at.current = next;
-    chart.current?.dispatchAction({ type: 'showTip', seriesIndex: firstShown, dataIndex: next });
+    if (shownCount > 0) chart.current?.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: next });
     setLive(describeAt(spec, next, hidden));
   }
 

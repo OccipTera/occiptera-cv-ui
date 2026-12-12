@@ -1,6 +1,6 @@
 import { HeatmapChart, LineChart } from 'echarts/charts';
 import { AriaComponent, GridComponent, MarkAreaComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
-import { init, use as registerModules, type EChartsCoreOption } from 'echarts/core';
+import { use as registerModules, type EChartsCoreOption } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
 import { formatTick } from './format.ts';
 import { seriesWithData, type ChartSpec, type HeatmapChartSpec, type LineChartSpec } from './spec.ts';
@@ -175,13 +175,4 @@ function heatmapOption(spec: HeatmapChartSpec, theme: ChartTheme): EChartsCoreOp
 /** The ECharts option for a neutral spec. Pure: the same spec, theme and hidden list give the same option. */
 export function toEChartsOption(spec: ChartSpec, theme: ChartTheme, hidden: string[] = []): EChartsCoreOption {
   return spec.kind === 'line' ? lineOption(spec, theme, hidden) : heatmapOption(spec, theme);
-}
-
-/** Draws a spec to an SVG string without a browser (ECharts' server-side mode), for tests. */
-export function renderToSvgString(spec: ChartSpec, theme: ChartTheme, width = 600, height = 240, hidden: string[] = []): string {
-  const instance = init(null, null, { renderer: 'svg', ssr: true, width, height });
-  instance.setOption(toEChartsOption(spec, theme, hidden));
-  const svg = instance.renderToSVGString();
-  instance.dispose();
-  return svg;
 }

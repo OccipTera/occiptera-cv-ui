@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { renderToSvgString, toEChartsOption, type ChartTheme } from './echartsOption.ts';
+import { renderToSvgString } from '@/test/renderChartSvg.ts';
+import { toEChartsOption, type ChartTheme } from './echartsOption.ts';
 import type { HeatmapChartSpec, LineChartSpec } from './spec.ts';
 
 const theme: ChartTheme = { font: 'Inter', tokens: { '--accent': '#4f5df0', '--teal': '#0f9fa8', '--text': '#111', '--on-accent': '#fff', '--accent-soft': '#eef', '--surface': '#fff', '--border': '#ddd', '--muted': '#666' } };

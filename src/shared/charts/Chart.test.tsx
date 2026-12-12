@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Chart } from './Chart.tsx';
@@ -110,12 +110,25 @@ describe('the chart', () => {
   it('follows <html data-theme> by drawing again with the new colours', async () => {
     document.documentElement.style.setProperty('--accent', '#111111');
     render(<Harness />);
-    await screen.findByRole('img', { name: /^Loss\./ });
+    const plot = await screen.findByRole('img', { name: /^Loss\./ });
+    await waitFor(() => expect(plot.innerHTML.toLowerCase()).toContain('#111111'));
     document.documentElement.style.setProperty('--accent', '#eeeeee');
     document.documentElement.dataset.theme = 'dark';
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.getByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
+    await waitFor(() => expect(plot.innerHTML.toLowerCase()).toContain('#eeeeee'));
+    expect(plot.innerHTML.toLowerCase()).not.toContain('#111111');
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.style.removeProperty('--accent');
+  });
+
+  it('leaves a gap in the table and the announcement where a series has no number', async () => {
+    const gap: LineChartSpec = { ...spec, series: [{ id: 'a', label: 'Training', colorToken: '--accent', values: [1, null, 0.6] }, spec.series[1]!] };
+    render(<Harness chart={gap} />);
+    const table = await screen.findByRole('table', { name: 'Loss' });
+    expect(within(table).getAllByRole('row')[2]).toHaveTextContent(/^2\s*0\.90$/);
+    (await screen.findByRole('img', { name: /^Loss\./ })).focus();
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    const live = document.querySelector('[aria-live="polite"]')!;
+    expect(live).toHaveTextContent('Epoch 2: Validation 0.90');
+    expect(live).not.toHaveTextContent('Training');
   });
 });
