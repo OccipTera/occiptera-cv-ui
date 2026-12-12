@@ -62,10 +62,10 @@ await page.route('http://api.test/**', async (route) => {
 
 const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
-const shot = async (name, theme) => {
+const shot = async (kind, state, theme) => {
   await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `e2e/out/readiness-${name}${theme === 'dark' ? '-dark' : ''}.png` });
+  await page.screenshot({ path: `e2e/out/${kind}-readiness-${state}${theme === 'dark' ? '-dark' : ''}.png` });
 };
 const visit = async (path, ready) => { await page.goto(APP + path); await page.waitForSelector(ready, { timeout: 15000 }); await page.waitForTimeout(800); };
 
@@ -81,7 +81,7 @@ for (const which of ['warnings', 'single-class', 'ok']) {
   }
   if (which === 'warnings') check((await page.getByRole('img', { name: 'Too few boxes' }).count()) === 1 && (await page.getByText('pallet').first().count()) === 1, 'dataset warnings: pallet is named and marked');
   if (which === 'single-class') check((await page.locator('.pd-balance-name').first().textContent()) === '0', 'dataset single-class: the class shown is named "0"');
-  for (const theme of ['light', 'dark']) await shot(`dataset-${which}`, theme);
+  for (const theme of ['light', 'dark']) await shot('dataset', which, theme);
 }
 
 // The Train form: collapsed, expanded, clean, running.
@@ -89,20 +89,20 @@ state.which = 'warnings';
 await visit('/datasets/ds_1/dsv_1/train'.replace('dsv_1', VERSIONS.warnings.versionId), '.train-layout');
 check((await page.locator('.train-setup').first().evaluate((el) => el.firstElementChild.classList.contains('readiness-line'))), 'train: the line is the first thing in Setup');
 check((await page.getByRole('button', { name: 'Show' }).getAttribute('aria-expanded')) === 'false', 'train: collapsed by default');
-for (const theme of ['light', 'dark']) await shot('train-collapsed', theme);
+for (const theme of ['light', 'dark']) await shot('train', 'collapsed', theme);
 await page.getByRole('button', { name: 'Show' }).click();
 check((await page.locator('.readiness-line .readiness-item').count()) === 2, 'train: Show lists the items');
 check((await page.getByRole('button', { name: 'Start training' }).isEnabled()), 'train: Start training stays enabled with warnings showing');
-for (const theme of ['light', 'dark']) await shot('train-expanded', theme);
+for (const theme of ['light', 'dark']) await shot('train', 'expanded', theme);
 state.which = 'ok';
 await visit('/datasets/ds_1/dsv_1/train'.replace('dsv_1', VERSIONS.ok.versionId), '.train-layout');
 check((await page.locator('.readiness-line').count()) === 0, 'train: no line when nothing is flagged');
-for (const theme of ['light', 'dark']) await shot('train-clean', theme);
+for (const theme of ['light', 'dark']) await shot('train', 'clean', theme);
 state.which = 'warnings'; state.running = true;
 await visit('/datasets/ds_1/dsv_1/train', '.train-layout');
 await page.getByRole('button', { name: 'Show' }).click();
 check((await page.locator('.readiness-line .readiness-item').count()) === 2 && (await page.locator('.train-setup[data-locked]').count()) === 1, 'train running: the line stays readable while the form is locked');
-for (const theme of ['light', 'dark']) await shot('train-running', theme);
+for (const theme of ['light', 'dark']) await shot('train', 'running', theme);
 
 check(problems.length === 0, 'no page errors ' + problems.join('; '));
 await browser.close();

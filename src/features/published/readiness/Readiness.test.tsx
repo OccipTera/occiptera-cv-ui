@@ -48,3 +48,18 @@ describe('Readiness', () => {
     expect(screen.getByRole('heading', { name: '1 thing to check before training' })).toBeInTheDocument();
   });
 });
+
+describe('Readiness order', () => {
+  it('lists warnings before notes whatever order they arrive in', () => {
+    render(<Readiness variant="panel" items={[items[1]!, items[0]!]} />);
+    const list = screen.getAllByRole('listitem');
+    expect(list[0]).toHaveTextContent('Warning:');
+    expect(list[1]).toHaveTextContent('Note:');
+  });
+
+  it('only points aria-controls at the list while it is open', async () => {
+    const { container } = render(<Readiness variant="line" items={items} datasetId="d" versionId="v" />);
+    expect(screen.getByRole('button', { name: 'Show' })).not.toHaveAttribute('aria-controls');
+    expect(container.querySelector('[aria-controls]')).toBeNull();
+  });
+});

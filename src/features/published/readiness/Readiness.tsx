@@ -9,9 +9,11 @@ export type ReadinessItem = components['schemas']['ReadinessWarningView'];
 const things = (n: number) => `${n} ${n === 1 ? 'thing' : 'things'}`;
 
 function Items({ items, id }: { items: ReadinessItem[]; id?: string }) {
+  // Warnings first; the sort is stable, so the server's order holds within each severity.
+  const sorted = [...items].sort((x, y) => Number(y.severity === 'warn') - Number(x.severity === 'warn'));
   return (
     <ul className="readiness-list" id={id}>
-      {items.map((item, index) => (
+      {sorted.map((item, index) => (
         <li key={`${item.code}-${index}`} className="readiness-item" data-severity={item.severity} data-code={item.code}>
           {item.severity === 'warn' ? <TriangleAlert aria-hidden="true" /> : <Info aria-hidden="true" />}
           <p className="readiness-reason">
@@ -76,7 +78,7 @@ export function Readiness(props: Props) {
       <div className="readiness-line-row">
         <TriangleAlert aria-hidden="true" />
         <span>{things(items.length)} to check about this dataset</span>
-        <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((v) => !v)}>
+        <button type="button" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => setOpen((v) => !v)}>
           {open ? 'Hide' : 'Show'}
         </button>
       </div>

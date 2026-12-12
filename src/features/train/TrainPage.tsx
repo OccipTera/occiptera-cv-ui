@@ -286,7 +286,7 @@ export function TrainPage() {
             </h2>
           </div>
           <div className="box-body train-setup" data-locked={active || undefined}>
-            <Readiness variant="line" items={version?.readiness} datasetId={datasetId} versionId={versionId} />
+            <Readiness key={versionId} variant="line" items={version?.readiness} datasetId={datasetId} versionId={versionId} />
             {(contract?.presets ?? []).length > 0 ? (
               <PresetCards
                 value={presetId ?? ''}
