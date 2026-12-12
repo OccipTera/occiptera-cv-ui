@@ -1,0 +1,2 @@
+/* The Datasets search box: a fixed 260 px so its placeholder is not clipped, shrinking on narrow viewports. */
+.input.datasets-search { width: 260px; max-width: 100%; }

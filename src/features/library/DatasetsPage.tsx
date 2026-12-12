@@ -12,6 +12,7 @@ import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { libraryDatasetsOptions } from './queries.ts';
+import './library.css';
 
 const MIX_COLORS = ['var(--accent)', 'var(--teal)', 'var(--amber)', '#e2557a', '#4f8ef7', '#8bc34a'];
 
@@ -43,7 +44,7 @@ export function DatasetsPage() {
   return (
     <section className="view library-view" aria-label="Datasets">
       <PageHeader title="Datasets" count={datasets.data?.length}>
-        <SearchInput aria-label="Search datasets" placeholder="Search by name or video" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <SearchInput className="datasets-search" aria-label="Search datasets" placeholder="Search by name or video" value={search} onChange={(event) => setSearch(event.target.value)} />
       </PageHeader>
       {datasets.isPending ? (
         <Skeleton shape="lines" count={4} label="Loading datasets" />
