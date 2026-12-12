@@ -4,7 +4,7 @@ import { Chart } from '@/shared/charts/Chart.tsx';
 import { useHiddenSeries } from '@/shared/charts/ChartLegend.tsx';
 import { seriesWithData, type LineChartSpec } from '@/shared/charts/spec.ts';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
-import type { TrainingContract } from '../contract.ts';
+import type { ContractMetric, TrainingContract } from '../contract.ts';
 import type { ConfusionMatrixDocument, EpochPoint } from '../runs.ts';
 import { confusedPairs, heatmapSpecFor, lineSpecFor, windowSeries } from './specs.ts';
 import { overfittingRange, overfittingSentence } from './overfitting.ts';
@@ -46,16 +46,22 @@ const documentRenderers: Record<string, DocumentRenderer> = {
   },
 };
 
-/** The band word and its icon for a tile value, from the metric's bands. */
-function bandWord(bands: Record<string, number> | undefined, value: number | null): { word: string; icon: ReactNode; className: string } {
+/** The band word and its icon for a tile value, from the metric's bands and how it is judged. */
+function bandWord(metric: ContractMetric | undefined, value: number | null): { word: string; icon: ReactNode; className: string } {
   if (value == null) return { word: 'Not recorded', icon: null, className: 'none' };
+  const bands = metric?.bands;
+  if (metric?.better === 'lower') {
+    if (bands?.good != null && value <= bands.good) return { word: 'Good', icon: <CircleCheck aria-hidden="true" />, className: 'good' };
+    if (bands?.fair != null && value <= bands.fair) return { word: 'Fair', icon: <CircleAlert aria-hidden="true" />, className: 'fair' };
+    return { word: 'Needs work', icon: <TriangleAlert aria-hidden="true" />, className: 'bad' };
+  }
   if (bands?.good != null && value >= bands.good) return { word: 'Good', icon: <CircleCheck aria-hidden="true" />, className: 'good' };
   if (bands?.fair != null && value >= bands.fair) return { word: 'Fair', icon: <CircleAlert aria-hidden="true" />, className: 'fair' };
   return { word: 'Needs work', icon: <TriangleAlert aria-hidden="true" />, className: 'bad' };
 }
 
-function Tile({ label, help, value, bands }: { label: string; help: string; value: number | null; bands: Record<string, number> | undefined }) {
-  const band = bandWord(bands, value);
+function Tile({ label, help, value, metric }: { label: string; help: string; value: number | null; metric: ContractMetric | undefined }) {
+  const band = bandWord(metric, value);
   return (
     <div className="res-tile" role="listitem">
       <div className="res-tile-top">
@@ -100,6 +106,7 @@ export function TrainingResults({
   documents,
   running,
   totalEpochs,
+  family,
 }: {
   contract: TrainingContract | undefined;
   epochs: EpochPoint[];
@@ -107,10 +114,15 @@ export function TrainingResults({
   documents: Record<string, ConfusionMatrixDocument> | undefined;
   running: boolean;
   totalEpochs: number;
+  /** The run's family: only the metrics that list it are shown (a legacy run has none). */
+  family?: string;
 }) {
   const [zoom, setZoom] = useState<number | null>(null);
   const [viewByChart, setViewByChart] = useState<Record<string, string>>({});
   const metricById = useMemo(() => new Map((contract?.metrics ?? []).map((metric) => [metric.id, metric])), [contract]);
+  // The run's family: the run's own, else the contract's first family (a legacy run has none).
+  const effectiveFamily = family ?? contract?.families[0]?.id;
+  const inFamily = (id: string) => (effectiveFamily != null ? metricById.get(id)?.families.includes(effectiveFamily) : false) ?? false;
   const shown = windowSeries(epochs, zoom);
   // While a run trains the x axis is fixed to 1..total epochs, so the line grows towards the end.
   const xDomain: [number, number] | undefined = running && zoom == null && totalEpochs > 0 ? [1, totalEpochs] : undefined;
@@ -145,17 +157,22 @@ export function TrainingResults({
 
       <div className="res-tiles" role="list" aria-label="Scores">
         {(contract?.tiles ?? []).map((id) => {
+          if (!inFamily(id)) return null;
           const metric = metricById.get(id);
-          return <Tile key={id} label={metric?.label ?? id} help={metric?.help ?? ''} value={tilePoint?.values[id] ?? null} bands={metric?.bands} />;
+          return <Tile key={id} label={metric?.label ?? id} help={metric?.help ?? ''} value={tilePoint?.values[id] ?? null} metric={metric} />;
         })}
       </div>
 
       <div className="res-grid">
         {(contract?.charts ?? []).map((chart) => {
-          const views = chart.views ?? [];
+          // Only the metrics that list the run's family are drawn; a view left without them is dropped.
+          const views = (chart.views ?? [])
+            .map((view) => ({ ...view, metrics: view.metrics.filter(inFamily) }))
+            .filter((view) => view.metrics.length > 0);
           const viewId = viewByChart[chart.id] ?? views[0]?.id;
           const view = views.find((v) => v.id === viewId);
-          const metricIds = view ? view.metrics : chart.metrics;
+          const metricIds = view ? view.metrics : (chart.metrics ?? []).filter(inFamily);
+          if (metricIds.length === 0) return null;
           const spec = lineSpecFor(chart, metricIds, metricById, shown, { xDomain });
           const drawn = seriesWithData(spec);
           // The overfitting check pairs the training and validation series of one quantity.

@@ -168,6 +168,24 @@ export function trainingModelsOptions(api: Api) {
   });
 }
 
+/**
+ * The value an earlier run's settings give for one contract parameter: the `parameters` entry keyed by
+ * the parameter id, else the legacy top-level key, else the parameter id itself. No parameter id or
+ * legacy key is named here: they all come from the contract.
+ */
+export function earlierValue(settings: Record<string, unknown>, parameter: ContractParameter): unknown {
+  const parameters = settings.parameters;
+  if (parameters != null && typeof parameters === 'object') {
+    const value = (parameters as Record<string, unknown>)[parameter.id];
+    if (value != null) return value;
+  }
+  if (parameter.legacyKey != null) {
+    const value = settings[parameter.legacyKey];
+    if (value != null) return value;
+  }
+  return settings[parameter.id];
+}
+
 export type FormValues = { epochs: string; batchSize: string; imageSize: string };
 
 /** The error of one contract parameter's value, or undefined when it is within the contract's bounds. */

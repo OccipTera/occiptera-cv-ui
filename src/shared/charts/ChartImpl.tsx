@@ -134,8 +134,8 @@ function DataTable({ spec }: { spec: ChartSpec }) {
         <thead>
           <tr>
             <th scope="col">{spec.rowLabel ?? ''}</th>
-            {spec.columns.map((c) => (
-              <th key={c} scope="col">
+            {spec.columns.map((c, ci) => (
+              <th key={`col-${ci}`} scope="col">
                 {c}
               </th>
             ))}
@@ -143,10 +143,10 @@ function DataTable({ spec }: { spec: ChartSpec }) {
         </thead>
         <tbody>
           {spec.rows.map((r, ri) => (
-            <tr key={r}>
+            <tr key={`row-${ri}`}>
               <th scope="row">{r}</th>
-              {spec.columns.map((c, ci) => (
-                <td key={c}>{spec.cells.find((cell) => cell.row === ri && cell.column === ci)?.label ?? ''}</td>
+              {spec.columns.map((_column, ci) => (
+                <td key={`cell-${ri}-${ci}`}>{spec.cells.find((cell) => cell.row === ri && cell.column === ci)?.label ?? ''}</td>
               ))}
             </tr>
           ))}
@@ -170,7 +170,7 @@ function DataTable({ spec }: { spec: ChartSpec }) {
       </thead>
       <tbody>
         {spec.x.values.map((x, i) => (
-          <tr key={x}>
+          <tr key={`row-${i}`}>
             <th scope="row">{x}</th>
             {series.map((s) => (
               <td key={s.id}>{s.values[i] == null ? '' : formatTick(s.values[i] as number)}</td>

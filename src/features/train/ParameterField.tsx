@@ -42,6 +42,7 @@ export function ParameterField({ parameter, value, recommended, error, disabled,
           label={parameter.label}
           value={value}
           onChange={onChange}
+          disabled={disabled}
           segments={parameter.choices.map((choice) => ({ value: choice.id, label: choice.label }))}
         />
       </Field>

@@ -23,7 +23,7 @@ import { TrainingResults } from './results/TrainingResults.tsx';
 import { defaultPreset, parametersForFamily, presetById, relativeTimeLine, trainingContractOptions, type ContractParameter, type ContractPreset } from './contract.ts';
 import { ParameterField } from './ParameterField.tsx';
 import { PresetCards } from './PresetCards.tsx';
-import { isActiveRun, trainingKeys, trainingModelsOptions, trainingRunOptions, trainingRunFrom, validateForm } from './runs.ts';
+import { earlierValue, isActiveRun, trainingKeys, trainingModelsOptions, trainingRunOptions, trainingRunFrom, validateForm } from './runs.ts';
 import './TrainPage.css';
 
 type PresetId = NonNullable<NonNullable<Preferences['trainingDefaults']>['preset']>;
@@ -85,8 +85,11 @@ export function TrainPage() {
   const metrics = useQuery({ ...trainingRunOptions(api, shown?.runId ?? '', isActiveRun(shown)), enabled: Boolean(shown) });
 
   // The form: what I typed, else the earlier run's settings, else my saved defaults, else the chosen preset's values.
+  // Once a preset is chosen explicitly (or Reset is pressed) the earlier-run and saved-defaults layers are
+  // skipped, so the form shows exactly the preset's values.
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [presetChoice, setPresetChoice] = useState<string | null>(null);
+  const [explicitPreset, setExplicitPreset] = useState(false);
   const [modelId, setModelId] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const presetId = presetChoice ?? (typeof earlierSettings.preset === 'string' ? earlierSettings.preset : undefined) ?? defaults?.preset ?? defaultPreset(contract)?.id ?? null;
@@ -102,8 +105,8 @@ export function TrainPage() {
   for (const parameter of familyParams) {
     values[parameter.id] =
       typed[parameter.id] ??
-      asText(earlierSettings[parameter.id]) ??
-      asText(savedDefaults?.[parameter.id]) ??
+      (explicitPreset ? undefined : asText(earlierValue(earlierSettings, parameter))) ??
+      (explicitPreset ? undefined : asText(savedDefaults?.[parameter.id])) ??
       asText(selectedPreset?.values[parameter.id]) ??
       asText(parameter.default) ??
       '';
@@ -144,7 +147,7 @@ export function TrainPage() {
           params: { path: { dataset_id: datasetId, version_id: versionId }, header: { 'Idempotency-Key': attemptKey.current } },
           body: {
             modelId: chosen,
-            ...(presetId ? { preset: presetId } : {}),
+            ...(selectedPreset?.id ? { preset: selectedPreset.id } : {}),
             parameters: Object.fromEntries(familyParams.map((parameter) => [parameter.id, wireValue(parameter, values[parameter.id] ?? '')])),
             target: parseTargetValue(targetValueNow),
           },
@@ -211,6 +214,7 @@ export function TrainPage() {
   // Choosing a preset fills every field with its values; the choice is remembered like the other defaults.
   const choosePreset = (id: string) => {
     setPresetChoice(id);
+    setExplicitPreset(true);
     setTyped({});
     savePreferences.mutate({ trainingDefaults: { ...(defaults ?? {}), preset: id as PresetId } });
   };
@@ -290,7 +294,7 @@ export function TrainPage() {
                   isCustom && selectedPreset ? (
                     <span className="preset-custom">
                       Custom (from {selectedPreset.label}){' '}
-                      <button type="button" onClick={() => setTyped({})}>
+                      <button type="button" onClick={() => { setTyped({}); setExplicitPreset(true); }}>
                         Reset to {selectedPreset.label}
                       </button>
                     </span>
@@ -408,6 +412,7 @@ export function TrainPage() {
               documents={metrics.data?.documents}
               running={active}
               totalEpochs={totalEpochs}
+              family={metrics.data?.family}
             />
           </div>
         </section>

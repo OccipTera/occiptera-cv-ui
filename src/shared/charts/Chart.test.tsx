@@ -107,6 +107,28 @@ describe('the chart', () => {
     expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent('truck, truck: 80%');
   });
 
+  it('keeps every row and cell of a heatmap whose class names repeat', async () => {
+    const matrix: HeatmapChartSpec = {
+      kind: 'heatmap',
+      title: 'Confusion matrix',
+      description: 'Each row is a real class.',
+      rows: ['car', 'car'],
+      columns: ['car', 'car'],
+      cells: [
+        { row: 0, column: 0, value: 0.9, label: '90%' },
+        { row: 0, column: 1, value: 0.1, label: '10%' },
+        { row: 1, column: 0, value: 0.2, label: '20%' },
+        { row: 1, column: 1, value: 0.8, label: '80%' },
+      ],
+    };
+    render(<Chart spec={matrix} />);
+    const table = await screen.findByRole('table', { name: 'Confusion matrix' });
+    expect(within(table).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['car', 'car']);
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('car90%10%');
+    expect(within(table).getAllByRole('row')[2]).toHaveTextContent('car20%80%');
+  });
+
   it('follows <html data-theme> by drawing again with the new colours', async () => {
     document.documentElement.style.setProperty('--accent', '#111111');
     render(<Harness />);

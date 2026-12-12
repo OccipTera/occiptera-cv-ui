@@ -125,6 +125,7 @@ export function ModelPage() {
               documents={run.data?.documents}
               running={false}
               totalEpochs={settings.epochs ?? epochs.length}
+              family={run.data?.family}
             />
           </div>
         </section>

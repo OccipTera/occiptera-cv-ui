@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isActiveRun, parseMetrics } from './runs.ts';
+import type { ContractParameter } from './contract.ts';
+import { earlierValue, isActiveRun, parseMetrics } from './runs.ts';
 
 const run = (over: Record<string, unknown> = {}) => ({
   runId: 'run-1',
@@ -70,5 +71,22 @@ describe('the per-epoch metrics', () => {
     expect(parseMetrics(null)).toEqual(empty);
     expect(parseMetrics('nope')).toEqual(empty);
     expect(parseMetrics({ epochs: 'nope' })).toEqual(empty);
+  });
+});
+
+describe('the earlier run\'s settings', () => {
+  const parameter = { id: 'imageSize', label: 'Image size', help: '', type: 'int', families: [], choices: [], legacyKey: 'imgsz' } satisfies ContractParameter;
+
+  it('reads the parameters object first, then the legacy key, then the parameter id', () => {
+    expect(earlierValue({ parameters: { imageSize: 512 }, imgsz: 256, imageSize: 128 }, parameter)).toBe(512);
+    expect(earlierValue({ imgsz: 256, imageSize: 128 }, parameter)).toBe(256);
+    expect(earlierValue({ imageSize: 128 }, parameter)).toBe(128);
+    expect(earlierValue({}, parameter)).toBeUndefined();
+  });
+
+  it('skips a parameters entry that is not an object and null values', () => {
+    expect(earlierValue({ parameters: 'nope', imgsz: 256 }, parameter)).toBe(256);
+    expect(earlierValue({ parameters: { imageSize: null }, imgsz: 256 }, parameter)).toBe(256);
+    expect(earlierValue({ parameters: { other: 1 } }, parameter)).toBeUndefined();
   });
 });

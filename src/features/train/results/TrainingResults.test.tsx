@@ -26,6 +26,7 @@ function panel(over: { contract?: TrainingContract; fixture?: unknown; running?:
       documents={metrics.documents}
       running={over.running ?? false}
       totalEpochs={over.totalEpochs ?? 25}
+      family={metrics.family}
     />,
   );
 }
@@ -46,17 +47,69 @@ describe('the results panel, rendered from the contract', () => {
     expect(screen.getByText('25 epochs. The scores are from the best epoch, 20.')).toBeInTheDocument();
   });
 
-  it('renders a chart the contract adds, with no code change', () => {
+  it('renders a chart the contract adds, with no code change', async () => {
     const extra = {
       ...contract,
       families: [...contract.families, { id: 'fictional.detect', label: 'Fictional detection', help: 'Finds things.' }],
       metrics: [...contract.metrics, { id: 'depthLoss', label: 'Depth loss', help: 'How deep the model goes.', unit: 'loss', better: 'lower', families: ['fictional.detect'] }],
       charts: [...contract.charts, { id: 'depth', title: 'Depth', help: 'How deep the model goes per epoch.', y: 'auto', metrics: ['depthLoss'] }],
     };
-    const fixture = { ...completeFixture, epochs: completeFixture.epochs.map((p) => ({ ...p, depthLoss: 1 / p.epoch })) };
+    // The run belongs to the fictional family, so only its chart shows.
+    const fixture = { ...completeFixture, family: 'fictional.detect', epochs: completeFixture.epochs.map((p) => ({ ...p, depthLoss: 1 / p.epoch })) };
     panel({ contract: extra as TrainingContract, fixture });
-    expect(screen.getByRole('img', { name: /^Depth\./ })).toBeInTheDocument();
+    // The plot is a lazy chunk: the first chart's img appears once the chunk has loaded.
+    expect(await screen.findByRole('img', { name: /^Depth\./ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Depth loss' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /^Loss\./ })).not.toBeInTheDocument();
+  });
+
+  it('shows only the tiles and charts of the run\'s family', async () => {
+    const twoFamilies = {
+      ...contract,
+      families: [...contract.families, { id: 'fictional.detect', label: 'Fictional detection', help: 'Finds things.' }],
+      metrics: [...contract.metrics, { id: 'depthLoss', label: 'Depth loss', help: 'How deep the model goes.', unit: 'loss', better: 'lower', families: ['fictional.detect'] }],
+      charts: [...contract.charts, { id: 'depth', title: 'Depth', help: 'How deep the model goes per epoch.', y: 'auto', metrics: ['depthLoss'] }],
+      tiles: [...contract.tiles, 'depthLoss'],
+    };
+    // A run of the first family shows no fictional tile or chart.
+    const first = panel({ contract: twoFamilies as TrainingContract });
+    expect(await screen.findByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /^Depth\./ })).not.toBeInTheDocument();
+    expect(within(screen.getAllByRole('list', { name: 'Scores' })[0]!).getAllByRole('listitem')).toHaveLength(4);
+    first.unmount();
+    // A run of the fictional family shows only the fictional ones.
+    const fictional = { ...completeFixture, family: 'fictional.detect', epochs: completeFixture.epochs.map((p) => ({ ...p, depthLoss: 1 / p.epoch })) };
+    const second = panel({ contract: twoFamilies as TrainingContract, fixture: fictional });
+    expect(await screen.findByRole('img', { name: /^Depth\./ })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /^Loss\./ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /^Precision and recall\./ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /^Accuracy \(mAP\)\./ })).not.toBeInTheDocument();
+    expect(within(screen.getAllByRole('list', { name: 'Scores' })[0]!).getAllByRole('listitem')).toHaveLength(1);
+    second.unmount();
+    // A run without a family behaves as the first family.
+    panel({ contract: twoFamilies as TrainingContract, fixture: { ...completeFixture, family: undefined } });
+    expect(await screen.findByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /^Depth\./ })).not.toBeInTheDocument();
+  });
+
+  it('reads a "lower is better" tile with the bands flipped, and a higher one as now', () => {
+    const lower = { ...contract, metrics: contract.metrics.map((m) => (m.id === 'map50' ? { ...m, better: 'lower', bands: { good: 0.2, fair: 0.5 } } : m)) };
+    const point = (map50: number) => ({ ...completeFixture, bestEpoch: 1, epochs: [{ epoch: 1, map50 }] });
+    const wordOf = (over: { contract?: TrainingContract }, map50: number) => {
+      const { unmount } = panel({ ...over, fixture: point(map50) });
+      const tile = within(screen.getAllByRole('list', { name: 'Scores' })[0]!).getByText('mAP50').closest('.res-tile') as HTMLElement;
+      const word = within(tile).getByText(/Good|Fair|Needs work|Not recorded/).textContent;
+      unmount();
+      return word;
+    };
+    // A lower-is-better tile reads the bands the other way round.
+    expect(wordOf({ contract: lower as TrainingContract }, 0.1)).toBe('Good');
+    expect(wordOf({ contract: lower as TrainingContract }, 0.4)).toBe('Fair');
+    expect(wordOf({ contract: lower as TrainingContract }, 0.9)).toBe('Needs work');
+    // A higher-is-better tile reads as before.
+    expect(wordOf({}, 0.1)).toBe('Needs work');
+    expect(wordOf({}, 0.4)).toBe('Needs work');
+    expect(wordOf({}, 0.9)).toBe('Good');
   });
 
   it('shows the overfitting warning for a run whose validation loss rises, and not for a clean one', () => {

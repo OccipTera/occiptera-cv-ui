@@ -459,6 +459,69 @@ describe('the setup form, rendered from the contract', () => {
     expect(screen.getByText('Validation: 60 of 300 frames, set by the dataset')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open dataset' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_2');
   });
+
+  it('a chosen preset wins over the earlier run and the saved defaults', async () => {
+    const s = server([], { trainingDefaults: { epochs: 120, batchSize: 4, imageSize: 256 } });
+    s.extraOutputs = [{
+      outputId: 'train-old', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', state: 'COMPLETED', percent: 100, createdAt: '2026-11-10T00:00:00+00:00',
+      settings: { modelId: 'yolo26n', epochs: 30, batchSize: 8, imageSize: 512 },
+    }];
+    await open(s);
+    // Before a preset is chosen, the earlier run's settings fill the form over the saved defaults.
+    expect(await screen.findByRole('spinbutton', { name: 'Epochs' })).toHaveValue(30);
+    await userEvent.click(screen.getByRole('radio', { name: /Fast/ }));
+    // The chosen preset's values win over both layers.
+    expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toHaveValue(20);
+    expect(screen.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('spinbutton', { name: 'Early stopping' })).toHaveValue(10);
+    // A changed value shows "Custom (from Fast)" and the reset gives exactly the preset's values.
+    await userEvent.clear(screen.getByRole('spinbutton', { name: 'Epochs' }));
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Epochs' }), '30');
+    expect(screen.getByText(/Custom \(from Fast\)/, { selector: 'span.preset-custom' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset to Fast' }));
+    expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toHaveValue(20);
+    expect(screen.queryByText(/Custom \(from Fast\)/)).toBeNull();
+  });
+
+  it('repeats an earlier run\'s parameters object', async () => {
+    const s = server();
+    s.extraOutputs = [{
+      outputId: 'train-old', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', state: 'COMPLETED', percent: 100, createdAt: '2026-11-10T00:00:00+00:00',
+      settings: { modelId: 'yolo26n', preset: 'fast', parameters: { epochs: 33, patience: 7, augmentation: 'strong' } },
+    }];
+    await open(s);
+    expect(await screen.findByRole('spinbutton', { name: 'Epochs' })).toHaveValue(33);
+    expect(screen.getByRole('spinbutton', { name: 'Early stopping' })).toHaveValue(7);
+    expect(screen.getByRole('radio', { name: 'Strong' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('repeats an earlier run\'s legacy keys', async () => {
+    const s = server();
+    s.extraOutputs = [{
+      outputId: 'train-old', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', state: 'COMPLETED', percent: 100, createdAt: '2026-11-10T00:00:00+00:00',
+      settings: { epochs: 44, batchSize: 4, imgsz: 512 },
+    }];
+    await open(s);
+    expect(await screen.findByRole('spinbutton', { name: 'Epochs' })).toHaveValue(44);
+    expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(4);
+    expect(screen.getByRole('spinbutton', { name: 'Image size' })).toHaveValue(512);
+  });
+
+  it('does not send a saved preset the contract no longer has', async () => {
+    const s = server([], { trainingDefaults: { preset: 'fast' } });
+    const contract = { ...contractFixture, presets: contractFixture.presets.filter((preset) => preset.id !== 'fast') };
+    s.mock.on('GET', '/api/v1/catalog/training-contract', () => contract);
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).not.toHaveProperty('preset');
+  });
+
+  it('locks the choice fields while a run is active', async () => {
+    await open(server([run()]));
+    expect(screen.getByRole('radio', { name: 'Light' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Strong' })).toBeDisabled();
+  });
 });
 
 describe('the charts of a run recorded before box loss was kept', () => {
