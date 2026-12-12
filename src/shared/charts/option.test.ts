@@ -69,6 +69,13 @@ describe('the line option', () => {
     expect(b.markArea).toBeUndefined();
   });
 
+  it('names the highlighted band when the spec carries a label', () => {
+    const [a] = seriesOf(line(10, { highlight: [4, 6], highlightLabel: 'Last 8 epochs' }));
+    expect(a.markArea.label).toMatchObject({ show: true, formatter: 'Last 8 epochs' });
+    const [plain] = seriesOf(line(10, { highlight: [4, 6] }));
+    expect(plain.markArea.label).toBeUndefined();
+  });
+
   it('fixes the y range when given and lets it float otherwise', () => {
     expect((toEChartsOption(line(5, { y: [0, 1] }), theme) as any).yAxis).toMatchObject({ min: 0, max: 1 });
     expect((toEChartsOption(line(5), theme) as any).yAxis.min).toBeUndefined();

@@ -29,16 +29,59 @@ const presetSchema = z.object({
   overrides: z.record(z.string(), z.unknown()).catch({}),
 });
 
+/** One per-epoch number the contract declares: its id, label, sentence, and how it is judged. */
+const metricSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  help: z.string(),
+  unit: z.string().optional().catch(''),
+  better: z.enum(['higher', 'lower']).optional().catch(undefined),
+  families: z.array(z.string()).catch([]),
+  split: z.enum(['train', 'val']).optional().catch(undefined),
+  quantity: z.string().optional().catch(undefined),
+  bands: z.record(z.string(), z.number()).optional().catch(undefined),
+});
+
+/** One named set of metrics behind a switch in a chart card. */
+const viewSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  metrics: z.array(z.string()).catch([]),
+});
+
+/** One chart the contract declares: its title, sentence, y domain, and the metrics (or views) it draws. */
+const chartSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  help: z.string(),
+  y: z.union([z.literal('auto'), z.tuple([z.number(), z.number()])]).catch('auto'),
+  overfitting: z.boolean().optional().catch(false),
+  metrics: z.array(z.string()).catch([]),
+  views: z.array(viewSchema).catch([]),
+});
+
+/** One result document type the contract declares: its id, title and sentence. */
+const documentSchema = z.object({ id: z.string(), title: z.string(), help: z.string() });
+
 const contractSchema = z.object({
   version: z.number().optional().catch(0),
   families: z.array(z.object({ id: z.string(), label: z.string(), help: z.string().optional().catch('') })).catch([]),
   parameters: z.array(parameterSchema).catch([]),
   presets: z.array(presetSchema).catch([]),
+  metrics: z.array(metricSchema).catch([]),
+  charts: z.array(chartSchema).catch([]),
+  tiles: z.array(z.string()).catch([]),
+  best: z.string().optional().catch(undefined),
+  documents: z.array(documentSchema).catch([]),
 });
 
 export type TrainingContract = z.infer<typeof contractSchema>;
 export type ContractParameter = z.infer<typeof parameterSchema>;
 export type ContractPreset = z.infer<typeof presetSchema>;
+export type ContractMetric = z.infer<typeof metricSchema>;
+export type ContractChart = z.infer<typeof chartSchema>;
+export type ContractView = z.infer<typeof viewSchema>;
+export type ContractDocument = z.infer<typeof documentSchema>;
 
 export const contractKeys = { contract: ['catalog', 'training-contract'] as const };
 
@@ -51,7 +94,7 @@ export function trainingContractOptions(api: Api) {
       const raw = (await api.GET('/api/v1/catalog/training-contract', { signal })).data;
       const parsed = contractSchema.safeParse(raw ?? {});
       // A contract that cannot be read leaves the form without parameters and presets, never broken.
-      return parsed.success ? parsed.data : { version: 0, families: [], parameters: [], presets: [] };
+      return parsed.success ? parsed.data : { version: 0, families: [], parameters: [], presets: [], metrics: [], charts: [], tiles: [], documents: [] };
     },
   });
 }

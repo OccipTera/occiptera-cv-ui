@@ -105,7 +105,16 @@ function lineOption(spec: LineChartSpec, theme: ChartTheme, hidden: string[]): E
         emphasis: { disabled: false, focus: 'none', scale: 1.4 },
         ...(points > SAMPLING_MIN ? { sampling: 'lttb' } : {}),
         ...(index === 0 && spec.highlight
-          ? { markArea: { silent: true, itemStyle: { color, opacity: 0.08 }, data: [[{ xAxis: spec.highlight[0] }, { xAxis: spec.highlight[1] }]] } }
+          ? {
+              markArea: {
+                silent: true,
+                itemStyle: { color, opacity: 0.08 },
+                ...(spec.highlightLabel
+                  ? { label: { show: true, position: 'insideTopLeft', color: tok(theme, '--warn'), fontSize: 10.5, fontWeight: 600, formatter: spec.highlightLabel } }
+                  : {}),
+                data: [[{ xAxis: spec.highlight[0] }, { xAxis: spec.highlight[1] }]],
+              },
+            }
           : {}),
       };
     }),

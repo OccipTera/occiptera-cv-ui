@@ -1,0 +1,125 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeAll, describe, expect, it } from 'vitest';
+import contractFixture from '@/test/fixtures/training-contract.json';
+import completeFixture from '@/test/fixtures/training-run-complete.json';
+import legacyFixture from '@/test/fixtures/training-run-legacy.json';
+import overfittingFixture from '@/test/fixtures/training-run-overfitting.json';
+import runningFixture from '@/test/fixtures/training-run-running.json';
+import singleClassFixture from '@/test/fixtures/training-run-single-class.json';
+import { parseMetrics } from '../runs.ts';
+import type { TrainingContract } from '../contract.ts';
+import { TrainingResults } from './TrainingResults.tsx';
+
+// The plot is a lazy chunk; load it once up front so a loaded machine does not time the first test out.
+beforeAll(() => import('@/shared/charts/ChartImpl.tsx'));
+
+const contract = contractFixture as unknown as TrainingContract;
+
+function panel(over: { contract?: TrainingContract; fixture?: unknown; running?: boolean; totalEpochs?: number } = {}) {
+  const metrics = parseMetrics(over.fixture ?? completeFixture);
+  return render(
+    <TrainingResults
+      contract={over.contract ?? contract}
+      epochs={metrics.epochs}
+      bestEpoch={metrics.bestEpoch}
+      documents={metrics.documents}
+      running={over.running ?? false}
+      totalEpochs={over.totalEpochs ?? 25}
+    />,
+  );
+}
+
+describe('the results panel, rendered from the contract', () => {
+  it('draws one tile per contract tile and one chart per contract chart', async () => {
+    panel();
+    // The tiles read the best epoch: the contract's tiles are mAP50, mAP50-95, precision and recall.
+    const tiles = screen.getAllByRole('list', { name: 'Scores' })[0]!;
+    expect(within(tiles).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(tiles).getByText('0.91')).toBeInTheDocument(); // mAP50 at the best epoch
+    expect(within(tiles).getAllByText('Good')).toHaveLength(4); // every tile is in its good band
+    // One chart per contract chart declaration, plus the confusion matrix card.
+    expect(await screen.findByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /^Precision and recall\./ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /^Accuracy \(mAP\)\./ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /^Confusion matrix/ })).toBeInTheDocument();
+    expect(screen.getByText('25 epochs. The scores are from the best epoch, 20.')).toBeInTheDocument();
+  });
+
+  it('renders a chart the contract adds, with no code change', () => {
+    const extra = {
+      ...contract,
+      families: [...contract.families, { id: 'fictional.detect', label: 'Fictional detection', help: 'Finds things.' }],
+      metrics: [...contract.metrics, { id: 'depthLoss', label: 'Depth loss', help: 'How deep the model goes.', unit: 'loss', better: 'lower', families: ['fictional.detect'] }],
+      charts: [...contract.charts, { id: 'depth', title: 'Depth', help: 'How deep the model goes per epoch.', y: 'auto', metrics: ['depthLoss'] }],
+    };
+    const fixture = { ...completeFixture, epochs: completeFixture.epochs.map((p) => ({ ...p, depthLoss: 1 / p.epoch })) };
+    panel({ contract: extra as TrainingContract, fixture });
+    expect(screen.getByRole('img', { name: /^Depth\./ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Depth loss' })).toBeInTheDocument();
+  });
+
+  it('shows the overfitting warning for a run whose validation loss rises, and not for a clean one', () => {
+    const { unmount } = panel({ fixture: overfittingFixture });
+    expect(screen.getByText(/Validation loss has risen for the last 8 epochs while training loss kept falling/)).toBeInTheDocument();
+    unmount();
+    panel();
+    expect(screen.queryByText(/Validation loss has risen/)).not.toBeInTheDocument();
+  });
+
+  it('renders an old run\'s accuracy chart and says "Not recorded" everywhere else', () => {
+    panel({ fixture: legacyFixture });
+    // The old run recorded only box loss and mAP50-95: the accuracy chart draws, the rest says so.
+    expect(screen.getByRole('img', { name: /^Accuracy \(mAP\)\./ })).toBeInTheDocument();
+    expect(screen.getAllByText('Not recorded for this run. Runs trained from now on record it.')).toHaveLength(3);
+    expect(screen.queryByRole('img', { name: /^Loss\./ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /^Precision and recall\./ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /^Confusion matrix/ })).not.toBeInTheDocument();
+    expect(screen.getByText('25 epochs. The scores are the latest values.')).toBeInTheDocument();
+  });
+
+  it('renders the matrix as a heatmap with its hidden data table, and the pairs list above 20 classes', async () => {
+    const view = panel();
+    const table = await screen.findByRole('table', { name: 'Confusion matrix' });
+    expect(within(table).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['car', 'truck', 'bus', 'person', 'background']);
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['True class', 'car', 'truck', 'bus', 'person', 'background']);
+    view.unmount();
+    // The single-class run's matrix is two by two.
+    const small = panel({ fixture: singleClassFixture });
+    const two = await screen.findByRole('table', { name: 'Confusion matrix' });
+    expect(within(two).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['0', 'background']);
+    small.unmount();
+  });
+
+  it('lists the ten most-confused pairs above 20 classes', () => {
+    const classes = Array.from({ length: 21 }, (_, i) => `c${i}`);
+    const matrix = classes.map((_, row) => classes.map((_, column) => (row === column ? 10 : row < column ? 1 : 2)));
+    panel({ fixture: { ...completeFixture, documents: { 'confusion-matrix': { type: 'confusion-matrix', version: 1, classes, matrix } } } });
+    const pairs = screen.getAllByRole('listitem').filter((li) => li.closest('ul.res-pairs'));
+    expect(pairs).toHaveLength(10);
+    expect(screen.queryByRole('img', { name: /^Confusion matrix/ })).not.toBeInTheDocument();
+  });
+
+  it('zooms every chart with the one "Epochs shown" switch', async () => {
+    panel();
+    await userEvent.click(screen.getByRole('radio', { name: 'Last 10' }));
+    expect(screen.getByRole('radio', { name: 'Last 10' })).toHaveAttribute('aria-checked', 'true');
+    const table = await screen.findByRole('table', { name: 'Loss' });
+    expect(within(table).getAllByRole('row')).toHaveLength(11); // header + 10 epochs
+  });
+
+  it('switches the loss chart between its views', async () => {
+    panel();
+    const switcher = screen.getByRole('radiogroup', { name: 'Loss measured on' });
+    expect(within(switcher).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Box position', 'Class name']);
+    await userEvent.click(within(switcher).getByRole('radio', { name: 'Class name' }));
+    expect(within(switcher).getByRole('radio', { name: 'Class name' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('says the matrix appears when the run finishes, while it runs', () => {
+    panel({ fixture: runningFixture, running: true, totalEpochs: 50 });
+    expect(screen.getByText('Appears when the run finishes')).toBeInTheDocument();
+    expect(screen.getByText("It is made from the best epoch's final check on the validation frames.")).toBeInTheDocument();
+    expect(screen.getByText('Epoch 23 of 50. The scores are the latest values and change every epoch.')).toBeInTheDocument();
+  });
+});

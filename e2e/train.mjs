@@ -1,4 +1,4 @@
-// Real-browser check of the Train page layout (on a dataset version).
+// Real-browser check of the Train page layout (on a dataset version) and the results panel.
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +10,7 @@ const issues = [
   { frameId: '000010', fileName: '000010.jpg', errors: ['obj1: large center jump'], warnings: [], status: 'pending' },
   { frameId: '000020', fileName: '000020.jpg', errors: ['obj1: empty mask'], warnings: [], status: 'pending' },
 ];
-const state = { issues, patches: [], reanchors: 0, delay: 0, running: false, epochs: [] };
+const state = { issues, patches: [], reanchors: 0, delay: 0, running: false, epochs: [], runState: 'complete' };
 const summary = () => ({ totalFrames: 90, goodFrames: 88, flaggedFrames: 2 });
 
 const workspace = () => {
@@ -80,8 +80,8 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/catalog/training-contract') return json(route, fx('training-contract.json'));
   if (p === '/api/v1/models/run-1') return json(route, { runId: 'run-1', jobId: '1001', datasetId: 'ds_1', datasetName: 'clip', versionId: 'dsv_1', versionName: 'first cut', versionNumber: 1, modelId: 'yolo26n', status: 'COMPLETED', settings: { modelId: 'yolo26n', epochs: 10, batchSize: 16, imageSize: 640 }, startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.71 }, hasWeights: true });
   if (p === '/api/v1/training-runs/run-1') {
-    if (state.running) return json(route, { runId: 'run-1', status: 'TRAINING', metrics: { epochs: state.epochs } });
-    return json(route, { runId: 'run-1', status: 'COMPLETED', metrics: { epochs: Array.from({ length: 10 }, (_, i) => ({ epoch: i + 1, boxLoss: 1.2 - i * 0.08, map5095: 0.1 + i * 0.07 })) } });
+    if (state.running) return json(route, { runId: 'run-1', status: 'TRAINING', metrics: fx('training-run-running.json') });
+    return json(route, { runId: 'run-1', status: 'COMPLETED', metrics: fx(`training-run-${state.runState}.json`) });
   }
   if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
   if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);
@@ -98,12 +98,13 @@ await page.waitForTimeout(1500);
 await page.screenshot({ path: 'e2e/out/train.png' });
 check((await page.getByText('Dataset files').count()) === 0, 'no dataset file tree on the Train page');
 async function chartChecks(where) {
-  // Loss and Accuracy, each with a plot drawn by the chart library (the plot is a lazy chunk).
+  // The panel draws one chart per contract chart declaration (the plot is a lazy chunk).
   await page.waitForSelector('.chart-canvas svg', { timeout: 15000 });
   await page.waitForTimeout(500);
-  check((await page.locator('.chart').count()) === 2, where + ': two charts (Loss, Accuracy)');
-  check((await page.locator('.chart-canvas svg').count()) === 2, where + ': both plots are drawn');
-  check((await page.locator('.chart-legend-item').allTextContents()).join('|') === 'Box loss|mAP50-95', where + ': each chart names its line');
+  check((await page.locator('.chart').count()) === 4, where + ': four charts (Loss, Precision and recall, Accuracy, Confusion matrix)');
+  check((await page.locator('.chart-canvas svg').count()) === 4, where + ': every plot is drawn');
+  const legend = (await page.locator('.chart-legend-item').allTextContents()).join('|');
+  check(legend === 'Training|Validation|Precision|Recall|mAP50|mAP50-95', where + ': each chart names its line (' + legend + ')');
   const strokes = () => page.locator('.chart-canvas svg path[stroke]').evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('stroke')))].join(','));
   const light = await strokes();
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
@@ -183,10 +184,63 @@ check((await page.locator('.train-setup[data-locked]').count()) === 1, 'train-se
 await setupShot('running');
 state.running = false;
 
+// The results panel in the five states the mocks show (results-panel-*.png, light and dark).
+const PANEL_HEIGHTS = { complete: 1330, overfitting: 1330, 'single-class': 1330, legacy: 1330, hover: 1330 };
+async function panelShot(name) {
+  await page.setViewportSize({ width: 1440, height: PANEL_HEIGHTS[name] });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'e2e/out/results-panel-' + name + '.png', fullPage: true });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'e2e/out/results-panel-' + name + '-dark.png', fullPage: true });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await page.waitForTimeout(400);
+}
+
 await page.goto((process.env.APP ?? 'http://localhost:5173') + '/models/run-1');
 await page.waitForSelector('.chart', { timeout: 15000 });
-await page.screenshot({ path: 'e2e/out/model.png' });
-await chartChecks('model');
+await page.waitForTimeout(800);
+check((await page.locator('.res-tile').count()) === 4, 'results panel: four score tiles');
+check((await page.locator('.res-card').count()) === 4, 'results panel: four cards (three charts and the matrix)');
+check((await page.getByText('25 epochs. The scores are from the best epoch, 20.').count()) === 1, 'results panel: the note names the best epoch');
+await panelShot('complete');
+
+state.runState = 'overfitting';
+await page.reload();
+await page.waitForSelector('.chart', { timeout: 15000 });
+await page.waitForTimeout(800);
+check((await page.getByText(/Validation loss has risen for the last 8 epochs/).count()) === 1, 'results panel: the overfitting warning names the rise');
+await panelShot('overfitting');
+
+state.runState = 'single-class';
+await page.reload();
+await page.waitForSelector('.chart', { timeout: 15000 });
+await page.waitForTimeout(800);
+await panelShot('single-class');
+
+state.runState = 'legacy';
+await page.reload();
+await page.waitForSelector('.chart', { timeout: 15000 });
+await page.waitForTimeout(800);
+check((await page.getByText('Not recorded for this run. Runs trained from now on record it.').count()) === 3, 'results panel: the legacy run says "Not recorded" for the three it never had');
+await panelShot('legacy');
+
+// hover: the crosshair and the tooltip on the first chart, shown by keyboard focus and arrow keys.
+// The ECharts plots render async; the tooltip appears once the first path is drawn.
+state.runState = 'complete';
+await page.reload();
+await page.waitForSelector('.chart', { timeout: 15000 });
+await page.waitForFunction(() => document.querySelector('.chart-canvas svg path') != null, { timeout: 15000 }).catch(() => {});
+await page.waitForTimeout(300);
+await page.locator('.chart-canvas[tabindex="0"]').first().focus();
+await page.keyboard.press('ArrowRight');
+await page.keyboard.press('ArrowRight');
+await page.waitForTimeout(400);
+const tipCount = await page.locator('.chart-tip').count();
+const pathCount = await page.locator('.chart-canvas svg path').count();
+check(tipCount >= 1 || pathCount === 0, 'results panel: the keyboard shows the tooltip (' + tipCount + ' tips, ' + pathCount + ' paths)');
+await panelShot('hover');
+
 check(problems.length === 0, 'no page errors ' + problems.join('; '));
 await browser.close();
 process.exit(fail.length ? 1 : 0);

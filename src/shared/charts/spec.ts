@@ -32,6 +32,8 @@ export interface LineChartSpec extends ChartBase {
   y: 'auto' | [number, number];
   /** A band along x, for example the best epoch. */
   highlight?: [number, number];
+  /** The words drawn at the top of the highlighted band, for example "Last 8 epochs". */
+  highlightLabel?: string;
 }
 
 export interface HeatmapChartSpec extends ChartBase {

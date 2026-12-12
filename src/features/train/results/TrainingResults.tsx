@@ -1,0 +1,238 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react';
+import { Chart } from '@/shared/charts/Chart.tsx';
+import { useHiddenSeries } from '@/shared/charts/ChartLegend.tsx';
+import { seriesWithData, type LineChartSpec } from '@/shared/charts/spec.ts';
+import { Segmented } from '@/shared/ui/Segmented.tsx';
+import type { TrainingContract } from '../contract.ts';
+import type { ConfusionMatrixDocument, EpochPoint } from '../runs.ts';
+import { confusedPairs, heatmapSpecFor, lineSpecFor, windowSeries } from './specs.ts';
+import { overfittingRange, overfittingSentence } from './overfitting.ts';
+import './TrainingResults.css';
+
+const NOT_RECORDED = 'Not recorded for this run. Runs trained from now on record it.';
+const APPEARS_WHEN_FINISHED = 'Appears when the run finishes';
+const APPEARS_WHEN_FINISHED_HINT = "It is made from the best epoch's final check on the validation frames.";
+
+/** One renderer per document type the contract can produce; a type with no renderer here is skipped. */
+type DocumentRenderer = (doc: ConfusionMatrixDocument, title: string, help: string) => ReactNode;
+
+const documentRenderers: Record<string, DocumentRenderer> = {
+  'confusion-matrix': (doc, title, help) => {
+    const spec = heatmapSpecFor(doc, title, help);
+    if (!spec) {
+      // Above 20 classes a grid would be unreadable: the ten most-confused pairs as a list.
+      return (
+        <>
+          <div className="res-card-head">
+            <h3 className="res-card-title">{title}</h3>
+          </div>
+          <ul className="res-pairs">
+            {confusedPairs(doc).map((pair) => (
+              <li key={`${pair.from}/${pair.to}`}>
+                <span>
+                  {pair.from} → {pair.to}
+                </span>
+                <b>{pair.count}</b>
+              </li>
+            ))}
+          </ul>
+          <p className="res-sentence">{help}</p>
+        </>
+      );
+    }
+    // The chart carries the title and the sentence itself (figcaption and description).
+    return <Chart spec={spec} />;
+  },
+};
+
+/** The band word and its icon for a tile value, from the metric's bands. */
+function bandWord(bands: Record<string, number> | undefined, value: number | null): { word: string; icon: ReactNode; className: string } {
+  if (value == null) return { word: 'Not recorded', icon: null, className: 'none' };
+  if (bands?.good != null && value >= bands.good) return { word: 'Good', icon: <CircleCheck aria-hidden="true" />, className: 'good' };
+  if (bands?.fair != null && value >= bands.fair) return { word: 'Fair', icon: <CircleAlert aria-hidden="true" />, className: 'fair' };
+  return { word: 'Needs work', icon: <TriangleAlert aria-hidden="true" />, className: 'bad' };
+}
+
+function Tile({ label, help, value, bands }: { label: string; help: string; value: number | null; bands: Record<string, number> | undefined }) {
+  const band = bandWord(bands, value);
+  return (
+    <div className="res-tile" role="listitem">
+      <div className="res-tile-top">
+        <span className="res-tile-label">{label}</span>
+        <span className={`res-word ${band.className}`}>
+          {band.icon}
+          {band.word}
+        </span>
+      </div>
+      <span className={`res-tile-value${value == null ? ' none' : ''}`}>{value == null ? '–' : value.toFixed(2)}</span>
+      <p className="res-tile-text">{help}</p>
+    </div>
+  );
+}
+
+/** One line chart: the chart with its legend, and the overfitting warning under the contract's sentence. */
+function LineChart({ spec, warn }: { spec: LineChartSpec; warn?: string }) {
+  const [hidden, toggle] = useHiddenSeries();
+  return (
+    <>
+      <Chart spec={spec} hidden={hidden} onToggle={toggle} />
+      {warn ? (
+        <p className="res-warn" role="status">
+          <TriangleAlert aria-hidden="true" />
+          <span>{warn}</span>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The explained results panel, rendered from the training contract: score tiles, one card per contract
+ * chart (its views become a switch, its overfitting check a highlighted band and a warning), one card
+ * per document type the contract lists and this file can render, and one "Epochs shown" switch for all
+ * the charts. No metric id, chart id or family appears here: everything comes from the contract.
+ */
+export function TrainingResults({
+  contract,
+  epochs,
+  bestEpoch,
+  documents,
+  running,
+  totalEpochs,
+}: {
+  contract: TrainingContract | undefined;
+  epochs: EpochPoint[];
+  bestEpoch: number | null | undefined;
+  documents: Record<string, ConfusionMatrixDocument> | undefined;
+  running: boolean;
+  totalEpochs: number;
+}) {
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [viewByChart, setViewByChart] = useState<Record<string, string>>({});
+  const metricById = useMemo(() => new Map((contract?.metrics ?? []).map((metric) => [metric.id, metric])), [contract]);
+  const shown = windowSeries(epochs, zoom);
+  // While a run trains the x axis is fixed to 1..total epochs, so the line grows towards the end.
+  const xDomain: [number, number] | undefined = running && zoom == null && totalEpochs > 0 ? [1, totalEpochs] : undefined;
+
+  const note = running
+    ? `Epoch ${epochs.length} of ${totalEpochs}. The scores are the latest values and change every epoch.`
+    : bestEpoch != null
+      ? `${epochs.length} epochs. The scores are from the best epoch, ${bestEpoch}.`
+      : `${epochs.length} epochs. The scores are the latest values.`;
+
+  // The tiles read the best epoch's point when the run has one, else the latest.
+  const tilePoint = !running && bestEpoch != null ? (epochs.find((p) => p.epoch === bestEpoch) ?? epochs[epochs.length - 1]) : epochs[epochs.length - 1];
+
+  return (
+    <div className="res">
+      <div className="res-toolbar">
+        <span className="res-note">{note}</span>
+        <span className="res-zoom">
+          Epochs shown
+          <Segmented
+            label="Epochs shown"
+            value={String(zoom)}
+            onChange={(value) => setZoom(value === 'null' ? null : Number(value))}
+            segments={[
+              { value: 'null', label: 'All' },
+              { value: '25', label: 'Last 25' },
+              { value: '10', label: 'Last 10' },
+            ]}
+          />
+        </span>
+      </div>
+
+      <div className="res-tiles" role="list" aria-label="Scores">
+        {(contract?.tiles ?? []).map((id) => {
+          const metric = metricById.get(id);
+          return <Tile key={id} label={metric?.label ?? id} help={metric?.help ?? ''} value={tilePoint?.values[id] ?? null} bands={metric?.bands} />;
+        })}
+      </div>
+
+      <div className="res-grid">
+        {(contract?.charts ?? []).map((chart) => {
+          const views = chart.views ?? [];
+          const viewId = viewByChart[chart.id] ?? views[0]?.id;
+          const view = views.find((v) => v.id === viewId);
+          const metricIds = view ? view.metrics : chart.metrics;
+          const spec = lineSpecFor(chart, metricIds, metricById, shown, { xDomain });
+          const drawn = seriesWithData(spec);
+          // The overfitting check pairs the training and validation series of one quantity.
+          let warn: string | undefined;
+          let highlight: [number, number] | undefined;
+          if (chart.overfitting) {
+            for (const quantity of new Set(metricIds.map((id) => metricById.get(id)?.quantity).filter((q): q is string => q != null))) {
+              const train = metricIds.map((id) => metricById.get(id)).find((metric) => metric?.quantity === quantity && metric?.split === 'train');
+              const val = metricIds.map((id) => metricById.get(id)).find((metric) => metric?.quantity === quantity && metric?.split === 'val');
+              if (!train || !val) continue;
+              const range = overfittingRange(
+                shown.map((p) => p.epoch),
+                shown.map((p) => p.values[train.id] ?? null),
+                shown.map((p) => p.values[val.id] ?? null),
+              );
+              if (range) {
+                highlight = range;
+                warn = overfittingSentence(range[1] - range[0] + 1);
+                break;
+              }
+            }
+          }
+          const finalSpec = highlight ? { ...spec, highlight, highlightLabel: `Last ${highlight[1] - highlight[0] + 1} epochs` } : spec;
+          const switcher =
+            views.length > 1 && drawn.length > 0 ? (
+              <Segmented
+                label={`${chart.title} measured on`}
+                value={viewId ?? ''}
+                onChange={(next) => setViewByChart((prev) => ({ ...prev, [chart.id]: next }))}
+                segments={views.map((v) => ({ value: v.id, label: v.label }))}
+              />
+            ) : null;
+          return (
+            <section className="res-card" key={chart.id}>
+              {switcher ? <div className="res-card-head">{switcher}</div> : null}
+              {drawn.length > 0 ? (
+                <LineChart spec={finalSpec} warn={warn} />
+              ) : (
+                <div className="res-empty" role="status">
+                  <span>{NOT_RECORDED}</span>
+                </div>
+              )}
+            </section>
+          );
+        })}
+
+        {(contract?.documents ?? []).map((doc) => {
+          const renderer = documentRenderers[doc.id];
+          if (!renderer) return null;
+          const data = documents?.[doc.id];
+          if (!data) {
+            return (
+              <section className="res-card" key={doc.id}>
+                <div className="res-card-head">
+                  <h3 className="res-card-title">{doc.title}</h3>
+                </div>
+                <div className="res-empty" role="status">
+                  {running ? (
+                    <>
+                      <strong>{APPEARS_WHEN_FINISHED}</strong>
+                      <span>{APPEARS_WHEN_FINISHED_HINT}</span>
+                    </>
+                  ) : (
+                    <span>{NOT_RECORDED}</span>
+                  )}
+                </div>
+                {running ? <p className="res-sentence">{doc.help}</p> : null}
+              </section>
+            );
+          }
+          return (
+            <section className="res-card" key={doc.id}>
+              {renderer(data, doc.title, doc.help)}
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

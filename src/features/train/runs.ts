@@ -55,32 +55,64 @@ export function trainingRunFrom(jobRun: { runId: string; jobId?: string | null; 
   };
 }
 
-const epochSchema = z.object({
-  epoch: z.number(),
-  boxLoss: z.number().nullish().catch(null),
-  map5095: z.number().nullish().catch(null),
-});
-export type EpochPoint = z.infer<typeof epochSchema>;
+/** One epoch's point: the epoch, plus every contract metric the point carries as a finite number. */
+const epochSchema = z.looseObject({ epoch: z.number() });
+export type EpochPoint = { epoch: number; values: Record<string, number> };
+
+/** A confusion matrix document: the true class in rows by the predicted class in columns. */
+const matrixDocumentSchema = z
+  .object({
+    type: z.string(),
+    version: z.number().optional(),
+    classes: z.array(z.string()),
+    matrix: z.array(z.array(z.number())),
+  })
+  .refine((doc) => doc.matrix.length === doc.classes.length && doc.matrix.every((row) => row.length === doc.classes.length), 'a confusion matrix must be square');
+export type ConfusionMatrixDocument = z.infer<typeof matrixDocumentSchema>;
 
 const metricsSchema = z.object({
   epochs: z.array(z.unknown()).catch([]),
   finalMetrics: z.record(z.string(), z.unknown()).nullish().catch(null),
+  family: z.string().optional().catch(undefined),
+  bestEpoch: z.number().int().nullish().catch(undefined),
+  documents: z.record(z.string(), z.unknown()).optional().catch(undefined),
 });
 
-interface RunMetrics {
+export interface RunMetrics {
   epochs: EpochPoint[];
   finalMetrics: Record<string, unknown> | null;
+  family: string | undefined;
+  bestEpoch: number | null | undefined;
+  documents: Record<string, ConfusionMatrixDocument>;
+}
+
+/** The documents a run left: only the ones that read back as a square matrix (anything else is refused here). */
+function parseDocuments(raw: Record<string, unknown> | undefined): Record<string, ConfusionMatrixDocument> {
+  const documents: Record<string, ConfusionMatrixDocument> = {};
+  for (const [type, doc] of Object.entries(raw ?? {})) {
+    const parsed = matrixDocumentSchema.safeParse(doc);
+    if (parsed.success) documents[type] = parsed.data;
+  }
+  return documents;
 }
 
 export function parseMetrics(raw: unknown): RunMetrics {
   const parsed = metricsSchema.safeParse(raw ?? {});
-  const data = parsed.success ? parsed.data : { epochs: [], finalMetrics: null };
+  const data = parsed.success ? parsed.data : { epochs: [], finalMetrics: null, family: undefined, bestEpoch: undefined, documents: undefined };
   return {
     epochs: data.epochs.flatMap((p) => {
       const point = epochSchema.safeParse(p);
-      return point.success ? [point.data] : [];
+      if (!point.success) return [];
+      const values: Record<string, number> = {};
+      for (const [key, value] of Object.entries(point.data)) {
+        if (key !== 'epoch' && typeof value === 'number' && Number.isFinite(value)) values[key] = value;
+      }
+      return [{ epoch: point.data.epoch, values }];
     }),
     finalMetrics: data.finalMetrics ?? null,
+    family: data.family,
+    bestEpoch: data.bestEpoch ?? null,
+    documents: parseDocuments(data.documents),
   };
 }
 

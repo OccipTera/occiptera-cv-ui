@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { ChartLine, ChevronRight, CircleAlert, CircleCheck, CircleStop, Download, Info, Play, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import { Field } from '@/shared/ui/Field.tsx';
-import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { Select } from '@/shared/ui/Select.tsx';
 import '@/shared/ui/Table.css';
 import '@/features/published/DatasetPage.css';
@@ -20,19 +19,12 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
-import { TrainingCharts } from './TrainingCharts.tsx';
-import { formatTick } from './series.ts';
+import { TrainingResults } from './results/TrainingResults.tsx';
 import { defaultPreset, parametersForFamily, presetById, relativeTimeLine, trainingContractOptions, type ContractParameter, type ContractPreset } from './contract.ts';
 import { ParameterField } from './ParameterField.tsx';
 import { PresetCards } from './PresetCards.tsx';
 import { isActiveRun, trainingKeys, trainingModelsOptions, trainingRunOptions, trainingRunFrom, validateForm } from './runs.ts';
 import './TrainPage.css';
-
-const ZOOMS: Array<[string, number | null]> = [
-  ['All', null],
-  ['Last 25', 25],
-  ['Last 10', 10],
-];
 
 type PresetId = NonNullable<NonNullable<Preferences['trainingDefaults']>['preset']>;
 
@@ -96,7 +88,6 @@ export function TrainPage() {
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [presetChoice, setPresetChoice] = useState<string | null>(null);
   const [modelId, setModelId] = useState<string | null>(null);
-  const [zoomWindow, setZoomWindow] = useState<number | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const presetId = presetChoice ?? (typeof earlierSettings.preset === 'string' ? earlierSettings.preset : undefined) ?? defaults?.preset ?? defaultPreset(contract)?.id ?? null;
   const selectedPreset = presetById(contract, presetId);
@@ -212,9 +203,6 @@ export function TrainPage() {
   const classCount = Object.keys(version?.classCounts ?? {}).length;
   const split = (version?.split ?? {}) as { train?: number; val?: number };
   const totalEpochs = Number(values['epochs']) || 0;
-  const finalLoss = [...epochs].reverse().find((e) => e.boxLoss != null)?.boxLoss;
-  const finalMap = [...epochs].reverse().find((e) => e.map5095 != null)?.map5095;
-  const finalParts = [finalLoss != null ? `Box loss ${formatTick(finalLoss)}` : '', finalMap != null ? `mAP50-95 ${formatTick(finalMap)}` : ''].filter(Boolean);
   const statusText =
     shownStatus === 'COMPLETED' ? 'Done' : shownStatus === 'FAILED' ? 'Failed' : shownStatus === 'CANCELLED' ? 'Stopped' : shownStatus === 'CANCELLING' ? 'Stopping' : shown ? (shownStatus === 'PREPARING' ? 'Preparing' : 'Running') : 'Not started';
   const preparing = shownStatus === 'PREPARING';
@@ -265,7 +253,7 @@ export function TrainPage() {
         <div className="train-banner ok" role="status">
           <CircleCheck aria-hidden="true" />
           <span>
-            <strong>Training complete.</strong> {finalParts.length > 0 ? finalParts.join(' · ') : ''}
+            <strong>Training complete.</strong>
           </span>
           <span className="train-banner-actions">
             <Button size="sm" icon={<Download />} disabled={!metrics.data?.modelPath} busy={download.isPending} onClick={() => download.mutate(shown.runId)}>
@@ -413,18 +401,14 @@ export function TrainPage() {
                 {waitingHint({ waiting: true, since: shown?.startedAt, nowMs: waitingNow })}
               </p>
             ) : null}
-            <div className="train-chart-controls">
-              <span className="muted train-chart-summary">{finalParts.length > 0 ? `Final: ${finalParts.join(' · ')}` : ''}</span>
-              <Segmented
-                label="Epochs shown"
-                value={String(zoomWindow)}
-                onChange={(value) => setZoomWindow(value === 'null' ? null : Number(value))}
-                segments={ZOOMS.map(([label, size]) => ({ value: String(size), label }))}
-              />
-            </div>
-            <div className="train-chart-host">
-              <TrainingCharts epochs={epochs} windowSize={zoomWindow} />
-            </div>
+            <TrainingResults
+              contract={contract}
+              epochs={epochs}
+              bestEpoch={metrics.data?.bestEpoch}
+              documents={metrics.data?.documents}
+              running={active}
+              totalEpochs={totalEpochs}
+            />
           </div>
         </section>
       </div>

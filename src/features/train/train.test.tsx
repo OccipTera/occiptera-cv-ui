@@ -45,7 +45,7 @@ interface Server {
   runs: Array<Record<string, unknown>>;
   starts: Array<{ key: string | null; body: Record<string, unknown> }>;
   cancels: string[];
-  epochs: Array<{ epoch: number; boxLoss: number | null; map5095: number | null }>;
+  epochs: Array<Record<string, unknown>>;
   excluded: string[];
   extraOutputs: Array<Record<string, unknown>>;
 }
@@ -219,19 +219,25 @@ describe('the train page', () => {
     expect(error).toHaveAttribute('role', 'alert');
   });
 
-  it('shows a run in progress with its chart, and stops it on request', async () => {
+  it('shows a run in progress with its panel, and stops it on request', async () => {
     const s = server([run()]);
-    s.epochs = [{ epoch: 1, boxLoss: 1.2, map5095: 0.1 }, { epoch: 2, boxLoss: 0.9, map5095: 0.25 }];
+    s.epochs = [
+      { epoch: 1, trainBoxLoss: 1.2, valBoxLoss: 1.4, trainClsLoss: 1.0, valClsLoss: 1.2, precision: 0.4, recall: 0.3, map50: 0.2, map5095: 0.1 },
+      { epoch: 2, trainBoxLoss: 0.9, valBoxLoss: 1.1, trainClsLoss: 0.8, valClsLoss: 1.0, precision: 0.6, recall: 0.5, map50: 0.4, map5095: 0.25 },
+    ];
     await open(s);
     const panel = await screen.findByLabelText('Training run');
     expect(within(panel).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
+    // The panel draws one chart per contract chart declaration, and the tiles read the latest values.
     expect(await within(panel).findByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
-    expect(within(panel).getByRole('img', { name: /^Accuracy\./ })).toBeInTheDocument();
+    expect(within(panel).getByRole('img', { name: /^Precision and recall\./ })).toBeInTheDocument();
+    expect(within(panel).getByRole('img', { name: /^Accuracy \(mAP\)\./ })).toBeInTheDocument();
     // Each chart names its line, and only lines with data are listed.
-    expect(within(panel).getByRole('button', { name: 'Box loss' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(panel).getByRole('button', { name: 'Training' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(panel).getByRole('button', { name: 'Validation' })).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'mAP50-95' })).toBeInTheDocument();
     expect(within(panel).getByText('Epoch 2 / 50 · Running')).toBeInTheDocument();
-    expect(within(panel).getByText('Final: Box loss 0.90 · mAP50-95 0.25')).toBeInTheDocument();
+    expect(within(panel).getByText('Epoch 2 of 50. The scores are the latest values and change every epoch.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Stop training' }));
     await waitFor(() => expect(s.cancels).toEqual(['run-1']));
@@ -302,11 +308,11 @@ describe('the train page', () => {
     expect(screen.getByText('No run yet. Choose the settings and start training.')).toBeInTheDocument();
   });
 
-  it('zooms the chart to the latest epochs', async () => {
+  it('zooms the charts to the latest epochs', async () => {
     const s = server([run()]);
-    s.epochs = Array.from({ length: 30 }, (_, i) => ({ epoch: i + 1, boxLoss: 1 - i / 40, map5095: i / 60 }));
+    s.epochs = Array.from({ length: 30 }, (_, i) => ({ epoch: i + 1, trainBoxLoss: 1 - i / 40, valBoxLoss: 1.2 - i / 40, map5095: i / 60 }));
     await open(s);
-    await screen.findByText(/Final: Box loss/);
+    await screen.findByText(/Epoch 30 of 50\./);
     await userEvent.click(screen.getByRole('radio', { name: 'Last 10' }));
     expect(screen.getByRole('radio', { name: 'Last 10' })).toHaveAttribute('aria-checked', 'true');
     const table = await screen.findByRole('table', { name: 'Loss' });
@@ -461,7 +467,7 @@ describe('the charts of a run recorded before box loss was kept', () => {
     s.epochs = [{ epoch: 1, boxLoss: null, map5095: 0.1 }, { epoch: 2, boxLoss: null, map5095: 0.25 }];
     await open(s);
     const panel = await screen.findByLabelText('Training run');
-    expect(await within(panel).findByRole('img', { name: /^Accuracy\./ })).toBeInTheDocument();
+    expect(await within(panel).findByRole('img', { name: /^Accuracy \(mAP\)\./ })).toBeInTheDocument();
     expect(within(panel).queryByText('Box loss')).not.toBeInTheDocument();
     expect(within(panel).queryByRole('img', { name: /^Loss\./ })).not.toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'mAP50-95' })).toBeInTheDocument();
