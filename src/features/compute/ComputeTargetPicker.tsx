@@ -75,12 +75,15 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false }:
 
   const cards = [
     { value: 'cloud', title: 'Cloud GPU', disabled: disabled || (cloud ? !cloud.available : false) },
-    { value: LINKED, title: 'Linked Resources', ...(linkedWhy ? { description: linkedWhy } : {}), disabled: disabled || noneFree },
+    { value: LINKED, title: 'Linked Resources', disabled: disabled || noneFree },
   ];
 
   const chosenMachine = value.startsWith('machine:') ? machines.find((m) => m.machineId === value.slice('machine:'.length)) : null;
-  const hint =
-    value === 'cloud'
+  // When no machine can run the workload the warning line below the cards carries the reason; the hint
+  // then only says the choice is remembered, never repeats the reason.
+  const hint = linkedWhy
+    ? 'Remembered for next time.'
+    : value === 'cloud'
       ? 'Counts towards your cloud runs. Remembered for next time.'
       : chosenMachine && !chosenMachine.available
         ? reasonLine(chosenMachine.reason, chosenMachine.name, needs, chosenMachine.reason === 'not_enough_vram' ? mostFreeVramMb(details.get(chosenMachine.machineId ?? '')) : null)
@@ -91,6 +94,11 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false }:
       <div className="compute-picker-places">
         <RadioCards label="Where to run" value={onMachine ? LINKED : 'cloud'} onChange={chooseCard} cards={cards} />
       </div>
+      {linkedWhy ? (
+        <p className="compute-picker-warning" role="status">
+          {linkedWhy}
+        </p>
+      ) : null}
       {onMachine ? (
         <RadioGroup.Root className="compute-picker-list" value={rowsValue} onValueChange={choose} aria-label="Linked Resources">
           {several ? (
@@ -100,7 +108,15 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false }:
             const rowValue = targetValue({ type: 'machine', machineId: m.machineId ?? undefined });
             const name = m.name ?? m.machineId ?? 'machine';
             const machine = details.get(m.machineId ?? '');
-            const detail = m.available ? gpuSummary(machine) : [reasonLine(m.reason, m.name, needs, m.reason === 'not_enough_vram' ? mostFreeVramMb(machine) : null), m.reason === 'not_enough_vram' ? gpuSummary(machine) : undefined].filter(Boolean).join('. ');
+            // With one machine and no free machine at all, the warning line under the cards already
+            // carries the reason; the row then only keeps the GPU line when it adds something new.
+            const detail = m.available
+              ? gpuSummary(machine)
+              : linkedWhy && !several
+                ? m.reason === 'not_enough_vram'
+                  ? gpuSummary(machine)
+                  : undefined
+                : [reasonLine(m.reason, m.name, needs, m.reason === 'not_enough_vram' ? mostFreeVramMb(machine) : null), m.reason === 'not_enough_vram' ? gpuSummary(machine) : undefined].filter(Boolean).join('. ');
             return <Row key={rowValue} value={rowValue} selected={rowsValue === rowValue} disabled={disabled || !m.available} title={name} detail={detail} />;
           })}
         </RadioGroup.Root>
