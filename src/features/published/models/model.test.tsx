@@ -38,16 +38,19 @@ describe('the model page', () => {
     expect(within(trained).getByRole('link', { name: 'Street v2' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_2');
     // The kpis row is the first list named "Scores"; the panel's tiles are the second.
     const scores = (await screen.findAllByRole('list', { name: 'Scores' }))[0]!;
-    expect(within(scores).getByText('–')).toBeInTheDocument(); // no preset was recorded
+    expect(within(scores).getByText('mAP50')).toBeInTheDocument(); // the contract's first two score tiles lead the row
+    expect(within(scores).getByText('mAP50-95')).toBeInTheDocument();
+    expect(within(scores).queryByText('Preset')).not.toBeInTheDocument();
     expect(within(scores).getByText('50')).toBeInTheDocument(); // epochs
     expect(within(scores).getByText('16')).toBeInTheDocument(); // batch
     expect(within(scores).getByText('640 px')).toBeInTheDocument(); // image size
   });
 
-  it('names the preset the run was started from', async () => {
-    await renderApp('/models/train-a', server({ model: model({ settings: { modelId: 'yolov8n', preset: 'fast', epochs: 20, batchSize: 16, imageSize: 640 } }) }));
+  it('shows the best epoch\'s scores in the header', async () => {
+    await renderApp('/models/train-a', server({ epochs: [{ epoch: 1, map50: 0.4, map5095: 0.2 }, { epoch: 2, map50: 0.91, map5095: 0.64 }] }));
     const scores = (await screen.findAllByRole('list', { name: 'Scores' }))[0]!;
-    expect(within(scores).getByText('Fast')).toBeInTheDocument();
+    expect(await within(scores).findByText('0.91')).toBeInTheDocument();
+    expect(within(scores).getByText('0.64')).toBeInTheDocument();
   });
 
   it('draws the results panel when the run has per-epoch results', async () => {

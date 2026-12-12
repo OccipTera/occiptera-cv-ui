@@ -9,9 +9,9 @@ import { Menu } from '@/shared/ui/Menu.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import '@/shared/ui/Table.css';
-import { presetById, trainingContractOptions } from '@/features/train/contract.ts';
+import { trainingContractOptions } from '@/features/train/contract.ts';
 import { trainingRunOptions } from '@/features/train/runs.ts';
-import { TrainingResults } from '@/features/train/results/TrainingResults.tsx';
+import { LazyTrainingResults as TrainingResults } from '@/features/train/results/LazyTrainingResults.tsx';
 import { modelOptions, openLink } from '../queries.ts';
 import '../DatasetPage.css';
 
@@ -49,7 +49,17 @@ export function ModelPage() {
   const status = m.status.toUpperCase();
   const settings = m.settings as { modelId?: string; preset?: string; epochs?: number; batchSize?: number; imageSize?: number };
   const epochs = run.data?.epochs ?? [];
-  const preset = presetById(contract, settings.preset);
+  // The first two score tiles of the contract, read at the best epoch (the latest when the run has none).
+  const family = run.data?.family ?? contract?.families[0]?.id;
+  const scorePoint = epochs.find((p) => p.epoch === run.data?.bestEpoch) ?? epochs[epochs.length - 1];
+  const headlineScores = (contract?.tiles ?? [])
+    .map((id) => contract?.metrics.find((metric) => metric.id === id))
+    .filter((metric) => metric != null && family != null && metric.families.includes(family))
+    .slice(0, 2)
+    .map((metric) => {
+      const value = scorePoint?.values[metric!.id];
+      return { id: metric!.id, label: metric!.label, value: value == null ? '–' : value.toFixed(2) };
+    });
 
   return (
     <section className="view ds model-view" aria-label="Model">
@@ -91,10 +101,12 @@ export function ModelPage() {
       </header>
 
       <div className="kpis" role="list" aria-label="Scores">
-        <div className="kpi" role="listitem">
-          <span className="kpi-label">Preset</span>
-          <span className="kpi-value">{preset?.label ?? '–'}</span>
-        </div>
+        {headlineScores.map((score) => (
+          <div className="kpi" role="listitem" key={score.id}>
+            <span className="kpi-label">{score.label}</span>
+            <span className="kpi-value">{score.value}</span>
+          </div>
+        ))}
         <div className="kpi" role="listitem">
           <span className="kpi-label">Epochs</span>
           <span className="kpi-value">{settings.epochs ?? '–'}</span>

@@ -61,6 +61,8 @@ describe('the confusion matrix spec', () => {
     expect(spec.cells.find((c) => c.row === 0 && c.column === 0)!.label).toBe('90%\n372');
     expect(spec.cells.find((c) => c.row === 0 && c.column === 1)!.label).toBe('3%\n14');
     expect(spec.cells.find((c) => c.row === 0 && c.column === 3)!.label).toBe('0%\n0');
+    // Background against background is not a result: a dash, not "0%".
+    expect(spec.cells.find((c) => c.row === 4 && c.column === 4)!.label).toBe('–');
   });
 
   it('refuses a grid above 20 classes and lists the ten most-confused pairs instead', () => {

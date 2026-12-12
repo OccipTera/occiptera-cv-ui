@@ -44,6 +44,9 @@ export function lineSpecFor(
   };
 }
 
+/** The class a detector uses for "no object": it holds missed objects and false alarms, and never meets itself. */
+const BACKGROUND_CLASS = 'background';
+
 /** The share of its row a cell holds, in per cent, in the words the mocks use. */
 function shareLabel(count: number, total: number): string {
   if (count === 0) return '0%';
@@ -64,6 +67,11 @@ export function heatmapSpecFor(doc: ConfusionMatrixDocument, title: string, help
     doc.classes.forEach((_, column) => {
       const count = doc.matrix[row]![column]!;
       const share = total ? (count / total) * 100 : 0;
+      // Background against background is not a result: the cell is empty, not "0%".
+      if (row === column && doc.classes[row] === BACKGROUND_CLASS) {
+        cells.push({ row, column, value: 0, label: '\u2013' });
+        return;
+      }
       cells.push({ row, column, value: share, label: `${shareLabel(count, total)}\n${count}` });
     });
   });

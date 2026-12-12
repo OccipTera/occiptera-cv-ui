@@ -78,11 +78,11 @@ function Tile({ label, help, value, metric }: { label: string; help: string; val
 }
 
 /** One line chart: the chart with its legend, and the overfitting warning under the contract's sentence. */
-function LineChart({ spec, warn }: { spec: LineChartSpec; warn?: string }) {
+function LineChart({ spec, warn, headerExtra }: { spec: LineChartSpec; warn?: string; headerExtra?: ReactNode }) {
   const [hidden, toggle] = useHiddenSeries();
   return (
     <>
-      <Chart spec={spec} hidden={hidden} onToggle={toggle} />
+      <Chart spec={spec} hidden={hidden} onToggle={toggle} headerExtra={headerExtra} />
       {warn ? (
         <p className="res-warn" role="status">
           <TriangleAlert aria-hidden="true" />
@@ -207,9 +207,8 @@ export function TrainingResults({
             ) : null;
           return (
             <section className="res-card" key={chart.id}>
-              {switcher ? <div className="res-card-head">{switcher}</div> : null}
               {drawn.length > 0 ? (
-                <LineChart spec={finalSpec} warn={warn} />
+                <LineChart spec={finalSpec} warn={warn} headerExtra={switcher} />
               ) : (
                 <div className="res-empty" role="status">
                   <span>{NOT_RECORDED}</span>

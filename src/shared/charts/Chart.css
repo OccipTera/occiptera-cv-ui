@@ -1,5 +1,7 @@
 .chart { margin: 0; min-width: 0; }
 .chart-title { font-size: var(--text-sm); font-weight: 600; color: var(--text); margin-bottom: var(--space-2); }
+.chart-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: var(--space-2); }
+.chart-head .chart-title { margin-bottom: 0; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: var(--space-1); }
 .chart-legend-item { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px; border: 0; border-radius: 4px; background: transparent; color: var(--text); font: inherit; font-size: var(--text-xs); cursor: pointer; }
 .chart-legend-item:hover { background: var(--hover); }

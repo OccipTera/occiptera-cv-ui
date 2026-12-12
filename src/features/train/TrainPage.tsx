@@ -19,7 +19,7 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
-import { TrainingResults } from './results/TrainingResults.tsx';
+import { LazyTrainingResults as TrainingResults } from './results/LazyTrainingResults.tsx';
 import { defaultPreset, parametersForFamily, presetById, relativeTimeLine, trainingContractOptions, type ContractParameter, type ContractPreset } from './contract.ts';
 import { ParameterField } from './ParameterField.tsx';
 import { PresetCards } from './PresetCards.tsx';

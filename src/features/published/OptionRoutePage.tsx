@@ -3,12 +3,14 @@ import { useParams } from '@tanstack/react-router';
 import { useApi } from '@/app/services.tsx';
 import { TerminalDock } from '@/features/terminal/TerminalDock.tsx';
 import { datasetOptions } from './queries.ts';
-import type { ComponentType } from 'react';
-import { TrainPage } from '@/features/train/TrainPage.tsx';
+import { lazy, Suspense, type ComponentType } from 'react';
 import { Breadcrumb } from './Breadcrumb.tsx';
 import { ExportToolPage } from './export/ExportToolPage.tsx';
 import { OptionPreviewPage } from './options/OptionPreviewPage.tsx';
 import { findOption, type OptionId } from './options/registry.ts';
+
+// The training page and its form load when the option is opened, so they stay out of the entry chunk.
+const TrainPage = lazy(() => import('@/features/train/TrainPage.tsx').then((module) => ({ default: module.TrainPage })));
 
 /** The page of each live option. A mocked option shows its preview instead. */
 const LIVE_PAGES: Partial<Record<OptionId, ComponentType>> = {
@@ -30,7 +32,13 @@ export function OptionRoutePage() {
     <div className="job-frame">
       <div className="view-slot">
         <Breadcrumb datasetId={datasetId} versionId={versionId} label={option.title} />
-        {Live ? <Live /> : <OptionPreviewPage optionId={option.id} />}
+        {Live ? (
+          <Suspense fallback={null}>
+            <Live />
+          </Suspense>
+        ) : (
+          <OptionPreviewPage optionId={option.id} />
+        )}
       </div>
       {logJobId ? <TerminalDock key={logJobId} jobId={logJobId} /> : null}
     </div>
