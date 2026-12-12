@@ -1,0 +1,31 @@
+/* New in #165: the dataset readiness advice. Advisory only; it never disables anything.
+   Used on the dataset page (.readiness panel) and in the Train form (.readiness-line). */
+.readiness { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--border); border-left: 3px solid var(--warn); border-radius: var(--r-panel); background: var(--surface); }
+.readiness-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.readiness-title { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-md); font-weight: 600; }
+.readiness-title svg { width: 16px; height: 16px; color: var(--warn); flex: none; align-self: center; }
+.readiness-head .muted { margin-left: auto; font-size: var(--text-xs); }
+.readiness-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.readiness-item { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 4px 10px; font-size: var(--text-sm); line-height: 1.45; }
+.readiness-item > svg { width: 16px; height: 16px; margin-top: 2px; }
+.readiness-item[data-severity="warn"] > svg { color: var(--warn); }
+.readiness-item[data-severity="info"] > svg { color: var(--muted); }
+.readiness-reason { margin: 0; color: var(--text); font-weight: 500; }
+.readiness-next { grid-column: 2; margin: 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
+.readiness-link { font-size: var(--text-xs); font-weight: 500; color: var(--accent-text); text-decoration: none; }
+.readiness-link:hover { text-decoration: underline; }
+.readiness-foot { padding-top: 2px; }
+/* Nothing to flag: one quiet line, no box. */
+.readiness-ok { display: flex; align-items: center; gap: 8px; margin: 0; padding: 2px 4px; color: var(--muted); font-size: var(--text-sm); }
+.readiness-ok svg { width: 16px; height: 16px; color: var(--success); flex: none; }
+/* The compact line in the Train form. */
+.readiness-line { display: grid; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--warn-soft); }
+.readiness-line-row { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); font-weight: 500; color: var(--warn); }
+.readiness-line-row svg { width: 14px; height: 14px; flex: none; }
+.readiness-line-row button { margin-left: auto; border: 0; background: transparent; padding: 0 2px; font: inherit; font-size: var(--text-xs); font-weight: 600; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
+.readiness-line .readiness-list { padding-top: 8px; border-top: 1px solid var(--border); }
+.readiness-line .readiness-item { font-size: var(--text-xs); }
+.readiness-line .readiness-reason { font-weight: 500; }
+.readiness-line .readiness-item[data-severity="info"] > svg { color: var(--muted); }
+.pd-balance-name .warn-icon { display: inline-block; width: 13px; height: 13px; margin-left: 6px; vertical-align: -2px; color: var(--warn); }
+.pd-balance-count.is-warn { color: var(--warn); font-weight: 600; }

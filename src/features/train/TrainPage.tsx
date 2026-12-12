@@ -12,6 +12,7 @@ import { RunPlacementStatus } from '@/features/compute/RunPlacementStatus.tsx';
 import { savedTargetsOptions, targetsOptions } from '@/features/compute/queries.ts';
 import { parseTargetValue, shownTargetFor } from '@/features/compute/types.ts';
 import { libraryKeys } from '@/features/library/queries.ts';
+import { Readiness } from '@/features/published/readiness/Readiness.tsx';
 import { datasetOptions, datasetOutputsOptions, datasetVersionOptions, openLink, publishedKeys } from '@/features/published/queries.ts';
 import { usePreferences, useUpdatePreferences, type Preferences } from '@/features/settings/preferences.ts';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
@@ -285,6 +286,7 @@ export function TrainPage() {
             </h2>
           </div>
           <div className="box-body train-setup" data-locked={active || undefined}>
+            <Readiness variant="line" items={version?.readiness} datasetId={datasetId} versionId={versionId} />
             {(contract?.presets ?? []).length > 0 ? (
               <PresetCards
                 value={presetId ?? ''}

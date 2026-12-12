@@ -7,6 +7,7 @@ import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import filesFolder from '@/test/fixtures/dataset-files-folder.json';
 import filesTop from '@/test/fixtures/dataset-files-top.json';
 import datasetSummary from '@/test/fixtures/dataset-summary.json';
+import readinessFixture from '@/test/fixtures/dataset-versions-readiness.json';
 import contractFixture from '@/test/fixtures/training-contract.json';
 import detailFixture from '@/test/fixtures/training-run-detail.json';
 import listFixture from '@/test/fixtures/training-runs-list.json';
@@ -795,3 +796,61 @@ describe('the form rules', () => {
   });
 });
 
+describe('the readiness line in the Setup box', () => {
+  const withReadiness = (s: Server, readiness: unknown) =>
+    s.mock.on('GET', '/api/v1/datasets/:id/versions/:vid', () => ({
+      versionId: 'dsv_2', jobId: '1001', datasetId: 'ds_1', number: 2, name: 'v2', state: 'ready', frameCount: 300, classCounts: { car: 3, bus: 1 }, split: { train: 240, val: 60 },
+      ...(readiness === undefined ? {} : { readiness }),
+    }));
+  const items = readinessFixture.items[0]!.readiness;
+
+  it('starts collapsed above the presets, opens with Show, and links to the dataset', async () => {
+    const s = server();
+    withReadiness(s, items);
+    await open(s);
+    const setup = screen.getByRole('region', { name: 'Training setup' });
+    const line = await within(setup).findByRole('group', { name: 'Dataset readiness' });
+    expect(line).toHaveTextContent('2 things to check about this dataset');
+    expect(setup.querySelector('.train-setup')!.firstElementChild).toBe(line);
+    const toggle = within(line).getByRole('button', { name: 'Show' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(line).queryByRole('list')).toBeNull();
+    await userEvent.click(toggle);
+    expect(within(line).getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(line).getAllByRole('listitem')[0]).toHaveTextContent('Warning: Only 3 frames are labelled.');
+    expect(within(line).getByRole('link', { name: 'Open dataset' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_2');
+    await userEvent.click(within(line).getByRole('button', { name: 'Hide' }));
+    expect(within(line).getByRole('button', { name: 'Show' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('never disables Start training, even with warnings showing', async () => {
+    const s = server();
+    withReadiness(s, items);
+    await open(s);
+    const line = await screen.findByRole('group', { name: 'Dataset readiness' });
+    await userEvent.click(within(line).getByRole('button', { name: 'Show' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled());
+  });
+
+  it.each([
+    ['an empty list', []],
+    ['null', null],
+    ['an older API without the field', undefined],
+  ])('shows no line for %s', async (_name, readiness) => {
+    const s = server();
+    withReadiness(s, readiness);
+    await open(s);
+    await screen.findByText('on Street v2 · 300 frames · 240 train / 60 validation · 2 classes');
+    expect(screen.queryByRole('group', { name: 'Dataset readiness' })).toBeNull();
+  });
+
+  it('stays readable while a run locks the form', async () => {
+    const s = server([run()]);
+    withReadiness(s, items);
+    await open(s);
+    const line = await screen.findByRole('group', { name: 'Dataset readiness' });
+    await userEvent.click(within(line).getByRole('button', { name: 'Show' }));
+    expect(within(line).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled(); // by the run, not by readiness
+  });
+});
