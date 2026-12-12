@@ -188,7 +188,8 @@ state.running = false;
 const PANEL_HEIGHTS = { complete: 1330, overfitting: 1330, 'single-class': 1330, legacy: 1330, hover: 1330 };
 async function panelShot(name) {
   await page.setViewportSize({ width: 1440, height: PANEL_HEIGHTS[name] });
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => document.querySelector('.chart-canvas svg path') != null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(800);
   await page.screenshot({ path: 'e2e/out/results-panel-' + name + '.png', fullPage: true });
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await page.waitForTimeout(400);

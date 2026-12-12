@@ -140,7 +140,7 @@ function heatmapOption(spec: HeatmapChartSpec, theme: ChartTheme): EChartsCoreOp
       splitArea: { show: false },
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: tok(theme, '--muted') },
+      axisLabel: { color: tok(theme, '--muted'), interval: 0 },
     },
     yAxis: {
       type: 'category',
@@ -151,7 +151,7 @@ function heatmapOption(spec: HeatmapChartSpec, theme: ChartTheme): EChartsCoreOp
       nameGap: 56,
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: tok(theme, '--muted') },
+      axisLabel: { color: tok(theme, '--muted'), interval: 0 },
     },
     visualMap: { show: false, min, max, dimension: 2, inRange: { color: [tok(theme, '--accent-soft'), tok(theme, '--accent')] } },
     tooltip: {

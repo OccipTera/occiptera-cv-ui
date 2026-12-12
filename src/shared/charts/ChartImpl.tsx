@@ -52,6 +52,8 @@ export default function ChartImpl({ spec, hidden = [] }: { spec: ChartSpec; hidd
       resize?.disconnect();
       instance.dispose();
       chart.current = null;
+      // A new instance (React runs effects twice in development) has not been given the option yet.
+      applied.current = '';
     };
   }, []);
 
