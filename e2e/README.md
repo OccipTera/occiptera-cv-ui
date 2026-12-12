@@ -21,7 +21,7 @@ What each script covers:
   shows 100% while running, a reload mid-run, stopping, and one bar through the quality check.
 - `review-fix.mjs`: the All frames view of Review (zoom starts at 100%, the wheel raises it, floors at 100%) and the Flagged view
   (Shift+click ranges, the accept / ignore / not-visible marks that stay on the picture and the strip).
-- `train.mjs`: the Train page layout on a dataset version (no file tree, chart does not overlap the buttons).
+- `train.mjs`: the Train page layout on a dataset version (no file tree, chart does not overlap the buttons). Also resizes the window (1440, 900, 1600) with the charts showing: each plot keeps the width of its box and stays inside its card, no reload.
 - `core-flow.mjs`: Publish (blocked, then ready, then published as a named dataset: the job stays on Publish and has four steps), the
   dataset page (class balance, what was made from it, back to the job to fix labels), Use this dataset and the options page with a
   preview of an option that is not built yet (Start stays off), an option page under its breadcrumb, the Datasets and Models pages,
