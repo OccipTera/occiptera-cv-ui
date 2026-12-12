@@ -189,6 +189,39 @@ describe('the where-to-run picker', () => {
     expect(await screen.findAllByText('Desk PC is offline')).toHaveLength(1);
   });
 
+  it('keeps the cloud hint and a single status region when the warning is shown', async () => {
+    const s = server({
+      targets: {
+        default: 'cloud',
+        targets: [
+          { type: 'cloud', available: true },
+          { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: false, reason: 'offline' },
+        ],
+      },
+    });
+    mount(s);
+    await screen.findByText('Desk PC is offline');
+    expect(screen.getByText('Counts towards your cloud runs. Remembered for next time.')).toBeInTheDocument();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Desk PC is offline');
+  });
+
+  it('says only that the choice is remembered when the warning is shown and a machine is chosen', async () => {
+    const s = server({
+      targets: {
+        default: 'cloud',
+        targets: [
+          { type: 'cloud', available: true },
+          { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: false, reason: 'offline' },
+        ],
+      },
+    });
+    mount(s, 'machine:AG01');
+    await screen.findByText('Desk PC is offline');
+    expect(screen.getByText('Remembered for next time.')).toBeInTheDocument();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
   it('shows the not-enough-memory reason with the workload need', async () => {
     const s = server({
       targets: {

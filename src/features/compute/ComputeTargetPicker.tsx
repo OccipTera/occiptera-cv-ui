@@ -81,13 +81,14 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false }:
   const chosenMachine = value.startsWith('machine:') ? machines.find((m) => m.machineId === value.slice('machine:'.length)) : null;
   // When no machine can run the workload the warning line below the cards carries the reason; the hint
   // then only says the choice is remembered, never repeats the reason.
-  const hint = linkedWhy
-    ? 'Remembered for next time.'
-    : value === 'cloud'
+  const hint =
+    value === 'cloud'
       ? 'Counts towards your cloud runs. Remembered for next time.'
-      : chosenMachine && !chosenMachine.available
-        ? reasonLine(chosenMachine.reason, chosenMachine.name, needs, chosenMachine.reason === 'not_enough_vram' ? mostFreeVramMb(details.get(chosenMachine.machineId ?? '')) : null)
-        : 'Your machine is free to use. Results appear here as usual. Remembered for next time.';
+      : linkedWhy
+        ? 'Remembered for next time.'
+        : chosenMachine && !chosenMachine.available
+          ? reasonLine(chosenMachine.reason, chosenMachine.name, needs, chosenMachine.reason === 'not_enough_vram' ? mostFreeVramMb(details.get(chosenMachine.machineId ?? '')) : null)
+          : 'Your machine is free to use. Results appear here as usual. Remembered for next time.';
 
   return (
     <div className="compute-picker">
@@ -121,7 +122,7 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false }:
           })}
         </RadioGroup.Root>
       ) : null}
-      <p className="compute-picker-hint" role="status">
+      <p className="compute-picker-hint" {...(linkedWhy ? {} : { role: 'status' })}>
         {hint}
       </p>
     </div>
