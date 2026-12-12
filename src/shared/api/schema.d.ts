@@ -1773,6 +1773,10 @@ export interface components {
             classCounts?: {
                 [key: string]: number;
             };
+            /** Classnames */
+            classNames?: {
+                [key: string]: string;
+            } | null;
             /** Createdat */
             createdAt: string;
             /**
@@ -1800,6 +1804,8 @@ export interface components {
             notes: string;
             /** Number */
             number: number;
+            /** Readiness */
+            readiness?: components["schemas"]["ReadinessWarningView"][] | null;
             /** Sizebytes */
             sizeBytes?: number | null;
             /**
@@ -2388,6 +2394,25 @@ export interface components {
             } | null;
             /** Total */
             total: number;
+        };
+        /** ReadinessWarningView */
+        ReadinessWarningView: {
+            /**
+             * Classids
+             * @default []
+             */
+            classIds: string[];
+            /** Code */
+            code: string;
+            /** Nextstep */
+            nextStep: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "warn";
         };
         /** ReanchorIn */
         ReanchorIn: {
