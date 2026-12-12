@@ -12,6 +12,7 @@ const schema = z.object({
       epochs: z.number().optional().catch(undefined),
       batchSize: z.number().optional().catch(undefined),
       imageSize: z.number().optional().catch(undefined),
+      preset: z.enum(['fast', 'balanced', 'best']).optional().catch(undefined),
     })
     .optional()
     .catch(undefined),

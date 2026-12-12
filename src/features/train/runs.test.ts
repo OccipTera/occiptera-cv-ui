@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isActiveRun, parseMetrics } from './runs.ts';
+import type { ContractParameter } from './contract.ts';
+import { earlierValue, isActiveRun, parseMetrics } from './runs.ts';
 
 const run = (over: Record<string, unknown> = {}) => ({
   runId: 'run-1',
@@ -28,7 +29,7 @@ describe('the per-epoch metrics', () => {
   it('keeps the points it can read and drops the rest', () => {
     const metrics = parseMetrics({
       epochs: [
-        { epoch: 1, boxLoss: 1.2, map5095: 0.1 },
+        { epoch: 1, boxLoss: 1.2, map5095: 0.1, precision: 'nope' },
         { epoch: 2 },
         'nope',
         { epoch: 3, boxLoss: 0.9, map5095: 0.25 },
@@ -36,14 +37,56 @@ describe('the per-epoch metrics', () => {
       finalMetrics: { box_loss: 0.9, map5095: 0.25 },
     });
     expect(metrics.epochs.map((e) => e.epoch)).toEqual([1, 2, 3]);
-    expect(metrics.epochs[0]).toEqual({ epoch: 1, boxLoss: 1.2, map5095: 0.1 });
-    expect(metrics.epochs[1]).toEqual({ epoch: 2 }); // a point without metrics stays without them
+    // A point keeps every metric the server sent as a finite number, under its own id.
+    expect(metrics.epochs[0]).toEqual({ epoch: 1, values: { boxLoss: 1.2, map5095: 0.1 } });
+    expect(metrics.epochs[1]).toEqual({ epoch: 2, values: {} }); // a point without metrics stays without them
     expect(metrics.finalMetrics).toEqual({ box_loss: 0.9, map5095: 0.25 });
   });
 
+  it('reads the family, the best epoch and the documents of a finished run', () => {
+    const metrics = parseMetrics({
+      epochs: [{ epoch: 1, trainBoxLoss: 1.2 }],
+      family: 'ultralytics.detect',
+      bestEpoch: 1,
+      documents: { 'confusion-matrix': { type: 'confusion-matrix', version: 1, classes: ['a', 'b'], matrix: [[1, 0], [0, 1]] } },
+    });
+    expect(metrics.family).toBe('ultralytics.detect');
+    expect(metrics.bestEpoch).toBe(1);
+    expect(metrics.documents['confusion-matrix']?.matrix).toEqual([[1, 0], [0, 1]]);
+  });
+
+  it('refuses a confusion matrix that is not square', () => {
+    const metrics = parseMetrics({
+      epochs: [],
+      documents: {
+        'confusion-matrix': { type: 'confusion-matrix', version: 1, classes: ['a', 'b'], matrix: [[1, 0, 0]] },
+        'other-thing': { type: 'other-thing', version: 1 },
+      },
+    });
+    expect(metrics.documents).toEqual({});
+  });
+
   it('answers empty for an answer it cannot read', () => {
-    expect(parseMetrics(null)).toEqual({ epochs: [], finalMetrics: null });
-    expect(parseMetrics('nope')).toEqual({ epochs: [], finalMetrics: null });
-    expect(parseMetrics({ epochs: 'nope' })).toEqual({ epochs: [], finalMetrics: null });
+    const empty = { epochs: [], finalMetrics: null, family: undefined, bestEpoch: null, documents: {} };
+    expect(parseMetrics(null)).toEqual(empty);
+    expect(parseMetrics('nope')).toEqual(empty);
+    expect(parseMetrics({ epochs: 'nope' })).toEqual(empty);
+  });
+});
+
+describe('the earlier run\'s settings', () => {
+  const parameter = { id: 'imageSize', label: 'Image size', help: '', type: 'int', families: [], choices: [], legacyKey: 'imgsz' } satisfies ContractParameter;
+
+  it('reads the parameters object first, then the legacy key, then the parameter id', () => {
+    expect(earlierValue({ parameters: { imageSize: 512 }, imgsz: 256, imageSize: 128 }, parameter)).toBe(512);
+    expect(earlierValue({ imgsz: 256, imageSize: 128 }, parameter)).toBe(256);
+    expect(earlierValue({ imageSize: 128 }, parameter)).toBe(128);
+    expect(earlierValue({}, parameter)).toBeUndefined();
+  });
+
+  it('skips a parameters entry that is not an object and null values', () => {
+    expect(earlierValue({ parameters: 'nope', imgsz: 256 }, parameter)).toBe(256);
+    expect(earlierValue({ parameters: { imageSize: null }, imgsz: 256 }, parameter)).toBe(256);
+    expect(earlierValue({ parameters: { other: 1 } }, parameter)).toBeUndefined();
   });
 });
