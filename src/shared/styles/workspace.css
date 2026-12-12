@@ -190,8 +190,8 @@
 .train-banner.bad > svg { color: var(--danger); }
 .train-banner-actions { display: flex; gap: 8px; margin-left: auto; }
 .train-banner-actions .btn { text-decoration: none; }
-.train-layout { display: grid; grid-template-columns: minmax(260px, 300px) minmax(0, 1fr); gap: 12px; align-items: start; }
-.train-setup { gap: 14px; }
+.train-layout { display: grid; grid-template-columns: minmax(340px, 380px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.train-setup { gap: 16px; }
 .train-setup .select-trigger { width: 100%; }
 .train-blocker { margin: 0; font-size: var(--text-xs); }
 .train-chart-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }

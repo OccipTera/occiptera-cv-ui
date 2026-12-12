@@ -2,6 +2,7 @@ import { pollMs } from '@/features/realtime/streamState.ts';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import type { Api } from '@/shared/api/client.ts';
+import type { ContractParameter } from './contract.ts';
 
 export const trainingKeys = {
   runs: (jobId: string) => ['training-runs', jobId] as const,
@@ -119,7 +120,7 @@ export function trainingRunOptions(api: Api, runId: string, active: boolean) {
   });
 }
 
-const modelSchema = z.object({ id: z.string(), name: z.string() });
+const modelSchema = z.object({ id: z.string(), name: z.string(), family: z.string().optional().catch(undefined) });
 
 export function trainingModelsOptions(api: Api) {
   return queryOptions({
@@ -137,9 +138,35 @@ export function trainingModelsOptions(api: Api) {
 
 export type FormValues = { epochs: string; batchSize: string; imageSize: string };
 
-/** Checks the form against the server's bounds; returns a message per field that is wrong. */
-export function validateForm(values: FormValues): Partial<Record<keyof FormValues, string>> {
-  const errors: Partial<Record<keyof FormValues, string>> = {};
+/** The error of one contract parameter's value, or undefined when it is within the contract's bounds. */
+function parameterError(parameter: ContractParameter, value: string): string | undefined {
+  if (parameter.type === 'choice') {
+    return parameter.choices.some((choice) => choice.id === value) ? undefined : 'Choose one of the options.';
+  }
+  if (parameter.type === 'autoFloat' && value === 'auto') return undefined;
+  const n = Number(value);
+  const whole = parameter.type === 'int';
+  const message = whole ? `Enter a whole number from ${parameter.min} to ${parameter.max}.` : `Enter a number from ${parameter.min} to ${parameter.max}.`;
+  if (whole && !Number.isInteger(n)) return message;
+  if (!Number.isFinite(n)) return message;
+  if (parameter.min != null && n < parameter.min) return message;
+  if (parameter.max != null && n > parameter.max) return message;
+  return undefined;
+}
+
+/**
+ * Checks the form and returns a message per field that is wrong. With the contract's parameters the
+ * bounds are the contract's; without them (the settings page) the usual ones from `LIMITS`.
+ */
+export function validateForm(values: Record<string, string>, parameters?: ContractParameter[]): Partial<Record<string, string>> {
+  const errors: Partial<Record<string, string>> = {};
+  if (parameters) {
+    for (const parameter of parameters) {
+      const message = parameterError(parameter, values[parameter.id] ?? '');
+      if (message) errors[parameter.id] = message;
+    }
+    return errors;
+  }
   for (const [key, limit] of Object.entries(LIMITS) as Array<[keyof typeof LIMITS, (typeof LIMITS)[keyof typeof LIMITS]]>) {
     const n = Number(values[key]);
     if (!Number.isInteger(n) || n < limit.min || n > limit.max) errors[key] = `Enter a whole number from ${limit.min} to ${limit.max}.`;

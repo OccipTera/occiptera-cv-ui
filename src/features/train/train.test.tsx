@@ -7,6 +7,7 @@ import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import filesFolder from '@/test/fixtures/dataset-files-folder.json';
 import filesTop from '@/test/fixtures/dataset-files-top.json';
 import datasetSummary from '@/test/fixtures/dataset-summary.json';
+import contractFixture from '@/test/fixtures/training-contract.json';
 import detailFixture from '@/test/fixtures/training-run-detail.json';
 import listFixture from '@/test/fixtures/training-runs-list.json';
 import trainingModels from '@/test/fixtures/training-models.json';
@@ -62,6 +63,7 @@ function server(initial: Array<Record<string, unknown>> = [], prefs: Record<stri
   mock.on('GET', '/api/v1/jobs/:id', () => workspace);
   mock.on('GET', '/api/v1/me/preferences', () => prefs);
   mock.on('GET', '/api/v1/catalog/training-models', () => trainingModels);
+  mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
   // No machines are paired in these tests: the picker is hidden and runs go to the cloud.
   mock.on('GET', '/api/v1/compute/targets', () => ({ default: 'cloud', targets: [{ type: 'cloud', available: true }] }));
   mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false }));
@@ -110,6 +112,7 @@ async function open(s: Server) {
   const view = await renderApp('/datasets/ds_1/dsv_2/train', s.mock);
   await screen.findByRole('heading', { name: 'Train a model' });
   await screen.findByText('yolo26n'); // the base models arrive separately; the first one is chosen
+  await screen.findByText('Preset'); // the contract arrives separately; the preset cards render from it
   return view;
 }
 
@@ -139,8 +142,13 @@ describe('the train page', () => {
     await userEvent.type(screen.getByRole('spinbutton', { name: 'Epochs' }), '30');
     await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
-    // No machines are paired, so the run goes to the cloud.
-    expect(s.starts[0]!.body).toEqual({ modelId: 'yolo26s', epochs: 30, batchSize: 16, imageSize: 640, target: { type: 'cloud' } });
+    // No machines are paired, so the run goes to the cloud; the body carries the preset and every parameter.
+    expect(s.starts[0]!.body).toEqual({
+      modelId: 'yolo26s',
+      preset: 'balanced',
+      parameters: { epochs: 30, batchSize: 16, imageSize: 640, learningRate: 'auto', augmentation: 'standard', patience: 20 },
+      target: { type: 'cloud' },
+    });
     expect(s.starts[0]!.key).toMatch(/[0-9a-f-]{36}/);
     // The run it started is now on the page, and starting another is not offered.
     expect(await screen.findByLabelText('Training run')).toBeInTheDocument();
@@ -160,11 +168,16 @@ describe('the train page', () => {
     expect(await screen.findByRole('combobox', { name: 'Base model' })).toHaveTextContent('yolo26s');
     expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toHaveValue(30);
     expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(8);
-    expect(screen.getByRole('spinbutton', { name: 'Image size (px)' })).toHaveValue(512);
+    expect(screen.getByRole('spinbutton', { name: 'Image size' })).toHaveValue(512);
     await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
     // The version is in the address, not in the body; no machines are paired, so the run goes to the cloud.
-    expect(s.starts[0]!.body).toEqual({ modelId: 'yolo26s', epochs: 30, batchSize: 8, imageSize: 512, target: { type: 'cloud' } });
+    expect(s.starts[0]!.body).toEqual({
+      modelId: 'yolo26s',
+      preset: 'balanced',
+      parameters: { epochs: 30, batchSize: 8, imageSize: 512, learningRate: 'auto', augmentation: 'standard', patience: 20 },
+      target: { type: 'cloud' },
+    });
     expect(s.mock.calls.some((c) => c.method === 'POST' && c.url.pathname === '/api/v1/datasets/ds_1/versions/dsv_2/training-runs')).toBe(true);
   });
 
@@ -173,7 +186,7 @@ describe('the train page', () => {
     // The fields are always visible; the saved defaults fill them.
     expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toHaveValue(120);
     expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(8);
-    expect(screen.getByRole('spinbutton', { name: 'Image size (px)' })).toHaveValue(512);
+    expect(screen.getByRole('spinbutton', { name: 'Image size' })).toHaveValue(512);
   });
 
   it('will not start with settings the server would refuse', async () => {
@@ -201,7 +214,8 @@ describe('the train page', () => {
     const describedBy = (epochs.getAttribute('aria-describedby') ?? '').split(' ');
     expect(describedBy).toHaveLength(2);
     expect(describedBy[1]).toBe(error.id);
-    expect(document.getElementById(describedBy[0]!)).toHaveTextContent('1 to 1000');
+    // The hint is the contract's sentence and the recommended value of the chosen preset.
+    expect(document.getElementById(describedBy[0]!)).toHaveTextContent(/How many times the model studies every training frame/);
     expect(error).toHaveAttribute('role', 'alert');
   });
 
@@ -297,6 +311,147 @@ describe('the train page', () => {
     expect(screen.getByRole('radio', { name: 'Last 10' })).toHaveAttribute('aria-checked', 'true');
     const table = await screen.findByRole('table', { name: 'Loss' });
     expect(within(table).getAllByRole('row')).toHaveLength(11); // header + 10 epochs
+  });
+});
+
+describe('the setup form, rendered from the contract', () => {
+  const oneMachine = {
+    default: 'cloud',
+    targets: [
+      { type: 'cloud', available: true },
+      { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true },
+    ],
+  };
+
+  it('renders a parameter of a family the contract adds, with no code change', async () => {
+    const s = server();
+    const contract = {
+      ...contractFixture,
+      families: [...contractFixture.families, { id: 'fictional.detect', label: 'Fictional detection', help: 'Finds things.' }],
+      parameters: [
+        ...contractFixture.parameters,
+        {
+          id: 'depth',
+          label: 'Depth',
+          help: 'How many layers the model keeps.',
+          type: 'choice',
+          default: 'shallow',
+          advanced: false,
+          families: ['fictional.detect'],
+          choices: [
+            { id: 'shallow', label: 'Shallow' },
+            { id: 'deep', label: 'Deep' },
+          ],
+        },
+      ],
+    };
+    s.mock.on('GET', '/api/v1/catalog/training-contract', () => contract);
+    s.mock.on('GET', '/api/v1/catalog/training-models', () => [...trainingModels, { id: 'fictional-n', name: 'fictional-n', family: 'fictional.detect' }]);
+    await open(s);
+    // The usual family's parameters show first; the fictional family's parameter shows only for its model.
+    expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Depth' })).toBeNull();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'fictional-n' }));
+    expect(await screen.findByRole('radiogroup', { name: 'Depth' })).toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton', { name: 'Epochs' })).toBeNull();
+  });
+
+  it('choosing a preset fills the values, and a changed one shows "Custom (from …)" with a reset', async () => {
+    await open(server());
+    await userEvent.click(await screen.findByRole('radio', { name: /Fast/ }));
+    // Fast fills epochs 20, augmentation Light and patience 10.
+    expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toHaveValue(20);
+    expect(screen.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('spinbutton', { name: 'Early stopping' })).toHaveValue(10);
+    // A changed value shows "Custom (from Fast)" and a reset that puts it back.
+    await userEvent.clear(screen.getByRole('spinbutton', { name: 'Epochs' }));
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Epochs' }), '30');
+    expect(screen.getByText(/Custom \(from Fast\)/, { selector: 'span.preset-custom' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reset to Fast' }));
+    expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toHaveValue(20);
+    expect(screen.queryByText(/Custom \(from Fast\)/)).toBeNull();
+  });
+
+  it('sends the preset and every parameter, including the Advanced ones', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByText('Advanced'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Learning rate' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'A number' }));
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Learning rate' }), '0.005');
+    await userEvent.click(screen.getByRole('radio', { name: 'Strong' }));
+    await userEvent.clear(screen.getByRole('spinbutton', { name: 'Early stopping' }));
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Early stopping' }), '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual({
+      modelId: 'yolo26n',
+      preset: 'balanced',
+      parameters: { epochs: 50, batchSize: 16, imageSize: 640, learningRate: 0.005, augmentation: 'strong', patience: 5 },
+      target: { type: 'cloud' },
+    });
+  });
+
+  it('shows the field error and disables Start for a value out of the contract bounds', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByText('Advanced'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Learning rate' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'A number' }));
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Learning rate' }), '5');
+    expect(await screen.findByText('Enter a number from 0.0001 to 0.1.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    expect(s.starts).toHaveLength(0);
+  });
+
+  it('asks to confirm a long cloud run, and sends nothing on Cancel', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Best/ }));
+    // The warning line under the presets names the chosen preset and the default one.
+    expect(screen.getByText(/Best on Cloud GPU can use up to 3 times the GPU time of Balanced\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Start a long cloud run?' });
+    expect(within(dialog).getByText(/Best can train for up to 150 epochs on a Cloud GPU\./)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(s.starts).toHaveLength(0);
+    // Confirming starts the run.
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Start a long cloud run?' })).getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+  });
+
+  it('does not ask when the long preset runs on a machine', async () => {
+    const s = server([], { computeTargets: { 'training.run': 'machine:AG01' } });
+    s.mock.on('GET', '/api/v1/compute/targets', () => oneMachine);
+    s.mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
+    await open(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Best/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'machine', machineId: 'AG01' } }));
+  });
+
+  it('remembers the chosen preset like the other defaults', async () => {
+    const s = server();
+    const patches: Array<Record<string, unknown>> = [];
+    s.mock.on('PATCH', '/api/v1/me/preferences', async (request) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      patches.push(body);
+      return body;
+    });
+    await open(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Fast/ }));
+    await waitFor(() => expect(patches).toEqual([{ trainingDefaults: { preset: 'fast' } }]));
+  });
+
+  it('shows the dataset validation split as read-only, with a link to the dataset', async () => {
+    await open(server());
+    expect(screen.getByText('Validation: 60 of 300 frames, set by the dataset')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open dataset' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_2');
   });
 });
 

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
-import { ChartLine, CircleAlert, CircleCheck, CircleStop, Download, Play, SlidersHorizontal } from 'lucide-react';
-import { Field, TextInput } from '@/shared/ui/Field.tsx';
+import { ChartLine, ChevronRight, CircleAlert, CircleCheck, CircleStop, Download, Info, Play, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import { Field } from '@/shared/ui/Field.tsx';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { Select } from '@/shared/ui/Select.tsx';
 import '@/shared/ui/Table.css';
@@ -14,23 +14,19 @@ import { savedTargetsOptions, targetsOptions } from '@/features/compute/queries.
 import { parseTargetValue, shownTargetFor } from '@/features/compute/types.ts';
 import { libraryKeys } from '@/features/library/queries.ts';
 import { datasetOptions, datasetOutputsOptions, datasetVersionOptions, openLink, publishedKeys } from '@/features/published/queries.ts';
-import { usePreferences } from '@/features/settings/preferences.ts';
+import { usePreferences, useUpdatePreferences, type Preferences } from '@/features/settings/preferences.ts';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { TrainingCharts } from './TrainingCharts.tsx';
 import { formatTick } from './series.ts';
-import {
-  LIMITS,
-  isActiveRun,
-  trainingKeys,
-  trainingModelsOptions,
-  trainingRunOptions,
-  trainingRunFrom,
-  validateForm,
-  type FormValues,
-} from './runs.ts';
+import { defaultPreset, parametersForFamily, presetById, relativeTimeLine, trainingContractOptions, type ContractParameter, type ContractPreset } from './contract.ts';
+import { ParameterField } from './ParameterField.tsx';
+import { PresetCards } from './PresetCards.tsx';
+import { isActiveRun, trainingKeys, trainingModelsOptions, trainingRunOptions, trainingRunFrom, validateForm } from './runs.ts';
+import './TrainPage.css';
 
 const ZOOMS: Array<[string, number | null]> = [
   ['All', null],
@@ -38,10 +34,32 @@ const ZOOMS: Array<[string, number | null]> = [
   ['Last 10', 10],
 ];
 
+type PresetId = NonNullable<NonNullable<Preferences['trainingDefaults']>['preset']>;
+
+/** A value from the contract or the settings as the text a field shows. */
+const asText = (value: unknown): string | undefined => (value == null ? undefined : String(value));
+
+/** The value a parameter goes into the start body as: numbers for numbers, "auto" for an automatic learning rate. */
+const wireValue = (parameter: ContractParameter, value: string): number | string => {
+  if (parameter.type === 'choice') return value;
+  if (parameter.type === 'autoFloat') return value === 'auto' ? 'auto' : Number(value);
+  return Number(value);
+};
+
+/** The recommended value of a parameter, in words, for the "Recommended:" line under its field. */
+function recommendedText(parameter: ContractParameter, preset: ContractPreset | undefined): string | undefined {
+  const value = preset?.values[parameter.id];
+  if (value == null) return undefined;
+  if (parameter.type === 'choice') return parameter.choices.find((choice) => choice.id === value)?.label ?? asText(value);
+  if (parameter.type === 'autoFloat') return value === 'auto' ? 'Automatic' : asText(value);
+  return asText(value);
+}
+
 /**
  * Train a model on a dataset version: check what will be trained on, choose a base model and settings, start a run,
  * watch it, stop it, and download the weights. The page shows the latest training output of the version, so a refresh in
- * the middle of a run shows the same run.
+ * the middle of a run shows the same run. The Setup column is rendered from the training contract: its presets, its
+ * parameters and their bounds, so a new model family or parameter needs no change here.
  */
 export function TrainPage() {
   // On /datasets/<dataset>/<version>/train the dataset and version are in the path and `from` names an earlier output to repeat.
@@ -52,11 +70,13 @@ export function TrainPage() {
   const dataset = useQuery(datasetOptions(api, datasetId)).data;
   const version = useQuery(datasetVersionOptions(api, datasetId, versionId)).data;
   const models = useQuery(trainingModelsOptions(api));
+  const contract = useQuery(trainingContractOptions(api)).data;
   const defaults = usePreferences().trainingDefaults;
+  const savePreferences = useUpdatePreferences();
   // The settings of the output to repeat (Run again), else of the version's newest training output.
   const outputs = useQuery(datasetOutputsOptions(api, datasetId, versionId)).data?.items;
   const earlier = outputs?.find((o) => o.outputId === from) ?? outputs?.find((o) => o.tool === 'train');
-  const earlierSettings = (earlier?.settings ?? {}) as { modelId?: string; epochs?: number; batchSize?: number; imageSize?: number };
+  const earlierSettings = (earlier?.settings ?? {}) as Record<string, unknown>;
 
   // The run to show: the one in progress, else the newest (outputs are newest first).
   const trainOutputs = (outputs ?? []).filter((o) => o.tool === 'train');
@@ -72,18 +92,39 @@ export function TrainPage() {
   const waitingNow = useNow(waitingForWorker);
   const metrics = useQuery({ ...trainingRunOptions(api, shown?.runId ?? '', isActiveRun(shown)), enabled: Boolean(shown) });
 
-  // Form values: what I typed, else my saved defaults, else the usual ones.
-  const [typed, setTyped] = useState<Partial<FormValues>>({});
+  // The form: what I typed, else the earlier run's settings, else my saved defaults, else the chosen preset's values.
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [presetChoice, setPresetChoice] = useState<string | null>(null);
   const [modelId, setModelId] = useState<string | null>(null);
   const [zoomWindow, setZoomWindow] = useState<number | null>(null);
-  const values: FormValues = {
-    epochs: typed.epochs ?? String(earlierSettings.epochs ?? defaults?.epochs ?? LIMITS.epochs.fallback),
-    batchSize: typed.batchSize ?? String(earlierSettings.batchSize ?? defaults?.batchSize ?? LIMITS.batchSize.fallback),
-    imageSize: typed.imageSize ?? String(earlierSettings.imageSize ?? defaults?.imageSize ?? LIMITS.imageSize.fallback),
-  };
-  const errors = validateForm(values);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const presetId = presetChoice ?? (typeof earlierSettings.preset === 'string' ? earlierSettings.preset : undefined) ?? defaults?.preset ?? defaultPreset(contract)?.id ?? null;
+  const selectedPreset = presetById(contract, presetId);
+  const baseline = defaultPreset(contract);
   const earlierModel = models.data?.find((m) => m.id === earlierSettings.modelId)?.id;
   const chosen = modelId ?? earlierModel ?? models.data?.[0]?.id ?? '';
+  const familyParams = parametersForFamily(contract, models.data?.find((m) => m.id === chosen)?.family);
+  const plainParams = familyParams.filter((parameter) => !parameter.advanced);
+  const advancedParams = familyParams.filter((parameter) => parameter.advanced);
+  const savedDefaults = defaults as Record<string, unknown> | undefined;
+  const values: Record<string, string> = {};
+  for (const parameter of familyParams) {
+    values[parameter.id] =
+      typed[parameter.id] ??
+      asText(earlierSettings[parameter.id]) ??
+      asText(savedDefaults?.[parameter.id]) ??
+      asText(selectedPreset?.values[parameter.id]) ??
+      asText(parameter.default) ??
+      '';
+  }
+  const errors = validateForm(values, familyParams);
+  // A value that differs from the chosen preset's makes the form "Custom (from …)".
+  const isCustom =
+    selectedPreset != null &&
+    familyParams.some((parameter) => {
+      const presetValue = asText(selectedPreset.values[parameter.id]);
+      return presetValue != null && values[parameter.id] !== presetValue;
+    });
 
   // Where to run: the saved choice for training, else the server's default. The picker is hidden
   // entirely when the user has no machines (a link leads to Linked Resources).
@@ -98,6 +139,9 @@ export function TrainPage() {
   const placeUnknown = !targets.data && (!saved.data || (savedTargets['training.run'] ?? 'cloud') !== 'cloud');
   // The value that is shown and sent: the remembered one while it is valid, else a valid fallback.
   const targetValueNow = shownTargetFor(targets.data, targetChoice ?? savedTargets['training.run'] ?? targets.data?.default ?? 'cloud');
+  // The preset that trains longest (the contract's relative times): on a Cloud GPU it asks once before starting.
+  const longPreset = selectedPreset != null && baseline != null && selectedPreset.relativeTime != null && baseline.relativeTime != null && selectedPreset.relativeTime > baseline.relativeTime;
+  const needsConfirm = longPreset && targetValueNow === 'cloud';
 
   // One key per attempt, so retrying a request that may have arrived cannot start a second run.
   const attemptKey = useRef<string | null>(null);
@@ -109,9 +153,8 @@ export function TrainPage() {
           params: { path: { dataset_id: datasetId, version_id: versionId }, header: { 'Idempotency-Key': attemptKey.current } },
           body: {
             modelId: chosen,
-            epochs: Number(values.epochs),
-            batchSize: Number(values.batchSize),
-            imageSize: Number(values.imageSize),
+            ...(presetId ? { preset: presetId } : {}),
+            parameters: Object.fromEntries(familyParams.map((parameter) => [parameter.id, wireValue(parameter, values[parameter.id] ?? '')])),
             target: parseTargetValue(targetValueNow),
           },
         })
@@ -168,7 +211,7 @@ export function TrainPage() {
   const frames = version?.frameCount ?? 0;
   const classCount = Object.keys(version?.classCounts ?? {}).length;
   const split = (version?.split ?? {}) as { train?: number; val?: number };
-  const totalEpochs = Number(values.epochs) || LIMITS.epochs.fallback;
+  const totalEpochs = Number(values['epochs']) || 0;
   const finalLoss = [...epochs].reverse().find((e) => e.boxLoss != null)?.boxLoss;
   const finalMap = [...epochs].reverse().find((e) => e.map5095 != null)?.map5095;
   const finalParts = [finalLoss != null ? `Box loss ${formatTick(finalLoss)}` : '', finalMap != null ? `mAP50-95 ${formatTick(finalMap)}` : ''].filter(Boolean);
@@ -177,23 +220,24 @@ export function TrainPage() {
   const preparing = shownStatus === 'PREPARING';
   const finished = shownStatus === 'COMPLETED';
 
-  function field(key: keyof FormValues, label: string) {
-    const limit = LIMITS[key];
-    return (
-      <Field key={key} label={label} hint={`${limit.min} to ${limit.max}`} error={errors[key]}>
-        <TextInput
-          type="number"
-          inputMode="numeric"
-          min={limit.min}
-          max={limit.max}
-          value={values[key]}
-          disabled={active}
-          aria-label={label}
-          onChange={(event) => setTyped((prev) => ({ ...prev, [key]: event.target.value }))}
-        />
-      </Field>
-    );
-  }
+  // Choosing a preset fills every field with its values; the choice is remembered like the other defaults.
+  const choosePreset = (id: string) => {
+    setPresetChoice(id);
+    setTyped({});
+    savePreferences.mutate({ trainingDefaults: { ...(defaults ?? {}), preset: id as PresetId } });
+  };
+
+  const field = (parameter: ContractParameter) => (
+    <ParameterField
+      key={parameter.id}
+      parameter={parameter}
+      value={values[parameter.id] ?? ''}
+      recommended={recommendedText(parameter, selectedPreset)}
+      error={errors[parameter.id]}
+      disabled={active}
+      onChange={(next) => setTyped((prev) => ({ ...prev, [parameter.id]: next }))}
+    />
+  );
 
   return (
     <section className="view train-view">
@@ -211,7 +255,7 @@ export function TrainPage() {
               Stop training
             </Button>
           ) : null}
-          <Button variant="primary" icon={<Play />} busy={start.isPending} disabled={Boolean(blocker) || placeLoading || placeUnknown} title={blocker ?? undefined} onClick={() => start.mutate()}>
+          <Button variant="primary" icon={<Play />} busy={start.isPending} disabled={Boolean(blocker) || placeLoading || placeUnknown} title={blocker ?? undefined} onClick={() => (needsConfirm ? setConfirmOpen(true) : start.mutate())}>
             Start training
           </Button>
         </div>
@@ -248,7 +292,43 @@ export function TrainPage() {
               <SlidersHorizontal aria-hidden="true" /> Setup
             </h2>
           </div>
-          <div className="box-body train-setup">
+          <div className="box-body train-setup" data-locked={active || undefined}>
+            {(contract?.presets ?? []).length > 0 ? (
+              <PresetCards
+                value={presetId ?? ''}
+                onChange={choosePreset}
+                label="Preset"
+                custom={
+                  isCustom && selectedPreset ? (
+                    <span className="preset-custom">
+                      Custom (from {selectedPreset.label}){' '}
+                      <button type="button" onClick={() => setTyped({})}>
+                        Reset to {selectedPreset.label}
+                      </button>
+                    </span>
+                  ) : undefined
+                }
+                cards={(contract?.presets ?? []).map((preset) => ({
+                  id: preset.id,
+                  label: preset.label,
+                  description: (
+                    <>
+                      {preset.help}
+                      {relativeTimeLine(preset, baseline) ? <span className="preset-time">{relativeTimeLine(preset, baseline)}</span> : null}
+                    </>
+                  ),
+                  disabled: active,
+                }))}
+              />
+            ) : null}
+            {needsConfirm && selectedPreset && baseline ? (
+              <p className="preset-note" role="status">
+                <TriangleAlert aria-hidden="true" />
+                <span>
+                  {selectedPreset.label} on Cloud GPU can use up to {selectedPreset.relativeTime} times the GPU time of {baseline.label}.
+                </span>
+              </p>
+            ) : null}
             <Field label="Base model" hint="YOLO weights to fine-tune">
               <Select
                 aria-label="Base model"
@@ -258,11 +338,32 @@ export function TrainPage() {
                 options={(models.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
               />
             </Field>
-            {field('epochs', 'Epochs')}
-            {field('batchSize', 'Batch size')}
-            {field('imageSize', 'Image size (px)')}
+            {plainParams.map(field)}
+            {split.train != null && split.val != null ? (
+              <p className="train-split">
+                <Info aria-hidden="true" />
+                <span>
+                  Validation: {split.val} of {split.train + split.val} frames, set by the dataset
+                </span>
+                <Link to="/datasets/$datasetId" params={{ datasetId }} search={{ version: versionId }}>
+                  Open dataset
+                </Link>
+              </p>
+            ) : null}
+            {advancedParams.length > 0 ? (
+              <details className="advanced">
+                <summary>
+                  <ChevronRight aria-hidden="true" />
+                  Advanced <span className="muted">{advancedParams.map((parameter) => parameter.label).join(', ')}</span>
+                </summary>
+                <div className="advanced-body">{advancedParams.map(field)}</div>
+              </details>
+            ) : null}
             {hasMachines ? (
-              <ComputeTargetPicker kind="training.run" value={targetValueNow} onChange={pickTarget} disabled={active} />
+              <div className="field">
+                <span className="field-label">Where to run</span>
+                <ComputeTargetPicker kind="training.run" value={targetValueNow} onChange={pickTarget} disabled={active} />
+              </div>
             ) : targets.isSuccess ? (
               <Link to="/settings/machines" className="compute-run-own-gpu">
                 Run on your own GPU
@@ -328,6 +429,23 @@ export function TrainPage() {
         </section>
       </div>
 
+      {confirmOpen && selectedPreset && baseline ? (
+        <ConfirmDialog
+          title="Start a long cloud run?"
+          confirmLabel="Start training"
+          busy={start.isPending}
+          onConfirm={() => {
+            setConfirmOpen(false);
+            start.mutate();
+          }}
+          onCancel={() => setConfirmOpen(false)}
+        >
+          <p>
+            {selectedPreset.label} can train for up to {asText(selectedPreset.values['epochs'])} epochs on a Cloud GPU. That can use up to {selectedPreset.relativeTime} times the GPU time of {baseline.label}, and it counts towards your cloud runs.
+          </p>
+          <p className="muted">Training stops early if the model stops improving. You can stop it yourself at any time.</p>
+        </ConfirmDialog>
+      ) : null}
     </section>
   );
 }
