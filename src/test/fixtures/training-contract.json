@@ -1,0 +1,343 @@
+{
+  "version": 1,
+  "families": [
+    {
+      "id": "ultralytics.detect",
+      "label": "Object detection (YOLO)",
+      "help": "Finds and boxes objects of the classes you labelled, in every frame."
+    }
+  ],
+  "parameters": [
+    {
+      "id": "epochs",
+      "label": "Epochs",
+      "help": "How many times the model studies every training frame. More can help, but takes longer.",
+      "type": "int",
+      "default": 50,
+      "advanced": false,
+      "families": [
+        "ultralytics.detect"
+      ],
+      "min": 1,
+      "max": 1000,
+      "step": 1,
+      "legacyKey": "epochs"
+    },
+    {
+      "id": "batchSize",
+      "label": "Batch size",
+      "help": "How many frames it studies at once. Lower it if training runs out of GPU memory.",
+      "type": "int",
+      "default": 16,
+      "advanced": false,
+      "families": [
+        "ultralytics.detect"
+      ],
+      "min": 1,
+      "max": 256,
+      "step": 1,
+      "legacyKey": "batchSize"
+    },
+    {
+      "id": "imageSize",
+      "label": "Image size",
+      "help": "Frames are resized to this width before training. Larger finds small objects better but is slower.",
+      "type": "int",
+      "default": 640,
+      "advanced": false,
+      "families": [
+        "ultralytics.detect"
+      ],
+      "min": 32,
+      "max": 2048,
+      "step": 32,
+      "legacyKey": "imgsz"
+    },
+    {
+      "id": "learningRate",
+      "label": "Learning rate",
+      "help": "How big each learning step is. Automatic picks a good value for your dataset.",
+      "type": "autoFloat",
+      "default": "auto",
+      "advanced": true,
+      "families": [
+        "ultralytics.detect"
+      ],
+      "min": 0.0001,
+      "max": 0.1
+    },
+    {
+      "id": "augmentation",
+      "label": "Augmentation",
+      "help": "Small random changes to frames (colour, flips, zoom) so the model copes with new footage.",
+      "type": "choice",
+      "default": "standard",
+      "advanced": true,
+      "families": [
+        "ultralytics.detect"
+      ],
+      "choices": [
+        {
+          "id": "off",
+          "label": "Off"
+        },
+        {
+          "id": "light",
+          "label": "Light"
+        },
+        {
+          "id": "standard",
+          "label": "Standard"
+        },
+        {
+          "id": "strong",
+          "label": "Strong"
+        }
+      ]
+    },
+    {
+      "id": "patience",
+      "label": "Early stopping",
+      "help": "Stops when accuracy has not improved for this many epochs, so a run does not waste time. 0 turns it off.",
+      "type": "int",
+      "default": null,
+      "advanced": true,
+      "families": [
+        "ultralytics.detect"
+      ],
+      "min": 0,
+      "max": 300,
+      "step": 1
+    }
+  ],
+  "presets": [
+    {
+      "id": "fast",
+      "label": "Fast",
+      "help": "A quick first try, to see whether the data works.",
+      "relativeTime": 0.4,
+      "default": false,
+      "values": {
+        "epochs": 20,
+        "batchSize": 16,
+        "imageSize": 640,
+        "learningRate": "auto",
+        "augmentation": "light",
+        "patience": 10
+      },
+      "overrides": {}
+    },
+    {
+      "id": "balanced",
+      "label": "Balanced",
+      "help": "A good result for most datasets. Today's default length.",
+      "relativeTime": 1,
+      "default": true,
+      "values": {
+        "epochs": 50,
+        "batchSize": 16,
+        "imageSize": 640,
+        "learningRate": "auto",
+        "augmentation": "standard",
+        "patience": 20
+      },
+      "overrides": {}
+    },
+    {
+      "id": "best",
+      "label": "Best",
+      "help": "The most thorough run, for a model you will use; stops early when it stops improving.",
+      "relativeTime": 3,
+      "default": false,
+      "values": {
+        "epochs": 150,
+        "batchSize": 16,
+        "imageSize": 640,
+        "learningRate": "auto",
+        "augmentation": "strong",
+        "patience": 40
+      },
+      "overrides": {}
+    }
+  ],
+  "metrics": [
+    {
+      "id": "trainBoxLoss",
+      "label": "Training",
+      "help": "How wrong the box positions still are on the training frames. Lower is better.",
+      "unit": "loss",
+      "better": "lower",
+      "families": [
+        "ultralytics.detect"
+      ],
+      "split": "train",
+      "quantity": "box"
+    },
+    {
+      "id": "valBoxLoss",
+      "label": "Validation",
+      "help": "How wrong the box positions are on frames the model does not train on. Lower is better.",
+      "unit": "loss",
+      "better": "lower",
+      "families": [
+        "ultralytics.detect"
+      ],
+      "split": "val",
+      "quantity": "box"
+    },
+    {
+      "id": "trainClsLoss",
+      "label": "Training",
+      "help": "How often the class name is still wrong on the training frames. Lower is better.",
+      "unit": "loss",
+      "better": "lower",
+      "families": [
+        "ultralytics.detect"
+      ],
+      "split": "train",
+      "quantity": "cls"
+    },
+    {
+      "id": "valClsLoss",
+      "label": "Validation",
+      "help": "How often the class name is wrong on frames the model does not train on. Lower is better.",
+      "unit": "loss",
+      "better": "lower",
+      "families": [
+        "ultralytics.detect"
+      ],
+      "split": "val",
+      "quantity": "cls"
+    },
+    {
+      "id": "precision",
+      "label": "Precision",
+      "help": "Of the objects it reports, how many are real.",
+      "unit": "ratio",
+      "better": "higher",
+      "families": [
+        "ultralytics.detect"
+      ],
+      "bands": {
+        "good": 0.8,
+        "fair": 0.6
+      }
+    },
+    {
+      "id": "recall",
+      "label": "Recall",
+      "help": "Of the real objects, how many it finds.",
+      "unit": "ratio",
+      "better": "higher",
+      "families": [
+        "ultralytics.detect"
+      ],
+      "bands": {
+        "good": 0.8,
+        "fair": 0.6
+      }
+    },
+    {
+      "id": "map50",
+      "label": "mAP50",
+      "help": "Overall accuracy when a box only roughly needs to match.",
+      "unit": "ratio",
+      "better": "higher",
+      "families": [
+        "ultralytics.detect"
+      ],
+      "bands": {
+        "good": 0.8,
+        "fair": 0.6
+      }
+    },
+    {
+      "id": "map5095",
+      "label": "mAP50-95",
+      "help": "Overall accuracy when boxes must match tightly; the strictest score.",
+      "unit": "ratio",
+      "better": "higher",
+      "families": [
+        "ultralytics.detect"
+      ],
+      "bands": {
+        "good": 0.6,
+        "fair": 0.4
+      }
+    }
+  ],
+  "best": "map5095",
+  "charts": [
+    {
+      "id": "loss",
+      "title": "Loss",
+      "help": "How wrong the model still is. Both lines should fall and level off.",
+      "y": "auto",
+      "overfitting": true,
+      "views": [
+        {
+          "id": "box",
+          "label": "Box position",
+          "metrics": [
+            "trainBoxLoss",
+            "valBoxLoss"
+          ]
+        },
+        {
+          "id": "cls",
+          "label": "Class name",
+          "metrics": [
+            "trainClsLoss",
+            "valClsLoss"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "precisionRecall",
+      "title": "Precision and recall",
+      "help": "How many of its reports are real (precision) and how many real objects it finds (recall). Both should climb toward 1 and settle.",
+      "y": [
+        0,
+        1
+      ],
+      "overfitting": false,
+      "metrics": [
+        "precision",
+        "recall"
+      ]
+    },
+    {
+      "id": "accuracy",
+      "title": "Accuracy (mAP)",
+      "help": "Overall accuracy after each epoch. Higher is better, and mAP50-95 is always the lower, stricter line.",
+      "y": [
+        0,
+        1
+      ],
+      "overfitting": false,
+      "metrics": [
+        "map50",
+        "map5095"
+      ]
+    }
+  ],
+  "tiles": [
+    "map50",
+    "map5095",
+    "precision",
+    "recall"
+  ],
+  "documents": [
+    {
+      "id": "metrics-series",
+      "title": "Training history",
+      "help": "Every metric after every epoch."
+    },
+    {
+      "id": "confusion-matrix",
+      "title": "Confusion matrix",
+      "help": "For each real class, how often the model called it each class. Rows are the true class, columns what the model said; \"background\" holds missed objects and false alarms."
+    }
+  ]
+}

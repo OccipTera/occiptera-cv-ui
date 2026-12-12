@@ -42,6 +42,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/training-contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The training settings, presets, metrics, charts and result documents */
+        get: operations["catalog_trainingContract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/training-models": {
         parameters: {
             query?: never;
@@ -1628,6 +1645,8 @@ export interface components {
         };
         /** CatalogModel */
         CatalogModel: {
+            /** Family */
+            family: string;
             /** Id */
             id: string;
             /** Name */
@@ -2509,23 +2528,20 @@ export interface components {
         };
         /** StartTrainingRun */
         StartTrainingRun: {
-            /**
-             * Batchsize
-             * @default 16
-             */
-            batchSize: number;
-            /**
-             * Epochs
-             * @default 50
-             */
-            epochs: number;
-            /**
-             * Imagesize
-             * @default 640
-             */
-            imageSize: number;
+            /** Batchsize */
+            batchSize?: number | null;
+            /** Epochs */
+            epochs?: number | null;
+            /** Imagesize */
+            imageSize?: number | null;
             /** Modelid */
             modelId: string;
+            /** Parameters */
+            parameters?: {
+                [key: string]: number | string;
+            } | null;
+            /** Preset */
+            preset?: string | null;
             target?: components["schemas"]["ComputeTarget"] | null;
             /** Versionid */
             versionId?: string | null;
@@ -2613,6 +2629,8 @@ export interface components {
             epochs?: number | null;
             /** Imagesize */
             imageSize?: number | null;
+            /** Preset */
+            preset?: ("fast" | "balanced" | "best") | null;
         };
         /** TrainingRunDetail */
         TrainingRunDetail: {
@@ -2866,6 +2884,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackingModelOption"][];
+                };
+            };
+        };
+    };
+    catalog_trainingContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
