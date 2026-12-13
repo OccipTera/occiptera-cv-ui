@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { Boxes, ChartBar, Clapperboard, Download, ExternalLink, GitCommitVertical, Pencil, RotateCw } from 'lucide-react';
+import { Boxes, ChartBar, Clapperboard, Download, ExternalLink, GitCommitVertical, Pencil, RotateCw, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
@@ -14,6 +14,7 @@ import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
+import { Readiness } from './readiness/Readiness.tsx';
 import { OptionCards } from './options/OptionCards.tsx';
 import { findOption, OPTIONS } from './options/registry.ts';
 import { datasetOptions, datasetOutputsOptions, datasetVersionsOptions, openLink } from './queries.ts';
@@ -54,22 +55,28 @@ function splitText(split: Record<string, unknown>): string {
   return train + val > 0 ? `${train} train / ${val} validation` : 'split fixed';
 }
 
-/** One row per class, its bar as long as its share of the largest class. */
-function ClassBalance({ counts }: { counts: Record<string, number> }) {
+/** One row per class, its bar as long as its share of the largest class. Rows named by a rare-class warning are marked. */
+function ClassBalance({ counts, names, rareIds }: { counts: Record<string, number>; names?: Record<string, string | null> | null; rareIds: Set<string> }) {
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...rows.map(([, n]) => n));
   if (rows.length === 0) return <p className="empty-hint">No classes were counted for this version.</p>;
   return (
     <ul className="pd-balance" aria-label="Class balance">
-      {rows.map(([name, n]) => (
-        <li key={name} className="pd-balance-row">
-          <span className="pd-balance-name">{name}</span>
-          <span className="pd-balance-bar" aria-hidden="true">
-            <span style={{ width: `${Math.max(2, Math.round((n / max) * 100))}%` }} />
-          </span>
-          <span className="muted pd-balance-count">{n}</span>
-        </li>
-      ))}
+      {rows.map(([id, n]) => {
+        const rare = rareIds.has(id);
+        return (
+          <li key={id} className="pd-balance-row">
+            <span className="pd-balance-name">
+              {names?.[id] ?? id}
+              {rare ? <TriangleAlert className="warn-icon" role="img" aria-label="Too few boxes" /> : null}
+            </span>
+            <span className="pd-balance-bar" aria-hidden="true">
+              <span style={{ width: `${Math.max(2, Math.round((n / max) * 100))}%` }} />
+            </span>
+            <span className={`muted pd-balance-count${rare ? ' is-warn' : ''}`}>{n}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -148,6 +155,7 @@ export function DatasetPage() {
   const used = (tool: string) => versionOutputs.some((o) => o.tool === tool && !['FAILED', 'CANCELLED'].includes(o.state.toUpperCase()));
   const usedOptions = new Set(OPTIONS.filter((option) => used(option.id)).map((option) => option.id));
   const split = (selected?.split ?? {}) as Record<string, unknown>;
+  const rareIds = new Set((selected?.readiness ?? []).filter((item) => item.code === 'class_rare').flatMap((item) => item.classIds ?? []));
 
   return (
     <section className="view ds" aria-label="Dataset">
@@ -228,6 +236,8 @@ export function DatasetPage() {
         <p className="box-empty">Nothing is published in this dataset yet.</p>
       )}
 
+      {selected && ready && Array.isArray(selected.readiness) ? <Readiness variant="panel" items={selected.readiness} jobId={d.jobDeleted ? null : jobId} /> : null}
+
       <div className="ds-grid">
         <div className="ds-main">
           <section className="box" aria-label="Class balance of the version">
@@ -237,7 +247,7 @@ export function DatasetPage() {
               </h2>
               <span className="box-count">{selected?.name}</span>
             </div>
-            <div className="box-body">{ready ? <ClassBalance counts={selected?.classCounts ?? {}} /> : <p className="muted">Shown once the version is ready.</p>}</div>
+            <div className="box-body">{ready ? <ClassBalance counts={selected?.classCounts ?? {}} names={selected?.classNames} rareIds={rareIds} /> : <p className="muted">Shown once the version is ready.</p>}</div>
           </section>
 
           <section className="box" aria-label={`Made from ${d.name}`}>

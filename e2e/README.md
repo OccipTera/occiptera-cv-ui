@@ -27,6 +27,7 @@ What each script covers:
   preview of an option that is not built yet (Start stays off), an option page under its breadcrumb, the Datasets and Models pages,
   the model page, the old `/jobs/<id>/train` address, and the Activity center (running, while you were away, earlier, the seen dot).
   It also saves screenshots in both themes.
+- `readiness.mjs`: the readiness advice (#165): the panel on the dataset page (warnings, single class, nothing flagged), class names and the rare-class mark in Class balance, and the line in the Train form (collapsed, expanded, clean, running), at 1440x900 in both themes (`e2e/out/{dataset,train}-readiness-*.png`), for comparing with `docs/design/165-dataset-readiness/mocks/`.
 - `terminal.mjs`: the per-job terminal. Only the open job's lines show; lines missed while on another job appear in
   order and once; a refresh restores them; 50,000 live lines keep the DOM under 200 rows and scrolling at one frame
   per refresh (about 16.7 ms, headless).

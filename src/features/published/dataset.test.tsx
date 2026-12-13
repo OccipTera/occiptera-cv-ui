@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import readinessFixture from '@/test/fixtures/dataset-versions-readiness.json';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 
@@ -164,3 +165,87 @@ describe('the dataset page', () => {
     expect(await screen.findByText('This dataset could not be opened.')).toBeInTheDocument();
   });
 });
+
+describe('the readiness advice on the dataset page', () => {
+  const warn = (code: string, reason: string, classIds: string[] = []) => ({ code, severity: 'warn', reason, nextStep: `Next: ${code}`, classIds });
+  const info = (code: string, reason: string) => ({ code, severity: 'info', reason, nextStep: `Next: ${code}`, classIds: [] });
+
+  it('shows the panel with the fixture warnings, warn first, and a link to fix labels in the job', async () => {
+    const readinessVersion = { ...version(1), ...readinessFixture.items[0], versionId: 'dsv_1', datasetId: 'ds_1', jobId: '1001' };
+    await renderApp('/datasets/ds_1', server({ versions: [readinessVersion] }));
+    expect(await screen.findByRole('heading', { name: '2 things to check before training' })).toBeInTheDocument();
+    const panel = screen.getByRole('region', { name: 'Readiness' });
+    const items = within(panel).getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Warning: Only 3 frames are labelled.');
+    expect(items[1]).toHaveTextContent('Note: Only one class is labelled (car).');
+    expect(within(panel).getByText('Advice only: you can still train.')).toBeInTheDocument();
+    expect(within(panel).getByRole('link', { name: 'Fix labels in the job' })).toHaveAttribute('href', '/jobs/1001/review');
+  });
+
+  it('shows the single-class advice for one unnamed class, with the class id as its name', async () => {
+    const v = version(1, {
+      classCounts: { '0': 640 },
+      classNames: { '0': '0' },
+      readiness: [warn('unnamed_class', 'Class 0 is named "0", so the trained model will report what it finds as "0".', ['0']), info('single_class', 'Only one class is labelled (0).')],
+    });
+    await renderApp('/datasets/ds_1', server({ versions: [v] }));
+    expect(await screen.findByRole('heading', { name: '2 things to check before training' })).toBeInTheDocument();
+    expect(screen.getByText(/Class 0 is named "0"/)).toBeInTheDocument();
+    expect(screen.getByText('Next: single_class')).toBeInTheDocument();
+  });
+
+  it('shows one quiet line when nothing is flagged', async () => {
+    await renderApp('/datasets/ds_1', server({ versions: [version(1, { readiness: [] })] }));
+    expect(await screen.findByText('Looks ready to train. Checked: frames, validation split and classes.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Readiness' })).toBeNull();
+  });
+
+  it('shows nothing from an older API without the fields, and none for a version that is not ready', async () => {
+    const view = await renderApp('/datasets/ds_1', server({ versions: [version(1)] }));
+    await screen.findByRole('list', { name: 'Contents of v1' });
+    expect(screen.queryByRole('region', { name: 'Readiness' })).toBeNull();
+    expect(screen.queryByText(/Looks ready to train/)).toBeNull();
+    view.unmount?.();
+    await renderApp('/datasets/ds_1', server({ versions: [version(1, { state: 'publishing', readiness: null })] }));
+    expect(await screen.findByText('Publishing…')).toBeInTheDocument();
+    expect(screen.queryByText(/Looks ready to train/)).toBeNull();
+  });
+
+  it('renders an unknown code like any other', async () => {
+    const v = version(1, { readiness: [info('brand_new_rule', 'Something new.')] });
+    await renderApp('/datasets/ds_1', server({ versions: [v] }));
+    expect(await screen.findByText('Something new.')).toBeInTheDocument();
+    expect(screen.getByText('Next: brand_new_rule')).toBeInTheDocument();
+  });
+
+  it('leaves out the job link when the job is gone', async () => {
+    const v = version(1, { readiness: [warn('few_frames', 'Only 3 frames.')] });
+    await renderApp('/datasets/ds_1', server({ versions: [v], dataset: { jobDeleted: true } }));
+    await screen.findByText('Only 3 frames.');
+    expect(screen.queryByRole('link', { name: 'Fix labels in the job' })).toBeNull();
+  });
+
+  it('shows class names in Class balance and marks the rare class', async () => {
+    const v = version(1, {
+      classCounts: { '0': 200, '1': 6 },
+      classNames: { '0': 'forklift', '1': 'pallet' },
+      readiness: [warn('class_rare', 'pallet has 6 labelled boxes.', ['1'])],
+    });
+    await renderApp('/datasets/ds_1', server({ versions: [v] }));
+    const balance = await screen.findByRole('list', { name: 'Class balance' });
+    const [first, second] = within(balance).getAllByRole('listitem');
+    expect(first).toHaveTextContent('forklift200');
+    expect(within(first!).queryByRole('img', { name: 'Too few boxes' })).toBeNull();
+    expect(within(second!).getByRole('img', { name: 'Too few boxes' })).toBeInTheDocument();
+    expect(second).toHaveTextContent('pallet6');
+    expect(within(second!).getByText('6')).toHaveClass('is-warn');
+  });
+
+  it('falls back to the class id when a name is unknown', async () => {
+    const v = version(1, { classCounts: { '0': 5, car: 3 }, classNames: { '0': 'person' }, readiness: [] });
+    await renderApp('/datasets/ds_1', server({ versions: [v] }));
+    const balance = await screen.findByRole('list', { name: 'Class balance' });
+    expect(within(balance).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['person5', 'car3']);
+  });
+});
+
