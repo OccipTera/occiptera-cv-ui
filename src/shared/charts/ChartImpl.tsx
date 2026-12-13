@@ -44,9 +44,17 @@ export default function ChartImpl({ spec, hidden = [] }: { spec: ChartSpec; hidd
   // Create and dispose with the element; keep the size in step with its box.
   useEffect(() => {
     const el = host.current!;
-    const instance = init(el, null, { renderer: 'svg', width: el.clientWidth || 600, height: el.clientHeight || 220 });
+    // Let the chart measure its host. Only a host with no size yet (jsdom, a hidden tab) gets the fallback numbers.
+    const measured = el.clientWidth > 0 && el.clientHeight > 0;
+    const instance = init(el, null, measured ? { renderer: 'svg' } : { renderer: 'svg', width: el.clientWidth || 600, height: el.clientHeight || 220 });
     chart.current = instance;
-    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => instance.resize());
+    // 'auto' makes the chart measure the host again; a bare resize() would keep the size it had.
+    const resize =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            if (el.clientWidth > 0) instance.resize({ width: 'auto', height: 'auto' });
+          });
     resize?.observe(el);
     return () => {
       resize?.disconnect();

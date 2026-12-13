@@ -130,6 +130,25 @@ async function chartChecks(where) {
 }
 
 await chartChecks('train');
+
+// Zooming or resizing the window re-fits every chart to its card, with no reload.
+async function fitChecks(width) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.waitForTimeout(700);
+  const sizes = await page.locator('.chart').evaluateAll((cards) =>
+    cards.map((card) => {
+      const canvas = card.querySelector('.chart-canvas').getBoundingClientRect();
+      const svg = card.querySelector('.chart-canvas svg').getBoundingClientRect();
+      return { canvas: canvas.width, svg: svg.width, over: svg.right - card.getBoundingClientRect().right };
+    }),
+  );
+  check(sizes.length === 4, 'resize ' + width + ': all four charts are still there');
+  check(sizes.every((s) => Math.abs(s.svg - s.canvas) <= 1), 'resize ' + width + ': each plot is as wide as its box (' + sizes.map((s) => Math.round(s.svg) + '/' + Math.round(s.canvas)).join(' ') + ')');
+  check(sizes.every((s) => s.over <= 1), 'resize ' + width + ': no plot overflows its card');
+}
+for (const width of [1440, 900, 1600]) await fitChecks(width);
+await page.setViewportSize({ width: 1440, height: 900 });
+await page.waitForTimeout(400);
 const box = await page.locator('.chart').first().boundingBox();
 const panel = await page.getByRole('region', { name: 'Training run' }).boundingBox();
 check(box.y + box.height <= panel.y + panel.height + 1, 'the chart stays inside its panel');

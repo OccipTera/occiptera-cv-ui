@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Chart } from './Chart.tsx';
 import { useHiddenSeries } from './ChartLegend.tsx';
 import type { HeatmapChartSpec, LineChartSpec } from './spec.ts';
@@ -152,5 +152,51 @@ describe('the chart', () => {
     const live = document.querySelector('[aria-live="polite"]')!;
     expect(live).toHaveTextContent('Epoch 2: Validation 0.90');
     expect(live).not.toHaveTextContent('Training');
+  });
+
+  describe('its size', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    function stubBox(box: { width: number; height: number }) {
+      let fire: () => void = () => {};
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(cb: () => void) {
+            fire = cb;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const proto = HTMLElement.prototype;
+      const width = vi.spyOn(proto, 'clientWidth', 'get').mockImplementation(() => box.width);
+      const height = vi.spyOn(proto, 'clientHeight', 'get').mockImplementation(() => box.height);
+      return { fire: () => fire(), restore: () => { width.mockRestore(); height.mockRestore(); } };
+    }
+
+    it('follows the box of its host when the box changes, as on a zoom or a window resize', async () => {
+      const box = { width: 800, height: 220 };
+      const stub = stubBox(box);
+      try {
+        render(<Harness />);
+        const plot = await screen.findByRole('img', { name: /^Loss\./ });
+        await waitFor(() => expect(plot.querySelector('svg')).toHaveAttribute('width', '800'));
+        box.width = 500;
+        stub.fire();
+        await waitFor(() => expect(plot.querySelector('svg')).toHaveAttribute('width', '500'));
+        box.width = 1100;
+        stub.fire();
+        await waitFor(() => expect(plot.querySelector('svg')).toHaveAttribute('width', '1100'));
+      } finally {
+        stub.restore();
+      }
+    });
+
+    it('falls back to 600 wide where the host cannot be measured', async () => {
+      render(<Harness />);
+      const plot = await screen.findByRole('img', { name: /^Loss\./ });
+      await waitFor(() => expect(plot.querySelector('svg')).toHaveAttribute('width', '600'));
+    });
   });
 });
