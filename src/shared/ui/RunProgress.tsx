@@ -54,6 +54,7 @@ export function runStatusText(run: RunProgressRun): string {
   const ended = run.ended ?? ['COMPLETED', 'FAILED', 'CANCELLED'].includes(state);
   if (ended) return ENDED_LABEL[state] ?? state.toLowerCase();
   if (state === 'CANCELLING') return 'Stopping…';
+  if (state === 'RETRYING' || (state === 'QUEUED' && Boolean(run.error))) return 'Waiting to retry';
   const stage = (run.stage ?? '').toLowerCase();
   const percent = Math.round(Math.max(0, Math.min(99, run.percent)));
   const waiting = state === 'QUEUED' || state === 'RETRYING' || stage === 'queued';

@@ -22,6 +22,14 @@ describe('runStatusText', () => {
     expect(runStatusText({ state: 'QUEUED', percent: 0 })).toBe('Queued');
   });
 
+  it('says Waiting to retry while a failed run waits for its next attempt', () => {
+    expect(runStatusText({ state: 'QUEUED', percent: 0, error: 'The job failed unexpectedly.' })).toBe('Waiting to retry');
+    expect(runStatusText({ state: 'QUEUED', percent: 0, queuePosition: 2, error: 'The job failed unexpectedly.' })).toBe('Waiting to retry');
+    expect(runStatusText({ state: 'RETRYING', percent: 0, error: 'The job failed unexpectedly.' })).toBe('Waiting to retry');
+    expect(runStatusText({ state: 'RETRYING', percent: 0 })).toBe('Waiting to retry');
+    expect(runStatusText({ state: 'QUEUED', percent: 0, error: null })).toBe('Queued');
+  });
+
   it('says how a run ended', () => {
     expect(runStatusText({ state: 'COMPLETED', percent: 100 })).toBe('Done');
     expect(runStatusText({ state: 'FAILED', percent: 40 })).toBe('Failed');

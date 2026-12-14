@@ -98,6 +98,13 @@ describe('the dataset page', () => {
     expect(await screen.findByRole('progressbar')).toHaveAttribute('aria-valuenow', '34');
   });
 
+  it('says Waiting to retry for an export that will be tried again', async () => {
+    await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: [output('exp_retry', { tool: 'export', kind: 'export', settings: { format: 'yolo', includeFrames: false }, state: 'QUEUED', percent: 0, error: 'The job failed unexpectedly.', endedAt: null, result: { downloadPath: null } })] } }));
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('Waiting to retry')).toBeInTheDocument();
+    expect(within(table).getByRole('alert')).toHaveTextContent('The job failed unexpectedly.');
+  });
+
   it('marks an option as used on the chosen version, and not on another', async () => {
     await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: [output('train-a'), output('exp_f', { tool: 'export', kind: 'export', state: 'FAILED' })] } }));
     // A failed export does not count as used: the badge is on the Train card only.
