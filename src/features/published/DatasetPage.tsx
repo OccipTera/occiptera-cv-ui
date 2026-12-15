@@ -287,7 +287,7 @@ export function DatasetPage() {
                         <tr key={output.outputId}>
                           <td className="shrink">
                             {active ? (
-                              <RunProgress run={{ state, percent: output.percent }} variant="compact" />
+                              <RunProgress run={{ state, percent: output.percent, error: output.error }} variant="compact" />
                             ) : (
                               <StatusBadge status={STATE_STATUS[state as keyof typeof STATE_STATUS] ?? 'draft'} label={STATE_LABEL[state] ?? state} />
                             )}
