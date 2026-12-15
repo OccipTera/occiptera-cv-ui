@@ -247,28 +247,30 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
 
             {list.length > 0 ? (
               <>
-                {picked.length > 1 ? (
-                  <div className="reannotate-selection-bar">
-                    <span className="reannotate-selection-count">{picked.length} frames selected</span>
-                    <Button variant="ghost" size="sm" onClick={() => setSelected([])}>
-                      Clear selection
+                <div className="trackfix-strip-column">
+                  {picked.length > 1 ? (
+                    <div className="reannotate-selection-bar">
+                      <span className="reannotate-selection-count">{picked.length} frames selected</span>
+                      <Button variant="ghost" size="sm" onClick={() => setSelected([])}>
+                        Clear selection
+                      </Button>
+                    </div>
+                  ) : null}
+                  <FrameStrip
+                    jobId={jobId}
+                    issues={list}
+                    selected={chosen}
+                    active={activeId}
+                    onPick={pick}
+                    hasMore={Boolean(issues.hasNextPage)}
+                    loadingMore={issues.isFetchingNextPage}
+                    onEnd={() => void issues.fetchNextPage()}
+                  />
+                  <div className="trackfix-pick" role="group" aria-label="Pick frames">
+                    <Button size="sm" disabled={pendingCount === 0 && !issues.hasNextPage} busy={loadingAll} onClick={() => void selectAllPending()}>
+                      Select all to check
                     </Button>
                   </div>
-                ) : null}
-                <FrameStrip
-                  jobId={jobId}
-                  issues={list}
-                  selected={chosen}
-                  active={activeId}
-                  onPick={pick}
-                  hasMore={Boolean(issues.hasNextPage)}
-                  loadingMore={issues.isFetchingNextPage}
-                  onEnd={() => void issues.fetchNextPage()}
-                />
-                <div className="reannotate-selection-bar" role="group" aria-label="Pick frames">
-                  <Button size="sm" disabled={pendingCount === 0 && !issues.hasNextPage} busy={loadingAll} onClick={() => void selectAllPending()}>
-                    Select all to check
-                  </Button>
                 </div>
                 {focus && video.width && video.height ? (
                   <FrameEditor

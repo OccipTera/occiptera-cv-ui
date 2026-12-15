@@ -141,6 +141,75 @@ check((await page.locator('.issue-thumb').count()) === 4, 'Flagged lists 4 frame
 
 const thumb = (n) => page.locator('.issue-thumb').nth(n - 1);
 
+// B0. The pick-frames and selection bars live in the 136 px strip column: both visible, fully inside the
+// column and the window, and they do not change the frame's height. Checked at two viewports.
+const layoutHeight = () => page.locator('.trackfix-flagged-layout').evaluate((el) => el.getBoundingClientRect().height);
+const boxOf = async (locator) => ((await locator.count()) === 0 ? null : locator.evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; }));
+const btnBox = async (name) => {
+  const loc = page.getByRole('button', { name });
+  if ((await loc.count()) === 0) return null;
+  try {
+    const b = await loc.boundingBox({ timeout: 1000 });
+    return b === null ? null : { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height };
+  } catch {
+    return null;
+  }
+};
+const inside = (b, outer) => b !== null && outer !== null && b.left >= outer.left - 0.5 && b.top >= outer.top - 0.5 && b.right <= outer.right + 0.5 && b.bottom <= outer.bottom + 0.5;
+const inWindow = (b, W, H) => b !== null && b.left >= -0.5 && b.top >= -0.5 && b.right <= W + 0.5 && b.bottom <= H + 0.5;
+
+for (const [W, H] of [[1800, 1150], [1366, 768]]) {
+  await page.setViewportSize({ width: W, height: H });
+  await page.waitForTimeout(300);
+  const before = await layoutHeight();
+  let clicked = true;
+  try {
+    await page.getByRole('button', { name: 'Select all to check' }).click({ timeout: 3000 });
+  } catch {
+    clicked = false;
+  }
+  check(clicked, `${W}x${H}: the "Select all to check" button can be clicked`);
+  await page.waitForTimeout(200);
+  check((await page.getByText('4 frames selected').count()) === 1, `${W}x${H}: "4 frames selected" is shown`);
+  const col = await boxOf(page.locator('.trackfix-strip-column'));
+  const body = await boxOf(page.locator('.trackfix-flagged-body'));
+  const pickBtn = await btnBox('Select all to check');
+  check(inside(pickBtn, col) && inWindow(pickBtn, W, H), `${W}x${H}: the "Select all to check" button lies inside the window and the strip column`);
+  const clearBtn = await btnBox('Clear selection');
+  check(inside(clearBtn, col) && inWindow(clearBtn, W, H), `${W}x${H}: the "Clear selection" button lies inside the window and the strip column`);
+  const sideways = col === null ? 1 : await page.locator('.trackfix-strip-column').evaluate((el) => el.scrollWidth - el.clientWidth);
+  check(sideways <= 0, `${W}x${H}: the strip column does not scroll sideways (${sideways})`);
+  check(col !== null && body !== null && body.bottom - col.bottom <= 1, `${W}x${H}: the strip column's bottom is not below the body's bottom`);
+  const after = await layoutHeight();
+  check(Math.abs(after - before) <= 1, `${W}x${H}: the frame's height is unchanged (${before} -> ${after})`);
+  const scroll = await page.evaluate(() => ({ sh: document.scrollingElement.scrollHeight, ch: document.scrollingElement.clientHeight, sw: document.scrollingElement.scrollWidth, cw: document.scrollingElement.clientWidth }));
+  check(scroll.sh <= scroll.ch && scroll.sw <= scroll.cw, `${W}x${H}: the page has no scrollbar`);
+  await page.screenshot({ path: `e2e/out/fix-pick-bar-${W}x${H}.png` });
+  // Clear selection with a real click.
+  try {
+    await page.getByRole('button', { name: 'Clear selection' }).click({ timeout: 3000 });
+  } catch {
+    // The button is not there or not visible: the checks below say so.
+  }
+  await page.waitForTimeout(200);
+  check((await page.getByText('4 frames selected').count()) === 0, `${W}x${H}: "Clear selection" clears the selection`);
+  // Keyboard: Tab from the last thumbnail reaches "Select all to check"; Shift+Tab from the first reaches "Clear selection".
+  await thumb(4).focus();
+  await page.keyboard.press('Tab');
+  check((await page.evaluate(() => document.activeElement?.textContent ?? '')) === 'Select all to check', `${W}x${H}: Tab from the last thumbnail focuses "Select all to check"`);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(200);
+  check((await page.getByText('4 frames selected').count()) === 1, `${W}x${H}: Enter on "Select all to check" selects the frames`);
+  await thumb(1).focus();
+  await page.keyboard.press('Shift+Tab');
+  check((await page.evaluate(() => document.activeElement?.textContent ?? '')) === 'Clear selection', `${W}x${H}: Shift+Tab from the first thumbnail focuses "Clear selection"`);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(200);
+  check((await page.getByText('4 frames selected').count()) === 0, `${W}x${H}: Enter on "Clear selection" clears the selection`);
+}
+await page.setViewportSize({ width: 1800, height: 1150 });
+await page.waitForTimeout(300);
+
 // B1. A plain Shift+click on the 3rd thumbnail (nothing clicked before) selects frames 1 to 3.
 await thumb(3).click({ modifiers: ['Shift'] });
 await page.waitForTimeout(200);
