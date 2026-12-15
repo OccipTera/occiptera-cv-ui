@@ -37,7 +37,7 @@
 .rail-item.active::before { content: ''; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rail-mark); }
 .rail-item:focus-visible { outline: 2px solid var(--rail-focus); outline-offset: 1px; }
 
-/* ---------- Top bar: the logo, the connection, Activity, the account ---------- */
+/* ---------- Top bar: the logo, Activity, the account ---------- */
 .topbar {
   display: flex;
   align-items: center;
@@ -78,11 +78,8 @@ button.topbar-pill:focus-visible { outline: 2px solid var(--accent); outline-off
 .connection-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
 .connection-dot.online { background: var(--success); }
 .connection-dot.offline { background: var(--danger); }
-.account-pill { padding: 0 8px 0 4px; }
+.account-pill { width: 32px; padding: 0; justify-content: center; }
 .account-pill .avatar { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 700; }
-.account-pill .account-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.account-pill svg { width: 12px; height: 12px; }
-@media (max-width: 700px) { .backend-pill-label, .account-name { display: none; } }
 
 /* ---------- Command palette ---------- */
 .palette-overlay { position: fixed; inset: 0; z-index: 900; background: rgba(10, 10, 20, 0.45); }

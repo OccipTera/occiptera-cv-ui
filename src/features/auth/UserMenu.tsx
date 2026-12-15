@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronDown, LogOut, Monitor, Moon, Sun, User } from 'lucide-react';
+import { Check, LogOut, Monitor, Moon, Sun, User } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useApi, useServices } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -53,8 +53,6 @@ export function UserMenu() {
             <span className="avatar" aria-hidden="true">
               {initials(me.data.displayName)}
             </span>
-            <span className="account-name">{me.data.displayName}</span>
-            <ChevronDown aria-hidden="true" />
           </button>
         }
         items={[

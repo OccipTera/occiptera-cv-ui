@@ -107,7 +107,6 @@
 .toolbar-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
 .review-toolbar { margin-bottom: 0; }
 .trackfix-flagged-toolbar { padding: 0; }
-.trackfix-flagged-toolbar select { height: 28px; border-radius: var(--r-control); border: 1px solid var(--border-strong); background: var(--surface); padding: 0 8px; font-size: var(--text-sm); }
 .trackfix-flagged-body {
   display: grid;
   grid-template-columns: 136px minmax(0, 1fr);

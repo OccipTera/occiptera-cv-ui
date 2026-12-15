@@ -57,9 +57,6 @@ export function mockApi() {
   on('GET', '/api/v1/me/activity', () => ({ items: [] }));
   on('GET', '/api/v1/jobs/:id/runs', () => ({ items: [] }));
 
-  // The API answers its readiness probe (the top bar shows it).
-  on('GET', '/health/ready', () => ({ status: 'ready' }));
-
   // No jobs unless a test says otherwise (the top bar always asks for the running ones).
   on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
 
