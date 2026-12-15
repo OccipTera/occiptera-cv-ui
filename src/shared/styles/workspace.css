@@ -117,8 +117,10 @@
   flex: 1;
   min-height: 0;
 }
-/* The strip column holds the selection bar, the filmstrip and the pick button: one 136 px column that
-   stretches the full height of the body, so the bars never push the frame into an extra row. */
+/* The strip column holds the filmstrip, the selection bar and the pick button, in that order: one 136 px
+   column that stretches the full height of the body, so the bars never push the frame into an extra row.
+   The filmstrip comes first and takes the leftover height (flex: 1 1 0), so the selection bar appearing
+   or disappearing never moves a thumbnail. */
 .trackfix-strip-column {
   grid-column: 1;
   grid-row: 1 / -1;

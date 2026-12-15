@@ -14,7 +14,7 @@ const issues = [
   { frameId: '000030', fileName: '000030.jpg', errors: ['obj1: large center jump'], warnings: [], status: 'pending' },
   { frameId: '000040', fileName: '000040.jpg', errors: ['obj1: empty mask'], warnings: [], status: 'pending' },
 ];
-const state = { issues, patches: [] };
+const state = { issues, patches: [], paginate: false };
 const summary = () => ({ totalFrames: 90, goodFrames: 86, flaggedFrames: 4 });
 
 // A workspace whose workflow opens Review with four frames waiting for a decision.
@@ -71,8 +71,14 @@ await page.route('http://api.test/**', async (route) => {
   // Fix: the flagged list. The PATCH handler updates the mock state so the next GET shows the new status.
   if (p === '/api/v1/jobs/1001/quality-issues' && m === 'GET') {
     const status = url.searchParams.get('status');
-    const items = status && status !== 'all' ? state.issues.filter((i) => i.status === status) : state.issues;
-    return json(route, { items, summary: summary(), total: items.length, nextCursor: null });
+    const all = status && status !== 'all' ? state.issues.filter((i) => i.status === status) : state.issues;
+    if (!state.paginate) return json(route, { items: all, summary: summary(), total: all.length, nextCursor: null });
+    // Section C: the answer pages, 15 frames per page; the cursor is the offset, read back from the query.
+    const cursor = url.searchParams.get('cursor');
+    const start = cursor ? Number(cursor) : 0;
+    const items = all.slice(start, start + 15);
+    const next = start + 15 < all.length ? String(start + 15) : null;
+    return json(route, { items, summary: summary(), total: all.length, nextCursor: next });
   }
   if (p === '/api/v1/jobs/1001/quality-issues' && m === 'PATCH') {
     const body = route.request().postDataJSON();
@@ -157,11 +163,33 @@ const btnBox = async (name) => {
 };
 const inside = (b, outer) => b !== null && outer !== null && b.left >= outer.left - 0.5 && b.top >= outer.top - 0.5 && b.right <= outer.right + 0.5 && b.bottom <= outer.bottom + 0.5;
 const inWindow = (b, W, H) => b !== null && b.left >= -0.5 && b.top >= -0.5 && b.right <= W + 0.5 && b.bottom <= H + 0.5;
+const sameBox = (a, b) => a !== null && b !== null && Math.abs(a.x - b.x) <= 0.5 && Math.abs(a.y - b.y) <= 0.5 && Math.abs(a.width - b.width) <= 0.5 && Math.abs(a.height - b.height) <= 0.5;
 
 for (const [W, H] of [[1800, 1150], [1366, 768]]) {
   await page.setViewportSize({ width: W, height: H });
   await page.waitForTimeout(300);
   const before = await layoutHeight();
+  // The selection bar must not move the thumbnails: click thumbnail 1, Ctrl+click thumbnail 2 (the bar
+  // appears with "2 frames selected"), and the boxes of thumbnails 1 and 3 stay put; "Clear selection"
+  // takes the bar away without moving them either.
+  await thumb(1).click();
+  await page.waitForTimeout(150);
+  const box1 = await thumb(1).boundingBox();
+  const box3 = await thumb(3).boundingBox();
+  await thumb(2).click({ modifiers: ['Control'] });
+  await page.waitForTimeout(200);
+  check((await page.getByText('2 frames selected').count()) === 1, `${W}x${H}: Ctrl+click on the 2nd thumbnail shows "2 frames selected"`);
+  const box1After = await thumb(1).boundingBox();
+  const box3After = await thumb(3).boundingBox();
+  check(sameBox(box1, box1After) && sameBox(box3, box3After), `${W}x${H}: the thumbnails do not move when the selection bar appears`);
+  await page.getByRole('button', { name: 'Clear selection' }).click();
+  await page.waitForTimeout(200);
+  const box1Cleared = await thumb(1).boundingBox();
+  const box3Cleared = await thumb(3).boundingBox();
+  check(sameBox(box1, box1Cleared) && sameBox(box3, box3Cleared), `${W}x${H}: the thumbnails do not move when the selection bar disappears`);
+  // Leave the anchor on the first thumbnail, as a fresh page load has it, for the range checks below.
+  await thumb(1).click();
+  await page.waitForTimeout(150);
   let clicked = true;
   try {
     await page.getByRole('button', { name: 'Select all to check' }).click({ timeout: 3000 });
@@ -193,16 +221,20 @@ for (const [W, H] of [[1800, 1150], [1366, 768]]) {
   }
   await page.waitForTimeout(200);
   check((await page.getByText('4 frames selected').count()) === 0, `${W}x${H}: "Clear selection" clears the selection`);
-  // Keyboard: Tab from the last thumbnail reaches "Select all to check"; Shift+Tab from the first reaches "Clear selection".
+  // Keyboard: with nothing selected, Tab from the last thumbnail reaches "Select all to check"; with frames
+  // selected, Tab from the last thumbnail reaches "Clear selection" and Tab again reaches "Select all to check".
   await thumb(4).focus();
   await page.keyboard.press('Tab');
-  check((await page.evaluate(() => document.activeElement?.textContent ?? '')) === 'Select all to check', `${W}x${H}: Tab from the last thumbnail focuses "Select all to check"`);
+  check((await page.evaluate(() => document.activeElement?.textContent ?? '')) === 'Select all to check', `${W}x${H}: Tab from the last thumbnail focuses "Select all to check" (nothing selected)`);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(200);
   check((await page.getByText('4 frames selected').count()) === 1, `${W}x${H}: Enter on "Select all to check" selects the frames`);
-  await thumb(1).focus();
+  await thumb(4).focus();
+  await page.keyboard.press('Tab');
+  check((await page.evaluate(() => document.activeElement?.textContent ?? '')) === 'Clear selection', `${W}x${H}: Tab from the last thumbnail focuses "Clear selection" (frames selected)`);
+  await page.keyboard.press('Tab');
+  check((await page.evaluate(() => document.activeElement?.textContent ?? '')) === 'Select all to check', `${W}x${H}: Tab again reaches "Select all to check"`);
   await page.keyboard.press('Shift+Tab');
-  check((await page.evaluate(() => document.activeElement?.textContent ?? '')) === 'Clear selection', `${W}x${H}: Shift+Tab from the first thumbnail focuses "Clear selection"`);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(200);
   check((await page.getByText('4 frames selected').count()) === 0, `${W}x${H}: Enter on "Clear selection" clears the selection`);
@@ -267,6 +299,22 @@ await page.screenshot({ path: 'e2e/out/fix-marks.png' });
 // B4. The toolbar has a "Run the check again" button that is enabled.
 check((await page.getByRole('button', { name: 'Run the check again' }).count()) === 1, 'the toolbar has a "Run the check again" button');
 check(await page.getByRole('button', { name: 'Run the check again' }).isEnabled(), 'the "Run the check again" button is enabled');
+
+// ---------------------------------------------------------------------------
+// C. The flagged list pages its answer: the strip scrolls, and reaching its end loads the next page.
+// ---------------------------------------------------------------------------
+state.issues = Array.from({ length: 30 }, (_, n) => ({ frameId: String((n + 1) * 10).padStart(6, '0'), fileName: `${String((n + 1) * 10).padStart(6, '0')}.jpg`, errors: ['obj1: large center jump'], warnings: [], status: 'pending' }));
+state.paginate = true;
+await page.setViewportSize({ width: 1366, height: 768 });
+await page.reload();
+await page.waitForSelector('.trackfix-flagged-layout', { timeout: 15000 });
+await page.waitForFunction(() => document.querySelectorAll('.issue-thumb').length === 15, null, { timeout: 10000 });
+check((await page.locator('.issue-thumb').count()) === 15, 'C: the first page of the flagged list loads 15 frames');
+const stripBox = await page.locator('.trackfix-strip-column > .issue-strip').evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }));
+check(stripBox.sh > stripBox.ch, `C: the strip scrolls vertically with the first page loaded (${stripBox.sh} > ${stripBox.ch})`);
+await page.locator('.trackfix-strip-column > .issue-strip').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+await page.waitForFunction(() => document.querySelectorAll('.issue-thumb').length === 30, null, { timeout: 10000 });
+check((await page.locator('.issue-thumb').count()) === 30, 'C: scrolling the strip to its end loads the next page (30 frames)');
 
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
 await browser.close();
