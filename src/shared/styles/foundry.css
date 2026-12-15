@@ -689,7 +689,7 @@ input[type='color'] {
 /* Bulk-selection bar: shown above the strip when one or more frames are
    selected for a bulk "Ignore frame" / "Object not visible" action. */
 .reannotate-selection-bar {
-  display: none;
+  display: flex;
   align-items: center;
   gap: 12px;
   flex-shrink: 0;
