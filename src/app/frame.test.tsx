@@ -102,7 +102,12 @@ describe('the icon rail', () => {
       return body;
     });
     await renderApp('/', mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Account: Test User' }));
+    const account = await screen.findByRole('button', { name: 'Account: Test User' });
+    // The button is the avatar alone: no name and no arrow.
+    expect(account).toHaveTextContent(/^TU$/);
+    expect(account.querySelector('svg')).toBeNull();
+    await userEvent.click(account);
+    expect(screen.getByText('Test User')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Dark' }));
     await waitFor(() => expect(patches).toEqual([{ theme: 'dark' }]));
   });
