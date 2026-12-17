@@ -332,6 +332,35 @@ describe('the train page', () => {
     expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
   });
 
+  it('says why Start is blocked when ?run= shows a finished session and another run is active', async () => {
+    const s = server([
+      run({ runId: 'run-2', status: 'RUNNING', percent: 10, startedAt: '2026-11-14T02:00:00+00:00' }),
+      run({ runId: 'run-1', status: 'FAILED', error: 'Out of memory', startedAt: '2026-11-14T01:00:00+00:00' }),
+    ]);
+    await open(s, '?run=run-1');
+    expect(await screen.findByText('Training failed.')).toBeInTheDocument();
+    expect(await screen.findByText('A training run is already in progress.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Open the running session' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?run=run-2');
+  });
+
+  it('does not show the in-progress banner on the running session itself', async () => {
+    const s = server([run({ runId: 'run-2', status: 'RUNNING', percent: 10 })]);
+    await open(s, '?run=run-2');
+    expect(await screen.findByRole('button', { name: 'Stop training' })).toBeInTheDocument();
+    expect(screen.queryByText('A training run is already in progress.')).toBeNull();
+  });
+
+  it('Start opens the new run in the address, and never shows the fresh page with Start enabled', async () => {
+    const s = server();
+    const { router } = await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ run: 'run-2' }));
+    // The outputs list already knows the new run when the page switches to it.
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    expect(screen.queryByText('No run yet. Choose the settings and start training.')).toBeNull();
+  });
+
   it('shows the output dock for the dataset\'s source job', async () => {
     await open(server());
     expect(await screen.findByRole('region', { name: 'Backend output' })).toBeInTheDocument();

@@ -40,7 +40,7 @@ function OpenEntry({ entry }: { entry: ActivityEntry }) {
     );
   } else if ((entry.kind === 'training' || entry.kind === 'export') && entry.datasetId && entry.versionId) {
     link = (
-      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: entry.datasetId, versionId: entry.versionId, optionId: entry.kind === 'training' ? 'train' : 'export' }} {...common}>
+      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: entry.datasetId, versionId: entry.versionId, optionId: entry.kind === 'training' ? 'train' : 'export' }} {...(entry.kind === 'training' && entry.runId ? { search: { run: entry.runId } } : {})} {...common}>
         <ExternalLink />
       </Link>
     );

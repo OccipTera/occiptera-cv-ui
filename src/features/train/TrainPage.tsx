@@ -158,9 +158,10 @@ export function TrainPage() {
         })
       ).data!;
     },
-    onSuccess: (started) => {
+    onSuccess: async (started) => {
       attemptKey.current = null;
-      void refresh();
+      // Wait for the outputs list, so the new run is known (and Start blocked) when the page switches to it.
+      await refresh();
       toast.info('Training started.', `training-${started.runId}`);
       // Name the new session in the address, so a refresh stays on it.
       void navigate({ to: '/datasets/$datasetId/$versionId/$optionId', params: { datasetId, versionId, optionId: 'train' }, search: { run: started.runId }, replace: true });
@@ -259,7 +260,7 @@ export function TrainPage() {
         </div>
       </header>
 
-      {!shown && activeRun ? (
+      {activeRun && shown?.runId !== activeRun.outputId ? (
         <div className="train-banner" role="status">
           <Info aria-hidden="true" />
           <span>

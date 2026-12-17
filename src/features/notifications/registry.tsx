@@ -61,7 +61,7 @@ const toTool =
   (optionId: 'train' | 'export'): Open =>
   (s, children, onClick) =>
     s.datasetId && s.versionId ? (
-      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: s.datasetId, versionId: s.versionId, optionId }} onClick={onClick} className="notification-main">
+      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: s.datasetId, versionId: s.versionId, optionId }} {...(optionId === 'train' && s.runId ? { search: { run: s.runId } } : {})} onClick={onClick} className="notification-main">
         {children}
       </Link>
     ) : null;
