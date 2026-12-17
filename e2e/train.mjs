@@ -10,8 +10,16 @@ const issues = [
   { frameId: '000010', fileName: '000010.jpg', errors: ['obj1: large center jump'], warnings: [], status: 'pending' },
   { frameId: '000020', fileName: '000020.jpg', errors: ['obj1: empty mask'], warnings: [], status: 'pending' },
 ];
-const state = { issues, patches: [], reanchors: 0, delay: 0, running: false, epochs: [], runState: 'complete' };
+const state = { issues, patches: [], reanchors: 0, delay: 0, running: false, epochs: [], runState: 'complete', predictions: false };
 const summary = () => ({ totalFrames: 90, goodFrames: 88, flaggedFrames: 2 });
+
+// #176: the sample-prediction pictures, drawn as simple SVG frames (synthetic data, like the mock's sample-frames.js).
+const frame = (i) => {
+  const sky = ['#b9d3ea', '#c9cfd6', '#d8c9b4'][i % 3];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><rect width="1280" height="270" fill="${sky}"/><rect y="270" width="1280" height="450" fill="#7d8a6b"/><path d="M560 270 H720 L1220 720 H60 Z" fill="#5b6067"/><rect x="${120 + i * 90}" y="430" width="240" height="150" fill="none" stroke="#2f7df6" stroke-width="6"/></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+};
+const frameLinks = () => ({ items: Array.from({ length: 6 }, (_, i) => ({ index: i + 1, url: frame(i) })) });
 
 const workspace = () => {
   const w = fx('job-workspace-annotated.json');
@@ -81,8 +89,16 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/models/run-1') return json(route, { runId: 'run-1', jobId: '1001', datasetId: 'ds_1', datasetName: 'clip', versionId: 'dsv_1', versionName: 'first cut', versionNumber: 1, modelId: 'yolo26n', status: 'COMPLETED', settings: { modelId: 'yolo26n', epochs: 10, batchSize: 16, imageSize: 640 }, startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.71 }, hasWeights: true });
   if (p === '/api/v1/training-runs/run-1') {
     if (state.running) return json(route, { runId: 'run-1', status: 'TRAINING', metrics: fx('training-run-running.json') });
-    return json(route, { runId: 'run-1', status: 'COMPLETED', metrics: fx(`training-run-${state.runState}.json`) });
+    const metrics = fx(`training-run-${state.runState}.json`);
+    if (state.predictions) {
+      metrics.documents = {
+        ...metrics.documents,
+        'sample-predictions': { type: 'sample-predictions', version: 1, items: Array.from({ length: 6 }, (_, i) => ({ index: i + 1, file: `frame-${i + 1}.jpg` })) },
+      };
+    }
+    return json(route, { runId: 'run-1', status: 'COMPLETED', metrics });
   }
+  if (p === '/api/v1/training-runs/run-1/artifacts/predictions') return json(route, frameLinks());
   if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
   if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);
   return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
@@ -260,6 +276,38 @@ const tipCount = await page.locator('.chart-tip').count();
 const pathCount = await page.locator('.chart-canvas svg path').count();
 check(tipCount >= 1 || pathCount === 0, 'results panel: the keyboard shows the tooltip (' + tipCount + ' tips, ' + pathCount + ' paths)');
 await panelShot('hover');
+
+// #176: the sample-predictions card under the confusion matrix (mocks sample-predictions-{six,open}[-dark].png).
+state.predictions = true;
+await page.setViewportSize({ width: 1440, height: 900 });
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/models/run-1');
+await page.waitForSelector('.res-card-wide', { timeout: 15000 });
+await page.waitForTimeout(800);
+check((await page.locator('.res-samples img').count()) === 6, 'predictions: six pictures in the card');
+check((await page.getByRole('heading', { name: 'Sample predictions' }).count()) === 1, 'predictions: the card carries the contract title');
+check((await page.locator('.res-samples img').first().getAttribute('alt')) === 'Sample prediction 1 of 6', 'predictions: the pictures are numbered');
+await page.locator('.res-card-wide').scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+await page.screenshot({ path: 'e2e/out/predictions-six.png' });
+await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+await page.waitForTimeout(400);
+await page.screenshot({ path: 'e2e/out/predictions-six-dark.png' });
+await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+await page.waitForTimeout(400);
+await page.locator('.res-sample').nth(1).click();
+await page.waitForSelector('.modal-panel', { timeout: 5000 });
+await page.waitForTimeout(300);
+check((await page.getByRole('dialog').count()) === 1, 'predictions: clicking a picture opens the dialog');
+await page.screenshot({ path: 'e2e/out/predictions-open.png' });
+await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+await page.waitForTimeout(400);
+await page.screenshot({ path: 'e2e/out/predictions-open-dark.png' });
+await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+await page.waitForTimeout(400);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
+check((await page.getByRole('dialog').count()) === 0, 'predictions: Escape closes the dialog');
+state.predictions = false;
 
 check(problems.length === 0, 'no page errors ' + problems.join('; '));
 await browser.close();

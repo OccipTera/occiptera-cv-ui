@@ -8,6 +8,7 @@ export const trainingKeys = {
   runs: (jobId: string) => ['training-runs', jobId] as const,
   run: (runId: string) => ['training-run', runId] as const,
   models: ['catalog', 'training-models'] as const,
+  predictions: (runId: string) => ['training-run-predictions', runId] as const,
 };
 
 /** What the server accepts when starting a run (the same bounds as its request schema, for the form's own checks). */
@@ -70,6 +71,16 @@ const matrixDocumentSchema = z
   .refine((doc) => doc.matrix.length === doc.classes.length && doc.matrix.every((row) => row.length === doc.classes.length), 'a confusion matrix must be square');
 export type ConfusionMatrixDocument = z.infer<typeof matrixDocumentSchema>;
 
+/** A sample-predictions document: one to six frames the model did not train on, each with its own index. */
+const samplePredictionsDocumentSchema = z
+  .object({
+    type: z.literal('sample-predictions'),
+    version: z.number().optional(),
+    items: z.array(z.object({ index: z.number().int().min(1).max(6), file: z.string() })).min(1).max(6),
+  })
+  .refine((doc) => new Set(doc.items.map((item) => item.index)).size === doc.items.length, 'the sample indexes must be unique');
+export type SamplePredictionsDocument = z.infer<typeof samplePredictionsDocumentSchema>;
+
 const metricsSchema = z.object({
   epochs: z.array(z.unknown()).catch([]),
   finalMetrics: z.record(z.string(), z.unknown()).nullish().catch(null),
@@ -84,6 +95,8 @@ export interface RunMetrics {
   family: string | undefined;
   bestEpoch: number | null | undefined;
   documents: Record<string, ConfusionMatrixDocument>;
+  /** The run's sample-predictions document, when it left one that reads back (anything else is refused here). */
+  samplePredictions: SamplePredictionsDocument | undefined;
 }
 
 /** The documents a run left: only the ones that read back as a square matrix (anything else is refused here). */
@@ -94,6 +107,15 @@ function parseDocuments(raw: Record<string, unknown> | undefined): Record<string
     if (parsed.success) documents[type] = parsed.data;
   }
   return documents;
+}
+
+/** The run's sample-predictions document: the first entry of the documents record that reads back as one. */
+function parseSamplePredictions(raw: Record<string, unknown> | undefined): SamplePredictionsDocument | undefined {
+  for (const doc of Object.values(raw ?? {})) {
+    const parsed = samplePredictionsDocumentSchema.safeParse(doc);
+    if (parsed.success) return parsed.data;
+  }
+  return undefined;
 }
 
 export function parseMetrics(raw: unknown): RunMetrics {
@@ -113,6 +135,7 @@ export function parseMetrics(raw: unknown): RunMetrics {
     family: data.family,
     bestEpoch: data.bestEpoch ?? null,
     documents: parseDocuments(data.documents),
+    samplePredictions: parseSamplePredictions(data.documents),
   };
 }
 
@@ -148,6 +171,35 @@ export function trainingRunOptions(api: Api, runId: string, active: boolean) {
         placement,
         waiting: run?.waiting ?? null,
       };
+    },
+  });
+}
+
+/** One sample-prediction picture: its position in the run's list and the short-lived link to it. */
+const predictionItemSchema = z.object({ index: z.number().int(), url: z.string() });
+export type PredictionLink = z.infer<typeof predictionItemSchema>;
+
+/**
+ * The run's sample-prediction pictures, sorted by index. The links are short-lived, so the answer is
+ * never cached: every mount asks again, and a failed picture asks for a new set.
+ */
+export function trainingRunPredictionsOptions(api: Api, runId: string) {
+  return queryOptions({
+    queryKey: trainingKeys.predictions(runId),
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET('/api/v1/training-runs/{run_id}/artifacts/predictions', {
+        params: { path: { run_id: runId } },
+        signal,
+      });
+      const items = (data as { items?: unknown } | undefined)?.items;
+      return (Array.isArray(items) ? items : [])
+        .flatMap((item) => {
+          const parsed = predictionItemSchema.safeParse(item);
+          return parsed.success ? [parsed.data] : [];
+        })
+        .sort((a, b) => a.index - b.index);
     },
   });
 }

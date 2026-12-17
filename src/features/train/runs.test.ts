@@ -66,6 +66,30 @@ describe('the per-epoch metrics', () => {
     expect(metrics.documents).toEqual({});
   });
 
+  it('keeps a sample-predictions document beside the confusion matrix', () => {
+    const metrics = parseMetrics({
+      epochs: [],
+      documents: {
+        'confusion-matrix': { type: 'confusion-matrix', version: 1, classes: ['a', 'b'], matrix: [[1, 0], [0, 1]] },
+        'sample-predictions': { type: 'sample-predictions', version: 1, items: [{ index: 1, file: 'a.jpg' }, { index: 2, file: 'b.jpg' }] },
+      },
+    });
+    expect(metrics.documents['confusion-matrix']?.matrix).toEqual([[1, 0], [0, 1]]);
+    expect(metrics.samplePredictions?.items.map((item) => item.index)).toEqual([1, 2]);
+  });
+
+  it('refuses a sample-predictions document with seven pictures or a repeated index', () => {
+    const items = (indexes: number[]) => indexes.map((index, i) => ({ index, file: `f${i}.jpg` }));
+    const refused = (doc: Record<string, unknown>) => {
+      const metrics = parseMetrics({ epochs: [], documents: { 'sample-predictions': doc } });
+      expect(metrics.samplePredictions).toBeUndefined();
+    };
+    refused({ type: 'sample-predictions', version: 1, items: items([1, 2, 3, 4, 5, 6, 7]) });
+    refused({ type: 'sample-predictions', version: 1, items: items([1, 1, 2]) });
+    refused({ type: 'sample-predictions', version: 1, items: [] });
+    refused({ type: 'sample-predictions', version: 1, items: items([0, 1]) });
+  });
+
   it('answers empty for an answer it cannot read', () => {
     const empty = { epochs: [], finalMetrics: null, family: undefined, bestEpoch: null, documents: {} };
     expect(parseMetrics(null)).toEqual(empty);
