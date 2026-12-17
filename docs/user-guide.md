@@ -10,7 +10,7 @@ frozen.
 ## Sign in and create a job
 
 - Open the app. If sign-in is enabled, click **Sign in** on the sign-in page. When you are
-  signed in, your name appears in the top bar; the menu there has **Sign out**.
+  signed in, the account menu in the top bar has **Sign out**.
 - On the home page, click **+ New job** (or drop a video on the "Upload a new video" card).
 - In the **Create job** dialog:
   - **Labels**: click **+ Add label** for each kind of object you want to track, and give each
@@ -87,8 +87,7 @@ This is one page with two views over the same frames, switched at the top: **Fla
 The frames the quality check wants a decision on.
 
 - A strip shows the flagged frames. Click one to open it; **Next →** and **← Previous** move
-  through them. The **Show** list filters them: To check, All, Accepted, Re-anchored, Ignored,
-  Not visible.
+  through them. The list shows every flagged frame with its status mark.
 - The frame shows what was found (red chips are errors, yellow are warnings).
 - To fix it: drag the wrong box into place, pick the object in the **FIX** panel, and click
   **Re-annotate from this frame**. Tracking restarts that one object from this frame; the other

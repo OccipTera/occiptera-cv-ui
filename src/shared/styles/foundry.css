@@ -7,8 +7,6 @@
   --border: #e5e7eb;
   --text: #111827;
   --text-muted: #6b7280;
-  /* A darker muted for small text that needs 4.5:1 on --bg-sunken (e.g. the backend pill). */
-  --text-strong: #5b6472;
   --accent: #4f5df0;
   --accent-hover: #4350d6;
   /* --accent on --accent-soft is 4.46:1; this darker variant clears 4.5:1 for text on that surface. */
@@ -38,8 +36,6 @@
   --border: #2c3140;
   --text: #e7e9ee;
   --text-muted: #9aa2b1;
-  /* The dark theme's muted already clears 4.5:1 on --bg-sunken, so it needs no darker variant. */
-  --text-strong: #9aa2b1;
   --accent: #7c88f5;
   --accent-hover: #4f5df0;
   /* The dark theme's --accent already clears 4.5:1 on --accent-soft, so it needs no darker variant. */

@@ -108,7 +108,6 @@ export function NotificationCenter() {
     <div className="notification-center" ref={root}>
       <button type="button" className="topbar-pill notification-trigger" aria-label="Notifications" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         <Bell aria-hidden="true" />
-        <span>Notifications</span>
         {list.unreadCount > 0 ? <span className="notification-count" aria-hidden="true">{list.unreadCount > 99 ? '99+' : list.unreadCount}</span> : null}
         {list.unreadCount > 0 ? <span className="visually-hidden">{list.unreadCount} unread</span> : null}
       </button>

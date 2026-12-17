@@ -328,33 +328,17 @@ describe('the fix step', () => {
 
   it('shows the server total in the frame counter before every page has loaded', async () => {
     const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'pending' });
-    // One frame is loaded, but the server counts 223 flagged frames for this filter and offers a next page.
+    // One frame is loaded, but the server counts 223 flagged frames and offers a next page.
     const pageOne = { items: [frame('000000')], summary: { flaggedFrames: 223, goodFrames: 0, totalFrames: 223 }, total: 223, nextCursor: 'c1' };
     await open(server(pageOne));
     expect(await screen.findByText('Frame 1 of 223')).toBeInTheDocument();
   });
 
-  it('counts the chosen filter', async () => {
-    const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'accepted' });
-    const s = server();
-    // The server's total belongs to the chosen filter: 5 for Accepted, the fixture's 2 for everything else.
-    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => {
-      s.issueRequests.push(new URL(request.url).searchParams);
-      return new URL(request.url).searchParams.get('status') === 'accepted'
-        ? { items: [frame('000000')], summary: { flaggedFrames: 5, goodFrames: 0, totalFrames: 5 }, total: 5, nextCursor: null }
-        : issuesFixture;
-    });
-    await open(s);
-    await userEvent.selectOptions(screen.getByLabelText('Show'), 'accepted');
-    expect(await screen.findByText('Frame 1 of 5')).toBeInTheDocument();
-  });
-
-  it('sends the status filter to the server', async () => {
+  it('lists every flagged frame and has no Show control', async () => {
     const s = server();
     await open(s);
     expect(s.issueRequests[0]!.get('status')).toBeNull(); // every flagged frame is listed until the check is run again
-    await userEvent.selectOptions(screen.getByLabelText('Show'), 'ignored');
-    await waitFor(() => expect(s.issueRequests.some((q) => q.get('status') === 'ignored')).toBe(true));
+    expect(screen.queryByLabelText('Show')).toBeNull();
   });
 
 });

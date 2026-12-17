@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { json, mockApi } from '@/test/mockApi.ts';
+import { mockApi } from '@/test/mockApi.ts';
 import { renderApp, workspace } from '@/test/renderApp.tsx';
 
 function server(over: { notifications?: Array<Record<string, unknown>> } = {}) {
@@ -67,13 +67,30 @@ describe('the icon rail', () => {
     await waitFor(() => expect(trigger.querySelector('.notification-count')).not.toBeNull());
     // The count is a small badge of the unread ones, not of everything.
     expect(trigger.querySelector('.notification-count')).toHaveTextContent('1');
+    // The button is the bell and the count: no visible "Notifications" text.
+    expect(trigger).not.toHaveTextContent('Notifications');
   });
 
-  it('says the backend is offline when the health check fails', async () => {
+  it('shows no count on the Notifications button when nothing is unread', async () => {
+    await renderApp('/', server());
+    const trigger = await screen.findByRole('button', { name: /Notifications/ });
+    expect(trigger.querySelector('.notification-count')).toBeNull();
+    expect(trigger).not.toHaveTextContent('Notifications');
+  });
+
+  it('has no backend status in the top bar and never asks for /health/ready', async () => {
     const mock = mockApi();
-    mock.on('GET', '/health/ready', () => json({ code: 'http.503' }, 503));
+    const healthCalls: string[] = [];
+    mock.on('GET', '/health/ready', () => {
+      healthCalls.push('called');
+      return { status: 'ready' };
+    });
     await renderApp('/', mock);
-    expect(await screen.findByRole('status', { name: 'Backend offline' })).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: /backend/i })).toBeNull();
+    expect(screen.queryByText(/backend/i)).toBeNull();
+    // The app has settled (it asked for the signed-in user) and still never asked for the readiness probe.
+    await waitFor(() => expect(mock.callsTo('/api/v1/me').length).toBeGreaterThan(0));
+    expect(healthCalls).toHaveLength(0);
   });
 
   it('changes the theme from the account menu and saves the choice', async () => {
@@ -85,7 +102,12 @@ describe('the icon rail', () => {
       return body;
     });
     await renderApp('/', mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Account: Test User' }));
+    const account = await screen.findByRole('button', { name: 'Account: Test User' });
+    // The button is the avatar alone: no name and no arrow.
+    expect(account).toHaveTextContent(/^TU$/);
+    expect(account.querySelector('svg')).toBeNull();
+    await userEvent.click(account);
+    expect(screen.getByText('Test User')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Dark' }));
     await waitFor(() => expect(patches).toEqual([{ theme: 'dark' }]));
   });

@@ -18,23 +18,14 @@ import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { FrameEditor } from './FrameEditor.tsx';
 import { FrameStrip } from './FrameStrip.tsx';
-import { ACTION_LABELS, frameNumber, issuesOptions, nextSelection, type IssueStatus } from './issues.ts';
+import { ACTION_LABELS, frameNumber, issuesOptions, nextSelection } from './issues.ts';
 import { useQualityCheck } from './useQualityCheck.ts';
-
-const FILTERS: Array<[IssueStatus | 'all', string]> = [
-  ['pending', 'To check'],
-  ['all', 'All'],
-  ['accepted', 'Accepted'],
-  ['reannotated', 'Re-anchored'],
-  ['ignored', 'Ignored'],
-  ['not_visible', 'Not visible'],
-];
 
 /**
  * The flagged-frames half of Track & fix, as in the first client: a strip of the frames the quality check
  * flagged, the frame in view with its boxes to correct, and the cards beside it (what was found, how to fix
  * it, or skip it). Several frames can be picked to skip them together. Everything shown comes from the
- * server, so a refresh keeps the list, the filter and a check that is still running.
+ * server, so a refresh keeps the list and a check that is still running.
  */
 export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded?: boolean; lead?: ReactNode; onNothingFlagged?: () => void } = {}) {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
@@ -45,18 +36,13 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
   const workflow = parseWorkflow(workspace?.workflow);
 
   // Every flagged frame stays in the list, with its mark, until the check is run again: a frame is not taken away when it is marked.
-  const [filter, setFilter] = useState<IssueStatus | 'all'>('all');
   const [selected, setSelected] = useState<string[]>([]);
   // The frame last clicked: it is the one in view, and where a Shift-click range starts.
   const [anchor, setAnchor] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   // True while "Select all to check" is walking the pages in, so the button is held disabled.
   const [loadingAll, setLoadingAll] = useState(false);
-  const filterRef = useRef(filter);
   const mounted = useRef(true);
-  useEffect(() => {
-    filterRef.current = filter;
-  }, [filter]);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -69,13 +55,13 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
   const checkRun = latestOf('quality');
   const qualityRun = checkRun ? { ...checkRun, stage: checkRun.stage === 'staging' ? 'staging' : 'quality' } : { state: 'STARTING', stage: 'queued', percent: 0 };
 
-  const issues = useInfiniteQuery(issuesOptions(api, jobId, filter));
+  const issues = useInfiniteQuery(issuesOptions(api, jobId, 'all'));
   const list = issues.data?.pages.flatMap((page) => page.items) ?? [];
   const summary = issues.data?.pages[0]?.summary ?? null;
   const order = list.map((i) => i.frameId);
   const queryClient = useQueryClient();
   const cache = usePictureCache();
-  // Frames that left the list (a filter change, an action) are no longer selected; with none picked, the first one is in view.
+  // Frames that left the list (an action) are no longer selected; with none picked, the first one is in view.
   const picked = selected.filter((id) => order.includes(id));
   const chosen = picked.length > 0 ? picked : order[0] ? [order[0]] : [];
   const activeId = chosen.includes(anchor ?? '') ? anchor : (chosen[0] ?? null);
@@ -108,14 +94,13 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
   // "Select all to check" must reach every page, not just the loaded ones: walk the pages in, then pick every pending frame.
   // A failed page fetch ends the walk (it does not throw, and hasNextPage stays true): the frames that did load are selected.
   async function selectAllPending() {
-    const startFilter = filter;
     setLoadingAll(true);
     try {
       let hasNext = issues.hasNextPage;
       let items = list;
       while (hasNext) {
         const result = await issues.fetchNextPage();
-        if (!mounted.current || filterRef.current !== startFilter) return; // the page or the filter moved on: drop this walk
+        if (!mounted.current) return; // the component unmounted: drop this walk
         if (result.data) items = result.data.pages.flatMap((page) => page.items);
         if (result.isError) {
           toast.error('Some flagged frames could not be loaded. The frames loaded so far are selected.', 'select-all-failed');
@@ -125,7 +110,7 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
       }
       setSelected(items.filter((i) => i.status === 'pending').map((i) => i.frameId));
     } finally {
-      if (mounted.current) setLoadingAll(false); // the button is busy for any walk, so it is freed even when the filter moved on
+      if (mounted.current) setLoadingAll(false); // the button is busy for any walk, so it is freed when the walk ends
     }
   }
 
@@ -172,7 +157,7 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
 
   // Nothing to fix (no check yet, or every flagged frame dealt with). Inside Review that is said in place, with the way on;
   // as a page of its own it goes back to Track, where the check is run and its result shown.
-  const nothingToFix = !issues.isPending && !quality.checking && list.length === 0 && (filter === 'all' || !summary);
+  const nothingToFix = !issues.isPending && !quality.checking && list.length === 0;
   useEffect(() => {
     if (nothingToFix && embedded) onNothingFlagged?.(); // Review then shows All frames, with the Flagged switch off
     if (nothingToFix && !embedded) void navigate({ to: '/jobs/$jobId/track', params: { jobId }, replace: true });
@@ -201,16 +186,7 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
             <IconButton label="Next flagged frame" shortcut="]" disabled={position < 0 || (position >= list.length - 1 && !issues.hasNextPage)} onClick={() => void step(1)}>
               <ArrowDown />
             </IconButton>
-            <label className="muted" style={{ marginLeft: 'auto' }}>
-              Show{' '}
-              <select value={filter} onChange={(event) => setFilter(event.target.value as IssueStatus | 'all')}>
-                {FILTERS.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <span style={{ marginLeft: 'auto' }} />
             <Button size="sm" icon={<ScanSearch />} busy={quality.checking} onClick={() => quality.run.mutate()}>
               Run the check again
             </Button>
@@ -240,9 +216,7 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
           <div className="trackfix-flagged-body">
             {issues.isPending ? <Skeleton shape="lines" count={3} label="Loading flagged frames" /> : null}
             {!issues.isPending && list.length === 0 ? (
-              <div className="reannotate-clean">
-                {filter === 'pending' && (summary?.flaggedFrames ?? 0) === 0 ? 'All frames passed the quality check — no re-annotation needed.' : filter === 'pending' ? 'No frames need a look.' : 'No frames in this list.'}
-              </div>
+              <div className="reannotate-clean">No frames in this list.</div>
             ) : null}
 
             {list.length > 0 ? (

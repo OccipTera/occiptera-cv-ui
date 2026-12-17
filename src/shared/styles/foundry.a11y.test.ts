@@ -22,11 +22,6 @@ function contrast(a: string, b: string): number {
 }
 
 describe('contrast', () => {
-  it('the backend pill text clears 4.5:1 on its background in the light theme', () => {
-    // --text-strong (#5b6472) on --bg-sunken (#eceef1) in the light theme.
-    expect(contrast('#5b6472', '#eceef1')).toBeGreaterThanOrEqual(4.5);
-  });
-
   it('the accent text on --accent-soft clears 4.5:1 in the light theme', () => {
     // --accent-text (#3f4fd6) on --accent-soft (#eef0fe) in the light theme.
     expect(contrast('#3f4fd6', '#eef0fe')).toBeGreaterThanOrEqual(4.5);
