@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { Boxes, ChartBar, Clapperboard, Download, ExternalLink, GitCommitVertical, Pencil, RotateCw, TriangleAlert } from 'lucide-react';
+import { Boxes, ChartBar, Clapperboard, Download, ExternalLink, GitCommitVertical, Pencil, Play, RotateCw, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
@@ -305,9 +305,22 @@ export function DatasetPage() {
                           <td className="muted">{settingsLine(output.tool, output.settings ?? {})}</td>
                           <td className="num muted">{relativeTime(output.createdAt)}</td>
                           <td className="actions">
-                            {output.tool === 'train' && state === 'COMPLETED' ? (
+                            {output.tool === 'train' ? (
                               <Tooltip content="Open">
-                                <Link to="/models/$runId" params={{ runId: output.outputId }} aria-label="Open" className="icon-btn icon-btn-sm">
+                                <Link
+                                  to="/datasets/$datasetId/$versionId/$optionId"
+                                  params={{ datasetId, versionId: output.versionId, optionId: 'train' }}
+                                  search={{ run: output.outputId }}
+                                  aria-label="Open"
+                                  className="icon-btn icon-btn-sm"
+                                >
+                                  <Play />
+                                </Link>
+                              </Tooltip>
+                            ) : null}
+                            {output.tool === 'train' && state === 'COMPLETED' ? (
+                              <Tooltip content="Open the model">
+                                <Link to="/models/$runId" params={{ runId: output.outputId }} aria-label="Open the model" className="icon-btn icon-btn-sm">
                                   <ExternalLink />
                                 </Link>
                               </Tooltip>

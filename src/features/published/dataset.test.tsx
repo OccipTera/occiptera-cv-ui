@@ -70,7 +70,7 @@ describe('the dataset page', () => {
     await waitFor(() => expect(mock.calls.some((c) => c.method === 'PATCH' && c.url.pathname === '/api/v1/datasets/ds_1')).toBe(true));
   });
 
-  it('lists what was made from every version, with its state, a link to the model and a Run again for each', async () => {
+  it('lists what was made from every version, with its state, an Open link for every train row and a Run again for each', async () => {
     const s = server({
       outputs: {
         dsv_2: [output('train-b', { state: 'FAILED', error: 'Out of memory.' }), output('exp_1', { tool: 'export', kind: 'export', settings: { format: 'coco', includeFrames: true }, result: { downloadPath: '/x' }, createdAt: '2026-11-19T09:00:00+00:00' })],
@@ -84,9 +84,12 @@ describe('the dataset page', () => {
     expect(rows[0]).toHaveTextContent('Failed');
     expect(rows[0]).toHaveTextContent('v2');
     expect(rows[0]).toHaveTextContent('Out of memory.');
+    // Every train row opens its session, failed ones included; a completed one also keeps its link to the model.
+    expect(within(rows[0]!).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?run=train-b');
     expect(rows[1]).toHaveTextContent('COCO JSON, with frames');
     expect(within(rows[1]!).getByRole('button', { name: 'Download' })).toBeInTheDocument();
-    expect(within(rows[2]!).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/models/train-a');
+    expect(within(rows[2]!).getByRole('link', { name: 'Open the model' })).toHaveAttribute('href', '/models/train-a');
+    expect(within(rows[2]!).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/datasets/ds_1/dsv_1/train?run=train-a');
     expect(rows[2]).toHaveTextContent('v1');
     expect(rows[2]).toHaveTextContent('yolov8n, 50 epochs, 640 px');
     expect(within(rows[0]!).getByRole('link', { name: 'Run again' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?from=train-b');
@@ -105,16 +108,15 @@ describe('the dataset page', () => {
     expect(within(table).getByRole('alert')).toHaveTextContent('The job failed unexpectedly.');
   });
 
-  it('marks an option as used on the chosen version, and not on another', async () => {
+  it('never marks the Train card as used, and marks a used Export only', async () => {
     await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: [output('train-a'), output('exp_f', { tool: 'export', kind: 'export', state: 'FAILED' })] } }));
-    // A failed export does not count as used: the badge is on the Train card only.
+    // A completed train run does not mark the Train card: it always offers a fresh Start.
     const use = await screen.findByRole('region', { name: 'Use v2' });
     const work = within(use).getByRole('list', { name: 'Put this version to work' });
-    const badges = within(work).getAllByText('Used on v2');
-    expect(badges).toHaveLength(1);
-    expect(badges[0]!.closest('li')?.textContent).toContain('Train a model');
-    expect(screen.getByRole('link', { name: 'Train a model on v2' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Export on v2' })).toBeInTheDocument();
+    expect(within(work).queryByText(/Used on/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Train a model on v2' })).toHaveTextContent('Start');
+    // A failed export does not count as used either, so no card carries the badge here.
+    expect(screen.getByRole('link', { name: 'Export on v2' })).toHaveTextContent('Export');
   });
 
   it('says nothing has been made yet', async () => {

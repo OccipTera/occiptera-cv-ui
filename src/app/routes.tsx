@@ -244,12 +244,16 @@ const useRoute = createRoute({
   },
 });
 
-/** One option on a version (Train, Export, or the preview of one that is not built yet). ?from=<output id> repeats an earlier run's settings. */
+/** One option on a version (Train, Export, or the preview of one that is not built yet). ?from=<output id> repeats an earlier run's settings; ?run=<output id> shows that training session. */
 const optionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'datasets/$datasetId/$versionId/$optionId',
-  validateSearch: (search: Record<string, unknown>): { from?: string } =>
-    typeof search.from === 'string' && search.from ? { from: search.from } : {},
+  validateSearch: (search: Record<string, unknown>): { from?: string; run?: string } => {
+    const out: { from?: string; run?: string } = {};
+    if (typeof search.from === 'string' && search.from) out.from = search.from;
+    if (typeof search.run === 'string' && search.run) out.run = search.run;
+    return out;
+  },
   component: OptionRoutePage,
 });
 

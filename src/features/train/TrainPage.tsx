@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { ChartLine, ChevronRight, CircleAlert, CircleCheck, CircleStop, Download, Info, Play, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import { Field } from '@/shared/ui/Field.tsx';
 import { Select } from '@/shared/ui/Select.tsx';
@@ -50,14 +50,15 @@ function recommendedText(parameter: ContractParameter, preset: ContractPreset | 
 
 /**
  * Train a model on a dataset version: check what will be trained on, choose a base model and settings, start a run,
- * watch it, stop it, and download the weights. The page shows the latest training output of the version, so a refresh in
- * the middle of a run shows the same run. The Setup column is rendered from the training contract: its presets, its
- * parameters and their bounds, so a new model family or parameter needs no change here.
+ * watch it, stop it, and download the weights. The page opens fresh: `?run=<output id>` names the session to show, and
+ * `?from=<output id>` (Run again) pre-fills the form from an earlier output. The Setup column is rendered from the
+ * training contract: its presets, its parameters and their bounds, so a new model family or parameter needs no change here.
  */
 export function TrainPage() {
-  // On /datasets/<dataset>/<version>/train the dataset and version are in the path and `from` names an earlier output to repeat.
+  // On /datasets/<dataset>/<version>/train the dataset and version are in the path, `from` names an earlier output to repeat and `run` names the session to show.
   const { datasetId, versionId } = useParams({ strict: false }) as { datasetId: string; versionId: string };
-  const { from } = useSearch({ strict: false }) as { from?: string };
+  const { from, run } = useSearch({ strict: false }) as { from?: string; run?: string };
+  const navigate = useNavigate();
   const api = useApi();
   const queryClient = useQueryClient();
   const dataset = useQuery(datasetOptions(api, datasetId)).data;
@@ -66,19 +67,21 @@ export function TrainPage() {
   const contract = useQuery(trainingContractOptions(api)).data;
   const defaults = usePreferences().trainingDefaults;
   const savePreferences = useUpdatePreferences();
-  // The settings of the output to repeat (Run again), else of the version's newest training output.
+  // The settings of the output named by `from` (Run again). A fresh page copies no earlier run's settings.
   const outputs = useQuery(datasetOutputsOptions(api, datasetId, versionId)).data?.items;
-  const earlier = outputs?.find((o) => o.outputId === from) ?? outputs?.find((o) => o.tool === 'train');
+  const earlier = outputs?.find((o) => o.outputId === from);
   const earlierSettings = (earlier?.settings ?? {}) as Record<string, unknown>;
 
-  // The run to show: the one in progress, else the newest (outputs are newest first).
+  // The run to show: the one named by `?run=` when it is a train output of this version, else none. An unknown `run` id shows the fresh page.
   const trainOutputs = (outputs ?? []).filter((o) => o.tool === 'train');
-  const latest = trainOutputs.find((o) => isActiveRun({ status: o.state })) ?? trainOutputs[0];
+  const named = run ? trainOutputs.find((o) => o.outputId === run) ?? null : null;
   const shown = trainingRunFrom(
-    latest
-      ? { runId: latest.outputId, state: latest.state, percent: latest.percent ?? 0, modelId: (latest.settings as { modelId?: string }).modelId ?? null, error: latest.error ?? null, startedAt: latest.createdAt ?? null, finishedAt: latest.endedAt ?? null }
+    named
+      ? { runId: named.outputId, state: named.state, percent: named.percent ?? 0, modelId: (named.settings as { modelId?: string }).modelId ?? null, error: named.error ?? null, startedAt: named.createdAt ?? null, finishedAt: named.endedAt ?? null }
       : null,
   );
+  // Any active train run on the version: Start stays blocked while one is going, and the fresh page links to it.
+  const activeRun = trainOutputs.find((o) => isActiveRun({ status: o.state })) ?? null;
   const refresh = () => queryClient.invalidateQueries({ queryKey: publishedKeys.outputs(datasetId, versionId) });
   const active = isActiveRun(shown);
   const waitingForWorker = shown ? ['QUEUED', 'STARTING'].includes(shown.status.toUpperCase()) : false;
@@ -155,10 +158,12 @@ export function TrainPage() {
         })
       ).data!;
     },
-    onSuccess: (run) => {
+    onSuccess: (started) => {
       attemptKey.current = null;
       void refresh();
-      toast.info('Training started.', `training-${run.runId}`);
+      toast.info('Training started.', `training-${started.runId}`);
+      // Name the new session in the address, so a refresh stays on it.
+      void navigate({ to: '/datasets/$datasetId/$versionId/$optionId', params: { datasetId, versionId, optionId: 'train' }, search: { run: started.runId }, replace: true });
     },
   });
 
@@ -194,7 +199,7 @@ export function TrainPage() {
     lastStatus.current = status;
   }, [shown?.status, endedRunId, queryClient]);
 
-  const blocker = active
+  const blocker = activeRun
     ? 'A training run is already in progress.'
     : !chosen
       ? 'Choose a base model.'
@@ -253,6 +258,20 @@ export function TrainPage() {
           </Button>
         </div>
       </header>
+
+      {!shown && activeRun ? (
+        <div className="train-banner" role="status">
+          <Info aria-hidden="true" />
+          <span>
+            <strong>A training run is already in progress.</strong>
+          </span>
+          <span className="train-banner-actions">
+            <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId, optionId: 'train' }} search={{ run: activeRun.outputId }} className="btn btn-sm">
+              Open the running session
+            </Link>
+          </span>
+        </div>
+      ) : null}
 
       {finished && shown ? (
         <div className="train-banner ok" role="status">
@@ -363,7 +382,7 @@ export function TrainPage() {
                 Run on your own GPU
               </Link>
             ) : null}
-            {blocker && !active ? <p className="muted train-blocker">{blocker}</p> : null}
+            {blocker && !activeRun ? <p className="muted train-blocker">{blocker}</p> : null}
             {placeUnknown && !placeLoading && !blocker ? (
               <p className="muted train-blocker" role="status">
                 Could not check where to run. Trying again.
