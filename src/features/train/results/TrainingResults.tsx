@@ -5,9 +5,10 @@ import { useHiddenSeries } from '@/shared/charts/ChartLegend.tsx';
 import { seriesWithData, type LineChartSpec } from '@/shared/charts/spec.ts';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
 import type { ContractMetric, TrainingContract } from '../contract.ts';
-import type { ConfusionMatrixDocument, EpochPoint } from '../runs.ts';
+import type { ConfusionMatrixDocument, EpochPoint, SamplePredictionsDocument } from '../runs.ts';
 import { confusedPairs, heatmapSpecFor, lineSpecFor, windowSeries } from './specs.ts';
 import { overfittingRange, overfittingSentence } from './overfitting.ts';
+import { SamplePredictions } from './SamplePredictions.tsx';
 import './TrainingResults.css';
 
 const NOT_RECORDED = 'Not recorded for this run. Runs trained from now on record it.';
@@ -107,6 +108,8 @@ export function TrainingResults({
   running,
   totalEpochs,
   family,
+  samplePredictions,
+  runId,
 }: {
   contract: TrainingContract | undefined;
   epochs: EpochPoint[];
@@ -116,6 +119,10 @@ export function TrainingResults({
   totalEpochs: number;
   /** The run's family: only the metrics that list it are shown (a legacy run has none). */
   family?: string;
+  /** The run's sample-predictions document: its card shows only when the contract lists that document too. */
+  samplePredictions?: SamplePredictionsDocument;
+  /** The run whose sample predictions the card shows (its links are asked for only when the card is shown). */
+  runId: string;
 }) {
   const [zoom, setZoom] = useState<number | null>(null);
   const [viewByChart, setViewByChart] = useState<Record<string, string>>({});
@@ -126,6 +133,9 @@ export function TrainingResults({
   const shown = windowSeries(epochs, zoom);
   // While a run trains the x axis is fixed to 1..total epochs, so the line grows towards the end.
   const xDomain: [number, number] | undefined = running && zoom == null && totalEpochs > 0 ? [1, totalEpochs] : undefined;
+  // The sample-predictions card: only when the contract lists that document and the run has it (a running run shows nothing).
+  const samplesDoc = contract?.documents?.find((doc) => doc.id === 'sample-predictions');
+  const showSamples = samplesDoc != null && !running && samplePredictions != null;
 
   const note = running
     ? `Epoch ${epochs.length} of ${totalEpochs}. The scores are the latest values and change every epoch.`
@@ -248,6 +258,8 @@ export function TrainingResults({
             </section>
           );
         })}
+
+        {showSamples ? <SamplePredictions runId={runId} title={samplesDoc.title} help={samplesDoc.help} /> : null}
       </div>
     </div>
   );

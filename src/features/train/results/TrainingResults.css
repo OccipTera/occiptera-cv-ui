@@ -40,3 +40,21 @@
 .res-pairs { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--text-xs); }
 .res-pairs li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: var(--r-control); background: var(--sunken); }
 .res-pairs b { font-variant-numeric: tabular-nums; }
+
+/* The sample-predictions strip and its larger view (#176): the card itself, its title, its sentence and
+   the dialog are the app's own; only the strip and the large picture need rules of their own. */
+
+/* As wide as both columns, so it sits under the confusion matrix and the pictures are large enough to read. */
+.res-card-wide { grid-column: 1 / -1; }
+
+/* Six in a row when there is room, fewer per row when there is not. Fewer pictures keep the same size. */
+.res-samples { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+@media (max-width: 1100px) { .res-samples { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .res-samples { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.res-sample { display: block; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--sunken); cursor: zoom-in; }
+.res-sample:hover { border-color: var(--accent); }
+.res-sample:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A frame that is not 16:9 is shown whole, never cropped: a cut-off box would mislead. */
+.res-sample img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
+
+.res-sample-large { display: block; max-width: 100%; max-height: calc(96vh - 92px); margin: 0 auto; border-radius: var(--r-control); }

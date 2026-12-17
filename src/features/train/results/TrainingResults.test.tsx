@@ -1,12 +1,19 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { createQueryClient } from '@/app/queryClient.ts';
+import { ServicesProvider } from '@/app/services.tsx';
+import { noAuth } from '@/shared/api/auth.ts';
+import { createApi } from '@/shared/api/client.ts';
 import contractFixture from '@/test/fixtures/training-contract.json';
 import completeFixture from '@/test/fixtures/training-run-complete.json';
 import legacyFixture from '@/test/fixtures/training-run-legacy.json';
 import overfittingFixture from '@/test/fixtures/training-run-overfitting.json';
 import runningFixture from '@/test/fixtures/training-run-running.json';
 import singleClassFixture from '@/test/fixtures/training-run-single-class.json';
+import { API_BASE } from '@/test/renderApp.tsx';
+import { mockApi, type MockApi } from '@/test/mockApi.ts';
 import { parseMetrics } from '../runs.ts';
 import type { TrainingContract } from '../contract.ts';
 import { TrainingResults } from './TrainingResults.tsx';
@@ -16,18 +23,54 @@ beforeAll(() => import('@/shared/charts/ChartImpl.tsx'));
 
 const contract = contractFixture as unknown as TrainingContract;
 
-function panel(over: { contract?: TrainingContract; fixture?: unknown; running?: boolean; totalEpochs?: number } = {}) {
+/** A run whose metrics carry a sample-predictions document with `count` pictures. */
+const withSamples = (count: number) => ({
+  ...completeFixture,
+  documents: {
+    ...completeFixture.documents,
+    'sample-predictions': {
+      type: 'sample-predictions',
+      version: 1,
+      items: Array.from({ length: count }, (_, i) => ({ index: i + 1, file: `frame-${i + 1}.jpg` })),
+    },
+  },
+});
+
+/** The links endpoint: each call hands out pictures tagged with the call that made it. */
+function linksMock(count = 6): MockApi {
+  const mock = mockApi();
+  let calls = 0;
+  mock.on('GET', '/api/v1/training-runs/:id/artifacts/predictions', () => {
+    calls += 1;
+    return { items: Array.from({ length: count }, (_, i) => ({ index: i + 1, url: `https://img.test/set-${calls}/${i + 1}.png` })) };
+  });
+  return mock;
+}
+
+const predictionsCalls = (mock: MockApi) => mock.callsTo('/api/v1/training-runs/run-1/artifacts/predictions');
+
+function panel(over: { contract?: TrainingContract; fixture?: unknown; running?: boolean; totalEpochs?: number; mock?: MockApi } = {}) {
   const metrics = parseMetrics(over.fixture ?? completeFixture);
+  const mock = over.mock ?? mockApi();
+  const api = createApi({ baseUrl: API_BASE, fetch: mock.fetch as typeof fetch });
+  const queryClient = createQueryClient();
+  queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
   return render(
-    <TrainingResults
-      contract={over.contract ?? contract}
-      epochs={metrics.epochs}
-      bestEpoch={metrics.bestEpoch}
-      documents={metrics.documents}
-      running={over.running ?? false}
-      totalEpochs={over.totalEpochs ?? 25}
-      family={metrics.family}
-    />,
+    <ServicesProvider services={{ api, config: { apiBaseUrl: API_BASE }, auth: noAuth, session: null }}>
+      <QueryClientProvider client={queryClient}>
+        <TrainingResults
+          contract={over.contract ?? contract}
+          epochs={metrics.epochs}
+          bestEpoch={metrics.bestEpoch}
+          documents={metrics.documents}
+          running={over.running ?? false}
+          totalEpochs={over.totalEpochs ?? 25}
+          family={metrics.family}
+          samplePredictions={metrics.samplePredictions}
+          runId="run-1"
+        />
+      </QueryClientProvider>
+    </ServicesProvider>,
   );
 }
 
@@ -174,5 +217,61 @@ describe('the results panel, rendered from the contract', () => {
     expect(screen.getByText('Appears when the run finishes')).toBeInTheDocument();
     expect(screen.getByText("It is made from the best epoch's final check on the validation frames.")).toBeInTheDocument();
     expect(screen.getByText('Epoch 23 of 50. The scores are the latest values and change every epoch.')).toBeInTheDocument();
+  });
+});
+
+describe('the sample-predictions card', () => {
+  it('shows the card with its heading, the pictures and the sentence when the run has the document', async () => {
+    panel({ fixture: withSamples(6), mock: linksMock() });
+    const card = await screen.findByRole('region', { name: 'Sample predictions' });
+    expect(within(card).getByRole('heading', { name: 'Sample predictions' })).toBeInTheDocument();
+    const pictures = within(card).getAllByRole('img');
+    expect(pictures).toHaveLength(6);
+    expect(pictures[0]).toHaveAttribute('alt', 'Sample prediction 1 of 6');
+    expect(pictures[5]).toHaveAttribute('alt', 'Sample prediction 6 of 6');
+    expect(within(card).getByText('Frames the model did not train on, with the boxes it is at least 25% sure of.')).toBeInTheDocument();
+  });
+
+  it('shows nothing for a run without the document, and nothing while the run is going', async () => {
+    const mock = linksMock();
+    const { unmount } = panel({ mock });
+    expect(await screen.findByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Sample predictions' })).not.toBeInTheDocument();
+    expect(predictionsCalls(mock)).toHaveLength(0);
+    unmount();
+    // A running run with the document in its metrics shows nothing either, and asks for no links.
+    const running = panel({ fixture: withSamples(6), running: true, mock });
+    expect(await screen.findByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Sample predictions' })).not.toBeInTheDocument();
+    expect(predictionsCalls(mock)).toHaveLength(0);
+    running.unmount();
+  });
+
+  it('asks for a new set of links when a picture fails: one per burst, never more than two', async () => {
+    const mock = linksMock();
+    panel({ fixture: withSamples(6), mock });
+    const pictures = await screen.findAllByRole('img', { name: /Sample prediction \d of 6/ });
+    expect(pictures).toHaveLength(6);
+    expect(predictionsCalls(mock)).toHaveLength(1);
+    // One burst of failures (all six at once) is one more call, and the pictures then use the new links.
+    for (const picture of pictures) fireEvent.error(picture);
+    await waitFor(() => expect(predictionsCalls(mock)).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByRole('img', { name: /Sample prediction \d of 6/ })[0]).toHaveAttribute('src', 'https://img.test/set-2/1.png'));
+    // A second burst asks once more; a third does not.
+    fireEvent.error(screen.getAllByRole('img', { name: /Sample prediction \d of 6/ })[0]!);
+    await waitFor(() => expect(predictionsCalls(mock)).toHaveLength(3));
+    fireEvent.error(screen.getAllByRole('img', { name: /Sample prediction \d of 6/ })[0]!);
+    await waitFor(() => expect(predictionsCalls(mock)).toHaveLength(3));
+  });
+
+  it('opens the clicked picture in a dialog with the same alt text, and closes it', async () => {
+    panel({ fixture: withSamples(6), mock: linksMock() });
+    const pictures = await screen.findAllByRole('img', { name: /Sample prediction \d of 6/ });
+    await userEvent.click(pictures[1]!.closest('button')!);
+    const dialog = await screen.findByRole('dialog', { name: 'Sample prediction 2 of 6' });
+    const large = within(dialog).getByRole('img', { name: 'Sample prediction 2 of 6' });
+    expect(large).toHaveAttribute('src', pictures[1]!.getAttribute('src')!);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
