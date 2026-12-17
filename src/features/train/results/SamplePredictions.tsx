@@ -46,7 +46,7 @@ export function SamplePredictions({ runId, title, help }: { runId: string; title
       <p className="chart-desc">{help}</p>
       {open != null && links[open] ? (
         <Modal title={alt(open)} onClose={() => setOpen(null)} size="xwide">
-          <img className="res-sample-large" alt={alt(open)} src={links[open]!.url} />
+          <img className="res-sample-large" alt={alt(open)} src={links[open]!.url} onError={imageFailed} />
         </Modal>
       ) : null}
     </section>

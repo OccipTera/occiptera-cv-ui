@@ -187,6 +187,7 @@ export function trainingRunPredictionsOptions(api: Api, runId: string) {
   return queryOptions({
     queryKey: trainingKeys.predictions(runId),
     staleTime: 0,
+    refetchOnWindowFocus: false,
     gcTime: 0,
     queryFn: async ({ signal }) => {
       const { data } = await api.GET('/api/v1/training-runs/{run_id}/artifacts/predictions', {
