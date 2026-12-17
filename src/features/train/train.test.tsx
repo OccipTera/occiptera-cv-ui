@@ -334,7 +334,7 @@ describe('the train page', () => {
 
   it('says why Start is blocked when ?run= shows a finished session and another run is active', async () => {
     const s = server([
-      run({ runId: 'run-2', status: 'RUNNING', percent: 10, startedAt: '2026-11-14T02:00:00+00:00' }),
+      run({ runId: 'run-2', status: 'TRAINING', percent: 10, startedAt: '2026-11-14T02:00:00+00:00' }),
       run({ runId: 'run-1', status: 'FAILED', error: 'Out of memory', startedAt: '2026-11-14T01:00:00+00:00' }),
     ]);
     await open(s, '?run=run-1');
@@ -345,7 +345,7 @@ describe('the train page', () => {
   });
 
   it('does not show the in-progress banner on the running session itself', async () => {
-    const s = server([run({ runId: 'run-2', status: 'RUNNING', percent: 10 })]);
+    const s = server([run({ runId: 'run-2', status: 'TRAINING', percent: 10 })]);
     await open(s, '?run=run-2');
     expect(await screen.findByRole('button', { name: 'Stop training' })).toBeInTheDocument();
     expect(screen.queryByText('A training run is already in progress.')).toBeNull();
