@@ -133,6 +133,27 @@ describe('the Models library', () => {
     expect(within(rows[0]!).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/models/train-a');
   });
 
+  it('shows each model size in a readable unit, and a dash when the size is not known', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/models', () => [
+      { runId: 'train-a', jobId: '1001', datasetId: 'ds_1', datasetName: 'street', versionId: 'dsv_2', versionName: 'v2', versionNumber: 2, modelId: 'yolov8n', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.712 }, sizeBytes: 1572864 },
+      { runId: 'train-b', jobId: '1002', datasetId: 'ds_2', datasetName: 'harbour', versionId: 'dsv_7', versionName: 'v1', versionNumber: 1, modelId: 'yolov8s', startedAt: '2026-11-01T10:00:00+00:00', finishedAt: null, finalMetrics: null, sizeBytes: null },
+      { runId: 'train-c', jobId: '1003', datasetId: 'ds_3', datasetName: 'bridge', versionId: 'dsv_9', versionName: 'v1', versionNumber: 1, modelId: 'yolov8m', startedAt: '2026-10-01T10:00:00+00:00', finishedAt: '2026-10-02T10:00:00+00:00', finalMetrics: null },
+    ]);
+    await renderApp('/models', mock);
+    const table = await screen.findByRole('table');
+    const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent);
+    // The Size column sits right after mAP50.
+    expect(headers[headers.indexOf('Size') - 1]).toBe('mAP50');
+    // The cell is found by the position of the Size header, so a dash of another column cannot satisfy the test.
+    const size = headers.indexOf('Size');
+    const rows = within(table).getAllByRole('row').slice(1);
+    const sizeCell = (row: HTMLElement) => row.children[size]!;
+    expect(sizeCell(rows[0]!)).toHaveTextContent('1.5 MB');
+    expect(sizeCell(rows[1]!)).toHaveTextContent('—');
+    expect(sizeCell(rows[2]!)).toHaveTextContent('—');
+  });
+
   it('reads the training worker\'s mAP50 key for a model score', async () => {
     const mock = server();
     mock.on('GET', '/api/v1/models', () => [

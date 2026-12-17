@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
+import { formatBytes } from '@/features/dataset/datasetQueries.ts';
 import { relativeTime } from '@/shared/lib/format.ts';
 import { Boxes, Download, ExternalLink } from 'lucide-react';
 import { EmptyState } from '@/shared/ui/EmptyState.tsx';
@@ -74,6 +75,7 @@ export function ModelsPage() {
                 <th scope="col">Model</th>
                 <th scope="col">Trained on</th>
                 <th scope="col">mAP50</th>
+                <th scope="col" className="num">Size</th>
                 <th scope="col" className="num">Finished</th>
                 <th scope="col">
                   <span className="visually-hidden">Actions</span>
@@ -101,6 +103,7 @@ export function ModelsPage() {
                       <span className="mono">{metricText(m.finalMetrics)}</span>
                     </div>
                   </td>
+                  <td className="num">{typeof m.sizeBytes === 'number' ? formatBytes(m.sizeBytes) : '—'}</td>
                   <td className="num muted">{relativeTime(m.finishedAt ?? m.startedAt)}</td>
                   <td className="actions">
                     <Tooltip content="Open">

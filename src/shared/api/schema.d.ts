@@ -2051,6 +2051,8 @@ export interface components {
             modelId?: string | null;
             /** Runid */
             runId: string;
+            /** Sizebytes */
+            sizeBytes?: number | null;
             /** Startedat */
             startedAt?: string | null;
             /** Versionid */
