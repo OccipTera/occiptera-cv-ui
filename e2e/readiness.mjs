@@ -99,7 +99,7 @@ await visit('/datasets/ds_1/dsv_1/train'.replace('dsv_1', VERSIONS.ok.versionId)
 check((await page.locator('.readiness-line').count()) === 0, 'train: no line when nothing is flagged');
 for (const theme of ['light', 'dark']) await shot('train', 'clean', theme);
 state.which = 'warnings'; state.running = true;
-await visit('/datasets/ds_1/dsv_1/train', '.train-layout');
+await visit('/datasets/ds_1/dsv_1/train?run=run-1', '.train-layout');
 await page.getByRole('button', { name: 'Show' }).click();
 check((await page.locator('.readiness-line .readiness-item').count()) === 2 && (await page.locator('.train-setup[data-locked]').count()) === 1, 'train running: the line stays readable while the form is locked');
 for (const theme of ['light', 'dark']) await shot('train', 'running', theme);
