@@ -313,6 +313,19 @@ describe('the train page', () => {
     expect(screen.queryByText('Training complete.')).toBeNull();
   });
 
+  it('says a queued run that failed an attempt is waiting to retry, and a new one is queued', async () => {
+    const retry = server([run({ runId: 'run-1', status: 'QUEUED', percent: 0, startedAt: null, error: 'The job failed unexpectedly.' })]);
+    await open(retry, '?run=run-1');
+    expect(await screen.findByText('Waiting to retry')).toBeInTheDocument();
+  });
+
+  it('says a queued run with no failed attempt is queued', async () => {
+    const fresh = server([run({ runId: 'run-1', status: 'QUEUED', percent: 0, startedAt: null, error: null })]);
+    await open(fresh, '?run=run-1');
+    expect(await screen.findByText('Queued')).toBeInTheDocument();
+    expect(screen.queryByText('Waiting to retry')).toBeNull();
+  });
+
   it('shows the fresh page for a run id that is not in the list', async () => {
     const s = server([run({ runId: 'run-1', status: 'FAILED', error: 'Out of memory' })]);
     await open(s, '?run=nope');

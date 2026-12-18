@@ -429,7 +429,7 @@ export function TrainPage() {
             ) : null}
           </div>
           <div className="box-body">
-            {shown ? <RunProgress run={{ state: shown.status, stage: preparing ? 'preparing' : 'training', percent: shown.percent ?? 0 }} title="Training" /> : <p className="muted">No run yet. Choose the settings and start training.</p>}
+            {shown ? <RunProgress run={{ state: shown.status, stage: preparing ? 'preparing' : 'training', percent: shown.percent ?? 0, error: shown.error }} title="Training" /> : <p className="muted">No run yet. Choose the settings and start training.</p>}
             {shown && metrics.data?.placement?.type === 'machine' && metrics.data?.jobId ? (
               <RunPlacementStatus
                 jobId={metrics.data.jobId}
