@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { ComputeTargetPicker } from '@/features/compute/ComputeTargetPicker.tsx';
 import { RunPlacementStatus } from '@/features/compute/RunPlacementStatus.tsx';
-import { savedTargetsOptions, targetsOptions } from '@/features/compute/queries.ts';
+import { computeKeys, savedTargetsOptions, targetsOptions } from '@/features/compute/queries.ts';
+import { DEVICE_REFUSAL_CODES, deviceRefusalLine } from '@/features/compute/deviceRefusal.ts';
 import { parseTargetValue, shownTargetFor } from '@/features/compute/types.ts';
 import { libraryKeys } from '@/features/library/queries.ts';
 import { Readiness } from '@/features/published/readiness/Readiness.tsx';
@@ -129,7 +130,14 @@ export function TrainPage() {
   const targets = useQuery(targetsOptions(api, 'training.run'));
   const saved = useQuery(savedTargetsOptions(api));
   const savedTargets = saved.data ?? {};
-  const [targetChoice, pickTarget] = useState<string | null>(null);
+  const [targetChoice, setTargetChoice] = useState<string | null>(null);
+  // The refusal the server sent for the pinned GPU, shown under the picker; it goes as soon as
+  // the person picks anything, because the new choice is the answer to it.
+  const [startError, setStartError] = useState<string | null>(null);
+  const pickTarget = (next: string) => {
+    setStartError(null);
+    setTargetChoice(next);
+  };
   const hasMachines = (targets.data?.targets ?? []).some((t) => t.type === 'machine');
   // Loading means the first try: a later try after a failure puts the query back to pending, and that must not change the buttons.
   const placeLoading = (targets.isPending && targets.errorUpdateCount === 0) || (saved.isPending && saved.errorUpdateCount === 0);
@@ -157,6 +165,16 @@ export function TrainPage() {
           },
         })
       ).data!;
+    },
+    // A refusal for the pinned GPU is shown under the picker, not as the generic toast.
+    meta: { inlineCodes: DEVICE_REFUSAL_CODES },
+    onError: (error) => {
+      const line = deviceRefusalLine(error, targets.data, targetValueNow);
+      if (line) {
+        setStartError(line);
+        // The list may show the GPU's new state (busy, turned off, gone) once it is read again.
+        void queryClient.invalidateQueries({ queryKey: computeKeys.targets('training.run') });
+      }
     },
     onSuccess: async (started) => {
       attemptKey.current = null;
@@ -376,7 +394,7 @@ export function TrainPage() {
             {hasMachines ? (
               <div className="field">
                 <span className="field-label">Where to run</span>
-                <ComputeTargetPicker kind="training.run" value={targetValueNow} onChange={pickTarget} disabled={active} />
+                <ComputeTargetPicker kind="training.run" value={targetValueNow} onChange={pickTarget} disabled={active} startError={startError} />
               </div>
             ) : targets.isSuccess ? (
               <Link to="/settings/machines" className="compute-run-own-gpu">
