@@ -15,6 +15,10 @@ const state = {
   paired: false,
   starts: [],
   retargets: 0,
+  // The saved where-to-run choices the app PATCHes to /me/preferences, and the start refusal the GPU flow asks for.
+  savedBodies: [],
+  computeTargets: {},
+  refuseStart: false,
   // The run: queued on the machine until it is retargeted to the cloud.
   run: {
     runId: 'r1', jobId: '1001', kind: 'tracking', state: 'QUEUED', percent: 0, stage: null,
@@ -72,7 +76,15 @@ await page.route('http://api.test/**', async (route) => {
   if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
   if (p === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
   if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
-  if (p === '/api/v1/me/preferences') return json(route, {});
+  if (p === '/api/v1/me/preferences') {
+    if (m === 'PATCH') {
+      const body = route.request().postDataJSON();
+      state.savedBodies.push(body);
+      state.computeTargets = { ...state.computeTargets, ...(body.computeTargets ?? {}) };
+      return json(route, { computeTargets: state.computeTargets });
+    }
+    return json(route, { computeTargets: state.computeTargets });
+  }
   if (p === '/api/v1/me/notifications') return json(route, { items: [], unreadCount: 0, nextCursor: null });
   if (p === '/api/v1/me/activity') return json(route, { items: [], recent: [], activitySeenAt: null });
   if (p === '/health/ready') return json(route, { status: 'ready' });
@@ -94,7 +106,9 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/jobs/1001/runs' && m === 'GET') return json(route, { items: state.starts.length ? [state.run] : [] });
   if (p === '/api/v1/jobs/1001/tracking-runs/r1') return json(route, state.run);
   if (p === '/api/v1/jobs/1001/tracking-runs' && m === 'POST') {
-    state.starts.push(route.request().postDataJSON());
+    const body = route.request().postDataJSON();
+    if (state.refuseStart) return json(route, { code: 'compute.device_busy', title: 'Conflict', detail: 'The pinned GPU is busy.', status: 409 }, 409);
+    state.starts.push(body);
     return json(route, state.run, 202);
   }
   if (p === '/api/v1/jobs/1001/runs/r1/retarget' && m === 'POST') {
@@ -157,6 +171,79 @@ await page.getByText('Tracking moves to the cloud.').waitFor({ timeout: 15000 })
 check(state.retargets === 1, 'the run was retargeted to the cloud');
 
 await page.screenshot({ path: 'e2e/out/compute.png' });
+
+// 4. The GPU flow: two machines with two GPUs each. Pin a GPU on the first, switch to the second (its step
+// shows with "Any GPU" checked and the saved choice is that machine), pin there, start, get a refusal for the
+// pinned GPU, then choose "Any GPU" and start without a deviceId. A one-GPU machine lists only its GPU.
+state.starts.length = 0;
+state.run = null;
+state.refuseStart = false;
+state.computeTargets = {};
+targets.targets = [
+  { type: 'cloud', available: true },
+  { type: 'machine', machineId: 'AG01DESK', name: 'DESK-PC', available: true, devices: [
+    { deviceId: 'gpu-4090', name: 'NVIDIA GeForce RTX 4090', vramMb: 24576, freeVramMb: 22528, available: true, reason: null },
+    { deviceId: 'gpu-3060', name: 'NVIDIA GeForce RTX 3060', vramMb: 12288, freeVramMb: 11264, available: true, reason: null },
+  ] },
+  { type: 'machine', machineId: 'AG02WORK', name: 'WORKSTATION', available: true, devices: [
+    { deviceId: 'gpu-a5000', name: 'RTX A5000', vramMb: 24576, freeVramMb: 20480, available: true, reason: null },
+    { deviceId: 'gpu-a4000', name: 'RTX A4000', vramMb: 16384, freeVramMb: 15360, available: true, reason: null },
+  ] },
+];
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/track');
+await page.reload();
+await page.waitForSelector('.trackfix-view', { timeout: 15000 });
+const gpuPicker = page.getByRole('radiogroup', { name: 'Where to run' });
+await gpuPicker.waitFor({ timeout: 15000 });
+await gpuPicker.getByRole('radio', { name: /Linked Resources/ }).click();
+const gpuList = page.getByRole('radiogroup', { name: 'Linked Resources' });
+await gpuList.waitFor({ timeout: 15000 });
+await gpuList.getByRole('radio', { name: /DESK-PC/ }).click();
+const deskStep = page.getByRole('radiogroup', { name: 'GPU on DESK-PC' });
+await deskStep.waitFor({ timeout: 15000 });
+check((await deskStep.getByRole('radio').count()) === 3, 'the GPU step shows Any GPU and both GPUs');
+await deskStep.getByRole('radio', { name: /RTX 4090/ }).click();
+await page.getByText('Runs on RTX 4090 only. Remembered for next time.').waitFor({ timeout: 15000 });
+check(true, 'pinning a GPU says the run goes on that GPU only');
+await gpuList.getByRole('radio', { name: /WORKSTATION/ }).click();
+const workStep = page.getByRole('radiogroup', { name: 'GPU on WORKSTATION' });
+await workStep.waitFor({ timeout: 15000 });
+check(await workStep.getByRole('radio', { name: /Any GPU/ }).isChecked(), 'the other machine\'s step shows with Any GPU checked');
+check(state.savedBodies.some((b) => b.computeTargets?.['tracking.run'] === 'machine:AG02WORK'), 'switching machine saves machine:<other id>');
+await workStep.getByRole('radio', { name: /RTX A5000/ }).click();
+await page.getByRole('button', { name: /Track 1 object/ }).click();
+await page.waitForTimeout(600);
+check(state.starts.length === 1 && state.starts[0].target?.machineId === 'AG02WORK' && state.starts[0].target?.deviceId === 'gpu-a5000', 'the start body names the machine and the pinned GPU');
+// The pinned GPU goes busy and the start is refused: the line says so and Start stays enabled.
+targets.targets[2].devices[0].available = false;
+targets.targets[2].devices[0].reason = 'busy';
+state.refuseStart = true;
+await page.getByRole('button', { name: /Track 1 object/ }).click();
+await page.getByText('RTX A5000 on WORKSTATION is busy right now. Choose another GPU, or Any GPU.').waitFor({ timeout: 15000 });
+check(true, 'a refused start says the pinned GPU is busy');
+check(await page.getByRole('button', { name: /Track 1 object/ }).isEnabled(), 'Start stays enabled after a refusal');
+state.refuseStart = false;
+await workStep.getByRole('radio', { name: /Any GPU/ }).click();
+await page.getByRole('button', { name: /Track 1 object/ }).click();
+await page.waitForTimeout(600);
+check(state.starts.length === 2 && state.starts[1].target?.machineId === 'AG02WORK' && state.starts[1].target?.deviceId === undefined, 'Any GPU sends a start body without a deviceId');
+// A one-GPU machine lists only its GPU, no "Any GPU" row.
+targets.targets = [
+  { type: 'cloud', available: true },
+  { type: 'machine', machineId: 'AG03STUDIO', name: 'Studio', available: true, devices: [
+    { deviceId: 'gpu-3080', name: 'RTX 3080', vramMb: 10240, freeVramMb: 9216, available: true, reason: null },
+  ] },
+];
+await page.reload();
+await page.waitForSelector('.trackfix-view', { timeout: 15000 });
+const studioPicker = page.getByRole('radiogroup', { name: 'Where to run' });
+await studioPicker.waitFor({ timeout: 15000 });
+await studioPicker.getByRole('radio', { name: /Linked Resources/ }).click();
+const studioStep = page.getByRole('radiogroup', { name: 'GPU on Studio' });
+await studioStep.waitFor({ timeout: 15000 });
+check((await studioStep.getByRole('radio').count()) === 1, 'a one-GPU machine lists only its GPU');
+check((await studioStep.getByRole('radio', { name: /Any GPU/ }).count()) === 0, 'a one-GPU machine has no Any GPU row');
+
 check(problems.length === 0, 'no page errors' + (problems.length ? ': ' + problems.join('; ') : ''));
 await browser.close();
 process.exit(fail.length ? 1 : 0);

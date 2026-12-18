@@ -43,6 +43,9 @@ What each script covers:
 - `step-bar.mjs`: the job bar's locked steps say why they are locked — a new job (no objects) at Annotate: hovering Track shows
   "Box at least one object first." and Tab-focusing it shows the same, Review shows "Track the objects first.", and the bar keeps
   its 56 px height (mocked API; screenshots `e2e/out/step-bar-hover.png` and `e2e/out/step-bar-focus.png`).
+- `gpu-pick.mjs`: the GPU pick (workspace#75) in every mock state and both themes — the Track "Run tracking" card and the Train Setup
+  column, cropped to the element (`e2e/out/gpu-<state>.png`, `e2e/out/gpu-<state>-dark.png`), for comparing with
+  `docs/design/75-gpu-picker/mocks/`.
 
 In CI (`.github/workflows/ci.yml`, job `web-e2e`) the same scripts run against the dev server with the runner's Chrome
 (`CHROME=/usr/bin/google-chrome`, `CI=true` adds `--no-sandbox`). Software rendering there is slower than a desktop GPU, so
