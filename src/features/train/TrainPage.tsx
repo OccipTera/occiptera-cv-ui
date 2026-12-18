@@ -168,6 +168,7 @@ export function TrainPage() {
     },
     // A refusal for the pinned GPU is shown under the picker, not as the generic toast.
     meta: { inlineCodes: DEVICE_REFUSAL_CODES },
+    onMutate: () => setStartError(null),
     onError: (error) => {
       const line = deviceRefusalLine(error, targets.data, targetValueNow);
       if (line) {
@@ -180,6 +181,7 @@ export function TrainPage() {
     },
     onSuccess: async (started) => {
       attemptKey.current = null;
+      setStartError(null);
       // Wait for the outputs list, so the new run is known (and Start blocked) when the page switches to it.
       await refresh();
       toast.info('Training started.', `training-${started.runId}`);

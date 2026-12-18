@@ -163,6 +163,7 @@ export function TrackPage() {
     },
     // A refusal for the pinned GPU is shown under the picker, not as the generic toast.
     meta: { inlineCodes: DEVICE_REFUSAL_CODES },
+    onMutate: () => setStartError(null),
     onError: (error) => {
       const line = deviceRefusalLine(error, targets.data, targetValueNow);
       if (line) {
@@ -175,6 +176,7 @@ export function TrackPage() {
     },
     onSuccess: () => {
       attemptKey.current = null;
+      setStartError(null);
       // The old results belong to the old tracking; they are not shown while the new run replaces them.
       void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
       refreshRuns(queryClient, jobId);
