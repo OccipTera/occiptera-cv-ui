@@ -36,10 +36,16 @@ function shortDeviceName(name: string): string {
   return name.replace(/^(NVIDIA\s+)?GeForce\s+/i, '');
 }
 
+/** Gigabytes with one decimal when it is not whole and small (1.2, 1.5), else whole. */
+function gb(mb: number): string {
+  const v = mb / 1024;
+  return v < 10 && Math.abs(v - Math.round(v)) >= 0.05 ? v.toFixed(1) : String(Math.round(v));
+}
+
 /** The memory line of a GPU row: "24 GB · 22 GB free" (the free part only when the machine reports it). */
 function memoryLine(device: Device): string {
   const total = `${Math.round(device.vramMb / 1024)} GB`;
-  const free = device.freeVramMb != null ? `${Math.round(device.freeVramMb / 1024)} GB free` : null;
+  const free = device.freeVramMb != null ? `${gb(device.freeVramMb)} GB free` : null;
   return free ? `${total} · ${free}` : total;
 }
 
@@ -47,7 +53,7 @@ function memoryLine(device: Device): string {
 function deviceReasonText(device: Device, needs: string | null): string {
   switch (device.reason) {
     case 'busy':
-      return `Busy: ${device.freeVramMb != null ? `${Math.round(device.freeVramMb / 1024)} GB free` : 'no free memory reported'}${needs ? `, needs ${needs}` : ''}`;
+      return `Busy: ${device.freeVramMb != null ? `${gb(device.freeVramMb)} GB free` : 'no free memory reported'}${needs ? `, needs ${needs}` : ''}`;
     case 'disabled':
       return 'Turned off in the connector';
     case 'too_small':
@@ -162,7 +168,7 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false, s
             const stepShown = selected && m.devices.length > 0;
             // With one machine and no free machine at all, the warning line under the cards already
             // carries the reason; the row then only keeps the GPU line when it adds something new.
-            const detail = m.available
+            const detail = m.available || (stepShown && m.reason !== 'offline')
               ? stepShown
                 ? `${m.devices.length} GPU${m.devices.length === 1 ? '' : 's'}`
                 : gpuSummary(machine)
