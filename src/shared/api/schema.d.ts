@@ -158,9 +158,15 @@ export interface paths {
          * @description The data behind the "where to run" picker for one workload.
          *
          *     ``default`` is the choice remembered for this workload (``cloud`` when none
-         *     was saved). A machine's ``reason`` when it is not available: ``offline``,
-         *     ``paused``, ``not_enough_vram``, ``gpus_disabled`` (every GPU was turned off on the machine),
-         *     ``update_required`` or ``workload_not_allowed``.
+         *     was saved) and ``defaultDeviceId`` the remembered device when the saved
+         *     choice names one the machine still reports. A machine's ``reason`` when it
+         *     is not available: ``offline``, ``paused``, ``not_enough_vram``,
+         *     ``gpus_disabled`` (every GPU was turned off on the machine),
+         *     ``update_required`` or ``workload_not_allowed``. Each machine target lists
+         *     its ``devices`` — the machine's reported GPUs, in order — each with its own
+         *     ``reason`` when it cannot take this workload: ``disabled``, ``too_small``
+         *     or ``busy`` (an offline machine's devices carry no ``freeVramMb`` and are
+         *     never ``busy``).
          */
         get: operations["compute_targets"];
         put?: never;
@@ -1694,9 +1700,12 @@ export interface components {
         };
         /**
          * ComputeTarget
-         * @description ``{"type": "cloud"}`` or ``{"type": "machine", "machineId": "AG…"}`` (no id = any of my machines).
+         * @description ``{"type": "cloud"}`` or ``{"type": "machine", "machineId": "AG…", "deviceId": "GPU-…"}``
+         *     (no machine id = any of my machines; a device id pins one GPU of that machine).
          */
         ComputeTarget: {
+            /** Deviceid */
+            deviceId?: string | null;
             /** Machineid */
             machineId?: string | null;
             /**
@@ -2311,6 +2320,10 @@ export interface components {
          * @description Where a run runs (the run views carry it; cloud runs send none).
          */
         Placement: {
+            /** Deviceid */
+            deviceId?: string | null;
+            /** Devicename */
+            deviceName?: string | null;
             /** Machineid */
             machineId?: string | null;
             /** Machinename */
@@ -2615,6 +2628,27 @@ export interface components {
             /** Versionid */
             versionId?: string | null;
         };
+        /**
+         * TargetDevice
+         * @description One GPU of a machine target, as the picker shows it.
+         */
+        TargetDevice: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Deviceid */
+            deviceId: string;
+            /** Freevrammb */
+            freeVramMb?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Vrammb */
+            vramMb?: number | null;
+        };
         /** TargetOut */
         TargetOut: {
             /**
@@ -2622,6 +2656,8 @@ export interface components {
              * @default true
              */
             available: boolean;
+            /** Devices */
+            devices?: components["schemas"]["TargetDevice"][] | null;
             /** Machineid */
             machineId?: string | null;
             /** Name */
@@ -2635,6 +2671,8 @@ export interface components {
         TargetsOut: {
             /** Default */
             default: string;
+            /** Defaultdeviceid */
+            defaultDeviceId?: string | null;
             /** Targets */
             targets: components["schemas"]["TargetOut"][];
         };
