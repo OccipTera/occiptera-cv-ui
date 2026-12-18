@@ -175,7 +175,7 @@ export function ComputeTargetPicker({ kind, value, onChange, disabled = false, s
               <Fragment key={rowValue}>
                 <Row value={rowValue} selected={selected} disabled={disabled || !m.available} title={name} detail={detail} />
                 {stepShown ? (
-                  <GpuStep rowValue={rowValue} name={name} devices={m.devices} offline={!m.available} needs={needs} pinnedDeviceId={pinnedDevice?.deviceId ?? null} onChoose={choose} />
+                  <GpuStep rowValue={rowValue} name={name} devices={m.devices} offline={!m.available} locked={disabled} needs={needs} pinnedDeviceId={pinnedDevice?.deviceId ?? null} onChoose={choose} />
                 ) : null}
               </Fragment>
             );
@@ -212,20 +212,20 @@ function Row({ value, selected, disabled, title, detail, reason }: { value: stri
  * two or more, the single GPU alone (checked, its value the machine's own) when it has one.
  * A row is greyed with the reason when the GPU cannot be chosen; an offline machine shows no free memory.
  */
-function GpuStep({ rowValue, name, devices, offline, needs, pinnedDeviceId, onChoose }: { rowValue: string; name: string; devices: Device[]; offline: boolean; needs: string | null; pinnedDeviceId: string | null; onChoose: (value: string) => void }) {
+function GpuStep({ rowValue, name, devices, offline, locked, needs, pinnedDeviceId, onChoose }: { rowValue: string; name: string; devices: Device[]; offline: boolean; locked: boolean; needs: string | null; pinnedDeviceId: string | null; onChoose: (value: string) => void }) {
   const single = devices.length === 1;
   const value = single ? rowValue : pinnedDeviceId ?? ANY_GPU;
   const choose = (inner: string) => onChoose(single ? rowValue : inner === ANY_GPU ? rowValue : `${rowValue}:${inner}`);
   return (
     <RadioGroup.Root className="compute-gpu-step" value={value} onValueChange={choose} aria-label={`GPU on ${name}`}>
       <div className="compute-gpu-step-label">GPU on {name}</div>
-      {single ? null : <Row value={ANY_GPU} selected={value === ANY_GPU} disabled={false} title="Any GPU" detail="the one with the most free memory" />}
+      {single ? null : <Row value={ANY_GPU} selected={value === ANY_GPU} disabled={locked} title="Any GPU" detail="the one with the most free memory" />}
       {devices.map((d) => {
         const unavailable = offline ? d.reason === 'disabled' || d.reason === 'too_small' : !d.available;
         const detail = unavailable ? deviceReasonText(d, needs) : offline ? `${Math.round(d.vramMb / 1024)} GB` : memoryLine(d);
         // A one-GPU machine's row carries the machine's own value, so a pin is never saved for it.
         const itemValue = single ? rowValue : d.deviceId;
-        return <Row key={d.deviceId} value={itemValue} selected={value === itemValue} disabled={unavailable} title={shortDeviceName(d.name)} detail={detail} reason={unavailable ? d.reason ?? 'unavailable' : undefined} />;
+        return <Row key={d.deviceId} value={itemValue} selected={value === itemValue} disabled={locked || unavailable} title={shortDeviceName(d.name)} detail={detail} reason={unavailable ? d.reason ?? 'unavailable' : undefined} />;
       })}
     </RadioGroup.Root>
   );
