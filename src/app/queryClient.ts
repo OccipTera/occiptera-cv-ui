@@ -32,7 +32,15 @@ export function createQueryClient(): QueryClient {
         if (query.state.data === undefined) report(error);
       },
     }),
-    mutationCache: new MutationCache({ onError: (error) => report(error) }),
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _onMutateResult, mutation) => {
+        // A mutation that shows its error inline (the device refusals under the picker) must not
+        // also show the generic toast: the mutation's `meta.inlineCodes` names the codes it shows.
+        const inlineCodes = mutation.options.meta?.inlineCodes;
+        if (isApiError(error) && Array.isArray(inlineCodes) && inlineCodes.includes(error.code)) return;
+        report(error);
+      },
+    }),
     defaultOptions: {
       queries: {
         staleTime: 15_000,

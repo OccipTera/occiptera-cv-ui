@@ -75,6 +75,40 @@ describe('the run placement line', () => {
     expect(screen.getByText('Busy with another run.')).toBeInTheDocument();
   });
 
+  it('says it is waiting for an offline machine under the new reason name', () => {
+    const s = server();
+    mount(s, { runId: '01RUN', state: 'QUEUED', placement, waiting: { reason: 'machine_offline', since: null } });
+    expect(screen.getByText('Waiting for Desk PC')).toBeInTheDocument();
+    expect(screen.getByText(/It starts as soon as Desk PC is back online/)).toBeInTheDocument();
+  });
+
+  it('says it is waiting for a busy machine under the new reason name', () => {
+    const s = server();
+    mount(s, { runId: '01RUN', state: 'QUEUED', placement, waiting: { reason: 'machine_busy', since: null } });
+    expect(screen.getByText('Waiting for Desk PC')).toBeInTheDocument();
+    expect(screen.getByText('Busy with another run.')).toBeInTheDocument();
+  });
+
+  it('says it is waiting for a busy or turned-off GPU', () => {
+    const s = server();
+    mount(s, { runId: '01RUN', state: 'QUEUED', placement: { ...placement, deviceId: 'GPU-0', deviceName: 'RTX 3090' }, waiting: { reason: 'device_unavailable', since: null } });
+    expect(screen.getByText('Waiting for RTX 3090 on Desk PC')).toBeInTheDocument();
+    expect(screen.getByText('That GPU is busy or turned off. The run starts when it is free.')).toBeInTheDocument();
+  });
+
+  it('falls back to "the GPU" when the run does not name the device', () => {
+    const s = server();
+    mount(s, { runId: '01RUN', state: 'QUEUED', placement, waiting: { reason: 'device_unavailable', since: null } });
+    expect(screen.getByText('Waiting for the GPU on Desk PC')).toBeInTheDocument();
+    expect(screen.getByText('That GPU is busy or turned off. The run starts when it is free.')).toBeInTheDocument();
+  });
+
+  it('says it is starting while the machine is preparing', () => {
+    const s = server();
+    mount(s, { runId: '01RUN', state: 'QUEUED', placement, waiting: { reason: 'machine_preparing', since: null } });
+    expect(screen.getByText('Starting on Desk PC…')).toBeInTheDocument();
+  });
+
   it('says it is waiting for free GPU memory', () => {
     const s = server();
     mount(s, { runId: '01RUN', state: 'QUEUED', placement, waiting: { reason: 'not_enough_vram', since: null } });

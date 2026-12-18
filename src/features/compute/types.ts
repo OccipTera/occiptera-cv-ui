@@ -37,6 +37,18 @@ export const machineListSchema = z.object({
   items: z.array(machineSchema).catch([]),
 });
 
+/** One GPU of a machine target, as the picker shows it. Every field but the id is tolerant: a missing or malformed one falls back to a neutral value. */
+export const deviceSchema = z.object({
+  deviceId: z.string(),
+  name: z.string().catch(''),
+  vramMb: z.number().catch(0),
+  freeVramMb: z.number().nullish().catch(null),
+  available: z.boolean().catch(true),
+  reason: z.string().nullish().catch(null),
+});
+
+export type Device = z.infer<typeof deviceSchema>;
+
 /** One place a workload may run, as `GET /compute/targets?kind=…` sends it. */
 export const targetSchema = z.object({
   type: z.string(),
@@ -44,12 +56,14 @@ export const targetSchema = z.object({
   name: z.string().nullish().catch(null),
   available: z.boolean().catch(true),
   reason: z.string().nullish().catch(null),
+  devices: z.array(deviceSchema).catch([]),
 });
 
 export type Target = z.infer<typeof targetSchema>;
 
 export const targetsSchema = z.object({
   default: z.string(),
+  defaultDeviceId: z.string().nullish().catch(null),
   targets: z.array(targetSchema).catch([]),
 });
 
@@ -69,6 +83,8 @@ export const placementSchema = z.object({
   type: z.string(),
   machineId: z.string().nullish().catch(null),
   machineName: z.string().nullish().catch(null),
+  deviceId: z.string().nullish().catch(null),
+  deviceName: z.string().nullish().catch(null),
   requested: z.string().catch('any'),
 });
 
@@ -82,16 +98,29 @@ export const waitingSchema = z.object({
 
 export type Waiting = z.infer<typeof waitingSchema>;
 
-/** What a start route accepts: the cloud, or one machine (no id = any linked machine). */
-export type ComputeTarget = { type: 'cloud' } | { type: 'machine'; machineId?: string };
+/** What a start route accepts: the cloud, or one machine (no id = any linked machine; a device id pins one GPU). */
+export type ComputeTarget = { type: 'cloud' } | { type: 'machine'; machineId?: string; deviceId?: string };
 
-/** The value of a picker: `cloud`, or `machine:<machineId>` (a bare `machine` is "any linked machine"). */
-export const targetValue = (target: ComputeTarget): string => (target.type === 'machine' ? (target.machineId ? `machine:${target.machineId}` : 'machine') : 'cloud');
+/**
+ * The value of a picker: `cloud`, `machine:<machineId>` (a bare `machine` is "any linked machine"),
+ * or `machine:<machineId>:<deviceId>` to pin one GPU. The device id is opaque and may itself
+ * contain `:`, so the value splits at the FIRST `:` after `machine:`.
+ */
+export const targetValue = (target: ComputeTarget): string => {
+  if (target.type === 'cloud') return 'cloud';
+  if (!target.machineId) return 'machine';
+  return target.deviceId ? `machine:${target.machineId}:${target.deviceId}` : `machine:${target.machineId}`;
+};
 
 export const parseTargetValue = (value: string): ComputeTarget => {
   if (value === 'cloud') return { type: 'cloud' };
-  const id = value.startsWith('machine:') ? value.slice('machine:'.length) : null;
-  return { type: 'machine', ...(id ? { machineId: id } : {}) };
+  if (!value.startsWith('machine:')) return { type: 'machine' };
+  const rest = value.slice('machine:'.length);
+  const sep = rest.indexOf(':');
+  if (sep === -1) return { type: 'machine', ...(rest ? { machineId: rest } : {}) };
+  const machineId = rest.slice(0, sep);
+  const deviceId = rest.slice(sep + 1);
+  return { type: 'machine', ...(machineId ? { machineId } : {}), ...(deviceId ? { deviceId } : {}) };
 };
 
 /**
@@ -110,11 +139,23 @@ export function shownTargetFor(targets: Targets | undefined, remembered: string)
   // "Allowed" for this workload: not the machine the server says is not set to run it.
   const allowed = machines.filter((t) => t.reason !== 'workload_not_allowed');
   if (remembered.startsWith('machine:')) {
-    const id = remembered.slice('machine:'.length);
-    const machine = machines.find((t) => t.machineId === id);
+    const parsed = parseTargetValue(remembered);
+    const machineId = parsed.type === 'machine' ? parsed.machineId : undefined;
+    const deviceId = parsed.type === 'machine' ? parsed.deviceId : undefined;
+    const machine = machines.find((t) => t.machineId === machineId);
     // The remembered machine is still a valid choice, even when it is unavailable for any
     // other reason: keep it rather than send the run to the cloud.
-    if (machine && machine.reason !== 'workload_not_allowed') return remembered;
+    if (machine && machine.reason !== 'workload_not_allowed') {
+      if (!deviceId) return remembered;
+      const devices = machine.devices;
+      // A machine with exactly one GPU never carries a pin.
+      if (devices.length === 1) return `machine:${machineId}`;
+      // The machine reports no devices: the pin is unknown, keep it. A device that is merely
+      // unavailable (busy, disabled, too small) stays too; only a device the machine no longer
+      // lists at all drops the pin.
+      if (devices.length === 0) return remembered;
+      return devices.some((d) => d.deviceId === deviceId) ? remembered : `machine:${machineId}`;
+    }
     // It is gone or not allowed for this workload: fall back to what is allowed.
     if (allowed.length >= 2) return 'machine';
     if (allowed.length === 1) return `machine:${allowed[0]!.machineId}`;

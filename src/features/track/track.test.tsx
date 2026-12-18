@@ -5,8 +5,10 @@ import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import startedFixture from '@/test/fixtures/tracking-run-started.json';
 import alreadyRunning from '@/test/fixtures/problem-already-running.json';
 import models from '@/test/fixtures/tracking-models.json';
+import workloads from '@/test/fixtures/compute-workloads.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+import { useToasts } from '@/shared/ui/toast.ts';
 import { polling } from '@/features/runs/jobRuns.ts';
 
 // The job's run list serves the tracking runs in the shared run shape (the server's run_view);
@@ -67,6 +69,7 @@ function server(initialRuns: Array<Record<string, unknown>> = [], ws: unknown = 
   // No machines are paired in these tests: the picker is hidden and runs go to the cloud.
   mock.on('GET', '/api/v1/compute/targets', () => ({ default: 'cloud', targets: [{ type: 'cloud', available: true }] }));
   mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
+  mock.on('GET', '/api/v1/compute/workloads', () => workloads);
   // The run's own view (placement and waiting live here, not in the run list); cloud runs send no placement.
   mock.on('GET', '/api/v1/jobs/:id/tracking-runs/:runId', (_request, params) => s.runs.find((r) => r.runId === params.runId) ?? run());
   mock.on('GET', '/api/v1/jobs/:id/tracking-runs/preview', (_request, _params) => ({
@@ -91,6 +94,9 @@ function server(initialRuns: Array<Record<string, unknown>> = [], ws: unknown = 
 beforeEach(() => {
   window.localStorage.clear();
   polling.ms = 20;
+  // The toast store is shared by every test in the file and de-duplicates by key: a toast an
+  // earlier test showed would swallow the one a later test looks for.
+  useToasts.setState({ toasts: [] });
 });
 afterEach(() => {
   polling.ms = 5000;
@@ -359,6 +365,101 @@ describe('the place to run on Track', () => {
     release();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeEnabled());
     expect(screen.getByRole('button', { name: 'More ways to track' })).toBeEnabled();
+  });
+});
+
+describe('the GPU pick on Track', () => {
+  // One machine with two GPUs: the picker shows its GPU step under the machine row.
+  const twoGpus = {
+    default: 'cloud',
+    targets: [
+      { type: 'cloud', available: true },
+      {
+        type: 'machine',
+        machineId: 'AG01',
+        name: 'DESK-PC',
+        available: true,
+        devices: [
+          { deviceId: 'GPU-0', name: 'NVIDIA GeForce RTX 3090', vramMb: 24576, freeVramMb: 21000, available: true },
+          { deviceId: 'GPU-1', name: 'NVIDIA GeForce RTX 3060', vramMb: 12288, freeVramMb: 12288, available: true },
+        ],
+      },
+    ],
+  };
+
+  it('sends the pinned GPU with the run', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => twoGpus);
+    await renderApp('/jobs/1001/track', s.mock);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    const step = await screen.findByRole('radiogroup', { name: 'GPU on DESK-PC' });
+    await userEvent.click(within(step).getByRole('radio', { name: /RTX 3090/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Track 1 object' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'machine', machineId: 'AG01', deviceId: 'GPU-0' } }));
+  });
+
+  it('sends no device id for Any GPU', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => twoGpus);
+    await renderApp('/jobs/1001/track', s.mock);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    const step = await screen.findByRole('radiogroup', { name: 'GPU on DESK-PC' });
+    await userEvent.click(within(step).getByRole('radio', { name: /RTX 3090/ }));
+    await userEvent.click(within(step).getByRole('radio', { name: /Any GPU/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Track 1 object' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'machine', machineId: 'AG01' } }));
+  });
+
+  it('sends no device id for a one-GPU machine', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => ({
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true },
+        { type: 'machine', machineId: 'AG01', name: 'DESK-PC', available: true, devices: [{ deviceId: 'GPU-0', name: 'RTX 3060', vramMb: 12288, freeVramMb: 12288, available: true }] },
+      ],
+    }));
+    await renderApp('/jobs/1001/track', s.mock);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Track 1 object' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'machine', machineId: 'AG01' } }));
+  });
+
+  it('shows the refusal line under the picker, keeps Start enabled, and re-reads the targets', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => twoGpus);
+    s.mock.on('POST', '/api/v1/jobs/:id/tracking-runs', () => json({ code: 'compute.device_busy', detail: 'The GPU is busy.' }, 409));
+    await renderApp('/jobs/1001/track', s.mock);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    const step = await screen.findByRole('radiogroup', { name: 'GPU on DESK-PC' });
+    await userEvent.click(within(step).getByRole('radio', { name: /RTX 3090/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Track 1 object' }));
+    expect(await screen.findByText('RTX 3090 on DESK-PC is busy right now. Choose another GPU, or Any GPU.')).toBeInTheDocument();
+    // Start stays enabled: the refusal is advice about the choice, not a lock on the button.
+    expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeEnabled();
+    // The targets are read again, so the list can show the GPU's new state.
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/compute/targets').length).toBeGreaterThanOrEqual(2));
+  });
+
+  it('shows no toast for a device refusal, but a toast for another error', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => twoGpus);
+    s.mock.on('POST', '/api/v1/jobs/:id/tracking-runs', () => json({ code: 'compute.device_busy', detail: 'The GPU is busy.' }, 409));
+    await renderApp('/jobs/1001/track', s.mock);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    const step = await screen.findByRole('radiogroup', { name: 'GPU on DESK-PC' });
+    await userEvent.click(within(step).getByRole('radio', { name: /RTX 3090/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Track 1 object' }));
+    expect(await screen.findByText('RTX 3090 on DESK-PC is busy right now. Choose another GPU, or Any GPU.')).toBeInTheDocument();
+    // The refusal is shown under the picker only: no generic toast joins it.
+    expect(useToasts.getState().toasts).toHaveLength(0);
+    // Another error still gets the app-wide toast.
+    s.mock.on('POST', '/api/v1/jobs/:id/tracking-runs', () => json({ code: 'storage.unavailable', detail: 'Storage is temporarily unavailable.' }, 503));
+    await userEvent.click(screen.getByRole('button', { name: 'Track 1 object' }));
+    expect(await screen.findByText(/Storage is temporarily unavailable/)).toBeInTheDocument();
   });
 });
 

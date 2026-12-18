@@ -25,7 +25,8 @@ import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { ComputeTargetPicker } from '@/features/compute/ComputeTargetPicker.tsx';
 import { RunPlacementStatus } from '@/features/compute/RunPlacementStatus.tsx';
-import { savedTargetsOptions, targetsOptions } from '@/features/compute/queries.ts';
+import { computeKeys, savedTargetsOptions, targetsOptions } from '@/features/compute/queries.ts';
+import { DEVICE_REFUSAL_CODES, deviceRefusalLine } from '@/features/compute/deviceRefusal.ts';
 import { parseTargetValue, shownTargetFor } from '@/features/compute/types.ts';
 import { isActive, trackingModelsOptions, trackingRunDetailOptions, trackingRunFrom } from './runs.ts';
 
@@ -130,7 +131,14 @@ export function TrackPage() {
   const targets = useQuery(targetsOptions(api, 'tracking.run'));
   const saved = useQuery(savedTargetsOptions(api));
   const savedTargets = saved.data ?? {};
-  const [targetChoice, pickTarget] = useState<string | null>(null);
+  const [targetChoice, setTargetChoice] = useState<string | null>(null);
+  // The refusal the server sent for the pinned GPU, shown under the picker; it goes as soon as
+  // the person picks anything, because the new choice is the answer to it.
+  const [startError, setStartError] = useState<string | null>(null);
+  const pickTarget = (next: string) => {
+    setStartError(null);
+    setTargetChoice(next);
+  };
   const hasMachines = (targets.data?.targets ?? []).some((t) => t.type === 'machine');
   // Loading means the first try: a later try after a failure puts the query back to pending, and that must not change the buttons.
   const placeLoading = (targets.isPending && targets.errorUpdateCount === 0) || (saved.isPending && saved.errorUpdateCount === 0);
@@ -153,8 +161,22 @@ export function TrackPage() {
         })
       ).data!;
     },
+    // A refusal for the pinned GPU is shown under the picker, not as the generic toast.
+    meta: { inlineCodes: DEVICE_REFUSAL_CODES },
+    onMutate: () => setStartError(null),
+    onError: (error) => {
+      const line = deviceRefusalLine(error, targets.data, targetValueNow);
+      if (line) {
+        setStartError(line);
+        // The refusal is final for that choice: the next try (another GPU) is a new attempt, so a new key.
+        attemptKey.current = null;
+        // The list may show the GPU's new state (busy, turned off, gone) once it is read again.
+        void queryClient.invalidateQueries({ queryKey: computeKeys.targets('tracking.run') });
+      }
+    },
     onSuccess: () => {
       attemptKey.current = null;
+      setStartError(null);
       // The old results belong to the old tracking; they are not shown while the new run replaces them.
       void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
       refreshRuns(queryClient, jobId);
@@ -326,7 +348,7 @@ export function TrackPage() {
               />
             </Field>
             {hasMachines ? (
-              <ComputeTargetPicker kind="tracking.run" value={targetValueNow} onChange={pickTarget} disabled={sessionActive} />
+              <ComputeTargetPicker kind="tracking.run" value={targetValueNow} onChange={pickTarget} disabled={sessionActive} startError={startError} />
             ) : targets.isSuccess ? (
               <Link to="/settings/machines" className="compute-run-own-gpu">
                 Run on your own GPU

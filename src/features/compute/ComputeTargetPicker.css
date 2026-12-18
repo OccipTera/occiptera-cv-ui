@@ -28,6 +28,15 @@
 .compute-picker-check svg { width: 16px; height: 16px; }
 .compute-picker-row-detail { color: var(--muted); font-size: var(--text-xs); }
 
+/* The GPU step under a chosen machine row: "Any GPU" plus one row per GPU. */
+.compute-gpu-step { display: grid; gap: 2px; margin: 0 0 4px 17px; padding: 2px 0 2px 10px; border-left: 2px solid var(--border); }
+.compute-gpu-step-label { padding: 4px 8px 2px; color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
+.compute-picker-row[data-selected]:disabled { color: var(--text); }
+.compute-picker-row[data-selected]:disabled .compute-picker-row-title { color: var(--muted); }
+.compute-picker-row-detail[data-reason] { color: var(--warn); }
+.compute-picker-row:disabled .compute-picker-row-detail[data-reason] { color: var(--warn); }
+.compute-start-error { margin: 0; color: var(--danger); font-size: var(--text-sm); font-weight: 500; }
+
 /* The quiet link that stands in for the picker when the user has no machines yet. */
 .compute-run-own-gpu { color: var(--accent-text); font-size: var(--text-sm); text-decoration: none; }
 .compute-run-own-gpu:hover { text-decoration: underline; }

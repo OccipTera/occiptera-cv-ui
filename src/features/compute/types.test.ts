@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { savedTargetFor } from './queries.ts';
-import { gpuEntries, gpuLine, mostFreeVramMb, osLine, parseTargetValue, reasonLine, shownTargetFor, targetValue, type Machine, type Targets } from './types.ts';
+import { gpuEntries, gpuLine, mostFreeVramMb, osLine, parseTargetValue, reasonLine, shownTargetFor, targetValue, targetsSchema, type Device, type Machine, type Targets } from './types.ts';
 
 const machine = (over: Partial<Machine> = {}): Machine => ({
   machineId: 'AG01',
@@ -26,6 +26,57 @@ describe('the picker values', () => {
     expect(parseTargetValue('cloud')).toEqual({ type: 'cloud' });
     expect(parseTargetValue('machine')).toEqual({ type: 'machine' });
     expect(parseTargetValue('machine:AG01')).toEqual({ type: 'machine', machineId: 'AG01' });
+  });
+
+  it('round-trips a pinned GPU whose device id contains a colon', () => {
+    const target = { type: 'machine' as const, machineId: 'AG01', deviceId: 'GPU:0' };
+    expect(targetValue(target)).toBe('machine:AG01:GPU:0');
+    expect(parseTargetValue('machine:AG01:GPU:0')).toEqual(target);
+    // The machine id is everything before the first `:` after `machine:`; the device id keeps the rest.
+    expect(parseTargetValue('machine:AG01:GPU:0:extra')).toEqual({ type: 'machine', machineId: 'AG01', deviceId: 'GPU:0:extra' });
+  });
+});
+
+describe('the devices of a target', () => {
+  it('reads the devices the server sends, and the remembered default device', () => {
+    const parsed = targetsSchema.parse({
+      default: 'cloud',
+      defaultDeviceId: 'GPU-0',
+      targets: [{ type: 'machine', machineId: 'AG01', devices: [{ deviceId: 'GPU-0', name: 'RTX 3090', vramMb: 24576, freeVramMb: 21000, available: true, reason: null }] }],
+    });
+    expect(parsed.defaultDeviceId).toBe('GPU-0');
+    expect(parsed.targets[0]!.devices).toEqual([{ deviceId: 'GPU-0', name: 'RTX 3090', vramMb: 24576, freeVramMb: 21000, available: true, reason: null }]);
+  });
+
+  it('falls back to no devices when the list is absent, null or malformed', () => {
+    const devicesOf = (devices: unknown) => targetsSchema.parse({ default: 'cloud', targets: [{ type: 'machine', machineId: 'AG01', devices }] }).targets[0]!.devices;
+    expect(devicesOf(undefined)).toEqual([]);
+    expect(devicesOf(null)).toEqual([]);
+    expect(devicesOf('nonsense')).toEqual([]);
+    // An entry without the id the picker keys on makes the whole list unusable.
+    expect(devicesOf([{ name: 'RTX 3090' }])).toEqual([]);
+  });
+
+  it('tolerates a device entry that is missing fields', () => {
+    const parsed = targetsSchema.parse({ default: 'cloud', targets: [{ type: 'machine', machineId: 'AG01', devices: [{ deviceId: 'GPU-0' }] }] });
+    const [device] = parsed.targets[0]!.devices;
+    expect(device!.deviceId).toBe('GPU-0');
+    expect(device!.name).toBe('');
+    expect(device!.vramMb).toBe(0);
+    expect(device!.available).toBe(true);
+    expect(device!.freeVramMb).toBeUndefined();
+    expect(device!.reason).toBeUndefined();
+  });
+
+  it('tolerates a device entry whose fields are the wrong shape', () => {
+    const parsed = targetsSchema.parse({ default: 'cloud', targets: [{ type: 'machine', machineId: 'AG01', devices: [{ deviceId: 'GPU-0', name: 42, vramMb: 'lots', freeVramMb: 'lots', available: 'yes', reason: 7 }] }] });
+    expect(parsed.targets[0]!.devices).toEqual([{ deviceId: 'GPU-0', name: '', vramMb: 0, freeVramMb: null, available: true, reason: null }]);
+  });
+
+  it('tolerates defaultDeviceId being absent, null or malformed', () => {
+    expect(targetsSchema.parse({ default: 'cloud', targets: [] }).defaultDeviceId).toBeUndefined();
+    expect(targetsSchema.parse({ default: 'cloud', defaultDeviceId: null, targets: [] }).defaultDeviceId).toBeNull();
+    expect(targetsSchema.parse({ default: 'cloud', defaultDeviceId: 42, targets: [] }).defaultDeviceId).toBeNull();
   });
 });
 
@@ -58,19 +109,19 @@ describe('the place to run that is shown and sent', () => {
   const oneMachine: Targets = {
     default: 'cloud',
     targets: [
-      { type: 'cloud', available: true },
-      { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true },
+      { type: 'cloud', available: true, devices: [] },
+      { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, devices: [] },
     ],
   };
   const twoMachines: Targets = {
     default: 'cloud',
     targets: [
-      { type: 'cloud', available: true },
-      { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true },
-      { type: 'machine', machineId: 'AG02', name: 'Studio', available: true },
+      { type: 'cloud', available: true, devices: [] },
+      { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, devices: [] },
+      { type: 'machine', machineId: 'AG02', name: 'Studio', available: true, devices: [] },
     ],
   };
-  const noMachines: Targets = { default: 'cloud', targets: [{ type: 'cloud', available: true }] };
+  const noMachines: Targets = { default: 'cloud', targets: [{ type: 'cloud', available: true, devices: [] }] };
 
   it('keeps the remembered value while the list has not loaded', () => {
     expect(shownTargetFor(undefined, 'machine:AG01')).toBe('machine:AG01');
@@ -93,9 +144,9 @@ describe('the place to run that is shown and sent', () => {
     const targets: Targets = {
       default: 'cloud',
       targets: [
-        { type: 'cloud', available: true },
-        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: false, reason },
-        { type: 'machine', machineId: 'AG02', name: 'Studio', available: true },
+        { type: 'cloud', available: true, devices: [] },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: false, reason, devices: [] },
+        { type: 'machine', machineId: 'AG02', name: 'Studio', available: true, devices: [] },
       ],
     };
     // The cloud costs money: an unavailable machine stays selected rather than falling back.
@@ -119,8 +170,8 @@ describe('the place to run that is shown and sent', () => {
     const targets: Targets = {
       default: 'cloud',
       targets: [
-        { type: 'cloud', available: true },
-        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: false, reason: 'workload_not_allowed' },
+        { type: 'cloud', available: true, devices: [] },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: false, reason: 'workload_not_allowed', devices: [] },
       ],
     };
     expect(shownTargetFor(targets, 'machine:GONE')).toBe('cloud');
@@ -130,9 +181,9 @@ describe('the place to run that is shown and sent', () => {
     const targets: Targets = {
       default: 'cloud',
       targets: [
-        { type: 'cloud', available: true },
-        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, reason: 'workload_not_allowed' },
-        { type: 'machine', machineId: 'AG02', name: 'Studio', available: true },
+        { type: 'cloud', available: true, devices: [] },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, reason: 'workload_not_allowed', devices: [] },
+        { type: 'machine', machineId: 'AG02', name: 'Studio', available: true, devices: [] },
       ],
     };
     expect(shownTargetFor(targets, 'machine:AG01')).toBe('machine:AG02');
@@ -144,8 +195,8 @@ describe('the place to run that is shown and sent', () => {
     const targets: Targets = {
       default: 'cloud',
       targets: [
-        { type: 'cloud', available: true },
-        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, reason: 'workload_not_allowed' },
+        { type: 'cloud', available: true, devices: [] },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, reason: 'workload_not_allowed', devices: [] },
       ],
     };
     expect(shownTargetFor(targets, 'machine')).toBe('cloud');
@@ -154,6 +205,74 @@ describe('the place to run that is shown and sent', () => {
   it('falls back to the cloud for a value the picker does not know', () => {
     expect(shownTargetFor(oneMachine, 'nonsense')).toBe('cloud');
     expect(shownTargetFor(twoMachines, '')).toBe('cloud');
+  });
+});
+
+describe('the pinned GPU in the shown value', () => {
+  const gpu = (deviceId: string, over: Partial<Device> = {}): Device => ({ deviceId, name: 'RTX 3090', vramMb: 24576, freeVramMb: 21000, available: true, reason: null, ...over });
+  const twoGpus: Targets = {
+    default: 'cloud',
+    targets: [
+      { type: 'cloud', available: true, devices: [] },
+      { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, devices: [gpu('GPU-0'), gpu('GPU-1', { name: 'RTX 3060', vramMb: 12288, freeVramMb: 8192, available: false, reason: 'busy' })] },
+    ],
+  };
+  const oneGpu: Targets = {
+    default: 'cloud',
+    targets: [
+      { type: 'cloud', available: true, devices: [] },
+      { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, devices: [gpu('GPU-0')] },
+    ],
+  };
+  const noDevices: Targets = {
+    default: 'cloud',
+    targets: [
+      { type: 'cloud', available: true, devices: [] },
+      { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, devices: [] },
+    ],
+  };
+
+  it('keeps the pin while the machine still lists the device, even when the device is unavailable', () => {
+    expect(shownTargetFor(twoGpus, 'machine:AG01:GPU-0')).toBe('machine:AG01:GPU-0');
+    // A device that is merely busy stays pinned.
+    expect(shownTargetFor(twoGpus, 'machine:AG01:GPU-1')).toBe('machine:AG01:GPU-1');
+  });
+
+  it('drops the pin when the machine no longer lists the device', () => {
+    expect(shownTargetFor(twoGpus, 'machine:AG01:GPU-9')).toBe('machine:AG01');
+  });
+
+  it('drops the pin on a machine with exactly one GPU', () => {
+    expect(shownTargetFor(oneGpu, 'machine:AG01:GPU-0')).toBe('machine:AG01');
+  });
+
+  it('keeps the pin when the machine reports no devices at all', () => {
+    expect(shownTargetFor(noDevices, 'machine:AG01:GPU-0')).toBe('machine:AG01:GPU-0');
+  });
+
+  it('falls back to the machine, never the device, when the machine is gone', () => {
+    expect(shownTargetFor(oneGpu, 'machine:GONE:GPU-0')).toBe('machine:AG01');
+    const twoMachines: Targets = {
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true, devices: [] },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, devices: [gpu('GPU-0')] },
+        { type: 'machine', machineId: 'AG02', name: 'Studio', available: true, devices: [gpu('GPU-0', { name: 'RTX 3060', vramMb: 12288 })] },
+      ],
+    };
+    expect(shownTargetFor(twoMachines, 'machine:GONE:GPU-0')).toBe('machine');
+  });
+
+  it('falls back when the pinned machine is not allowed for this workload', () => {
+    const targets: Targets = {
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true, devices: [] },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true, reason: 'workload_not_allowed', devices: [gpu('GPU-0')] },
+        { type: 'machine', machineId: 'AG02', name: 'Studio', available: true, devices: [] },
+      ],
+    };
+    expect(shownTargetFor(targets, 'machine:AG01:GPU-0')).toBe('machine:AG02');
   });
 });
 

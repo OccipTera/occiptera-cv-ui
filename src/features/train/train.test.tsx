@@ -9,6 +9,7 @@ import filesTop from '@/test/fixtures/dataset-files-top.json';
 import datasetSummary from '@/test/fixtures/dataset-summary.json';
 import readinessFixture from '@/test/fixtures/dataset-versions-readiness.json';
 import contractFixture from '@/test/fixtures/training-contract.json';
+import workloads from '@/test/fixtures/compute-workloads.json';
 import detailFixture from '@/test/fixtures/training-run-detail.json';
 import listFixture from '@/test/fixtures/training-runs-list.json';
 import trainingModels from '@/test/fixtures/training-models.json';
@@ -67,6 +68,8 @@ function server(initial: Array<Record<string, unknown>> = [], prefs: Record<stri
   mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
   // No machines are paired in these tests: the picker is hidden and runs go to the cloud.
   mock.on('GET', '/api/v1/compute/targets', () => ({ default: 'cloud', targets: [{ type: 'cloud', available: true }] }));
+  mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
+  mock.on('GET', '/api/v1/compute/workloads', () => workloads);
   mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false }));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid', () => ({
     versionId: 'dsv_2', jobId: '1001', datasetId: 'ds_1', number: 2, name: 'v2', state: 'ready', frameCount: 300, classCounts: { car: 3, bus: 1 }, split: { train: 240, val: 60 },
@@ -790,6 +793,83 @@ describe('the place to run', () => {
     });
     const listAgain = await screen.findByRole('radiogroup', { name: 'Linked Resources' });
     expect(within(listAgain).getByRole('radio', { name: /Desk PC/ })).toBeChecked();
+  });
+});
+
+describe('the GPU pick on Train', () => {
+  // One machine with two GPUs: the picker shows its GPU step under the machine row.
+  const twoGpus = {
+    default: 'cloud',
+    targets: [
+      { type: 'cloud', available: true },
+      {
+        type: 'machine',
+        machineId: 'AG01',
+        name: 'DESK-PC',
+        available: true,
+        devices: [
+          { deviceId: 'GPU-0', name: 'NVIDIA GeForce RTX 3090', vramMb: 24576, freeVramMb: 21000, available: true },
+          { deviceId: 'GPU-1', name: 'NVIDIA GeForce RTX 3060', vramMb: 12288, freeVramMb: 12288, available: true },
+        ],
+      },
+    ],
+  };
+
+  it('sends the pinned GPU with the run', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => twoGpus);
+    await open(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    const step = await screen.findByRole('radiogroup', { name: 'GPU on DESK-PC' });
+    await userEvent.click(within(step).getByRole('radio', { name: /RTX 3090/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'machine', machineId: 'AG01', deviceId: 'GPU-0' } }));
+  });
+
+  it('sends no device id for Any GPU', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => twoGpus);
+    await open(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    const step = await screen.findByRole('radiogroup', { name: 'GPU on DESK-PC' });
+    await userEvent.click(within(step).getByRole('radio', { name: /RTX 3090/ }));
+    await userEvent.click(within(step).getByRole('radio', { name: /Any GPU/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'machine', machineId: 'AG01' } }));
+  });
+
+  it('sends no device id for a one-GPU machine', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => ({
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true },
+        { type: 'machine', machineId: 'AG01', name: 'DESK-PC', available: true, devices: [{ deviceId: 'GPU-0', name: 'RTX 3060', vramMb: 12288, freeVramMb: 12288, available: true }] },
+      ],
+    }));
+    await open(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toEqual(expect.objectContaining({ target: { type: 'machine', machineId: 'AG01' } }));
+  });
+
+  it('shows the refusal line under the picker, keeps Start enabled, and re-reads the targets', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/compute/targets', () => twoGpus);
+    s.mock.on('POST', '/api/v1/datasets/:id/versions/:vid/training-runs', () => json({ code: 'compute.device_busy', detail: 'The GPU is busy.' }, 409));
+    await open(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Linked Resources/ }));
+    const step = await screen.findByRole('radiogroup', { name: 'GPU on DESK-PC' });
+    await userEvent.click(within(step).getByRole('radio', { name: /RTX 3090/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    expect(await screen.findByText('RTX 3090 on DESK-PC is busy right now. Choose another GPU, or Any GPU.')).toBeInTheDocument();
+    // Start stays enabled: the refusal is advice about the choice, not a lock on the button.
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled();
+    // The targets are read again, so the list can show the GPU's new state.
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/compute/targets').length).toBeGreaterThanOrEqual(2));
   });
 });
 

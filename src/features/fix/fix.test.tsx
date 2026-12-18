@@ -562,6 +562,45 @@ describe('re-anchoring from a flagged frame', () => {
     expect(s.reanchors[0]!.target).toEqual({ type: 'machine', machineId: 'AG01' });
   });
 
+  it('sends the machine without the device id when the saved re-anchor pins a GPU', async () => {
+    const s = server();
+    // The user saved a machine and a GPU for re-anchors (registered before the page renders).
+    s.mock.on('GET', '/api/v1/me/preferences', () => ({ computeTargets: { 'reanchor.run': 'machine:AG01:GPU-0' } }));
+    s.mock.on('GET', '/api/v1/compute/targets', () => ({
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true },
+        {
+          type: 'machine',
+          machineId: 'AG01',
+          name: 'Desk PC',
+          available: true,
+          devices: [
+            { deviceId: 'GPU-0', name: 'RTX 3090', vramMb: 24576, freeVramMb: 21000, available: true },
+            { deviceId: 'GPU-1', name: 'RTX 3060', vramMb: 12288, freeVramMb: 12288, available: true },
+          ],
+        },
+      ],
+    }));
+    const view = await open(s);
+    // Wait until the targets list has been made and answered, so the saved choice is checked against it.
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/compute/targets')).toHaveLength(1));
+    await waitFor(() => expect(view.queryClient.getQueryState(computeKeys.targets('reanchor.run'))?.status).toBe('success'));
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 }).catch(() => within(editor).getAllByRole('button').find((el) => el.getAttribute('data-object-id') === '1')!);
+    fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    await userEvent.click(screen.getByRole('button', { name: /Re-annotate from this frame/ }));
+    await waitFor(() => expect(s.reanchors).toHaveLength(1));
+    // The re-anchor never pins a GPU: the target carries the machine, and no device id.
+    expect(s.reanchors[0]!.target).toEqual({ type: 'machine', machineId: 'AG01' });
+    expect(s.reanchors[0]!.target).not.toHaveProperty('deviceId');
+  });
+
   it('sends the machine the targets list shows when the saved re-anchor machine is gone', async () => {
     const s = server();
     // The user saved a machine for re-anchors that is no longer paired (registered before the page renders).

@@ -10,7 +10,7 @@ import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { machinesOptions, targetsOptions, useSavedTargets } from '@/features/compute/queries.ts';
-import { parseTargetValue, shownTargetFor } from '@/features/compute/types.ts';
+import { parseTargetValue, shownTargetFor, type ComputeTarget } from '@/features/compute/types.ts';
 import { isApiError } from '@/shared/api/problem.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { FramePicture } from '@/features/review/FramePicture.tsx';
@@ -137,6 +137,12 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
   // The same rule as the pickers, once the list is there; until then the saved value as it is.
   const reanchorChoice = remembered && reanchorTargets.data ? shownTargetFor(reanchorTargets.data, remembered) : remembered;
   const reanchorTarget = reanchorChoice ? parseTargetValue(reanchorChoice) : null;
+  // Re-anchors never pin a GPU: the target that is sent drops the device id (the server picks
+  // the GPU); cloud and a bare machine go as they are.
+  const reanchorSendTarget: ComputeTarget | null =
+    reanchorTarget && reanchorTarget.type === 'machine'
+      ? { type: 'machine', ...(reanchorTarget.machineId ? { machineId: reanchorTarget.machineId } : {}) }
+      : reanchorTarget;
   const reanchorMachineName = (() => {
     if (!reanchorTarget || reanchorTarget.type === 'cloud') return null;
     if (!reanchorTarget.machineId) return 'your machine';
@@ -153,7 +159,7 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
         params: { path: { job_id: jobId } },
         body: {
           items: changed.map((id) => ({ objectId: id, startFrame, bbox: current(id) })),
-          ...(reanchorTarget ? { target: reanchorTarget } : {}),
+          ...(reanchorSendTarget ? { target: reanchorSendTarget } : {}),
         },
       });
       const finished = await pollUntil(
