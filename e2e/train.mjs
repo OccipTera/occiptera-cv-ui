@@ -10,7 +10,7 @@ const issues = [
   { frameId: '000010', fileName: '000010.jpg', errors: ['obj1: large center jump'], warnings: [], status: 'pending' },
   { frameId: '000020', fileName: '000020.jpg', errors: ['obj1: empty mask'], warnings: [], status: 'pending' },
 ];
-const state = { issues, patches: [], reanchors: 0, delay: 0, running: false, epochs: [], runState: 'complete', predictions: false };
+const state = { issues, patches: [], reanchors: 0, delay: 0, running: false, epochs: [], runState: 'complete', predictions: false, runs: [] };
 const summary = () => ({ totalFrames: 90, goodFrames: 88, flaggedFrames: 2 });
 
 // #176: the sample-prediction pictures, drawn as simple SVG frames (synthetic data, like the mock's sample-frames.js).
@@ -78,8 +78,15 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/datasets/ds_1') return json(route, { datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false, versionCount: 1 });
   if (p === '/api/v1/datasets/ds_1/versions/dsv_1') return json(route, { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } });
   if (p === '/api/v1/datasets/ds_1/versions/dsv_1/outputs') {
-    if (state.running) return json(route, { items: [{ outputId: 'run-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: 'yolo26n' }, state: 'TRAINING', percent: 46, createdAt: '2026-11-14T10:00:00+00:00', endedAt: null, error: null, result: null }] });
-    return json(route, { items: [{ outputId: 'run-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: 'yolo26n' }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-14T10:00:00+00:00', endedAt: '2026-11-14T10:30:00+00:00', error: null, result: { modelRunId: 'run-1' } }] });
+    const run1 = state.running
+      ? { outputId: 'run-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: 'yolo26n' }, state: 'TRAINING', percent: 46, createdAt: '2026-11-14T10:00:00+00:00', endedAt: null, error: null, result: null }
+      : { outputId: 'run-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: 'yolo26n' }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-14T10:00:00+00:00', endedAt: '2026-11-14T10:30:00+00:00', error: null, result: { modelRunId: 'run-1' } };
+    return json(route, { items: [...state.runs, run1] });
+  }
+  if (p === '/api/v1/datasets/ds_1/versions/dsv_1/training-runs' && m === 'POST') {
+    const body = route.request().postDataJSON();
+    state.runs = [{ outputId: 'run-2', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: body.modelId }, state: 'TRAINING', percent: 0, createdAt: new Date().toISOString(), endedAt: null, error: null, result: null }, ...state.runs];
+    return json(route, { runId: 'run-2', status: 'TRAINING', percent: 0, jobId: '1001', modelId: body.modelId, modelPath: null, error: null, startedAt: null, finishedAt: null }, 202);
   }
   if (p === '/api/v1/compute/targets') return json(route, { default: 'cloud', targets: [{ type: 'cloud', available: true }, { type: 'machine', machineId: 'AG01', name: 'Studio PC', available: true }] });
   if (p === '/api/v1/compute/machines') return json(route, { items: [{ machineId: 'AG01', name: 'Studio PC', os: 'windows', connectorVersion: '1.0.0', online: true, status: 'idle', gpus: [{ name: 'RTX 3060', vramMb: 6144, freeVramMb: 6144, disabled: false }] }] });
@@ -87,6 +94,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/catalog/training-models') return json(route, fx('training-models.json'));
   if (p === '/api/v1/catalog/training-contract') return json(route, fx('training-contract.json'));
   if (p === '/api/v1/models/run-1') return json(route, { runId: 'run-1', jobId: '1001', datasetId: 'ds_1', datasetName: 'clip', versionId: 'dsv_1', versionName: 'first cut', versionNumber: 1, modelId: 'yolo26n', status: 'COMPLETED', settings: { modelId: 'yolo26n', epochs: 10, batchSize: 16, imageSize: 640 }, startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.71 }, hasWeights: true });
+  if (p === '/api/v1/training-runs/run-2') return json(route, { runId: 'run-2', status: 'TRAINING', metrics: fx('training-run-running.json') });
   if (p === '/api/v1/training-runs/run-1') {
     if (state.running) return json(route, { runId: 'run-1', status: 'TRAINING', metrics: fx('training-run-running.json') });
     const metrics = fx(`training-run-${state.runState}.json`);
@@ -108,11 +116,22 @@ const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
 
 
+// The Train page opens fresh: no session is shown until ?run= names one, however much history the version has.
 await page.goto((process.env.APP ?? 'http://localhost:5173') + '/datasets/ds_1/dsv_1/train');
 await page.waitForSelector('.train-layout', { timeout: 15000 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: 'e2e/out/train.png' });
 check((await page.getByText('Dataset files').count()) === 0, 'no dataset file tree on the Train page');
+check((await page.locator('.train-banner').count()) === 0, 'fresh: no banner');
+check((await page.locator('.chart').count()) === 0, 'fresh: no charts');
+check((await page.getByText('No run yet. Choose the settings and start training.').count()) === 1, 'fresh: says no run yet');
+check((await page.getByRole('button', { name: 'Start training' }).isEnabled()), 'fresh: Start is offered');
+check((await page.getByText('A training run is already in progress.').count()) === 0, 'fresh: no blocker while nothing runs');
+
+// The completed session, reopened through ?run=: the charts and the Setup states below.
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/datasets/ds_1/dsv_1/train?run=run-1');
+await page.waitForSelector('.train-layout', { timeout: 15000 });
+await page.waitForTimeout(1500);
 async function chartChecks(where) {
   // The panel draws one chart per contract chart declaration (the plot is a lazy chunk).
   await page.waitForSelector('.chart-canvas svg', { timeout: 15000 });
@@ -218,6 +237,33 @@ await page.waitForTimeout(1500);
 check((await page.locator('.train-setup[data-locked]').count()) === 1, 'train-setup: a run in progress locks the Setup column');
 await setupShot('running');
 state.running = false;
+
+// Start from the fresh page: the new session is named in the address and shown on the page.
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/datasets/ds_1/dsv_1/train');
+await page.waitForSelector('.train-layout', { timeout: 15000 });
+await page.waitForTimeout(1000);
+await page.getByRole('button', { name: 'Start training' }).click();
+await page.waitForURL(/run=run-2/, { timeout: 15000 });
+check(page.url().includes('run=run-2'), 'start: lands on ?run=run-2');
+await page.waitForTimeout(1000);
+check((await page.locator('.train-setup[data-locked]').count()) === 1, 'start: the new run locks the Setup column');
+check((await page.getByRole('button', { name: 'Start training' }).isDisabled()), 'start: Start is disabled while the run is active');
+check((await page.getByRole('button', { name: 'Stop training' }).count()) === 1, 'start: the running session offers Stop');
+await page.screenshot({ path: 'e2e/out/train-started.png' });
+
+// The fresh page while a run is active: it says so and links to the session.
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/datasets/ds_1/dsv_1/train');
+await page.waitForSelector('.train-layout', { timeout: 15000 });
+await page.waitForTimeout(1000);
+check((await page.getByText('A training run is already in progress.').count()) === 1, 'blocker: the fresh page says a run is in progress');
+check((await page.getByRole('button', { name: 'Start training' }).isDisabled()), 'blocker: Start is disabled while a run is active');
+const sessionLink = page.getByRole('link', { name: 'Open the running session' });
+check((await sessionLink.count()) === 1, 'blocker: the fresh page links to the running session');
+check((await sessionLink.getAttribute('href')) === '/datasets/ds_1/dsv_1/train?run=run-2', 'blocker: the link names the active run');
+await sessionLink.click();
+await page.waitForURL(/run=run-2/, { timeout: 15000 });
+check((await page.locator('.train-setup[data-locked]').count()) === 1, 'blocker: opening the session locks the Setup column');
+check((await page.getByRole('progressbar').count()) >= 1, 'blocker: opening the session shows its progress');
 
 // The results panel in the five states the mocks show (results-panel-*.png, light and dark).
 const PANEL_HEIGHTS = { complete: 1330, overfitting: 1330, 'single-class': 1330, legacy: 1330, hover: 1330 };

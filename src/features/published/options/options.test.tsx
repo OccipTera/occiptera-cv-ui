@@ -37,22 +37,26 @@ describe('the options on the dataset page', () => {
     }
   });
 
-  it('marks a used tool with Used on the version, and its link says Start again', async () => {
+  it('always offers a fresh Start on the Train card, and marks a used Export with Used on the version', async () => {
     const mock = server();
     mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({
       items: [
         { outputId: 'train-a', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', settings: { modelId: 'yolov8n', epochs: 50, imageSize: 640 }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-19T10:00:00+00:00', endedAt: '2026-11-19T11:00:00+00:00', error: null, result: { modelRunId: 'train-a', downloadPath: null } },
+        { outputId: 'exp-a', tool: 'export', kind: 'export', jobId: '1001', versionId: 'dsv_2', settings: { format: 'yolo', includeFrames: false }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-19T09:00:00+00:00', endedAt: '2026-11-19T09:30:00+00:00', error: null, result: { downloadPath: '/x' } },
       ],
     }));
     await renderApp('/datasets/ds_1', mock);
     const use = await screen.findByRole('region', { name: 'Use v2' });
     const work = within(use).getByRole('list', { name: 'Put this version to work' });
+    // The Train card always starts a fresh session: no "Used on" badge, and the link says Start.
     const trainCard = within(work).getByRole('link', { name: 'Train a model on v2' });
-    expect(trainCard).toHaveTextContent('Start again');
-    expect(trainCard.closest('li')?.textContent).toContain('Used on v2');
+    expect(trainCard).toHaveTextContent('Start');
+    expect(trainCard).toHaveClass('btn-primary');
+    expect(trainCard.closest('li')?.textContent).not.toContain('Used on');
+    // Export keeps its used state: the badge and "Export again".
     const exportCard = within(work).getByRole('link', { name: 'Export on v2' });
-    expect(exportCard).toHaveTextContent('Export');
-    expect(exportCard.closest('li')?.textContent).not.toContain('Used on');
+    expect(exportCard).toHaveTextContent('Export again');
+    expect(exportCard.closest('li')?.textContent).toContain('Used on v2');
   });
 
   it('opens the dataset on that version when the old Use address is visited', async () => {

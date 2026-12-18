@@ -109,8 +109,8 @@ async function openExport(s: Server) {
   return view;
 }
 
-async function open(s: Server) {
-  const view = await renderApp('/datasets/ds_1/dsv_2/train', s.mock);
+async function open(s: Server, search = '') {
+  const view = await renderApp(`/datasets/ds_1/dsv_2/train${search}`, s.mock);
   await screen.findByRole('heading', { name: 'Train a model' });
   await screen.findByText('yolo26n'); // the base models arrive separately; the first one is chosen
   await screen.findByText('Preset'); // the contract arrives separately; the preset cards render from it
@@ -226,7 +226,7 @@ describe('the train page', () => {
       { epoch: 1, trainBoxLoss: 1.2, valBoxLoss: 1.4, trainClsLoss: 1.0, valClsLoss: 1.2, precision: 0.4, recall: 0.3, map50: 0.2, map5095: 0.1 },
       { epoch: 2, trainBoxLoss: 0.9, valBoxLoss: 1.1, trainClsLoss: 0.8, valClsLoss: 1.0, precision: 0.6, recall: 0.5, map50: 0.4, map5095: 0.25 },
     ];
-    await open(s);
+    await open(s, '?run=run-1');
     const panel = await screen.findByLabelText('Training run');
     expect(within(panel).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
     // The panel draws one chart per contract chart declaration, and the tiles read the latest values.
@@ -254,7 +254,7 @@ describe('the train page', () => {
       metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs },
     });
     s.mock.on('GET', '/api/v1/training-runs/:id', detail);
-    await open(s);
+    await open(s, '?run=run-1');
     await screen.findByLabelText('Training run');
     s.runs = [run({ status: 'COMPLETED', percent: 100 })];
     await waitFor(() => expect(screen.getByRole('button', { name: 'Download model' })).toBeEnabled(), { timeout: 3000 });
@@ -278,7 +278,7 @@ describe('the train page', () => {
       return { url: link };
     });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    await open(s);
+    await open(s, '?run=run-1');
     const download = await screen.findByRole('button', { name: 'Download model' });
     await waitFor(() => expect(download).toBeEnabled());
     await userEvent.click(download);
@@ -286,15 +286,79 @@ describe('the train page', () => {
     expect(asked).toBe('?redirect=false');
   });
 
-  it('shows the latest training run, not an older one', async () => {
+  it('opens a fresh page when the version has history', async () => {
     const s = server([
       run({ runId: 'run-2', status: 'COMPLETED', percent: 100, startedAt: '2026-11-14T02:00:00+00:00' }),
       run({ runId: 'run-1', status: 'FAILED', error: 'Out of memory', startedAt: '2026-11-14T01:00:00+00:00' }),
     ]);
     await open(s);
-    // The newer run is the one on the page: its result, not the older failure.
-    expect(await screen.findByText('Training complete.')).toBeInTheDocument();
+    // The fresh page shows no session, however much history the version has.
+    expect(screen.queryByText('Training complete.')).toBeNull();
     expect(screen.queryByText('Out of memory')).toBeNull();
+    expect(screen.getByText('No run yet. Choose the settings and start training.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled());
+  });
+
+  it('shows the session named by ?run=, not another', async () => {
+    const s = server([
+      run({ runId: 'run-2', status: 'COMPLETED', percent: 100, startedAt: '2026-11-14T02:00:00+00:00' }),
+      run({ runId: 'run-1', status: 'FAILED', error: 'Out of memory', startedAt: '2026-11-14T01:00:00+00:00' }),
+    ]);
+    await open(s, '?run=run-1');
+    // The named run is the one on the page: its failure, not the newer completion.
+    expect(await screen.findByText('Training failed.')).toBeInTheDocument();
+    expect(screen.queryByText('Training complete.')).toBeNull();
+  });
+
+  it('shows the fresh page for a run id that is not in the list', async () => {
+    const s = server([run({ runId: 'run-1', status: 'FAILED', error: 'Out of memory' })]);
+    await open(s, '?run=nope');
+    expect(screen.getByText('No run yet. Choose the settings and start training.')).toBeInTheDocument();
+    expect(screen.queryByText('Out of memory')).toBeNull();
+  });
+
+  it('blocks Start while a run is active and links to it', async () => {
+    const s = server([run()]);
+    await open(s);
+    // The fresh page says a run is in progress and links to it; Start is blocked.
+    expect(await screen.findByText('A training run is already in progress.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    const link = screen.getByRole('link', { name: 'Open the running session' });
+    expect(link).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?run=run-1');
+    // Opening the session shows it: the form locks and the run can be stopped.
+    await userEvent.click(link);
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stop training' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+  });
+
+  it('says why Start is blocked when ?run= shows a finished session and another run is active', async () => {
+    const s = server([
+      run({ runId: 'run-2', status: 'TRAINING', percent: 10, startedAt: '2026-11-14T02:00:00+00:00' }),
+      run({ runId: 'run-1', status: 'FAILED', error: 'Out of memory', startedAt: '2026-11-14T01:00:00+00:00' }),
+    ]);
+    await open(s, '?run=run-1');
+    expect(await screen.findByText('Training failed.')).toBeInTheDocument();
+    expect(await screen.findByText('A training run is already in progress.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Open the running session' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?run=run-2');
+  });
+
+  it('does not show the in-progress banner on the running session itself', async () => {
+    const s = server([run({ runId: 'run-2', status: 'TRAINING', percent: 10 })]);
+    await open(s, '?run=run-2');
+    expect(await screen.findByRole('button', { name: 'Stop training' })).toBeInTheDocument();
+    expect(screen.queryByText('A training run is already in progress.')).toBeNull();
+  });
+
+  it('Start opens the new run in the address, and never shows the fresh page with Start enabled', async () => {
+    const s = server();
+    const { router } = await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ run: 'run-2' }));
+    // The outputs list already knows the new run when the page switches to it.
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    expect(screen.queryByText('No run yet. Choose the settings and start training.')).toBeNull();
   });
 
   it('shows the output dock for the dataset\'s source job', async () => {
@@ -312,7 +376,7 @@ describe('the train page', () => {
   it('zooms the charts to the latest epochs', async () => {
     const s = server([run()]);
     s.epochs = Array.from({ length: 30 }, (_, i) => ({ epoch: i + 1, trainBoxLoss: 1 - i / 40, valBoxLoss: 1.2 - i / 40, map5095: i / 60 }));
-    await open(s);
+    await open(s, '?run=run-1');
     await screen.findByText(/Epoch 30 of 50\./);
     await userEvent.click(screen.getByRole('radio', { name: 'Last 10' }));
     expect(screen.getByRole('radio', { name: 'Last 10' })).toHaveAttribute('aria-checked', 'true');
@@ -467,7 +531,7 @@ describe('the setup form, rendered from the contract', () => {
       outputId: 'train-old', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', state: 'COMPLETED', percent: 100, createdAt: '2026-11-10T00:00:00+00:00',
       settings: { modelId: 'yolo26n', epochs: 30, batchSize: 8, imageSize: 512 },
     }];
-    await open(s);
+    await open(s, '?from=train-old');
     // Before a preset is chosen, the earlier run's settings fill the form over the saved defaults.
     expect(await screen.findByRole('spinbutton', { name: 'Epochs' })).toHaveValue(30);
     await userEvent.click(screen.getByRole('radio', { name: /Fast/ }));
@@ -490,7 +554,7 @@ describe('the setup form, rendered from the contract', () => {
       outputId: 'train-old', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', state: 'COMPLETED', percent: 100, createdAt: '2026-11-10T00:00:00+00:00',
       settings: { modelId: 'yolo26n', preset: 'fast', parameters: { epochs: 33, patience: 7, augmentation: 'strong' } },
     }];
-    await open(s);
+    await open(s, '?from=train-old');
     expect(await screen.findByRole('spinbutton', { name: 'Epochs' })).toHaveValue(33);
     expect(screen.getByRole('spinbutton', { name: 'Early stopping' })).toHaveValue(7);
     expect(screen.getByRole('radio', { name: 'Strong' })).toHaveAttribute('aria-checked', 'true');
@@ -502,7 +566,7 @@ describe('the setup form, rendered from the contract', () => {
       outputId: 'train-old', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', state: 'COMPLETED', percent: 100, createdAt: '2026-11-10T00:00:00+00:00',
       settings: { epochs: 44, batchSize: 4, imgsz: 512 },
     }];
-    await open(s);
+    await open(s, '?from=train-old');
     expect(await screen.findByRole('spinbutton', { name: 'Epochs' })).toHaveValue(44);
     expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(4);
     expect(screen.getByRole('spinbutton', { name: 'Image size' })).toHaveValue(512);
@@ -519,7 +583,7 @@ describe('the setup form, rendered from the contract', () => {
   });
 
   it('locks the choice fields while a run is active', async () => {
-    await open(server([run()]));
+    await open(server([run()]), '?run=run-1');
     expect(screen.getByRole('radio', { name: 'Light' })).toBeDisabled();
     expect(screen.getByRole('radio', { name: 'Strong' })).toBeDisabled();
   });
@@ -529,7 +593,7 @@ describe('the charts of a run recorded before box loss was kept', () => {
   it('lists no Box loss line and draws no Loss chart (#161)', async () => {
     const s = server([run()]);
     s.epochs = [{ epoch: 1, boxLoss: null, map5095: 0.1 }, { epoch: 2, boxLoss: null, map5095: 0.25 }];
-    await open(s);
+    await open(s, '?run=run-1');
     const panel = await screen.findByLabelText('Training run');
     expect(await within(panel).findByRole('img', { name: /^Accuracy \(mAP\)\./ })).toBeInTheDocument();
     expect(within(panel).queryByText('Box loss')).not.toBeInTheDocument();
@@ -847,7 +911,7 @@ describe('the readiness line in the Setup box', () => {
   it('stays readable while a run locks the form', async () => {
     const s = server([run()]);
     withReadiness(s, items);
-    await open(s);
+    await open(s, '?run=run-1');
     const line = await screen.findByRole('group', { name: 'Dataset readiness' });
     await userEvent.click(within(line).getByRole('button', { name: 'Show' }));
     expect(within(line).getAllByRole('listitem')).toHaveLength(2);

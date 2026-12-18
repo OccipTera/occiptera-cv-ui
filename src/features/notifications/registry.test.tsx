@@ -73,6 +73,11 @@ describe('the registry', () => {
     });
   }
 
+  it('opens the named training session from a failed-training notification that carries its run', async () => {
+    await renderInRouter(<div>{openLink({ type: 'training.failed', source: { ...WITH_IDS['training.failed'], runId: 'R7' } }, <span>the row</span>, () => undefined)}</div>);
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?run=R7');
+  });
+
   it('renders no link for a type it does not know', () => {
     const notification: Pick<Notification, 'type' | 'source'> = { type: 'upload.failed', source: source() };
     expect(openLink(notification, <span>the row</span>, () => undefined)).toBeNull();
