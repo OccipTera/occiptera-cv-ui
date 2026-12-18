@@ -167,6 +167,8 @@ export function TrackPage() {
       const line = deviceRefusalLine(error, targets.data, targetValueNow);
       if (line) {
         setStartError(line);
+        // The refusal is final for that choice: the next try (another GPU) is a new attempt, so a new key.
+        attemptKey.current = null;
         // The list may show the GPU's new state (busy, turned off, gone) once it is read again.
         void queryClient.invalidateQueries({ queryKey: computeKeys.targets('tracking.run') });
       }
