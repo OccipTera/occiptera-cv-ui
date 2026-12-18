@@ -9,6 +9,7 @@ import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { FileVideo, Info, Plus, Upload, X } from 'lucide-react';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
+import { TextInput } from '@/shared/ui/Field.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
@@ -22,13 +23,17 @@ interface LabelRow {
 }
 
 interface LabelErrors {
+  name?: string;
   labels?: string;
   video?: string;
 }
 
-/** The rules for a new job's labels and video; the same wording the old dialog used. */
-export function validateNewJob(labels: Array<{ name: string }>, file: File | null): LabelErrors {
+/** The rules for a new job's name, labels and video; the same wording the old dialog used. */
+export function validateNewJob(name: string, labels: Array<{ name: string }>, file: File | null): LabelErrors {
   const errors: LabelErrors = {};
+  const trimmedName = name.trim();
+  if (trimmedName.length === 0) errors.name = 'Give the job a name.';
+  else if (trimmedName.length > 80) errors.name = 'The job name can be at most 80 characters.';
   const names = labels.map((label) => label.name.trim());
   if (labels.length < 1) errors.labels = 'Add at least one label.';
   else if (names.some((name) => !name)) errors.labels = 'Every label needs a name.';
@@ -64,6 +69,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   const queryClient = useQueryClient();
   const upload = useVideoUpload();
   const palette = usePreferences().classPalette;
+  const [name, setName] = useState('');
   const [labels, setLabels] = useState<LabelRow[]>([]);
   // A file dropped on the page arrives here already chosen: refuse it at once if it is not a
   // video, so no job is ever made from it.
@@ -111,7 +117,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
 
   const createJob = useMutation({
     mutationFn: async () =>
-      (await api.POST('/api/v1/jobs', { body: { classes: labels.map((l) => ({ name: l.name.trim(), color: l.color })) } })).data!,
+      (await api.POST('/api/v1/jobs', { body: { name: name.trim(), classes: labels.map((l) => ({ name: l.name.trim(), color: l.color })) } })).data!,
   });
 
   const state = upload.state;
@@ -125,12 +131,12 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   const working = createJob.isPending || uploading;
 
   async function submit() {
-    const found = validateNewJob(labels, file);
+    const found = validateNewJob(name, labels, file);
     setErrors(found);
     // After a server refusal the error state still holds the server's message: reset it, so
     // pressing the button again shows only the form's own message.
-    if (refused && (found.labels || found.video || !file)) upload.reset();
-    if (found.labels || found.video || !file) return;
+    if (refused && (found.name || found.labels || found.video || !file)) upload.reset();
+    if (found.name || found.labels || found.video || !file) return;
     // Still here and starting: an earlier "leave" that never took the dialog away no longer counts.
     abandoned.current = false;
     let id = jobId;
@@ -250,6 +256,30 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
       }
     >
       <div className="create-job-form">
+        <div className={`create-job-section${errors.name ? ' create-job-section--invalid' : ''}`}>
+          <div className="create-job-section-head">
+            <h3 className="create-job-section-title">
+              Job name <span className="create-job-required">*</span>
+            </h3>
+          </div>
+          <TextInput
+            className="create-job-name-input"
+            aria-label="Job name"
+            value={name}
+            invalid={Boolean(errors.name)}
+            disabled={locked}
+            onChange={(e) => {
+              setName(e.target.value);
+              setErrors((prev) => ({ ...prev, name: undefined }));
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault();
+            }}
+          />
+          <div className="create-job-error" role="alert" aria-live="polite">
+            {errors.name ? <span className="create-job-error-item">&#10005; {errors.name}</span> : null}
+          </div>
+        </div>
         <div className={`create-job-section${errors.video || refused ? ' create-job-section--invalid' : ''}`}>
           <div
             className={`create-job-video-zone${dragging && !working ? ' create-job-video-zone--dragover' : ''}`}

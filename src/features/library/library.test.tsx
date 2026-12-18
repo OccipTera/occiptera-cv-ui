@@ -46,6 +46,21 @@ describe('the Datasets library', () => {
     expect(within(rows[1]!).getByRole('link', { name: 'harbour' })).toHaveAttribute('href', '/datasets/ds_2');
   });
 
+  it('shows the job name in the From column when the dataset has one, and the video otherwise', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({
+      items: [
+        dataset({ datasetId: 'ds_1', name: 'street', jobName: 'Street cars', sourceVideo: 'street.mp4' }),
+        dataset({ datasetId: 'ds_2', name: 'harbour', sourceJobIds: ['1002'], sourceVideo: 'harbour.mp4', jobName: null }),
+      ],
+    }));
+    await renderApp('/datasets', mock);
+    const table = await screen.findByRole('table');
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(within(rows[0]!).getByRole('link', { name: 'Street cars' })).toHaveAttribute('href', '/jobs/1001');
+    expect(within(rows[1]!).getByRole('link', { name: 'harbour.mp4' })).toHaveAttribute('href', '/jobs/1002');
+  });
+
   it('shows each dataset size in a readable unit, and a dash when the size is not known', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/datasets', () => ({

@@ -399,7 +399,7 @@ export function DatasetPage() {
                   <p className="ds-source">
                     Made in{' '}
                     <Link to="/jobs/$jobId" params={{ jobId }}>
-                      {d.sourceVideo ? `the job for ${d.sourceVideo}` : `job ${jobId}`}
+                      {d.jobName?.trim() ? d.jobName : (d.sourceVideo ? `the job for ${d.sourceVideo}` : `job ${jobId}`)}
                     </Link>
                   </p>
                   <p className="muted ds-small">
