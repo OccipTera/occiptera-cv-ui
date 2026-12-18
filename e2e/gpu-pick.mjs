@@ -22,7 +22,7 @@ const d1650 = dev('gpu-1650', 'GTX 1650', 4, 4, false, 'too_small');
 const dA5000 = dev('gpu-a5000', 'RTX A5000', 24, 20);
 const dA4000 = dev('gpu-a4000', 'RTX A4000', 16, 15);
 const d3080 = dev('gpu-3080', 'RTX 3080', 10, 9);
-const d3080busy = dev('gpu-3080', 'RTX 3080', 10, 1.5, false, 'not_enough_vram');
+const d3080busy = dev('gpu-3080', 'RTX 3080', 10, 1.5, false, 'busy');
 
 const machineTarget = (machineId, name, devices, available = true, reason = null) => ({ type: 'machine', machineId, name, available, reason, devices });
 const cloudTarget = { type: 'cloud', available: true };
@@ -136,6 +136,10 @@ for (const [name, cfg] of Object.entries(STATES)) {
   await page.reload();
   await page.waitForSelector(TRACK_CARD, { timeout: 15000 });
   await page.waitForTimeout(500);
+  if (cfg.refuseStart) {
+    await page.getByRole('button', { name: /Track 3 objects/ }).click();
+    await page.getByRole('alert').filter({ hasText: 'is busy right now' }).waitFor({ timeout: 15000 });
+  }
   await shot(name, TRACK_CARD);
 }
 
