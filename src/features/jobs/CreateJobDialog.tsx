@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { usePreferences } from '@/features/settings/preferences.ts';
 import { readVideoFacts, type VideoFacts } from '@/features/uploads/videoFacts.ts';
+import { readVideoPoster } from '@/features/uploads/videoPoster.ts';
 import { isFileRefusal, sizeText, useVideoUpload } from '@/features/uploads/useVideoUpload.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { FileVideo, Info, Plus, Upload, X } from 'lucide-react';
@@ -78,9 +79,14 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   // What the chosen video says about itself (length, pixel size): a note under the file row when it
   // goes beyond what this feature tests for. A newly chosen file resets it.
   const [read, setRead] = useState<{ file: File; facts: VideoFacts | null } | null>(null);
+  // The poster frame of the chosen video: best effort, so the file row shows the icon until one
+  // arrives. Like the facts, it belongs to one file: a late answer for an earlier choice, or for
+  // a removed file, says nothing.
+  const [poster, setPoster] = useState<{ file: File; src: string | null } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   // Facts belong to one file: a late answer for an earlier choice, or for a removed file, says nothing.
   const facts = file && read?.file === file ? read.facts : null;
+  const thumb = file && poster?.file === file ? poster.src : null;
   const lastName = useRef<HTMLInputElement | null>(null);
   // Something to lose: a chosen video or a label. Every way of leaving the dialog asks first while it is true.
   const dirty = file !== null || labels.length > 0;
@@ -194,6 +200,9 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
     // The facts are read in the background: they never block or delay the upload.
     void readVideoFacts(picked).then((found) => setRead((cur) => (cur?.file === picked ? { file: picked, facts: found } : cur)));
     setRead({ file: picked, facts: null });
+    // The poster frame is read in the background too: it never blocks or delays the upload.
+    void readVideoPoster(picked).then((src) => setPoster((cur) => (cur?.file === picked ? { file: picked, src } : cur)));
+    setPoster({ file: picked, src: null });
   }
 
   const [clearedFor, setClearedFor] = useState<string | null>(null);
@@ -275,7 +284,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
           <div className="create-job-video-row">
             {file ? (
               <div className="create-job-video-attached">
-                <FileVideo className="create-job-video-thumb" aria-hidden="true" />
+                {thumb ? <img className="create-job-video-thumb" alt="" src={thumb} /> : <FileVideo className="create-job-video-thumb" aria-hidden="true" />}
                 <span className="create-job-video-name">
                   {file.name} ({sizeText(file.size)})
                 </span>
