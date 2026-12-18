@@ -64,11 +64,12 @@ function uploadApi(mock: MockApi, verdicts: Array<Record<string, unknown>> = [{ 
 
 const video = () => new File(['12345678'], 'clip.mp4', { type: 'video/mp4' });
 
-/** The New job button is in the sidebar; the dialog it opens is titled "New job". */
+/** The New job button is in the sidebar; the dialog it opens is titled "New job". The name is filled in: creating a job needs one. */
 async function openDialog(mock: MockApi, options: ReturnType<typeof storage>['options']) {
   const view = await renderApp('/jobs', mock, { uploads: options });
   await userEvent.click(await screen.findByRole('button', { name: 'New job' }));
   await screen.findByRole('dialog', { name: 'New job' });
+  await userEvent.type(screen.getByLabelText('Job name'), 'Test job');
   return view;
 }
 
@@ -99,6 +100,7 @@ describe('the upload hints and the limits', () => {
     await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' });
     await userEvent.click(screen.getByRole('button', { name: 'New job' }));
     await screen.findByRole('dialog', { name: 'New job' });
+    await userEvent.type(screen.getByLabelText('Job name'), 'Test job');
     await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
     await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
     // A file the server refuses for size: its size is what the message quotes (39 GB, like the owner's).
@@ -142,13 +144,17 @@ describe('the upload hints and the limits', () => {
 });
 
 describe('the rules for a new job', () => {
-  it('needs a label, a name on every label, unique names, and a video', () => {
+  it('needs a job name, a label, a name on every label, unique names, and a video', () => {
     const file = video();
-    expect(validateNewJob([], file).labels).toBe('Add at least one label.');
-    expect(validateNewJob([{ name: ' ' }], file).labels).toBe('Every label needs a name.');
-    expect(validateNewJob([{ name: 'Car' }, { name: 'car ' }], file).labels).toBe('Label names must be unique.');
-    expect(validateNewJob([{ name: 'Car' }], null).video).toBe('Attach a video to create the job.');
-    expect(validateNewJob([{ name: 'Car' }, { name: 'Bus' }], file)).toEqual({});
+    expect(validateNewJob('', [], file).name).toBe('Give the job a name.');
+    expect(validateNewJob('   ', [], file).name).toBe('Give the job a name.');
+    expect(validateNewJob('x'.repeat(81), [], file).name).toBe('The job name can be at most 80 characters.');
+    expect(validateNewJob('x'.repeat(80), [], file).name).toBeUndefined();
+    expect(validateNewJob('Street cars', [], file).labels).toBe('Add at least one label.');
+    expect(validateNewJob('Street cars', [{ name: ' ' }], file).labels).toBe('Every label needs a name.');
+    expect(validateNewJob('Street cars', [{ name: 'Car' }, { name: 'car ' }], file).labels).toBe('Label names must be unique.');
+    expect(validateNewJob('Street cars', [{ name: 'Car' }], null).video).toBe('Attach a video to create the job.');
+    expect(validateNewJob('Street cars', [{ name: 'Car' }, { name: 'Bus' }], file)).toEqual({});
   });
 });
 
@@ -185,7 +191,57 @@ describe('creating a job', () => {
     await userEvent.upload(screen.getByLabelText('Video file'), video());
     await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
     await waitFor(() => expect(body).toBeTruthy(), { timeout: 4000 });
-    expect(body).toEqual({ classes: [{ name: 'Car', color: '#ef4444' }] });
+    expect(body).toEqual({ name: 'Test job', classes: [{ name: 'Car', color: '#ef4444' }] });
+  });
+
+  it('sends the trimmed job name with the new job', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    let body: unknown;
+    mock.on('POST', '/api/v1/jobs', async (request) => {
+      body = await request.json();
+      return json({ jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0 }, 201);
+    });
+    await openDialog(mock, storage().options);
+    await userEvent.clear(screen.getByLabelText('Job name'));
+    await userEvent.type(screen.getByLabelText('Job name'), '  Street cars  ');
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    await waitFor(() => expect(body).toBeTruthy(), { timeout: 4000 });
+    expect(body).toEqual({ name: 'Street cars', classes: [{ name: 'Car', color: '#ef4444' }] });
+  });
+
+  it('blocks Create and sends nothing while the job name is empty or over the limit', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    await openDialog(mock, storage().options);
+    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.type(screen.getByLabelText('Class name 1'), 'Car');
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    // Empty name: the message shows under the field and no job is made.
+    await userEvent.clear(screen.getByLabelText('Job name'));
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/Give the job a name\./)).toBeInTheDocument();
+    expect(screen.getByLabelText('Job name')).toHaveAttribute('aria-invalid', 'true');
+    expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(0);
+    // Whitespace only is the same as empty.
+    await userEvent.type(screen.getByLabelText('Job name'), '   ');
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/Give the job a name\./)).toBeInTheDocument();
+    expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(0);
+    // Over the limit: the length message shows and still no job is made.
+    await userEvent.clear(screen.getByLabelText('Job name'));
+    await userEvent.type(screen.getByLabelText('Job name'), 'x'.repeat(81));
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/The job name can be at most 80 characters\./)).toBeInTheDocument();
+    expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(0);
+    // Exactly 80 characters is accepted: the job is made.
+    await userEvent.clear(screen.getByLabelText('Job name'));
+    await userEvent.type(screen.getByLabelText('Job name'), 'x'.repeat(80));
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    await waitFor(() => expect(mock.callsTo('/api/v1/jobs').filter((c) => c.method === 'POST')).toHaveLength(1), { timeout: 4000 });
   });
 
   it('stops with a message and creates nothing when the form is incomplete', async () => {

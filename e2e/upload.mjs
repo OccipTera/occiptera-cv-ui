@@ -53,7 +53,10 @@ await page.route(`${API}/**`, async (route) => {
   if (p === '/api/v1/me/preferences') return json(route, {});
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && method === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
-  if (p === '/api/v1/jobs' && method === 'POST') return json(route, { jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0 }, 201);
+  if (p === '/api/v1/jobs' && method === 'POST') {
+    const body = route.request().postDataJSON();
+    return json(route, { jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0, name: body?.name }, 201);
+  }
   if (p === '/api/v1/jobs/2001/video-uploads' && method === 'POST') {
     return json(route, { uploadId: 'u1', expiresAt: new Date(Date.now() + 3600e3).toISOString(), blockSizeBytes: blockSize, maxConcurrency: 2, sizeBytes: clip.length, resumed: false }, 201);
   }
@@ -93,6 +96,7 @@ await page.route(`${API}/**`, async (route) => {
 
 await page.goto(APP + '/');
 await page.getByRole('button', { name: /New job/ }).first().click();
+await page.getByLabel('Job name').fill('Test job');
 await page.getByRole('button', { name: 'Add label' }).click();
 await page.getByLabel('Class name 1').fill('thing');
 await page.locator('input[aria-label="Video file"]').setInputFiles(new URL('./media/clip.webm', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));

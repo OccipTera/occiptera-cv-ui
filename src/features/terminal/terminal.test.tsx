@@ -175,6 +175,11 @@ describe('the terminal', () => {
     expect(mock.callsTo('/api/v1/jobs/A/logs')[0]!.url.searchParams.get('before')).toBe('5-0');
   });
 
+  it('falls back to the job id in the toolbar when no name is known', () => {
+    mountTerminal('A');
+    expect(screen.getByText('Job #A')).toBeInTheDocument();
+  });
+
   it('says what it is waiting for', () => {
     vi.useFakeTimers();
     try {
@@ -327,6 +332,19 @@ describe('following a job', () => {
 });
 
 describe('the dock in a job', () => {
+  it('names the job in the toolbar when the job has a name', async () => {
+    window.localStorage.removeItem('cvf.terminalCollapsed');
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs/:id', () => ({
+      ...annotated,
+      workflow: { steps: { annotate: 'available' }, unlockedUpTo: 'annotate' },
+      video: { fileName: 'c.mp4', width: 1280, height: 720, fps: 30 },
+    }));
+    await renderApp('/jobs/1001/annotate', mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Expand backend output' }));
+    expect(await screen.findByText('Job: clip-1001')).toBeInTheDocument();
+  });
+
   it('starts collapsed, can be expanded and collapsed, and remembers it', async () => {
     window.localStorage.removeItem('cvf.terminalCollapsed');
     const mock = mockApi();

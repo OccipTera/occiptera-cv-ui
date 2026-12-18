@@ -1709,6 +1709,11 @@ export interface components {
         CreateJob: {
             /** Classes */
             classes?: components["schemas"]["ClassIn"][];
+            /**
+             * Name
+             * @description Optional job name, 1 to 80 characters once trimmed.
+             */
+            name?: string | null;
         };
         /** CreateUpload */
         CreateUpload: {
@@ -1870,6 +1875,8 @@ export interface components {
              * @default false
              */
             jobDeleted: boolean;
+            /** Jobname */
+            jobName?: string | null;
             /** Name */
             name: string;
             newestVersion?: components["schemas"]["DatasetVersion"] | null;

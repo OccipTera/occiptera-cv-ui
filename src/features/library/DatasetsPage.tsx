@@ -89,7 +89,7 @@ export function DatasetsPage() {
                       <span className="muted">job deleted</span>
                     ) : d.sourceJobIds[0] ? (
                       <Link to="/jobs/$jobId" params={{ jobId: d.sourceJobIds[0] }}>
-                        {d.sourceVideo ?? d.sourceJobIds[0]}
+                        {d.jobName?.trim() ? d.jobName : (d.sourceVideo ?? d.sourceJobIds[0])}
                       </Link>
                     ) : (
                       '—'

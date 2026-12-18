@@ -39,6 +39,7 @@ page.on('requestfailed', done);
 
 await page.goto(APP + '/');
 await page.getByRole('button', { name: /New job/ }).first().click();
+await page.getByLabel('Job name').fill('Soak test');
 await page.getByRole('button', { name: '+ Add label' }).click();
 await page.getByLabel('Class name 1').fill('thing');
 await page.locator('input[aria-label="Video file"]').setInputFiles(VIDEO);

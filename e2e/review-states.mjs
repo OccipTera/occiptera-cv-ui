@@ -42,7 +42,10 @@ function mockApi(page, { picture = 'ok', tooLarge = false, state = {} } = {}) {
     const method = route.request().method();
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
     if (path === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
-    if (path === '/api/v1/jobs' && method === 'POST') return json(route, { jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0 }, 201);
+    if (path === '/api/v1/jobs' && method === 'POST') {
+      const body = route.request().postDataJSON();
+      return json(route, { jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0, name: body?.name }, 201);
+    }
     if (path === '/api/v1/jobs' && method === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
     // The refused-file flow removes the empty job; without this the DELETE falls to the 404 fallback.
     if (/^\/api\/v1\/jobs\/[^/]+$/.test(path) && method === 'DELETE') return json(route, { orphanedArtifacts: [] });
@@ -184,6 +187,7 @@ for (const theme of ['light', 'dark']) {
     await page.getByRole('heading', { level: 1, name: 'Video annotation projects' }).waitFor({ state: 'visible', timeout: 8000 });
     await page.getByRole('button', { name: 'New job' }).click();
     await page.getByRole('dialog', { name: 'New job' }).waitFor({ state: 'visible', timeout: 8000 });
+    await page.getByLabel('Job name').fill('Test job');
     await page.getByRole('button', { name: 'Add label' }).click();
     await page.getByLabel('Class name 1').fill('raider');
     if (options.note) {

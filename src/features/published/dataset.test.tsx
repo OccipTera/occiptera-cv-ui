@@ -139,6 +139,12 @@ describe('the dataset page', () => {
     expect(within(origin).getByRole('link', { name: 'fix them in the job' })).toHaveAttribute('href', '/jobs/1001/review');
   });
 
+  it('names the job in the source link when the dataset carries a job name', async () => {
+    await renderApp('/datasets/ds_1', server({ dataset: { jobName: 'Street cars' } }));
+    const origin = await screen.findByLabelText('Where it came from');
+    expect(within(origin).getByRole('link', { name: 'Street cars' })).toHaveAttribute('href', '/jobs/1001');
+  });
+
   it('says the job was deleted and offers no way back into it', async () => {
     await renderApp('/datasets/ds_1', server({ dataset: { jobDeleted: true, sourceVideo: null } }));
     const origin = await screen.findByLabelText('Where it came from');

@@ -51,11 +51,14 @@ function clock(iso: string): string {
  */
 export function Terminal({
   jobId,
+  jobName,
   collapsed = false,
   onToggle,
   connection = 'idle',
 }: {
   jobId: string;
+  /** The job's name when it is known; the toolbar then names the job instead of its id. */
+  jobName?: string | null;
   collapsed?: boolean;
   onToggle?: () => void;
   connection?: Connection;
@@ -147,7 +150,7 @@ export function Terminal({
     <section className="terminal" aria-label="Backend output">
       <div className="terminal-toolbar">
         <span className="terminal-title">Backend Output</span>
-        <span className="terminal-job muted">Job #{jobId}</span>
+        <span className="terminal-job muted">{jobName?.trim() ? `Job: ${jobName}` : `Job #${jobId}`}</span>
         <span className="muted" style={{ fontSize: 12 }}>
           {STATUS[connection]}
         </span>
