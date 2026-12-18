@@ -57,14 +57,17 @@ export function RunPlacementStatus({ jobId, run, title = 'The run', onCancel, ca
     headline = `Stopped on ${name}`;
   } else if (state === 'FAILED') {
     headline = `Failed on ${name}`;
-  } else if (isWaiting && reason === 'offline') {
+  } else if (isWaiting && (reason === 'offline' || reason === 'machine_offline')) {
     headline = `Waiting for ${name}`;
     detail = waiting.data.since
       ? `Offline since ${new Date(waiting.data.since).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. It starts as soon as ${name} is back online.`
       : `It starts as soon as ${name} is back online.`;
-  } else if (isWaiting && reason === 'busy') {
+  } else if (isWaiting && (reason === 'busy' || reason === 'machine_busy')) {
     headline = `Waiting for ${name}`;
     detail = 'Busy with another run.';
+  } else if (isWaiting && reason === 'device_unavailable') {
+    headline = `Waiting for ${placement.data.deviceName ?? 'the GPU'} on ${name}`;
+    detail = 'That GPU is busy or turned off. The run starts when it is free.';
   } else if (isWaiting && reason === 'not_enough_vram') {
     headline = `Waiting for free GPU memory on ${name}`;
     detail = 'Close other GPU programs, or run it in the cloud.';
