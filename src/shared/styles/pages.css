@@ -117,6 +117,7 @@
 .create-job-video-formats { margin: 0; font-size: var(--text-xs); }
 .create-job-video-attached { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r-control); font-size: var(--text-sm); }
 .create-job-video-thumb { width: 16px; height: 16px; color: var(--muted); }
+img.create-job-video-thumb { width: 56px; height: 32px; object-fit: cover; border-radius: var(--r-control); }
 .create-job-classes { display: flex; flex-wrap: wrap; gap: 6px; }
 .create-job-class-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 2px 2px 6px; border: 1px solid var(--border-strong); border-radius: var(--r-control); background: var(--surface); }
 .create-job-class-chip input[type='text'] { width: 120px; height: 26px; border: 0; background: transparent; padding: 0 4px; outline: none; }

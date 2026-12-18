@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UploadHttpError, type UploadDeps } from '@/features/uploads/blockUploader.ts';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { card, renderApp } from '@/test/renderApp.tsx';
+import { readVideoPoster } from '../uploads/videoPoster.ts';
 import { validateNewJob } from './CreateJobDialog.tsx';
+
+// The poster frame is best effort: the dialog falls back to the icon when none is read.
+vi.mock('../uploads/videoPoster.ts', () => ({ readVideoPoster: vi.fn(() => Promise.resolve<string | null>(null)) }));
 
 /** A video element that reports the given length and pixel size as soon as its source is set. */
 function longVideo(duration: number, width: number, height: number): HTMLVideoElement {
@@ -140,6 +144,33 @@ describe('the upload hints and the limits', () => {
     );
     await userEvent.upload(screen.getByLabelText('Video file'), new File(['x'], 'short.mp4', { type: 'video/mp4' }));
     await waitFor(() => expect(screen.queryByText(longNote)).toBeNull(), { timeout: 5000 });
+  });
+});
+
+describe('the chosen video\'s thumbnail', () => {
+  it('shows the poster frame when a frame is read, and it is gone after Remove', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    vi.mocked(readVideoPoster).mockResolvedValue('data:image/jpeg;base64,POSTER');
+    await openDialog(mock, storage().options);
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await waitFor(() => expect(document.querySelector('img.create-job-video-thumb')).not.toBeNull(), { timeout: 5000 });
+    expect(document.querySelector('img.create-job-video-thumb')).toHaveAttribute('src', 'data:image/jpeg;base64,POSTER');
+    // Remove takes the thumbnail away with the file row it sits in.
+    await userEvent.click(screen.getByRole('button', { name: 'Remove video' }));
+    await waitFor(() => expect(document.querySelector('img.create-job-video-thumb')).toBeNull(), { timeout: 5000 });
+    expect(screen.queryByText(/clip\.mp4/)).toBeNull();
+  });
+
+  it('falls back to the icon when no frame is read', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    vi.mocked(readVideoPoster).mockResolvedValue(null);
+    await openDialog(mock, storage().options);
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await waitFor(() => expect(screen.getByText(/clip\.mp4/)).toBeInTheDocument(), { timeout: 5000 });
+    expect(document.querySelector('img.create-job-video-thumb')).toBeNull();
+    expect(document.querySelector('svg.create-job-video-thumb')).not.toBeNull();
   });
 });
 
