@@ -4,6 +4,8 @@
   "finishedAt": null,
   "jobId": "1004",
   "placement": {
+    "deviceId": null,
+    "deviceName": null,
     "machineId": "AG01J0000000000000000FIXED",
     "machineName": "Desk PC",
     "requested": "AG01J0000000000000000FIXED",
