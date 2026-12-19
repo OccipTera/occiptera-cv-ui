@@ -74,7 +74,9 @@
 .res-box { fill: none; stroke-width: 1; }
 .res-label { position: absolute; z-index: 1; max-width: 100%; padding: 0 4px; border-radius: 3px 3px 3px 0; background: var(--c); color: var(--ct); font-size: 10px; font-weight: 600; line-height: 14px; white-space: nowrap; transform: translateY(-100%); pointer-events: none; font-variant-numeric: tabular-nums; }
 .res-label[data-inside] { transform: none; border-radius: 0 0 3px 0; }
-.res-sample-large-wrap { width: min(100%, calc((96vh - 190px) * 16 / 9)); margin: 0 auto; } /* the box keeps the picture's ratio, so the overlay lines up; with a frame that is not 16:9 use its own ratio */
+.res-sample-large-wrap { width: min(100%, calc((96vh - 190px) * var(--ratio, 1.7778))); margin: 0 auto; } /* the box keeps the picture's ratio (--ratio, set inline from the item), so the overlay lines up on any aspect ratio */
+/* The picture fills its frame exactly: never clamped by its own max-width or max-height, or the overlay would drift. */
+.res-frame .res-sample-large { max-width: none; max-height: none; margin: 0; }
 .res-sample-large-wrap .res-label { font-size: 12px; line-height: 18px; padding: 0 6px; }
 
 /* Show/hide, from three attributes on the card (and on the larger view, which keeps the same choices). */

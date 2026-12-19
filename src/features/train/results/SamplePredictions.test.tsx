@@ -184,6 +184,32 @@ describe('the sample-masks overlay', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('sizes the dialog box to the ratio of the opened picture, so the overlay lands on the picture', async () => {
+    const doc = masksDocument();
+    doc.items = doc.items.map((item, i) => (i === 1 ? { ...item, width: 540, height: 720 } : item));
+    panel({ fixture: withMasks(doc), mock: linksMock() });
+    // The grid frame of the portrait item keeps the picture's ratio.
+    const portrait = (await screen.findAllByRole('img', { name: /Sample prediction 2 of 6/ }))[0]!;
+    expect(portrait.closest('.res-frame')).toHaveStyle({ aspectRatio: '540 / 720' });
+    await userEvent.click(portrait.closest('button')!);
+    const dialog = await screen.findByRole('dialog');
+    const wrap = dialog.querySelector<HTMLElement>('.res-sample-large-wrap')!;
+    expect(wrap.style.getPropertyValue('--ratio')).toBe('0.75');
+    expect(dialog.querySelector('.res-sample-large-wrap .res-frame')).toHaveStyle({ aspectRatio: '540 / 720' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('falls back to the 16:9 box when the opened picture is 1920x1080', async () => {
+    panel({ fixture: withMasks(masksDocument()), mock: linksMock() });
+    const pictures = await screen.findAllByRole('img', { name: /Sample prediction \d of 6/ });
+    await userEvent.click(pictures[0]!.closest('button')!);
+    const dialog = await screen.findByRole('dialog');
+    const wrap = dialog.querySelector<HTMLElement>('.res-sample-large-wrap')!;
+    expect(parseFloat(wrap.style.getPropertyValue('--ratio'))).toBeCloseTo(16 / 9, 4);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
+  });
+
   it('renders a class name that looks like markup as text only', async () => {
     panel({ fixture: withMasks(masksDocument({ classes: ['<img src=x onerror=alert(1)>', 'forklift', 'pallet'] })), mock: linksMock() });
     await screen.findByRole('region', { name: 'Sample predictions' });
