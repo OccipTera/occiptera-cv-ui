@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { NotificationCenter } from '@/features/notifications/NotificationCenter.tsx';
 import { UserMenu } from '@/features/auth/UserMenu.tsx';
+import { UploadsIndicator } from '@/features/uploads/UploadsIndicator.tsx';
 import { useThemeState } from '@/features/settings/themeState.ts';
 import './Shell.css';
 
@@ -14,6 +15,7 @@ export function Topbar() {
         <img className="topbar-logo" src={theme === 'dark' ? '/occiptera-logo-dark.png' : '/occiptera-logo-light.png'} alt="" />
       </Link>
       <div className="topbar-right">
+        <UploadsIndicator />
         <NotificationCenter />
         <UserMenu />
       </div>

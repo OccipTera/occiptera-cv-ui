@@ -1,0 +1,53 @@
+/* #259: the uploads pill and panel in the top bar (ported from the design mock's uploads.css).
+   The pill is a .topbar-pill; the panel copies .notification-panel (same width, border, radius, shadow). */
+.uploads-center { position: relative; }
+.uploads-trigger { padding: 0 12px 0 8px; }
+.uploads-trigger .upl-label { font-variant-numeric: tabular-nums; }
+
+/* Progress ring: 22 px, the upload arrow sits inside it at 10 px. */
+.upl-ring { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; }
+.topbar-pill .upl-ring .upl-ring-svg { position: absolute; inset: 0; width: 22px; height: 22px; color: inherit; }
+.upl-ring-track { fill: none; stroke: var(--border-strong); stroke-width: 2.5; }
+.upl-ring-arc { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dasharray 0.4s ease; }
+.topbar-pill .upl-ring .upl-ring-icon { width: 10px; height: 10px; stroke-width: 2.5; color: var(--accent-text); }
+.upl-ring.is-spinning .upl-ring-svg { animation: upl-spin 1.1s linear infinite; }
+.upl-ring.is-failed .upl-ring-arc { stroke: var(--danger); }
+.upl-ring.is-failed .upl-ring-icon { color: var(--danger); }
+.upl-dot { position: absolute; top: -3px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); border: 2px solid var(--bg); }
+@keyframes upl-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .upl-ring.is-spinning .upl-ring-svg { animation: none; } }
+
+/* Panel */
+.uploads-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 40;
+  display: flex; flex-direction: column; width: 400px; max-width: calc(100vw - 32px); max-height: min(72vh, 620px);
+  border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface); color: var(--text); box-shadow: var(--overlay);
+}
+.uploads-head { padding: 10px 14px 8px; border-bottom: 1px solid var(--border); }
+.uploads-head h2 { margin: 0; font-size: var(--text-md); font-weight: 600; }
+.uploads-list { margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.uploads-foot { margin: 0; padding: 9px 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--text-xs); }
+
+.upl-row { display: grid; gap: 4px; padding: 12px 14px; }
+.upl-row + .upl-row { border-top: 1px solid var(--border); }
+.upl-head { display: grid; gap: 1px; min-width: 0; }
+.upl-name { font-size: var(--text-sm); font-weight: 600; }
+.upl-meta { display: block; color: var(--muted); font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upl-file { overflow-wrap: anywhere; }
+/* ProgressBar puts its label and its detail on one line, the detail at the right. */
+.upl-row .job-progress { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin: 4px 0 0; }
+.upl-row .job-progress-track { grid-column: 1 / -1; }
+.upl-row .job-progress-label:last-child:not(:first-of-type) { text-align: right; }
+.upl-error { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 0; color: var(--danger); font-size: var(--text-xs); }
+.upl-error svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.upl-note { margin: 0; color: var(--muted); font-size: var(--text-xs); }
+.upl-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+
+/* A narrow window: the panel spans the screen under the top bar instead of hanging from the pill. */
+@media (max-width: 600px) {
+  .uploads-center { position: static; }
+  .uploads-panel { position: fixed; top: 72px; left: 8px; right: 8px; width: auto; max-width: none; }
+  .uploads-trigger .upl-label { display: none; }
+  .uploads-trigger { padding: 0 8px; }
+  .topbar-logo { max-width: 38vw; }
+}
