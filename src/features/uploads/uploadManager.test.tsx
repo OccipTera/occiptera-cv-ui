@@ -24,6 +24,8 @@ interface Setup {
   putBlocks: number[];
   /** Makes the next `n` block sends fail with a network error. */
   failBlocks(n: number): void;
+  /** Makes every send of the block with this index fail with a network error; `null` stops it. */
+  failOnly(index: number | null): void;
 }
 
 function setup(verdicts: Array<Record<string, unknown>> = [{ uploadId: 'u1', status: 'ready' }]): Setup {
@@ -35,7 +37,9 @@ function setup(verdicts: Array<Record<string, unknown>> = [{ uploadId: 'u1', sta
   mock.on('DELETE', '/api/v1/jobs/:id', () => ({ orphanedArtifacts: [] }));
   const putBlocks: number[] = [];
   let failures = 0;
+  let failIndex: number | null = null;
   const putBlock: UploadDeps['putBlock'] = async (_id, index, _body, onBytes) => {
+    if (failIndex !== null && index === failIndex) throw new TypeError('network');
     if (failures > 0) {
       failures -= 1;
       throw new TypeError('network');
@@ -51,7 +55,7 @@ function setup(verdicts: Array<Record<string, unknown>> = [{ uploadId: 'u1', sta
   }) as never);
   const api = createApi({ baseUrl: 'http://api.test', fetch: mock.fetch as typeof fetch });
   const manager = createUploadManager({ api, auth: noAuth, deps: { putBlock }, queryClient });
-  return { mock, manager, queryClient, invalidated, putBlocks, failBlocks: (n) => { failures = n; } };
+  return { mock, manager, queryClient, invalidated, putBlocks, failBlocks: (n) => { failures = n; }, failOnly: (index) => { failIndex = index; } };
 }
 
 const deletesOfJob = (mock: MockApi, id: string) => mock.calls.filter((c) => c.method === 'DELETE' && c.url.pathname === `/api/v1/jobs/${id}`);
@@ -174,6 +178,134 @@ describe('the upload manager', () => {
     expect(result.jobRemoved).toBe(true);
     expect(deletesOfJob(mock, '7')).toHaveLength(1);
   }, 20000);
+
+  it('retry resumes the same server upload and does not send the stored blocks again', async () => {
+    const { manager, mock, failOnly, putBlocks } = setup();
+    // The first create asks for a new upload; every later one resumes the same server upload.
+    let createCalls = 0;
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => {
+      createCalls += 1;
+      return json(createCalls === 1 ? { ...TICKET, resumed: false } : { ...TICKET, resumed: true }, 201);
+    });
+    // The listing says block 0 is already stored; the verdict poll reads the same answer.
+    mock.on('GET', '/api/v1/jobs/:id/video-uploads/:upload', () => ({ uploadId: 'u1', status: 'ready', storedBlocks: [0] }));
+    failOnly(1);
+    const first = manager.start('7', file(), { jobName: 'Street', ownsEmptyJob: true });
+    expect(await first.accepted).toEqual({ ok: true });
+    expect(await first.finished).toMatchObject({ ok: false });
+    expect(manager.get('7')?.phase).toBe('error');
+    failOnly(null);
+    const retried = manager.retry('7');
+    expect(retried).not.toBeNull();
+    expect((await retried!).ok).toBe(true);
+    expect(manager.get('7')?.phase).toBe('done');
+    // Block 0 went once and was not sent again on the retry; block 1 went once.
+    expect(putBlocks.filter((index) => index === 0)).toHaveLength(1);
+    expect(putBlocks.filter((index) => index === 1)).toHaveLength(1);
+    // The same job, asked for the same upload again: never a second job.
+    expect(creates(mock, '7').length).toBe(2);
+    expect(mock.calls.filter((c) => c.method === 'POST' && c.url.pathname === '/api/v1/jobs')).toHaveLength(0);
+    expect(deletesOfJob(mock, '7')).toHaveLength(0);
+  }, 20000);
+
+  it('never forgets a video that may be stored: cancel after the last byte, then a refusal keeps the job', async () => {
+    const { manager, mock } = setup([]);
+    // The check never answers: the entry sits in 'verifying' until the person cancels.
+    mock.on('GET', '/api/v1/jobs/:id/video-uploads/:upload', () => ({ uploadId: 'u1', status: 'probing' }));
+    const { finished } = manager.start('7', file(), { jobName: 'Street', ownsEmptyJob: true });
+    let phase = manager.get('7')?.phase;
+    for (let i = 0; i < 50 && phase !== 'verifying'; i += 1) {
+      await settle();
+      phase = manager.get('7')?.phase;
+    }
+    expect(phase).toBe('verifying');
+    manager.cancel('7');
+    expect(await finished).toEqual({ ok: false });
+    expect(manager.get('7')).toBeUndefined();
+    // The cancelled attempt ended after the last byte, so a later refusal keeps the job.
+    mock.on('GET', '/api/v1/jobs/:id/video-uploads/:upload', () => REJECTED);
+    const result = await manager.start('7', file(), { jobName: 'Street', ownsEmptyJob: true }).finished;
+    expect(result).toMatchObject({ ok: false, jobKept: true });
+    expect(result.jobRemoved).toBeUndefined();
+    expect(deletesOfJob(mock, '7')).toHaveLength(0);
+    expect(manager.get('7')).toMatchObject({ phase: 'error', mayHoldVideo: true });
+  }, 20000);
+
+  it('the memory survives dismiss and survives the entry being trimmed', async () => {
+    const { manager, mock } = setup([REJECTED]);
+    // Make '7' remember: the answer to "complete" is lost after every byte was sent.
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads/:upload/complete', () => json({ code: 'server.error', detail: 'x' }, 500));
+    await manager.start('7', file(), { jobName: 'Street', ownsEmptyJob: true }).finished;
+    expect(manager.get('7')).toMatchObject({ phase: 'error', mayHoldVideo: true });
+    // (i) Dismissing removes the entry, but the memory stays with the job: a refusal keeps the job.
+    manager.dismiss('7');
+    expect(manager.get('7')).toBeUndefined();
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads/:upload/complete', () => ({ uploadId: 'u1', status: 'probing' }));
+    const kept = await manager.start('7', file(), { jobName: 'Street', ownsEmptyJob: true }).finished;
+    expect(kept).toMatchObject({ ok: false, jobKept: true });
+    expect(kept.jobRemoved).toBeUndefined();
+    expect(deletesOfJob(mock, '7')).toHaveLength(0);
+    expect(manager.get('7')).toMatchObject({ phase: 'error', mayHoldVideo: true });
+    // (ii) Trimming removes the entry, but the memory stays with the job: 11 finished jobs push '7' out.
+    for (let i = 10; i <= 20; i += 1) await manager.start(String(i), file(), { jobName: `J${i}` }).finished;
+    expect(manager.get('7')).toBeUndefined();
+    mock.on('GET', '/api/v1/jobs/:id/video-uploads/:upload', () => REJECTED);
+    const keptAgain = await manager.start('7', file(), { jobName: 'Street', ownsEmptyJob: true }).finished;
+    expect(keptAgain).toMatchObject({ ok: false, jobKept: true });
+    expect(keptAgain.jobRemoved).toBeUndefined();
+    expect(deletesOfJob(mock, '7')).toHaveLength(0);
+    expect(manager.get('7')).toMatchObject({ phase: 'error', mayHoldVideo: true });
+  }, 20000);
+
+  it('a retry after a failure that may have stored the video, then a refusal, keeps the job', async () => {
+    const { manager, mock } = setup();
+    // The first attempt ends after every byte was sent, but the answer to "complete" is lost.
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads/:upload/complete', () => json({ code: 'server.error', detail: 'x' }, 500));
+    await manager.start('7', file(), { jobName: 'Street', ownsEmptyJob: true }).finished;
+    expect(manager.get('7')).toMatchObject({ phase: 'error', mayHoldVideo: true });
+    // The retry is allowed (the code is not a file refusal); the retried attempt is refused by the check.
+    mock.on('POST', '/api/v1/jobs/:id/video-uploads/:upload/complete', () => ({ uploadId: 'u1', status: 'probing' }));
+    mock.on('GET', '/api/v1/jobs/:id/video-uploads/:upload', () => REJECTED);
+    const retried = manager.retry('7');
+    expect(retried).not.toBeNull();
+    const result = await retried!;
+    expect(result).toMatchObject({ ok: false, jobKept: true });
+    expect(result.jobRemoved).toBeUndefined();
+    expect(deletesOfJob(mock, '7')).toHaveLength(0);
+    expect(manager.get('7')).toMatchObject({ phase: 'error', mayHoldVideo: true });
+  }, 20000);
+
+  it('never deletes a job the dialog does not own on a refusal', async () => {
+    // A verdict refusal after the upload: the entry shows the error, nothing is removed.
+    const verdict = setup([REJECTED]);
+    const verdictResult = await verdict.manager.start('7', file(), { jobName: 'Street' }).finished;
+    expect(verdictResult).toMatchObject({ ok: false, code: 'upload.invalid_codec' });
+    expect(verdictResult.jobRemoved).toBeUndefined();
+    expect(verdictResult.jobKept).toBeUndefined();
+    expect(deletesOfJob(verdict.mock, '7')).toHaveLength(0);
+    expect(verdict.manager.get('7')).toMatchObject({ phase: 'error' });
+    // A refusal at the create step: the dialog shows it itself, but the manager still keeps the entry.
+    const createRefusal = setup();
+    createRefusal.mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => json({ code: 'upload.unsupported_type', detail: 'That file type is not supported.' }, 415));
+    const createResult = await createRefusal.manager.start('7', file(), { jobName: 'Street' }).finished;
+    expect(createResult).toMatchObject({ ok: false, code: 'upload.unsupported_type' });
+    expect(createResult.jobRemoved).toBeUndefined();
+    expect(createResult.jobKept).toBeUndefined();
+    expect(deletesOfJob(createRefusal.mock, '7')).toHaveLength(0);
+    // run keeps the entry in 'error' for a job it does not own: only an owned empty job is dropped.
+    expect(createRefusal.manager.get('7')).toMatchObject({ phase: 'error' });
+    // A job that may hold a video is kept for the job it belongs to, never deleted: even when the dialog does not own it.
+    const remembered = setup([REJECTED]);
+    remembered.mock.on('POST', '/api/v1/jobs/:id/video-uploads/:upload/complete', () => json({ code: 'server.error', detail: 'x' }, 500));
+    await remembered.manager.start('7', file(), { jobName: 'Street' }).finished;
+    expect(remembered.manager.get('7')).toMatchObject({ mayHoldVideo: true });
+    remembered.mock.on('POST', '/api/v1/jobs/:id/video-uploads/:upload/complete', () => ({ uploadId: 'u1', status: 'probing' }));
+    const rememberedResult = await remembered.manager.start('7', file(), { jobName: 'Street' }).finished;
+    expect(rememberedResult).toMatchObject({ ok: false });
+    expect(rememberedResult.jobKept).toBeUndefined();
+    expect(rememberedResult.jobRemoved).toBeUndefined();
+    expect(deletesOfJob(remembered.mock, '7')).toHaveLength(0);
+  });
 
   it('tells the dialog about a refusal at the create step, removes the empty job, and leaves no entry', async () => {
     const { manager, mock } = setup();
