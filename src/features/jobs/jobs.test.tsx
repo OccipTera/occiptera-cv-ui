@@ -1,10 +1,21 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { card, renderApp } from '@/test/renderApp.tsx';
+import type { ReactNode } from 'react';
+import { createQueryClient } from '@/app/queryClient.ts';
+import { ServicesProvider, type Services } from '@/app/services.tsx';
+import { noAuth } from '@/shared/api/auth.ts';
+import { createApi } from '@/shared/api/client.ts';
+import { UploadManagerProvider } from '@/features/uploads/UploadManagerProvider.tsx';
+import type { UploadEntry, UploadManager } from '@/features/uploads/uploadManager.ts';
+import { API_BASE, card, renderApp } from '@/test/renderApp.tsx';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { patchJobLists } from '@/features/realtime/jobUpdates.ts';
-import { applyUpdateToCard, parseLive } from './model.ts';
+import { JobCard } from './JobCard.tsx';
+import { JobTable } from './JobTable.tsx';
+import { type JobCard as Card, applyUpdateToCard, parseLive } from './model.ts';
 
 function withJobs(items: unknown[]) {
   const mock = mockApi();
@@ -537,5 +548,120 @@ describe('the jobs page header', () => {
     await screen.findByRole('row', { name: /street/ });
     await userEvent.click(screen.getByRole('button', { name: 'New job' }));
     expect(await screen.findByRole('dialog', { name: 'New job' })).toBeInTheDocument();
+  });
+});
+
+describe('upload status on cards and rows', () => {
+  /** A stub of the upload manager: the entries the test says are there, and nothing else. */
+  function stubManager(entries: readonly UploadEntry[]): UploadManager {
+    const byJob = new Map(entries.map((entry) => [entry.jobId, entry]));
+    return {
+      subscribe: () => () => undefined,
+      getSnapshot: () => entries,
+      get: (jobId) => byJob.get(jobId),
+      list: () => entries,
+      start: () => {
+        throw new Error('the stub manager does not start uploads');
+      },
+      retry: () => null,
+      cancel: () => undefined,
+      dismiss: () => undefined,
+    };
+  }
+
+  function uploadEntry(over: Partial<UploadEntry> & Pick<UploadEntry, 'jobId' | 'phase'>): UploadEntry {
+    return {
+      jobName: 'street',
+      file: new File([], 'street.mp4'),
+      sent: 0,
+      total: 0,
+      mayHoldVideo: false,
+      ownsEmptyJob: false,
+      ...over,
+    };
+  }
+
+  /** The card() helper's inferred type lacks the schema's required name; a card handed straight to a component is typed as the schema says. */
+  function jobCard(over: Record<string, unknown>): Card {
+    return card(over) as Card;
+  }
+
+  /** The card or the table on its own, with the upload manager the test provides. */
+  async function renderWithManager(node: ReactNode, manager: UploadManager) {
+    const services: Services = {
+      api: createApi({ baseUrl: API_BASE, fetch: mockApi().fetch as typeof fetch }),
+      config: { apiBaseUrl: API_BASE },
+      auth: noAuth,
+      session: null,
+    };
+    const root = createRootRoute({ component: () => <>{node}</> });
+    const route = createRoute({ getParentRoute: () => root, path: '/', component: () => <>{node}</> });
+    const tree = root.addChildren([route]);
+    const router = createRouter({ routeTree: tree, history: createMemoryHistory({ initialEntries: ['/'] }) });
+    await router.load();
+    return render(
+      <ServicesProvider services={services}>
+        <QueryClientProvider client={createQueryClient()}>
+          <UploadManagerProvider manager={manager}>
+            <RouterProvider router={router} />
+          </UploadManagerProvider>
+        </QueryClientProvider>
+      </ServicesProvider>,
+    );
+  }
+
+  it('shows Uploading with the percent on a card whose job uploads in this tab', async () => {
+    await renderWithManager(
+      <JobCard card={jobCard({ jobId: '1001', videoFile: null, name: 'street' })} />,
+      stubManager([uploadEntry({ jobId: '1001', phase: 'uploading', sent: 43, total: 100 })]),
+    );
+    const article = screen.getByRole('article', { name: 'street' });
+    expect(within(article).getByText('Uploading 43%')).toBeInTheDocument();
+  });
+
+  it('says just Uploading on a card whose upload has sent nothing yet', async () => {
+    await renderWithManager(
+      <JobCard card={jobCard({ jobId: '1001', videoFile: null, name: 'street' })} />,
+      stubManager([uploadEntry({ jobId: '1001', phase: 'starting' })]),
+    );
+    expect(within(screen.getByRole('article', { name: 'street' })).getByText('Uploading')).toBeInTheDocument();
+  });
+
+  it('shows Checking video on a card whose upload is being checked', async () => {
+    await renderWithManager(
+      <JobCard card={jobCard({ jobId: '1001', videoFile: null, name: 'street' })} />,
+      stubManager([uploadEntry({ jobId: '1001', phase: 'verifying', sent: 100, total: 100 })]),
+    );
+    expect(within(screen.getByRole('article', { name: 'street' })).getByText('Checking video')).toBeInTheDocument();
+  });
+
+  it('falls back to Upload not finished when the upload entry ended in error or is done', async () => {
+    const { unmount } = await renderWithManager(
+      <JobCard card={jobCard({ jobId: '1001', videoFile: null, name: 'street' })} />,
+      stubManager([uploadEntry({ jobId: '1001', phase: 'error', message: 'no' })]),
+    );
+    expect(within(screen.getByRole('article', { name: 'street' })).getByText('Upload not finished')).toBeInTheDocument();
+    unmount();
+    await renderWithManager(
+      <JobCard card={jobCard({ jobId: '1001', videoFile: null, name: 'street' })} />,
+      stubManager([uploadEntry({ jobId: '1001', phase: 'done', sent: 100, total: 100 })]),
+    );
+    expect(within(screen.getByRole('article', { name: 'street' })).getByText('Upload not finished')).toBeInTheDocument();
+  });
+
+  it('shows Upload not finished on a card with no upload entry and no video', async () => {
+    await renderWithManager(<JobCard card={jobCard({ jobId: '1001', videoFile: null, name: 'street' })} />, stubManager([]));
+    expect(within(screen.getByRole('article', { name: 'street' })).getByText('Upload not finished')).toBeInTheDocument();
+  });
+
+  it('shows the upload status in the table row too', async () => {
+    await renderWithManager(
+      <JobTable cards={[jobCard({ jobId: '1001', videoFile: null, name: 'street' }), jobCard({ jobId: '1002', videoFile: 'b.mp4', name: 'bee' })]} />,
+      stubManager([uploadEntry({ jobId: '1001', phase: 'uploading', sent: 43, total: 100 })]),
+    );
+    const uploading = screen.getByRole('row', { name: /#1001/ });
+    expect(within(uploading).getByText('Uploading 43%')).toBeInTheDocument();
+    const withVideo = screen.getByRole('row', { name: /#1002/ });
+    expect(within(withVideo).getByText('Ready')).toBeInTheDocument();
   });
 });

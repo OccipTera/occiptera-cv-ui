@@ -28,6 +28,9 @@ const WITH_IDS: Record<string, ReturnType<typeof source>> = {
   'training.failed': source({ jobId: null, runId: null }),
   'export.completed': source({ jobId: null, runId: null }),
   'export.failed': source({ jobId: null, runId: null }),
+  'upload.completed': source({ datasetId: null, versionId: null, runId: null }),
+  // A failed upload links to the jobs list, so it needs no ids at all.
+  'upload.failed': source({ jobId: null, datasetId: null, versionId: null, runId: null }),
 };
 
 /** Where each kind goes when it has the ids it needs. */
@@ -44,6 +47,8 @@ const HREF: Record<string, string> = {
   'training.failed': '/datasets/ds_1/dsv_2/train',
   'export.completed': '/datasets/ds_1/dsv_2/export',
   'export.failed': '/datasets/ds_1/dsv_2/export',
+  'upload.completed': '/jobs/1002/annotate',
+  'upload.failed': '/jobs',
 };
 
 /** The registry's links are router links, so they are read inside a router. */
@@ -79,7 +84,7 @@ describe('the registry', () => {
   });
 
   it('renders no link for a type it does not know', () => {
-    const notification: Pick<Notification, 'type' | 'source'> = { type: 'upload.failed', source: source() };
+    const notification: Pick<Notification, 'type' | 'source'> = { type: 'mystery.thing', source: source() };
     expect(openLink(notification, <span>the row</span>, () => undefined)).toBeNull();
   });
 
@@ -89,6 +94,7 @@ describe('the registry', () => {
     expect(openLink({ type: 'tracking.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
     expect(openLink({ type: 'training.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
     expect(openLink({ type: 'export.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
+    expect(openLink({ type: 'upload.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
     // A publish that failed without a job goes nowhere, not to a broken link.
     expect(openLink({ type: 'publish.failed', source: { ...none, datasetId: 'ds_1' } }, <span>x</span>, () => undefined)).toBeNull();
   });
@@ -102,7 +108,7 @@ describe('the registry', () => {
   });
 
   it('shows the bell for a kind it does not know, and the kind icon for the ones it does', () => {
-    const { container, rerender } = render(<KindIcon type="upload.failed" />);
+    const { container, rerender } = render(<KindIcon type="mystery.thing" />);
     expect(container.querySelector('svg.lucide-bell')).not.toBeNull();
     rerender(<KindIcon type="publish.completed" />);
     expect(container.querySelector('svg.lucide-package')).not.toBeNull();
@@ -110,5 +116,9 @@ describe('the registry', () => {
     expect(container.querySelector('svg.lucide-brain-circuit')).not.toBeNull();
     rerender(<KindIcon type="export.completed" />);
     expect(container.querySelector('svg.lucide-download')).not.toBeNull();
+    rerender(<KindIcon type="upload.completed" />);
+    expect(container.querySelector('svg.lucide-upload')).not.toBeNull();
+    rerender(<KindIcon type="upload.failed" />);
+    expect(container.querySelector('svg.lucide-upload')).not.toBeNull();
   });
 });

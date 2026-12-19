@@ -2,6 +2,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { Clapperboard, Monitor } from 'lucide-react';
 import { memo, useState, type KeyboardEvent } from 'react';
 import { placementSchema } from '@/features/compute/types.ts';
+import { useUpload } from '@/features/uploads/UploadManagerProvider.tsx';
+import type { UploadEntry } from '@/features/uploads/uploadManager.ts';
 import { jobDisplayName, relativeTime } from '@/shared/lib/format.ts';
 import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
@@ -11,8 +13,18 @@ import { activityText, parseActivities } from './activity.ts';
 import { ACTIVE_STATUSES, parseLive, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
 import './JobCard.css';
 
+/** The manager's entry for a job as the status input: sending bytes carries the percent, the check has no end; done and error carry none. */
+function uploadInput(upload: UploadEntry | undefined): { phase: 'uploading' | 'verifying'; percent: number } | undefined {
+  if (!upload) return undefined;
+  if (upload.phase === 'verifying') return { phase: 'verifying', percent: 100 };
+  if (upload.phase === 'starting' || upload.phase === 'uploading') {
+    return { phase: 'uploading', percent: upload.total > 0 ? Math.round((upload.sent / upload.total) * 100) : 0 };
+  }
+  return undefined;
+}
+
 /** The one status a card shows: running work first (with its percent), then how far the job got. */
-export function cardStatus(card: Card) {
+export function cardStatus(card: Card, upload?: UploadEntry) {
   const live = parseLive(card.live);
   const finishedLive = live?.status && TERMINAL_STATUSES.has(live.status.toUpperCase()) ? live.status.toUpperCase() : null;
   const running = !card.draft && ACTIVE_STATUSES.has(card.status.toUpperCase());
@@ -25,6 +37,7 @@ export function cardStatus(card: Card) {
       percent: live?.percent ?? 0,
       stage: live?.stage,
       uploadIncomplete: !card.videoFile && !card.draft,
+      upload: uploadInput(upload),
     }),
   };
 }
@@ -43,8 +56,9 @@ function machineOf(card: Card): string | null {
 
 export const JobCard = memo(function JobCard({ card }: { card: Card }) {
   const navigate = useNavigate();
+  const upload = useUpload(card.jobId);
   const name = jobDisplayName(card);
-  const { running, status } = cardStatus(card);
+  const { running, status } = cardStatus(card, upload);
   const [thumbFailed, setThumbFailed] = useState(false);
   const machine = machineOf(card);
   // Work running on the job besides what the status already shows (tracking is the status badge while the job tracks).

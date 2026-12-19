@@ -62,4 +62,27 @@ describe('ProgressBar', () => {
     render(<ProgressBar percent={100} done />);
     expect(screen.getByRole('progressbar')).toHaveClass('job-progress', 'job-progress--done');
   });
+
+  it('has no aria value when indeterminate, but keeps the range and the label', () => {
+    render(<ProgressBar percent={40} label="Checking video" indeterminate />);
+    const bar = screen.getByRole('progressbar', { name: 'Checking video' });
+    expect(bar).not.toHaveAttribute('aria-valuenow');
+    expect(bar).toHaveAttribute('aria-valuemin', '0');
+    expect(bar).toHaveAttribute('aria-valuemax', '100');
+    expect(screen.getByText('Checking video')).toBeInTheDocument();
+  });
+
+  it('gives the fill the sliding class and ignores the percent when indeterminate', () => {
+    const { container } = render(<ProgressBar percent={40} indeterminate />);
+    const fill = container.querySelector('.job-progress-fill');
+    expect(fill).toHaveClass('is-indeterminate');
+    expect(fill).not.toHaveStyle({ width: '40%' });
+  });
+
+  it('keeps the value and the width when it is not indeterminate', () => {
+    render(<ProgressBar percent={40} />);
+    const bar = screen.getByRole('progressbar');
+    expect(bar).toHaveAttribute('aria-valuenow', '40');
+    expect(bar.querySelector('.job-progress-fill')).not.toHaveClass('is-indeterminate');
+  });
 });
