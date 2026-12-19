@@ -70,7 +70,7 @@ describe('the dataset page', () => {
     await waitFor(() => expect(mock.calls.some((c) => c.method === 'PATCH' && c.url.pathname === '/api/v1/datasets/ds_1')).toBe(true));
   });
 
-  it('lists what was made from every version, with its state, an Open the run link for every train row and a Run again for each', async () => {
+  it('lists what was made from every version, with its state, an Open the run link on every train row and a Run again for each', async () => {
     const s = server({
       outputs: {
         dsv_2: [output('train-b', { state: 'FAILED', error: 'Out of memory.' }), output('exp_1', { tool: 'export', kind: 'export', settings: { format: 'coco', includeFrames: true }, result: { downloadPath: '/x' }, createdAt: '2026-11-19T09:00:00+00:00' })],
