@@ -185,14 +185,16 @@ describe('the uploads panel', () => {
     expect(panel).toHaveTextContent('Keep this tab open until uploads finish. You can use the rest of the app meanwhile.');
   });
 
-  it('closes on Escape', async () => {
+  it('closes on Escape and puts the focus back on the trigger', async () => {
     const { manager } = frame(holdAfter(43));
     manager.start('7', video(100), { jobName: 'Street-cam north' });
     await tick();
     await userEvent.click(pill());
     expect(screen.getByRole('region', { name: 'Your uploads' })).toBeInTheDocument();
+    screen.getByRole('button', { name: 'Cancel upload' }).focus();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('region', { name: 'Your uploads' })).toBeNull();
+    expect(document.activeElement).toBe(pill());
   });
 
   it('asks before stopping and stops only after Stop upload', async () => {
@@ -209,6 +211,24 @@ describe('the uploads panel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Stop upload' }));
     await waitFor(() => expect(manager.get('7')).toBeUndefined());
     expect(screen.queryByRole('button', { name: /^Uploads:/ })).toBeNull();
+  });
+
+  it('closes the stop dialog when the upload it was about finishes', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { manager } = frame(async (_id, _index, body, onBytes) => {
+      await gate;
+      onBytes(body.size);
+    });
+    manager.start('7', video(8), { jobName: 'Street-cam north' });
+    await waitFor(() => expect(manager.get('7')?.phase).toBe('uploading'));
+    await userEvent.click(pill());
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel upload' }));
+    expect(screen.getByRole('dialog', { name: 'Stop this upload?' })).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Stop this upload?' })).toBeNull());
   });
 
   it('dismisses the entry and closes the panel when Open in Annotate is pressed', async () => {
@@ -229,6 +249,20 @@ describe('the uploads panel', () => {
     await userEvent.click(pill());
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Uploads:/ })).toBeNull());
+  });
+
+  it('shows the pill but keeps the panel closed when a new upload starts after the last entry was dismissed', async () => {
+    const { manager } = frame(landAll);
+    manager.start('7', video(8), { jobName: 'Street-cam north' });
+    await waitFor(() => expect(manager.get('7')?.phase).toBe('done'));
+    await userEvent.click(pill());
+    expect(screen.getByRole('region', { name: 'Your uploads' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Uploads:/ })).toBeNull());
+    manager.start('8', video(8), { jobName: 'Loading dock B' });
+    await waitFor(() => expect(pill()).toBeInTheDocument());
+    expect(screen.queryByRole('region', { name: 'Your uploads' })).toBeNull();
+    expect(pill()).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('resumes the upload when Try again is pressed', async () => {

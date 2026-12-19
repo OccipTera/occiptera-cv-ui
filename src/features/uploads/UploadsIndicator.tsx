@@ -151,16 +151,35 @@ export function UploadsIndicator() {
   const [confirmJob, setConfirmJob] = useState<string | null>(null);
   const [restart, setRestart] = useState<UploadEntry | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  // The panel shows only while there is something to show. When the entries change, the stored state that
+  // no longer matches is cleared during render (React's way of adjusting state when a value changes, so
+  // the lint rule against setState in an effect is kept): the panel closes with the last entry, and a stop
+  // dialog for an upload that is no longer running (finished, failed or dismissed) closes itself.
+  const panelOpen = open && entries.length > 0;
+  const [seenEntries, setSeenEntries] = useState(entries);
+  if (seenEntries !== entries) {
+    setSeenEntries(entries);
+    if (entries.length === 0) setOpen(false);
+    if (confirmJob !== null) {
+      const entry = entries.find((candidate) => candidate.jobId === confirmJob);
+      if (!entry || (entry.phase !== 'starting' && entry.phase !== 'uploading')) setConfirmJob(null);
+    }
+  }
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!panelOpen) return undefined;
     // A dialog opened from a row (portalled to the body) is not "outside": answering it must not close the panel.
     const inDialog = (event: Event) => event.target instanceof Element && event.target.closest('.modal-root') !== null;
     const close = (event: MouseEvent) => {
       if (!inDialog(event) && root.current && !root.current.contains(event.target as Node)) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
-      if (!inDialog(event) && event.key === 'Escape') setOpen(false);
+      if (!inDialog(event) && event.key === 'Escape') {
+        setOpen(false);
+        trigger.current?.focus();
+      }
     };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', escape);
@@ -168,7 +187,7 @@ export function UploadsIndicator() {
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', escape);
     };
-  }, [open]);
+  }, [panelOpen]);
 
   // Nothing to show with no entries — unless a dialog opened from the last one is still on screen.
   if (entries.length === 0 && confirmJob === null && restart === null) return null;
@@ -184,15 +203,16 @@ export function UploadsIndicator() {
           <button
             type="button"
             className="topbar-pill uploads-trigger"
+            ref={trigger}
             aria-label={aria}
             aria-haspopup="true"
-            aria-expanded={open}
+            aria-expanded={panelOpen}
             onClick={() => setOpen((value) => !value)}
           >
             <Ring percent={kind === 'uploading' ? percent : kind === 'checking' ? null : 100} failed={kind === 'attention'} />
             <span className="upl-label">{label}</span>
           </button>
-          {open ? (
+          {panelOpen ? (
             <div className="uploads-panel" role="region" aria-label="Your uploads">
               <div className="uploads-head">
                 <h2>Uploads</h2>
