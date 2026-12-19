@@ -47,6 +47,14 @@ What each script covers:
 - `gpu-pick.mjs`: the GPU pick (workspace#75) in every mock state and both themes — the Track "Run tracking" card and the Train Setup
   column, cropped to the element (`e2e/out/gpu-<state>.png`, `e2e/out/gpu-<state>-dark.png`), for comparing with
   `docs/design/75-gpu-picker/mocks/`.
+- `segmentation.mjs`: the segmentation screens (#293) in every mock state and both themes — the grouped base-model picker, the
+  results panel of a segmentation run (five tiles, the Mask accuracy chart, the Mask shape view) and the sample-masks overlay card
+  (grid, larger view, boxes and labels off, unreadable document, three frames, narrow, phone)
+  (`e2e/out/seg-<state>.png`, `e2e/out/seg-<state>-dark.png`), for comparing with
+  `docs/design/235-common-training-mechanism/mocks/`.
+- `detection-gate.mjs`: the detection gate (#293): the fresh Train page, the open base-model list and the detection results panel
+  with its sample card, written to `$OUT` (default `e2e/out/gate`), so the lead can run it before and after a change and compare the
+  PNGs byte for byte; deterministic (frozen clock, reduced motion, charts waited for).
 
 In CI (`.github/workflows/ci.yml`, job `web-e2e`) the same scripts run against the dev server with the runner's Chrome
 (`CHROME=/usr/bin/google-chrome`, `CI=true` adds `--no-sandbox`). Software rendering there is slower than a desktop GPU, so
