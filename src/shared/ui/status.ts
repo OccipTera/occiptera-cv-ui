@@ -13,6 +13,8 @@ interface JobStatusInput {
   flagged?: number;
   /** The video upload did not finish. */
   uploadIncomplete?: boolean;
+  /** An upload running in this tab for the job: sending bytes, or having them all and waiting for the check. */
+  upload?: { phase: 'uploading' | 'verifying'; percent: number };
   /** How many versions the job has published. */
   publishedVersions?: number;
 }
@@ -39,6 +41,11 @@ export function statusOf(job: JobStatusInput): Status {
   if (ACTIVE.has(status)) {
     const verb = status === 'QUALITY_CHECK' || job.stage === 'quality' ? 'Quality check' : status === 'EXPORTING' ? 'Exporting' : job.stage === 'training' ? 'Training' : 'Tracking';
     return { key: 'running', label: `${verb}${shown(job.percent)}` };
+  }
+  if (job.upload) {
+    if (job.upload.phase === 'verifying') return { key: 'running', label: 'Checking video' };
+    const percent = Math.max(0, Math.min(99, Math.round(job.upload.percent)));
+    return { key: 'running', label: percent > 0 ? `Uploading ${percent}%` : 'Uploading' };
   }
   if (job.uploadIncomplete) return { key: 'needs-you', label: 'Upload not finished' };
   if ((job.flagged ?? 0) > 0) return { key: 'needs-you', label: `${job.flagged} to review` };

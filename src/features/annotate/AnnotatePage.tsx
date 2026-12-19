@@ -418,7 +418,7 @@ export function AnnotatePage() {
                 onPointerUp={() => (panStart.current = null)}
               >
                 {!workspace?.video ? (
-                  <ContinueUpload jobId={jobId} />
+                  <ContinueUpload jobId={jobId} {...(typeof workspace?.job?.name === 'string' ? { jobName: workspace.job.name } : {})} />
                 ) : !facts ? (
                   <p className="empty-hint" role="status">
                     The video details are not ready yet. Check back in a moment.

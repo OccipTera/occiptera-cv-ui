@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { CALLBACK_PATH, takeReturnTo } from '@/features/auth/returnTo.ts';
 import { SignInPage, startingTheme } from '@/features/auth/SignInPage.tsx';
 import { fetchAuthConfig, startAuth, type MsalApp } from '@/features/auth/bootstrap.ts';
+import { UploadManagerProvider } from '@/features/uploads/UploadManagerProvider.tsx';
 import { RealtimeProvider } from '@/features/realtime/RealtimeProvider.tsx';
 import { createApi } from '@/shared/api/client.ts';
 import { ConfigError, loadRuntimeConfig } from '@/shared/config/runtimeConfig.ts';
@@ -54,9 +55,11 @@ async function start(): Promise<void> {
       <StrictMode>
         <ServicesProvider services={services}>
           <QueryClientProvider client={queryClient}>
-            <RealtimeProvider>
-              <RouterProvider router={router} />
-            </RealtimeProvider>
+            <UploadManagerProvider>
+              <RealtimeProvider>
+                <RouterProvider router={router} />
+              </RealtimeProvider>
+            </UploadManagerProvider>
           </QueryClientProvider>
         </ServicesProvider>
       </StrictMode>,

@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory, type RouterHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
+import { UploadManagerProvider } from '@/features/uploads/UploadManagerProvider.tsx';
 import { createQueryClient } from '@/app/queryClient.ts';
 import { createAppRouter } from '@/app/routes.tsx';
 import { ServicesProvider, type Services } from '@/app/services.tsx';
@@ -23,7 +24,9 @@ export async function renderApp(path: string, mock: MockApi, extra: Partial<Serv
   const view = render(
     <ServicesProvider services={services}>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <UploadManagerProvider>
+          <RouterProvider router={router} />
+        </UploadManagerProvider>
       </QueryClientProvider>
     </ServicesProvider>,
   );

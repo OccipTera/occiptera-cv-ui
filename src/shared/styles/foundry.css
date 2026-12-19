@@ -2129,6 +2129,9 @@ input[type='color'] {
 .job-progress-fill { height: 100%; width: 0; border-radius: 3px; background: var(--primary, #2563eb); transition: width 0.4s ease; }
 .job-progress-label { font-size: 12px; color: var(--muted, #64748b); }
 .job-progress--done .job-progress-fill { background: var(--success, #16a34a); }
+/* Checking: the bar has no known end, so a segment slides along it. */
+.job-progress-fill.is-indeterminate { width: 38% !important; animation: upl-slide 1.4s ease-in-out infinite; }
+@keyframes upl-slide { 0% { margin-left: -38%; } 100% { margin-left: 100%; } }
 
 /* Run progress: the one way a background run is shown. It reuses the bar above; the full variant adds a head line. */
 .run-progress { margin: 0; }
@@ -2220,6 +2223,7 @@ input[type='color'] {
   .refresh-icon-btn.spinning svg,
   .tracking-status-dot.pulse,
   .auth-spinner,
+  .job-progress-fill.is-indeterminate,
   .frame-progress i {
     animation: none;
   }

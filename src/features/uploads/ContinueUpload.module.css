@@ -18,3 +18,23 @@
 .error {
   color: var(--danger);
 }
+
+.panel :global(.job-progress) {
+  width: 100%;
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.note {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.file {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}

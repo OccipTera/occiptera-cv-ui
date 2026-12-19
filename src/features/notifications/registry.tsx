@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Bell, BrainCircuit, Download, ListChecks, Package, Route, type LucideIcon } from 'lucide-react';
+import { Bell, BrainCircuit, Download, ListChecks, Package, Route, Upload, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Notification } from './queries.ts';
 
@@ -21,13 +21,20 @@ interface Kind {
 }
 
 const toJob =
-  (to: '/jobs/$jobId/track' | '/jobs/$jobId/review'): Open =>
+  (to: '/jobs/$jobId/track' | '/jobs/$jobId/review' | '/jobs/$jobId/annotate'): Open =>
   (s, children, onClick) =>
     s.jobId ? (
       <Link to={to} params={{ jobId: s.jobId }} onClick={onClick} className="notification-main">
         {children}
       </Link>
     ) : null;
+
+/** The jobs list itself: no ids needed, so the link is there whenever the notification is. */
+const toJobsList: Open = (_source, children, onClick) => (
+  <Link to="/jobs" onClick={onClick} className="notification-main">
+    {children}
+  </Link>
+);
 
 const toFlagged: Open = (s, children, onClick) =>
   s.jobId ? (
@@ -79,6 +86,8 @@ const KINDS: Record<string, Kind> = {
   'training.failed': { icon: BrainCircuit, open: toTool('train') },
   'export.completed': { icon: Download, open: toTool('export') },
   'export.failed': { icon: Download, open: toTool('export') },
+  'upload.completed': { icon: Upload, open: toJob('/jobs/$jobId/annotate') },
+  'upload.failed': { icon: Upload, open: toJobsList },
 };
 
 /** The icon of a notification's kind (the bell for a kind this registry does not know). */

@@ -92,6 +92,8 @@ interface UploadOptions {
   verifyTimeoutMs?: number;
   /** Lower bound for the progress callback interval. */
   progressIntervalMs?: number;
+  /** Called once, right after the server accepted the upload (the create step succeeded) and before any byte is sent. */
+  onStarted?: (ticket: UploadTicket) => void;
 }
 
 interface UploadResult {
@@ -135,6 +137,7 @@ export async function uploadInBlocks(
   try {
     let ticket = await deps.createUpload({ name: file.name, size: file.size });
     startedId = ticket.uploadId;
+    options.onStarted?.(ticket);
     const total = file.size;
     const blockSize = ticket.blockSizeBytes;
     const blockCount = Math.max(1, Math.ceil(total / blockSize));
