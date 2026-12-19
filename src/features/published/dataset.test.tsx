@@ -70,7 +70,7 @@ describe('the dataset page', () => {
     await waitFor(() => expect(mock.calls.some((c) => c.method === 'PATCH' && c.url.pathname === '/api/v1/datasets/ds_1')).toBe(true));
   });
 
-  it('lists what was made from every version, with its state, an Open link for every train row and a Run again for each', async () => {
+  it('lists what was made from every version, with its state, an Open the run link for every train row and a Run again for each', async () => {
     const s = server({
       outputs: {
         dsv_2: [output('train-b', { state: 'FAILED', error: 'Out of memory.' }), output('exp_1', { tool: 'export', kind: 'export', settings: { format: 'coco', includeFrames: true }, result: { downloadPath: '/x' }, createdAt: '2026-11-19T09:00:00+00:00' })],
@@ -85,11 +85,11 @@ describe('the dataset page', () => {
     expect(rows[0]).toHaveTextContent('v2');
     expect(rows[0]).toHaveTextContent('Out of memory.');
     // Every train row opens its session, failed ones included; a completed one also keeps its link to the model.
-    expect(within(rows[0]!).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?run=train-b');
+    expect(within(rows[0]!).getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?run=train-b');
     expect(rows[1]).toHaveTextContent('COCO JSON, with frames');
     expect(within(rows[1]!).getByRole('button', { name: 'Download' })).toBeInTheDocument();
     expect(within(rows[2]!).getByRole('link', { name: 'Open the model' })).toHaveAttribute('href', '/models/train-a');
-    expect(within(rows[2]!).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/datasets/ds_1/dsv_1/train?run=train-a');
+    expect(within(rows[2]!).getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', '/datasets/ds_1/dsv_1/train?run=train-a');
     expect(rows[2]).toHaveTextContent('v1');
     expect(rows[2]).toHaveTextContent('yolov8n, 50 epochs, 640 px');
     expect(within(rows[0]!).getByRole('link', { name: 'Run again' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?from=train-b');

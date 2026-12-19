@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { Boxes, ChartBar, Clapperboard, Download, ExternalLink, GitCommitVertical, Pencil, Play, RotateCw, TriangleAlert } from 'lucide-react';
+import { Boxes, ChartBar, Clapperboard, Download, ExternalLink, Eye, GitCommitVertical, Pencil, RotateCw, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
@@ -306,15 +306,15 @@ export function DatasetPage() {
                           <td className="num muted">{relativeTime(output.createdAt)}</td>
                           <td className="actions">
                             {output.tool === 'train' ? (
-                              <Tooltip content="Open">
+                              <Tooltip content="Open the run">
                                 <Link
                                   to="/datasets/$datasetId/$versionId/$optionId"
                                   params={{ datasetId, versionId: output.versionId, optionId: 'train' }}
                                   search={{ run: output.outputId }}
-                                  aria-label="Open"
+                                  aria-label="Open the run"
                                   className="icon-btn icon-btn-sm"
                                 >
-                                  <Play />
+                                  <Eye />
                                 </Link>
                               </Tooltip>
                             ) : null}
