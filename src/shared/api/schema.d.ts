@@ -1806,6 +1806,10 @@ export interface components {
         };
         /** DatasetVersion */
         DatasetVersion: {
+            /** Classcolors */
+            classColors?: {
+                [key: string]: string;
+            } | null;
             /** Classcounts */
             classCounts?: {
                 [key: string]: number;
@@ -1866,6 +1870,10 @@ export interface components {
         };
         /** DatasetView */
         DatasetView: {
+            /** Classcolors */
+            classColors?: {
+                [key: string]: string;
+            };
             /** Classcounts */
             classCounts?: {
                 [key: string]: number;

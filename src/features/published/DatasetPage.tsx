@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { Boxes, ChartBar, Clapperboard, Download, ExternalLink, Eye, GitCommitVertical, Pencil, RotateCw, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { relativeTime } from '@/shared/lib/format.ts';
+import { hexColor, relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Field, TextInput } from '@/shared/ui/Field.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
@@ -56,7 +56,7 @@ function splitText(split: Record<string, unknown>): string {
 }
 
 /** One row per class, its bar as long as its share of the largest class. Rows named by a rare-class warning are marked. */
-function ClassBalance({ counts, names, rareIds }: { counts: Record<string, number>; names?: Record<string, string | null> | null; rareIds: Set<string> }) {
+function ClassBalance({ counts, names, colors, rareIds }: { counts: Record<string, number>; names?: Record<string, string | null> | null; colors?: Record<string, string> | null; rareIds: Set<string> }) {
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...rows.map(([, n]) => n));
   if (rows.length === 0) return <p className="empty-hint">No classes were counted for this version.</p>;
@@ -64,14 +64,16 @@ function ClassBalance({ counts, names, rareIds }: { counts: Record<string, numbe
     <ul className="pd-balance" aria-label="Class balance">
       {rows.map(([id, n]) => {
         const rare = rareIds.has(id);
+        const color = hexColor(colors?.[id]);
         return (
           <li key={id} className="pd-balance-row">
             <span className="pd-balance-name">
+              {color ? <i className="pd-balance-swatch" style={{ background: color }} aria-hidden="true" /> : null}
               {names?.[id] ?? id}
               {rare ? <TriangleAlert className="warn-icon" role="img" aria-label="Too few boxes" /> : null}
             </span>
             <span className="pd-balance-bar" aria-hidden="true">
-              <span style={{ width: `${Math.max(2, Math.round((n / max) * 100))}%` }} />
+              <span style={{ width: `${Math.max(2, Math.round((n / max) * 100))}%`, ...(color ? { background: color } : {}) }} />
             </span>
             <span className={`muted pd-balance-count${rare ? ' is-warn' : ''}`}>{n}</span>
           </li>
@@ -247,7 +249,7 @@ export function DatasetPage() {
               </h2>
               <span className="box-count">{selected?.name}</span>
             </div>
-            <div className="box-body">{ready ? <ClassBalance counts={selected?.classCounts ?? {}} names={selected?.classNames} rareIds={rareIds} /> : <p className="muted">Shown once the version is ready.</p>}</div>
+            <div className="box-body">{ready ? <ClassBalance counts={selected?.classCounts ?? {}} names={selected?.classNames} colors={selected?.classColors} rareIds={rareIds} /> : <p className="muted">Shown once the version is ready.</p>}</div>
           </section>
 
           <section className="box" aria-label={`Made from ${d.name}`}>

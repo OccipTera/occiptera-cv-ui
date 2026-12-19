@@ -33,6 +33,17 @@ function server() {
 }
 
 describe('the Datasets library', () => {
+  it('colours the class mix with the job class colours and falls back to the palette', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [dataset({ classColors: { '0': '#ff0000' } })] }));
+    mock.on('GET', '/api/v1/models', () => MODELS);
+    await renderApp('/datasets', mock);
+    const table = await screen.findByRole('table');
+    const segments = table.querySelectorAll('.class-mix-bar i');
+    expect(segments[0]).toHaveStyle({ background: '#ff0000' });
+    expect(segments[1]).not.toHaveStyle({ background: '#ff0000' });
+  });
+
   it('lists one row per dataset with where it came from, and opens its page', async () => {
     await renderApp('/datasets', server());
     const table = await screen.findByRole('table');

@@ -209,6 +209,20 @@ describe('the readiness advice on the dataset page', () => {
     expect(screen.getByText('Next: single_class')).toBeInTheDocument();
   });
 
+  it('colours each class in the balance card with its job colour and falls back for a missing or unsafe one', async () => {
+    const v = version(1, {
+      classCounts: { '0': 50, '1': 10, '2': 5 }, classNames: { '0': 'car', '1': 'bus', '2': 'van' },
+      classColors: { '0': '#ff0000', '1': 'red; background: url(x)' }, readiness: [],
+    });
+    await renderApp('/datasets/ds_1', server({ versions: [v] }));
+    const list = await screen.findByRole('list', { name: 'Class balance' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows[0]?.querySelector('.pd-balance-swatch')).toHaveStyle({ background: '#ff0000' });
+    expect(rows[0]?.querySelector('.pd-balance-bar > span')).toHaveStyle({ background: '#ff0000' });
+    expect(rows[1]?.querySelector('.pd-balance-swatch')).toBeNull();
+    expect(rows[2]?.querySelector('.pd-balance-swatch')).toBeNull();
+  });
+
   it('shows one quiet line when nothing is flagged', async () => {
     await renderApp('/datasets/ds_1', server({ versions: [version(1, { readiness: [] })] }));
     expect(await screen.findByText('Looks ready to train. Checked: frames, validation split and classes.')).toBeInTheDocument();
