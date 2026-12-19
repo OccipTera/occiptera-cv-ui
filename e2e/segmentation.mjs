@@ -17,7 +17,13 @@ const frame = (i) => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><rect width="1280" height="270" fill="${sky}"/><rect y="270" width="1280" height="450" fill="#7d8a6b"/><path d="M560 270 H720 L1220 720 H60 Z" fill="#5b6067"/><rect x="${120 + i * 90}" y="430" width="240" height="150" fill="none" stroke="#2f7df6" stroke-width="6"/></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 };
-const frameLinks = (count) => ({ items: Array.from({ length: count }, (_, i) => ({ index: i + 1, url: frame(i) })) });
+// The portrait picture (540x720) of the frame the portrait state opens, so the drawn picture really is portrait.
+const portraitFrame = (i) => {
+  const sky = ['#b9d3ea', '#c9cfd6', '#d8c9b4'][i % 3];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="540" height="720" viewBox="0 0 540 720"><rect width="540" height="270" fill="${sky}"/><rect y="270" width="540" height="450" fill="#7d8a6b"/><path d="M230 270 H310 L480 720 H60 Z" fill="#5b6067"/><rect x="80" y="430" width="160" height="150" fill="none" stroke="#2f7df6" stroke-width="6"/></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+};
+const frameLinks = (count) => ({ items: Array.from({ length: count }, (_, i) => ({ index: i + 1, url: state.portrait && i === 3 ? portraitFrame(i) : frame(i) })) });
 
 // A seeded sequence (an LCG): the sample-masks document is generated from it, never from Math.random.
 const lcg = (seed) => {
@@ -26,11 +32,11 @@ const lcg = (seed) => {
 };
 
 /** The run's sample-masks document: one to six frames, each with 2-4 detections (class, confidence, box, polygon). */
-const sampleMasksDoc = (count, mode) => {
+const sampleMasksDoc = (count, mode, portrait) => {
   const rnd = lcg(20261219);
   const items = [];
   for (let i = 1; i <= count; i++) {
-    const width = i === 3 ? 1920 : 1280;
+    const width = i === 3 ? 1920 : portrait && i === 4 ? 540 : 1280;
     const height = i === 3 ? 1080 : 720;
     const detections = [];
     const nDet = 2 + (i % 3);
@@ -64,7 +70,7 @@ const sampleMasksDoc = (count, mode) => {
 };
 
 // What the mocked API serves for the run the screens show.
-const state = { family: 'ultralytics.segment', runState: 'complete', masks: 'valid', sampleCount: 6 };
+const state = { family: 'ultralytics.segment', runState: 'complete', masks: 'valid', sampleCount: 6, portrait: false };
 
 /** The run's metrics: the detection fixture with the family set and the contract's mask metrics added per epoch. */
 const runMetrics = () => {
@@ -87,7 +93,7 @@ const runMetrics = () => {
     ...base.documents,
     'sample-predictions': { type: 'sample-predictions', version: 1, items: Array.from({ length: state.sampleCount }, (_, i) => ({ index: i + 1, file: `frame-${i + 1}.jpg` })) },
   };
-  if (state.masks !== 'none') metrics.documents['sample-masks'] = sampleMasksDoc(state.sampleCount, state.masks);
+  if (state.masks !== 'none') metrics.documents['sample-masks'] = sampleMasksDoc(state.sampleCount, state.masks, state.portrait);
   return metrics;
 };
 
@@ -143,6 +149,8 @@ const check = (ok, what) => {
   console.log(ok ? 'PASS' : 'FAIL', what);
   if (!ok) fail.push(what);
 };
+// Two boxes agree within 1 px (getBoundingClientRect returns fractional pixels).
+const sameBox = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= 1);
 
 // One screenshot per state and theme, at the size the state was set to (a resize closes the open select, so the
 // script sets the viewport before it interacts, never inside shot()).
@@ -229,6 +237,36 @@ check(bigLabels.some((t) => /^(person|forklift|pallet) 0\.\d{2}$/.test(t)), 'sam
 await shot('samples-open');
 await page.keyboard.press('Escape');
 await page.waitForTimeout(300);
+
+// The portrait frame (540x720) opened larger (Q117): the overlay and the labels cover exactly the drawn picture.
+state.portrait = true;
+await page.reload();
+await page.waitForSelector('.res-card-wide', { timeout: 15000 });
+await page.waitForTimeout(800);
+await page.locator('.res-card-wide').scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+// The grid thumbnail of the portrait frame: the overlay's box equals the picture's box.
+const gridPortrait = await page.locator('.res-frame[data-frame-index="3"]').evaluate((frame) => {
+  const img = frame.querySelector('img').getBoundingClientRect();
+  const svg = frame.querySelector('svg.res-overlay').getBoundingClientRect();
+  return { img: [img.left, img.top, img.width, img.height], svg: [svg.left, svg.top, svg.width, svg.height] };
+});
+check(sameBox(gridPortrait.img, gridPortrait.svg), "samples-portrait-grid: the grid thumbnail's overlay equals the picture");
+// The larger view of the portrait frame: the same, and the overlay is no taller than 96vh.
+await page.locator('.res-sample').nth(3).click();
+await page.waitForSelector('.modal-panel', { timeout: 5000 });
+await page.waitForTimeout(300);
+const dialogPortrait = await page.locator('.modal-panel .res-frame').evaluate((frame) => {
+  const img = frame.querySelector('img').getBoundingClientRect();
+  const svg = frame.querySelector('svg.res-overlay').getBoundingClientRect();
+  return { img: [img.left, img.top, img.width, img.height], svg: [svg.left, svg.top, svg.width, svg.height], vh: window.innerHeight };
+});
+check(sameBox(dialogPortrait.img, dialogPortrait.svg), 'samples-portrait-open: the overlay equals the picture in the dialog');
+check(dialogPortrait.svg[3] <= 0.96 * dialogPortrait.vh + 1, 'samples-portrait-open: the overlay is no taller than 96vh');
+await shot('samples-portrait-open');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
+state.portrait = false;
 
 // Boxes and Labels switched off (mock: sample-masks-boxes-off).
 await page.locator('.res-toggle', { hasText: 'Boxes' }).click();

@@ -213,7 +213,7 @@ export function SamplePredictions({
           {masksListed ? (
             <div className="res-scope" {...scope}>
               {masks ? toggleBar : null}
-              <div className="res-sample-large-wrap">
+              <div className="res-sample-large-wrap" style={{ '--ratio': openItem ? openItem.width / openItem.height : 16 / 9 } as CSSProperties}>
                 <span className="res-frame" style={{ aspectRatio: openItem ? `${openItem.width} / ${openItem.height}` : '16 / 9' }}>
                   <img className="res-sample-large" alt={alt(open)} src={links[open]!.url} onError={imageFailed} />
                   {masks && openItem ? overlayOf(openItem, true) : null}
