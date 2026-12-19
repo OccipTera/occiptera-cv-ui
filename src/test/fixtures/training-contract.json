@@ -1,10 +1,50 @@
 {
   "version": 1,
+  "tasks": [
+    {
+      "id": "detect",
+      "label": "Object detection",
+      "help": "Finds and boxes the objects you labelled."
+    },
+    {
+      "id": "segment",
+      "label": "Instance segmentation",
+      "help": "Finds each object you labelled and outlines its exact shape."
+    }
+  ],
   "families": [
     {
       "id": "ultralytics.detect",
       "label": "Object detection (YOLO)",
-      "help": "Finds and boxes objects of the classes you labelled, in every frame."
+      "help": "Finds and boxes objects of the classes you labelled, in every frame.",
+      "task": "detect",
+      "layout": "yolo-boxes",
+      "runner": "ultralytics",
+      "weights": "framework",
+      "licence": null,
+      "tier": null
+    },
+    {
+      "id": "ultralytics.segment",
+      "label": "Instance segmentation (YOLO)",
+      "help": "Finds each object of the classes you labelled and outlines its exact shape, in every frame.",
+      "task": "segment",
+      "layout": "yolo-polygons",
+      "runner": "ultralytics",
+      "weights": "framework",
+      "licence": null,
+      "tier": null,
+      "best": "maskMap5095",
+      "tiles": [
+        "maskMap5095",
+        "maskMap50",
+        {
+          "metric": "map5095",
+          "label": "Box mAP50-95"
+        },
+        "precision",
+        "recall"
+      ]
     }
   ],
   "parameters": [
@@ -16,7 +56,8 @@
       "default": 50,
       "advanced": false,
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "min": 1,
       "max": 1000,
@@ -31,7 +72,8 @@
       "default": 16,
       "advanced": false,
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "min": 1,
       "max": 256,
@@ -46,7 +88,8 @@
       "default": 640,
       "advanced": false,
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "min": 32,
       "max": 2048,
@@ -61,7 +104,8 @@
       "default": "auto",
       "advanced": true,
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "min": 0.0001,
       "max": 0.1
@@ -74,7 +118,8 @@
       "default": "standard",
       "advanced": true,
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "choices": [
         {
@@ -103,7 +148,8 @@
       "default": null,
       "advanced": true,
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "min": 0,
       "max": 300,
@@ -125,7 +171,11 @@
         "augmentation": "light",
         "patience": 10
       },
-      "overrides": {}
+      "overrides": {
+        "ultralytics.segment": {
+          "batchSize": 8
+        }
+      }
     },
     {
       "id": "balanced",
@@ -141,7 +191,11 @@
         "augmentation": "standard",
         "patience": 20
       },
-      "overrides": {}
+      "overrides": {
+        "ultralytics.segment": {
+          "batchSize": 8
+        }
+      }
     },
     {
       "id": "best",
@@ -157,7 +211,11 @@
         "augmentation": "strong",
         "patience": 40
       },
-      "overrides": {}
+      "overrides": {
+        "ultralytics.segment": {
+          "batchSize": 8
+        }
+      }
     }
   ],
   "metrics": [
@@ -168,7 +226,8 @@
       "unit": "loss",
       "better": "lower",
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "split": "train",
       "quantity": "box"
@@ -180,7 +239,8 @@
       "unit": "loss",
       "better": "lower",
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "split": "val",
       "quantity": "box"
@@ -192,7 +252,8 @@
       "unit": "loss",
       "better": "lower",
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "split": "train",
       "quantity": "cls"
@@ -204,7 +265,8 @@
       "unit": "loss",
       "better": "lower",
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "split": "val",
       "quantity": "cls"
@@ -216,7 +278,8 @@
       "unit": "ratio",
       "better": "higher",
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "bands": {
         "good": 0.8,
@@ -230,7 +293,8 @@
       "unit": "ratio",
       "better": "higher",
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "bands": {
         "good": 0.8,
@@ -244,7 +308,8 @@
       "unit": "ratio",
       "better": "higher",
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "bands": {
         "good": 0.8,
@@ -258,12 +323,93 @@
       "unit": "ratio",
       "better": "higher",
       "families": [
-        "ultralytics.detect"
+        "ultralytics.detect",
+        "ultralytics.segment"
       ],
       "bands": {
         "good": 0.6,
         "fair": 0.4
       }
+    },
+    {
+      "id": "maskPrecision",
+      "label": "Mask precision",
+      "help": "Of the outlines it reports, how many are real.",
+      "unit": "ratio",
+      "better": "higher",
+      "families": [
+        "ultralytics.segment"
+      ],
+      "bands": {
+        "good": 0.8,
+        "fair": 0.6
+      }
+    },
+    {
+      "id": "maskRecall",
+      "label": "Mask recall",
+      "help": "Of the real objects, how many it outlines.",
+      "unit": "ratio",
+      "better": "higher",
+      "families": [
+        "ultralytics.segment"
+      ],
+      "bands": {
+        "good": 0.8,
+        "fair": 0.6
+      }
+    },
+    {
+      "id": "maskMap50",
+      "label": "Mask mAP50",
+      "help": "Overall accuracy when an outline only roughly needs to match.",
+      "unit": "ratio",
+      "better": "higher",
+      "families": [
+        "ultralytics.segment"
+      ],
+      "bands": {
+        "good": 0.8,
+        "fair": 0.6
+      }
+    },
+    {
+      "id": "maskMap5095",
+      "label": "Mask mAP50-95",
+      "help": "Overall accuracy when outlines must match tightly; the strictest score.",
+      "unit": "ratio",
+      "better": "higher",
+      "families": [
+        "ultralytics.segment"
+      ],
+      "bands": {
+        "good": 0.6,
+        "fair": 0.4
+      }
+    },
+    {
+      "id": "trainSegLoss",
+      "label": "Training",
+      "help": "How wrong the outline shapes still are on the training frames. Lower is better.",
+      "unit": "loss",
+      "better": "lower",
+      "families": [
+        "ultralytics.segment"
+      ],
+      "split": "train",
+      "quantity": "seg"
+    },
+    {
+      "id": "valSegLoss",
+      "label": "Validation",
+      "help": "How wrong the outline shapes are on frames the model does not train on. Lower is better.",
+      "unit": "loss",
+      "better": "lower",
+      "families": [
+        "ultralytics.segment"
+      ],
+      "split": "val",
+      "quantity": "seg"
     }
   ],
   "best": "map5095",
@@ -281,6 +427,17 @@
           "metrics": [
             "trainBoxLoss",
             "valBoxLoss"
+          ]
+        },
+        {
+          "id": "mask",
+          "label": "Mask shape",
+          "metrics": [
+            "trainSegLoss",
+            "valSegLoss"
+          ],
+          "families": [
+            "ultralytics.segment"
           ]
         },
         {
@@ -320,6 +477,23 @@
         "map50",
         "map5095"
       ]
+    },
+    {
+      "id": "maskAccuracy",
+      "title": "Mask accuracy (mAP)",
+      "help": "Overall accuracy of the outlines after each epoch. Higher is better, and mask mAP50-95 is always the lower, stricter line.",
+      "y": [
+        0,
+        1
+      ],
+      "overfitting": false,
+      "metrics": [
+        "maskMap50",
+        "maskMap5095"
+      ],
+      "families": [
+        "ultralytics.segment"
+      ]
     }
   ],
   "tiles": [
@@ -343,6 +517,11 @@
       "id": "sample-predictions",
       "title": "Sample predictions",
       "help": "Frames the model did not train on, with the boxes it is at least 25% sure of."
+    },
+    {
+      "id": "sample-masks",
+      "title": "Sample predictions",
+      "help": "Frames the model did not train on, with the outlines it is at least 25% sure of."
     }
   ]
 }
