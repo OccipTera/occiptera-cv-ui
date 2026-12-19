@@ -81,6 +81,37 @@ const samplePredictionsDocumentSchema = z
   .refine((doc) => new Set(doc.items.map((item) => item.index)).size === doc.items.length, 'the sample indexes must be unique');
 export type SamplePredictionsDocument = z.infer<typeof samplePredictionsDocumentSchema>;
 
+/** A sample-masks document: up to six frames the model did not train on, each with the outlines, boxes and confidences it predicts. */
+export const sampleMasksDocumentSchema = z
+  .object({
+    type: z.literal('sample-masks'),
+    version: z.number().optional(),
+    classes: z.array(z.string()).max(100),
+    items: z
+      .array(
+        z.object({
+          index: z.number().int().min(1).max(6),
+          width: z.number().int().positive(),
+          height: z.number().int().positive(),
+          detections: z
+            .array(
+              z.object({
+                classId: z.number().int(),
+                confidence: z.number().min(0).max(1),
+                box: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1), z.number().min(0).max(1), z.number().min(0).max(1)]),
+                polygon: z.array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])).min(3).max(200),
+              }),
+            )
+            .max(50),
+        }),
+      )
+      .min(1)
+      .max(6),
+  })
+  .refine((doc) => new Set(doc.items.map((item) => item.index)).size === doc.items.length, 'the sample indexes must be unique')
+  .refine((doc) => doc.items.every((item) => item.detections.every((detection) => detection.classId >= 0 && detection.classId < doc.classes.length)), 'a classId must index into the classes');
+export type SampleMasksDocument = z.infer<typeof sampleMasksDocumentSchema>;
+
 const metricsSchema = z.object({
   epochs: z.array(z.unknown()).catch([]),
   finalMetrics: z.record(z.string(), z.unknown()).nullish().catch(null),
@@ -97,6 +128,10 @@ export interface RunMetrics {
   documents: Record<string, ConfusionMatrixDocument>;
   /** The run's sample-predictions document, when it left one that reads back (anything else is refused here). */
   samplePredictions: SamplePredictionsDocument | undefined;
+  /** The run's sample-masks document, when the `sample-masks` entry reads back. */
+  sampleMasks: SampleMasksDocument | undefined;
+  /** The raw documents record has a `sample-masks` key at all, readable or not. */
+  sampleMasksListed: boolean;
 }
 
 /** The documents a run left: only the ones that read back as a square matrix (anything else is refused here). */
@@ -118,6 +153,14 @@ function parseSamplePredictions(raw: Record<string, unknown> | undefined): Sampl
   return undefined;
 }
 
+/** The run's sample-masks document: the `sample-masks` entry of the documents record, when it reads back. */
+function parseSampleMasks(raw: Record<string, unknown> | undefined): SampleMasksDocument | undefined {
+  const doc = raw?.['sample-masks'];
+  if (doc == null) return undefined;
+  const parsed = sampleMasksDocumentSchema.safeParse(doc);
+  return parsed.success ? parsed.data : undefined;
+}
+
 export function parseMetrics(raw: unknown): RunMetrics {
   const parsed = metricsSchema.safeParse(raw ?? {});
   const data = parsed.success ? parsed.data : { epochs: [], finalMetrics: null, family: undefined, bestEpoch: undefined, documents: undefined };
@@ -136,6 +179,8 @@ export function parseMetrics(raw: unknown): RunMetrics {
     bestEpoch: data.bestEpoch ?? null,
     documents: parseDocuments(data.documents),
     samplePredictions: parseSamplePredictions(data.documents),
+    sampleMasks: parseSampleMasks(data.documents),
+    sampleMasksListed: data.documents != null && 'sample-masks' in data.documents,
   };
 }
 

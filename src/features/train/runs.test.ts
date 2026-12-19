@@ -91,10 +91,44 @@ describe('the per-epoch metrics', () => {
   });
 
   it('answers empty for an answer it cannot read', () => {
-    const empty = { epochs: [], finalMetrics: null, family: undefined, bestEpoch: null, documents: {} };
+    const empty = { epochs: [], finalMetrics: null, family: undefined, bestEpoch: null, documents: {}, sampleMasksListed: false };
     expect(parseMetrics(null)).toEqual(empty);
     expect(parseMetrics('nope')).toEqual(empty);
     expect(parseMetrics({ epochs: 'nope' })).toEqual(empty);
+  });
+});
+
+describe('the sample-masks document', () => {
+  const detection = (over: Record<string, unknown> = {}) => ({ classId: 0, confidence: 0.5, box: [0, 0, 1, 1], polygon: [[0, 0], [1, 0], [1, 1]], ...over });
+  const item = (over: Record<string, unknown> = {}) => ({ index: 1, width: 1920, height: 1080, detections: [detection()], ...over });
+  const doc = (over: Record<string, unknown> = {}) => ({ type: 'sample-masks', version: 1, classes: ['person', 'forklift', 'pallet'], items: [item()], ...over });
+
+  it('reads a document whose coordinates, points and class ids are all in range', () => {
+    const metrics = parseMetrics({ epochs: [], documents: { 'sample-masks': doc() } });
+    expect(metrics.sampleMasksListed).toBe(true);
+    expect(metrics.sampleMasks?.classes).toEqual(['person', 'forklift', 'pallet']);
+    expect(metrics.sampleMasks?.items[0]?.detections[0]?.confidence).toBe(0.5);
+    expect(metrics.sampleMasks?.items[0]?.width).toBe(1920);
+  });
+
+  it('refuses a polygon of two points, a coordinate outside 0..1, a classId outside the classes and a repeated index', () => {
+    const refused = (document: Record<string, unknown>) => {
+      const metrics = parseMetrics({ epochs: [], documents: { 'sample-masks': document } });
+      expect(metrics.sampleMasks).toBeUndefined();
+      expect(metrics.sampleMasksListed).toBe(true);
+    };
+    refused(doc({ items: [item({ detections: [detection({ polygon: [[0, 0], [1, 0]] })] })] }));
+    refused(doc({ items: [item({ detections: [detection({ box: [0, 0, 1.2, 1] })] })] }));
+    refused(doc({ items: [item({ detections: [detection({ classId: 3 })] })] }));
+    refused(doc({ items: [item(), item({ index: 1 })] }));
+    refused(doc({ items: [item({ detections: Array.from({ length: 51 }, () => detection()) })] }));
+  });
+
+  it('lists a sample-masks key even when the document cannot be read, and never reads it as a sample-predictions document', () => {
+    const metrics = parseMetrics({ epochs: [], documents: { 'sample-masks': { type: 'sample-masks', version: 1, classes: ['a'], items: [] } } });
+    expect(metrics.sampleMasksListed).toBe(true);
+    expect(metrics.sampleMasks).toBeUndefined();
+    expect(metrics.samplePredictions).toBeUndefined();
   });
 });
 

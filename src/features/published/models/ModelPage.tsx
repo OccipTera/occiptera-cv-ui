@@ -142,6 +142,8 @@ export function ModelPage() {
               totalEpochs={settings.epochs ?? epochs.length}
               family={run.data?.family}
               samplePredictions={run.data?.samplePredictions}
+              sampleMasks={run.data?.sampleMasks}
+              sampleMasksListed={run.data?.sampleMasksListed}
               runId={runId}
             />
           </div>

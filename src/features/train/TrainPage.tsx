@@ -472,6 +472,8 @@ export function TrainPage() {
               totalEpochs={totalEpochs}
               family={metrics.data?.family}
               samplePredictions={metrics.data?.samplePredictions}
+              sampleMasks={metrics.data?.sampleMasks}
+              sampleMasksListed={metrics.data?.sampleMasksListed}
               runId={shown?.runId ?? ''}
             />
           </div>

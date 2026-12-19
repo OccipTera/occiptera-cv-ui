@@ -5,7 +5,7 @@ import { useHiddenSeries } from '@/shared/charts/ChartLegend.tsx';
 import { seriesWithData, type LineChartSpec } from '@/shared/charts/spec.ts';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { tileMetric, type ContractMetric, type TrainingContract } from '../contract.ts';
-import type { ConfusionMatrixDocument, EpochPoint, SamplePredictionsDocument } from '../runs.ts';
+import type { ConfusionMatrixDocument, EpochPoint, SampleMasksDocument, SamplePredictionsDocument } from '../runs.ts';
 import { confusedPairs, heatmapSpecFor, lineSpecFor, windowSeries } from './specs.ts';
 import { overfittingRange, overfittingSentence } from './overfitting.ts';
 import { SamplePredictions } from './SamplePredictions.tsx';
@@ -109,6 +109,8 @@ export function TrainingResults({
   totalEpochs,
   family,
   samplePredictions,
+  sampleMasks,
+  sampleMasksListed,
   runId,
 }: {
   contract: TrainingContract | undefined;
@@ -121,6 +123,10 @@ export function TrainingResults({
   family?: string;
   /** The run's sample-predictions document: its card shows only when the contract lists that document too. */
   samplePredictions?: SamplePredictionsDocument;
+  /** The run's sample-masks document: the outlines drawn over the sample frames when the contract lists that document too. */
+  sampleMasks?: SampleMasksDocument;
+  /** The run's documents record has a `sample-masks` key at all, readable or not. */
+  sampleMasksListed?: boolean;
   /** The run whose sample predictions the card shows (its links are asked for only when the card is shown). */
   runId: string;
 }) {
@@ -140,7 +146,10 @@ export function TrainingResults({
   const xDomain: [number, number] | undefined = running && zoom == null && totalEpochs > 0 ? [1, totalEpochs] : undefined;
   // The sample-predictions card: only when the contract lists that document and the run has it (a running run shows nothing).
   const samplesDoc = contract?.documents?.find((doc) => doc.id === 'sample-predictions');
+  const masksDoc = contract?.documents?.find((doc) => doc.id === 'sample-masks');
   const showSamples = samplesDoc != null && !running && samplePredictions != null;
+  // The card's title and help come from the sample-masks contract entry when the run has one, else from sample-predictions.
+  const samplesTitle = sampleMasksListed && masksDoc ? masksDoc : samplesDoc;
 
   const note = running
     ? `Epoch ${epochs.length} of ${totalEpochs}. The scores are the latest values and change every epoch.`
@@ -268,7 +277,7 @@ export function TrainingResults({
           );
         })}
 
-        {showSamples ? <SamplePredictions runId={runId} title={samplesDoc.title} help={samplesDoc.help} /> : null}
+        {showSamples && samplesTitle ? <SamplePredictions runId={runId} title={samplesTitle.title} help={samplesTitle.help} masks={sampleMasks} masksListed={sampleMasksListed} /> : null}
       </div>
     </div>
   );
