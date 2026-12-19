@@ -3,7 +3,7 @@
 //
 // The upload goes through the API: the app asks for an upload, sends each block to the API's block route, asks the API to
 // complete it and waits for the check to finish; no storage address is involved. It checks that: a multi-block upload survives
-// a dropped connection (three block requests are cut) and completes; the app then opens Annotate on the new job; the video plays
+// a dropped connection (three block requests are cut) and completes; the dialog closes when the server accepted the upload, the upload carries on in the background, and Annotate then opens on the new job once the person opens it (the dialog closes when the upload is accepted and nothing navigates); the video plays
 // from a ticketed API link; the ticket is renewed while the page is open without losing the playback position; and the timeline
 // shows a preview of the moment under the pointer. Screenshots: e2e/out/upload-*.png.
 import fs from 'node:fs';
@@ -105,7 +105,12 @@ await page.getByRole('button', { name: 'Create & start' }).click();
 await page.getByRole('progressbar').first().waitFor({ timeout: 10000 }).catch(() => undefined);
 await page.screenshot({ path: 'e2e/out/upload-progress.png' });
 
-await page.waitForURL(/\/jobs\/2001\/annotate/, { timeout: 60000 });
+// The dialog closes once the server accepted the upload and the person stays where they were; the upload carries on in the background.
+await page.getByRole('dialog', { name: 'New job' }).waitFor({ state: 'detached', timeout: 10000 });
+check(!/annotate/.test(page.url()), `the page did not change when the dialog closed (${page.url()})`);
+const upDeadline = Date.now() + 60000;
+while (!completed && Date.now() < upDeadline) await page.waitForTimeout(200);
+await page.goto(APP + '/jobs/2001/annotate');
 check(dropped === 3, `the connection was dropped three times during the upload (${dropped})`);
 check(completed, `the upload completed after the drop and the API was asked to commit it (${blockPuts} block requests for ${BLOCKS} blocks)`);
 check(stored.size === BLOCKS, `every block reached the API (${stored.size} of ${BLOCKS})`);

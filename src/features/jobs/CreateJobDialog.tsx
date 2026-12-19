@@ -177,7 +177,7 @@ export function CreateJobDialog({
     if (result.ok) {
       // A ref, not state: the blocker must see this before React has rendered again.
       finished.current = true;
-      toast.success('Upload started. You can keep working; progress is in the top bar.', 'upload-started');
+      toast.info('Upload started. You can keep working; progress is in the top bar.', 'upload-started');
       if (!abandoned.current) onClose();
       return;
     }
