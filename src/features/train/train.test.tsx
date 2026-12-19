@@ -455,8 +455,8 @@ describe('the setup form, rendered from the contract', () => {
 
   it('shows the chosen model\'s family help as the field hint', async () => {
     await open(server());
-    // The fresh page has the first model chosen: the detection family's help.
-    expect(screen.getByText('Finds and boxes objects of the classes you labelled, in every frame.')).toBeInTheDocument();
+    // The fresh page has the first model chosen: detection keeps its plain hint, as it always had.
+    expect(screen.getByText('YOLO weights to fine-tune')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
     await userEvent.click(await screen.findByRole('option', { name: 'yolo26s-seg' }));
     expect(screen.getByText('Finds each object of the classes you labelled and outlines its exact shape, in every frame.')).toBeInTheDocument();

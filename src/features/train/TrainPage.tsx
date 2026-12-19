@@ -115,6 +115,8 @@ export function TrainPage() {
   const grouped = taskGroups.length > 1 && taskGroups.reduce((count, group) => count + group.options.length, 0) === modelList.length;
   // The field hint is the chosen model's family help, falling back to the plain text when the family has none.
   const chosenFamily = contract?.families.find((f) => f.id === chosenModel?.family);
+  // The first task's family keeps today's plain hint (detection looks as it always did); every other family says what it does.
+  const familyHint = chosenFamily && chosenFamily.task !== contract?.tasks[0]?.id ? chosenFamily.help : undefined;
   const familyParams = parametersForFamily(contract, chosenModel?.family);
   const plainParams = familyParams.filter((parameter) => !parameter.advanced);
   const advancedParams = familyParams.filter((parameter) => parameter.advanced);
@@ -376,7 +378,7 @@ export function TrainPage() {
                 </span>
               </p>
             ) : null}
-            <Field label="Base model" hint={chosenFamily?.help || 'YOLO weights to fine-tune'}>
+            <Field label="Base model" hint={familyHint || 'YOLO weights to fine-tune'}>
               <Select
                 aria-label="Base model"
                 value={chosen}
