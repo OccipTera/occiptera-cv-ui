@@ -135,6 +135,33 @@ describe('the results panel, rendered from the contract', () => {
     expect(screen.queryByRole('img', { name: /^Depth\./ })).not.toBeInTheDocument();
   });
 
+  it('shows the segmentation family\'s mask chart, mask view and five tiles, and none of them for a detection run', async () => {
+    // A segmentation run: the mask metrics join the points, and the run's family is ultralytics.segment.
+    const segFixture = {
+      ...completeFixture,
+      family: 'ultralytics.segment',
+      epochs: completeFixture.epochs.map((p) => ({ ...p, maskMap50: 0.9 - p.epoch / 100, maskMap5095: 0.6 - p.epoch / 100, trainSegLoss: 1.5 - p.epoch / 50, valSegLoss: 1.6 - p.epoch / 50 })),
+    };
+    const seg = panel({ fixture: segFixture });
+    // The mask chart draws, and the loss chart carries the family's third view.
+    expect(await screen.findByRole('img', { name: /^Mask accuracy \(mAP\)\./ })).toBeInTheDocument();
+    const switcher = screen.getByRole('radiogroup', { name: 'Loss measured on' });
+    expect(within(switcher).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Box position', 'Mask shape', 'Class name']);
+    // The five tiles are the family's, and the object tile carries the label the contract gives it.
+    const tiles = screen.getAllByRole('list', { name: 'Scores' })[0]!;
+    expect(tiles).toHaveClass('res-tiles-5');
+    expect(within(tiles).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(tiles).getByText('Mask mAP50-95')).toBeInTheDocument();
+    expect(within(tiles).getByText('Mask mAP50')).toBeInTheDocument();
+    expect(within(tiles).getByText('Box mAP50-95')).toBeInTheDocument();
+    seg.unmount();
+    // A detection run sees exactly today's panel: no mask chart, and the loss switch has two views.
+    panel();
+    expect(await screen.findByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /^Mask accuracy/ })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('radiogroup', { name: 'Loss measured on' })).getAllByRole('radio')).toHaveLength(2);
+  });
+
   it('reads a "lower is better" tile with the bands flipped, and a higher one as now', () => {
     const lower = { ...contract, metrics: contract.metrics.map((m) => (m.id === 'map50' ? { ...m, better: 'lower', bands: { good: 0.2, fair: 0.5 } } : m)) };
     const point = (map50: number) => ({ ...completeFixture, bestEpoch: 1, epochs: [{ epoch: 1, map50 }] });

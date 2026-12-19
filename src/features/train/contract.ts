@@ -47,6 +47,8 @@ const viewSchema = z.object({
   id: z.string(),
   label: z.string(),
   metrics: z.array(z.string()).catch([]),
+  /** The families the view belongs to; absent means every family. */
+  families: z.array(z.string()).optional().catch(undefined),
 });
 
 /** One chart the contract declares: its title, sentence, y domain, and the metrics (or views) it draws. */
@@ -58,19 +60,49 @@ const chartSchema = z.object({
   overfitting: z.boolean().optional().catch(false),
   metrics: z.array(z.string()).catch([]),
   views: z.array(viewSchema).catch([]),
+  /** The families the chart belongs to; absent means every family. */
+  families: z.array(z.string()).optional().catch(undefined),
 });
 
 /** One result document type the contract declares: its id, title and sentence. */
 const documentSchema = z.object({ id: z.string(), title: z.string(), help: z.string() });
 
+/** One task the contract declares: the base-model picker groups the models by it. */
+const taskSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  help: z.string().optional().catch(''),
+});
+
+/** One score tile: a metric id, or an id with the label the tile shows. */
+const tileSchema = z.union([z.string(), z.object({ metric: z.string(), label: z.string().optional() })]);
+
+/** One model family: its id, label, sentence, and the task, layout, runner, weights, licence, tier, best metric and tiles it owns. */
+const familySchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  help: z.string().optional().catch(''),
+  task: z.string().nullable().optional().catch(null),
+  layout: z.string().nullable().optional().catch(null),
+  runner: z.string().nullable().optional().catch(null),
+  weights: z.string().nullable().optional().catch(null),
+  licence: z.string().nullable().optional().catch(null),
+  tier: z.string().nullable().optional().catch(null),
+  /** The metric this family's best score is; the contract's global `best` when absent. */
+  best: z.string().optional().catch(undefined),
+  /** The score tiles this family shows; the contract's global `tiles` when absent. */
+  tiles: z.array(tileSchema).optional().catch(undefined),
+});
+
 const contractSchema = z.object({
   version: z.number().optional().catch(0),
-  families: z.array(z.object({ id: z.string(), label: z.string(), help: z.string().optional().catch('') })).catch([]),
+  tasks: z.array(taskSchema).catch([]),
+  families: z.array(familySchema).catch([]),
   parameters: z.array(parameterSchema).catch([]),
   presets: z.array(presetSchema).catch([]),
   metrics: z.array(metricSchema).catch([]),
   charts: z.array(chartSchema).catch([]),
-  tiles: z.array(z.string()).catch([]),
+  tiles: z.array(tileSchema).catch([]),
   best: z.string().optional().catch(undefined),
   documents: z.array(documentSchema).catch([]),
 });
@@ -82,6 +114,14 @@ export type ContractMetric = z.infer<typeof metricSchema>;
 export type ContractChart = z.infer<typeof chartSchema>;
 export type ContractView = z.infer<typeof viewSchema>;
 export type ContractDocument = z.infer<typeof documentSchema>;
+export type ContractTask = z.infer<typeof taskSchema>;
+export type ContractFamily = z.infer<typeof familySchema>;
+export type ContractTile = z.infer<typeof tileSchema>;
+
+/** One tile entry as the metric it reads and the label it shows: a plain string is its own metric id. */
+export function tileMetric(tile: ContractTile): { metric: string; label?: string } {
+  return typeof tile === 'string' ? { metric: tile } : { metric: tile.metric, label: tile.label };
+}
 
 export const contractKeys = { contract: ['catalog', 'training-contract'] as const };
 
@@ -94,7 +134,7 @@ export function trainingContractOptions(api: Api) {
       const raw = (await api.GET('/api/v1/catalog/training-contract', { signal })).data;
       const parsed = contractSchema.safeParse(raw ?? {});
       // A contract that cannot be read leaves the form without parameters and presets, never broken.
-      return parsed.success ? parsed.data : { version: 0, families: [], parameters: [], presets: [], metrics: [], charts: [], tiles: [], documents: [] };
+      return parsed.success ? parsed.data : { version: 0, tasks: [], families: [], parameters: [], presets: [], metrics: [], charts: [], tiles: [], documents: [] };
     },
   });
 }

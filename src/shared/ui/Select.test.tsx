@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Select } from './Select.tsx';
@@ -46,5 +46,23 @@ describe('Select', () => {
     const option = await screen.findByRole('option', { name: /COCO/ });
     expect(option).toHaveAttribute('data-state', 'checked');
     expect(screen.getByText('Instances + segmentation')).toBeInTheDocument();
+  });
+
+  it('renders the groups with their labels, and selecting an item in a group works', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const groups = [
+      { label: 'Object detection', options: [{ value: 'yolo', label: 'YOLO' }, { value: 'retina', label: 'Retina' }] },
+      { label: 'Instance segmentation', options: [{ value: 'yolo-seg', label: 'YOLO seg' }] },
+    ];
+    render(<Select value={undefined} onChange={onChange} options={[]} groups={groups} aria-label="Format" />);
+    await user.click(screen.getByRole('combobox', { name: 'Format' }));
+    // Each group carries its label as its accessible name, and its items are options of the one list.
+    expect(screen.getByRole('group', { name: 'Object detection' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Instance segmentation' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Object detection' })).getAllByRole('option').map((option) => option.textContent)).toEqual(['YOLO', 'Retina']);
+    expect(within(screen.getByRole('group', { name: 'Instance segmentation' })).getAllByRole('option')[0]).toHaveTextContent('YOLO seg');
+    await user.click(await screen.findByRole('option', { name: 'YOLO seg' }));
+    expect(onChange).toHaveBeenCalledWith('yolo-seg');
   });
 });

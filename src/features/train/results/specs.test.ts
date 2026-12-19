@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { createQueryClient } from '@/app/queryClient.ts';
+import { createApi } from '@/shared/api/client.ts';
 import contractFixture from '@/test/fixtures/training-contract.json';
 import completeFixture from '@/test/fixtures/training-run-complete.json';
+import { API_BASE } from '@/test/renderApp.tsx';
+import { mockApi } from '@/test/mockApi.ts';
 import { parseMetrics } from '../runs.ts';
-import type { ContractChart, TrainingContract } from '../contract.ts';
+import { tileMetric, trainingContractOptions, type ContractChart, type TrainingContract } from '../contract.ts';
 import { confusedPairs, heatmapSpecFor, lineSpecFor, windowSeries } from './specs.ts';
 
 const contract = contractFixture as unknown as TrainingContract;
@@ -74,5 +78,65 @@ describe('the confusion matrix spec', () => {
     expect(pairs).toHaveLength(10);
     // The most-confused pair is the one with the largest count: a row's cells hold 1 and 2 off the diagonal.
     expect(pairs[0]!.count).toBe(2);
+  });
+});
+
+describe('the training contract parser', () => {
+  const parsed = async (contract: unknown) => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/catalog/training-contract', () => contract);
+    const api = createApi({ baseUrl: API_BASE, fetch: mock.fetch as typeof fetch });
+    return createQueryClient().fetchQuery(trainingContractOptions(api));
+  };
+
+  it('reads the tasks, the family fields and the tile union', async () => {
+    const contract = await parsed(contractFixture);
+    expect(contract.tasks.map((task) => task.id)).toEqual(['detect', 'segment']);
+    expect(contract.tasks.map((task) => task.label)).toEqual(['Object detection', 'Instance segmentation']);
+    const detect = contract.families.find((family) => family.id === 'ultralytics.detect')!;
+    expect(detect.task).toBe('detect');
+    expect(detect.layout).toBe('yolo-boxes');
+    expect(detect.runner).toBe('ultralytics');
+    expect(detect.weights).toBe('framework');
+    expect(detect.licence).toBeNull();
+    expect(detect.tier).toBeNull();
+    expect(detect.best).toBeUndefined();
+    expect(detect.tiles).toBeUndefined();
+    const segment = contract.families.find((family) => family.id === 'ultralytics.segment')!;
+    expect(segment.task).toBe('segment');
+    expect(segment.best).toBe('maskMap5095');
+    expect(segment.tiles?.map(tileMetric)).toEqual([
+      { metric: 'maskMap5095' },
+      { metric: 'maskMap50' },
+      { metric: 'map5095', label: 'Box mAP50-95' },
+      { metric: 'precision' },
+      { metric: 'recall' },
+    ]);
+    // The mask chart and the mask view belong to the segmentation family; the rest belong to every family.
+    expect(contract.charts.find((chart) => chart.id === 'maskAccuracy')?.families).toEqual(['ultralytics.segment']);
+    expect(contract.charts.find((chart) => chart.id === 'loss')?.families).toBeUndefined();
+    expect(contract.charts.find((chart) => chart.id === 'loss')?.views.find((view) => view.id === 'mask')?.families).toEqual(['ultralytics.segment']);
+    expect(contract.charts.find((chart) => chart.id === 'loss')?.views.find((view) => view.id === 'box')?.families).toBeUndefined();
+    expect(contract.tiles.map(tileMetric)).toEqual([{ metric: 'map50' }, { metric: 'map5095' }, { metric: 'precision' }, { metric: 'recall' }]);
+  });
+
+  it('still parses an old contract without the new fields', async () => {
+    const contract = await parsed({
+      version: 1,
+      families: [{ id: 'ultralytics.detect', label: 'Object detection (YOLO)', help: 'Finds boxes.' }],
+      parameters: [],
+      presets: [],
+      metrics: [{ id: 'map5095', label: 'mAP50-95', help: '', families: ['ultralytics.detect'] }],
+      charts: [{ id: 'accuracy', title: 'Accuracy', help: '', y: 'auto', metrics: ['map5095'] }],
+      tiles: ['map5095'],
+      best: 'map5095',
+      documents: [],
+    });
+    expect(contract.tasks).toEqual([]);
+    expect(contract.families[0]!.task).toBeUndefined();
+    expect(contract.families[0]!.best).toBeUndefined();
+    expect(contract.families[0]!.tiles).toBeUndefined();
+    expect(contract.charts[0]!.families).toBeUndefined();
+    expect(contract.tiles.map(tileMetric)).toEqual([{ metric: 'map5095' }]);
   });
 });

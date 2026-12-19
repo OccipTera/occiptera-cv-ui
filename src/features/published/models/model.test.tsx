@@ -62,6 +62,35 @@ describe('the model page', () => {
     expect(screen.getByRole('button', { name: 'mAP50-95' })).toBeInTheDocument();
   });
 
+  it('shows the task of a segmentation run\'s family in the Run card, and its mask scores as the headline', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/models/:id', () => model());
+    mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
+    mock.on('GET', '/api/v1/training-runs/:id', () => ({ runId: 'train-a', status: 'COMPLETED', modelPath: null, metrics: { epochs: [{ epoch: 1, maskMap5095: 0.61, maskMap50: 0.87 }], finalMetrics: {}, family: 'ultralytics.segment', bestEpoch: 1 } }));
+    await renderApp('/models/train-a', mock);
+    const runCard = await screen.findByRole('region', { name: 'Run details' });
+    expect(within(runCard).getByText('Task')).toBeInTheDocument();
+    expect(within(runCard).getByText('Instance segmentation')).toBeInTheDocument();
+    const scores = screen.getAllByRole('list', { name: 'Scores' })[0]!;
+    expect(within(scores).getByText('0.61')).toBeInTheDocument();
+  });
+
+  it('shows no Task row for a detection run, so its page looks as it always did', async () => {
+    await renderApp('/models/train-a', server());
+    const runCard = await screen.findByRole('region', { name: 'Run details' });
+    expect(within(runCard).queryByText('Task')).not.toBeInTheDocument();
+  });
+
+  it('shows no Task row when the run\'s family has no task', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/models/:id', () => model());
+    mock.on('GET', '/api/v1/catalog/training-contract', () => ({ ...contractFixture, tasks: [], families: contractFixture.families.map((family) => ({ ...family, task: null })) }));
+    mock.on('GET', '/api/v1/training-runs/:id', () => ({ runId: 'train-a', status: 'COMPLETED', modelPath: null, metrics: { epochs: [], finalMetrics: {} } }));
+    await renderApp('/models/train-a', mock);
+    await screen.findByRole('heading', { name: 'yolov8n' });
+    expect(screen.queryByText('Task')).not.toBeInTheDocument();
+  });
+
   it('keeps the not-built options in the More menu, under Coming soon, and none of them starts anything', async () => {
     await renderApp('/models/train-a', server());
     await userEvent.click(await screen.findByRole('button', { name: 'More things to do with this model' }));

@@ -102,7 +102,24 @@ export function TrainPage() {
   const baseline = defaultPreset(contract);
   const earlierModel = models.data?.find((m) => m.id === earlierSettings.modelId)?.id;
   const chosen = modelId ?? earlierModel ?? models.data?.[0]?.id ?? '';
-  const familyParams = parametersForFamily(contract, models.data?.find((m) => m.id === chosen)?.family);
+  const modelList = models.data ?? [];
+  const chosenModel = modelList.find((m) => m.id === chosen);
+  // The base models grouped by their family's task, in the contract's task order; a group with no models is not shown.
+  const taskGroups = (contract?.tasks ?? [])
+    .map((task) => ({
+      label: task.label,
+      options: modelList.filter((m) => contract?.families.find((f) => f.id === m.family)?.task === task.id).map((m) => ({ value: m.id, label: m.name })),
+    }))
+    .filter((group) => group.options.length > 0);
+  // The grouped list is used only when it would show every model in two or more groups; otherwise the plain list.
+  const grouped = taskGroups.length > 1 && taskGroups.reduce((count, group) => count + group.options.length, 0) === modelList.length;
+  // The field hint is the chosen model's family help, falling back to the plain text when the family has none.
+  const chosenFamily = contract?.families.find((f) => f.id === chosenModel?.family);
+  // The first task's family keeps today's plain hint (detection looks as it always did); every other family says what it does.
+  const familyHint = chosenFamily && chosenFamily.task !== contract?.tasks[0]?.id ? chosenFamily.help : undefined;
+  // With no run yet, a family other than the first task's shows one empty state, not the first family's placeholder tiles and charts; detection looks as it always did.
+  const emptyOtherFamily = !shown && familyHint != null;
+  const familyParams = parametersForFamily(contract, chosenModel?.family);
   const plainParams = familyParams.filter((parameter) => !parameter.advanced);
   const advancedParams = familyParams.filter((parameter) => parameter.advanced);
   const values: Record<string, string> = {};
@@ -363,13 +380,14 @@ export function TrainPage() {
                 </span>
               </p>
             ) : null}
-            <Field label="Base model" hint="YOLO weights to fine-tune">
+            <Field label="Base model" hint={familyHint || 'YOLO weights to fine-tune'}>
               <Select
                 aria-label="Base model"
                 value={chosen}
                 disabled={active || (models.data?.length ?? 0) === 0}
                 onChange={setModelId}
-                options={(models.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
+                options={modelList.map((m) => ({ value: m.id, label: m.name }))}
+                groups={grouped ? taskGroups : undefined}
               />
             </Field>
             {plainParams.map(field)}
@@ -427,7 +445,7 @@ export function TrainPage() {
             ) : null}
           </div>
           <div className="box-body">
-            {shown ? <RunProgress run={{ state: shown.status, stage: preparing ? 'preparing' : 'training', percent: shown.percent ?? 0, error: shown.error }} title="Training" /> : <p className="muted">No run yet. Choose the settings and start training.</p>}
+            {shown ? <RunProgress run={{ state: shown.status, stage: preparing ? 'preparing' : 'training', percent: shown.percent ?? 0, error: shown.error }} title="Training" /> : emptyOtherFamily ? null : <p className="muted">No run yet. Choose the settings and start training.</p>}
             {shown && metrics.data?.placement?.type === 'machine' && metrics.data?.jobId ? (
               <RunPlacementStatus
                 jobId={metrics.data.jobId}
@@ -447,7 +465,15 @@ export function TrainPage() {
                 {waitingHint({ waiting: true, since: shown?.startedAt, nowMs: waitingNow })}
               </p>
             ) : null}
-            <TrainingResults
+            {emptyOtherFamily ? (
+              <div className="res">
+                <div className="res-empty" role="status" style={{ minHeight: 220 }}>
+                  <strong>No run yet</strong>
+                  <span>Choose the settings and start training. The scores, three charts and the confusion matrix appear here while it trains.</span>
+                </div>
+              </div>
+            ) : (
+              <TrainingResults
               contract={contract}
               epochs={epochs}
               bestEpoch={metrics.data?.bestEpoch}
@@ -456,8 +482,11 @@ export function TrainPage() {
               totalEpochs={totalEpochs}
               family={metrics.data?.family}
               samplePredictions={metrics.data?.samplePredictions}
+              sampleMasks={metrics.data?.sampleMasks}
+              sampleMasksListed={metrics.data?.sampleMasksListed}
               runId={shown?.runId ?? ''}
-            />
+              />
+            )}
           </div>
         </section>
       </div>

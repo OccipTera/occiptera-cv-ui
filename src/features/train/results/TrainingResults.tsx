@@ -4,8 +4,8 @@ import { Chart } from '@/shared/charts/Chart.tsx';
 import { useHiddenSeries } from '@/shared/charts/ChartLegend.tsx';
 import { seriesWithData, type LineChartSpec } from '@/shared/charts/spec.ts';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
-import type { ContractMetric, TrainingContract } from '../contract.ts';
-import type { ConfusionMatrixDocument, EpochPoint, SamplePredictionsDocument } from '../runs.ts';
+import { tileMetric, type ContractMetric, type TrainingContract } from '../contract.ts';
+import type { ConfusionMatrixDocument, EpochPoint, SampleMasksDocument, SamplePredictionsDocument } from '../runs.ts';
 import { confusedPairs, heatmapSpecFor, lineSpecFor, windowSeries } from './specs.ts';
 import { overfittingRange, overfittingSentence } from './overfitting.ts';
 import { SamplePredictions } from './SamplePredictions.tsx';
@@ -109,6 +109,8 @@ export function TrainingResults({
   totalEpochs,
   family,
   samplePredictions,
+  sampleMasks,
+  sampleMasksListed,
   runId,
 }: {
   contract: TrainingContract | undefined;
@@ -121,6 +123,10 @@ export function TrainingResults({
   family?: string;
   /** The run's sample-predictions document: its card shows only when the contract lists that document too. */
   samplePredictions?: SamplePredictionsDocument;
+  /** The run's sample-masks document: the outlines drawn over the sample frames when the contract lists that document too. */
+  sampleMasks?: SampleMasksDocument;
+  /** The run's documents record has a `sample-masks` key at all, readable or not. */
+  sampleMasksListed?: boolean;
   /** The run whose sample predictions the card shows (its links are asked for only when the card is shown). */
   runId: string;
 }) {
@@ -130,12 +136,20 @@ export function TrainingResults({
   // The run's family: the run's own, else the contract's first family (a legacy run has none).
   const effectiveFamily = family ?? contract?.families[0]?.id;
   const inFamily = (id: string) => (effectiveFamily != null ? metricById.get(id)?.families.includes(effectiveFamily) : false) ?? false;
+  // A chart or view is shown only when it has no families or lists the run's family.
+  const listed = (families: string[] | undefined) => families == null || (effectiveFamily != null && families.includes(effectiveFamily));
+  // The run family's entry: its tiles replace the contract's global ones when it lists them.
+  const familyEntry = contract?.families.find((entry) => entry.id === effectiveFamily);
+  const tiles = familyEntry?.tiles ?? contract?.tiles ?? [];
   const shown = windowSeries(epochs, zoom);
   // While a run trains the x axis is fixed to 1..total epochs, so the line grows towards the end.
   const xDomain: [number, number] | undefined = running && zoom == null && totalEpochs > 0 ? [1, totalEpochs] : undefined;
   // The sample-predictions card: only when the contract lists that document and the run has it (a running run shows nothing).
   const samplesDoc = contract?.documents?.find((doc) => doc.id === 'sample-predictions');
+  const masksDoc = contract?.documents?.find((doc) => doc.id === 'sample-masks');
   const showSamples = samplesDoc != null && !running && samplePredictions != null;
+  // The card's title and help come from the sample-masks contract entry when the run has one, else from sample-predictions.
+  const samplesTitle = sampleMasksListed && masksDoc ? masksDoc : samplesDoc;
 
   const note = running
     ? `Epoch ${epochs.length} of ${totalEpochs}. The scores are the latest values and change every epoch.`
@@ -165,18 +179,22 @@ export function TrainingResults({
         </span>
       </div>
 
-      <div className="res-tiles" role="list" aria-label="Scores">
-        {(contract?.tiles ?? []).map((id) => {
-          if (!inFamily(id)) return null;
-          const metric = metricById.get(id);
-          return <Tile key={id} label={metric?.label ?? id} help={metric?.help ?? ''} value={tilePoint?.values[id] ?? null} metric={metric} />;
+      <div className={`res-tiles${tiles.length === 5 ? ' res-tiles-5' : ''}`} role="list" aria-label="Scores">
+        {tiles.map((tile) => {
+          const { metric: metricId, label } = tileMetric(tile);
+          if (!inFamily(metricId)) return null;
+          const metric = metricById.get(metricId);
+          return <Tile key={metricId} label={label ?? metric?.label ?? metricId} help={metric?.help ?? ''} value={tilePoint?.values[metricId] ?? null} metric={metric} />;
         })}
       </div>
 
       <div className="res-grid">
         {(contract?.charts ?? []).map((chart) => {
-          // Only the metrics that list the run's family are drawn; a view left without them is dropped.
+          // A chart is shown only when it has no families or lists the run's family; only the metrics
+          // that list the run's family are drawn, and a view left without them is dropped.
+          if (!listed(chart.families)) return null;
           const views = (chart.views ?? [])
+            .filter((view) => listed(view.families))
             .map((view) => ({ ...view, metrics: view.metrics.filter(inFamily) }))
             .filter((view) => view.metrics.length > 0);
           const viewId = viewByChart[chart.id] ?? views[0]?.id;
@@ -259,7 +277,7 @@ export function TrainingResults({
           );
         })}
 
-        {showSamples ? <SamplePredictions runId={runId} title={samplesDoc.title} help={samplesDoc.help} /> : null}
+        {showSamples && samplesTitle ? <SamplePredictions runId={runId} title={samplesTitle.title} help={samplesTitle.help} masks={sampleMasks} masksListed={sampleMasksListed} /> : null}
       </div>
     </div>
   );
