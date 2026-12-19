@@ -117,6 +117,8 @@ export function TrainPage() {
   const chosenFamily = contract?.families.find((f) => f.id === chosenModel?.family);
   // The first task's family keeps today's plain hint (detection looks as it always did); every other family says what it does.
   const familyHint = chosenFamily && chosenFamily.task !== contract?.tasks[0]?.id ? chosenFamily.help : undefined;
+  // With no run yet, a family other than the first task's shows one empty state, not the first family's placeholder tiles and charts; detection looks as it always did.
+  const emptyOtherFamily = !shown && familyHint != null;
   const familyParams = parametersForFamily(contract, chosenModel?.family);
   const plainParams = familyParams.filter((parameter) => !parameter.advanced);
   const advancedParams = familyParams.filter((parameter) => parameter.advanced);
@@ -443,7 +445,7 @@ export function TrainPage() {
             ) : null}
           </div>
           <div className="box-body">
-            {shown ? <RunProgress run={{ state: shown.status, stage: preparing ? 'preparing' : 'training', percent: shown.percent ?? 0, error: shown.error }} title="Training" /> : <p className="muted">No run yet. Choose the settings and start training.</p>}
+            {shown ? <RunProgress run={{ state: shown.status, stage: preparing ? 'preparing' : 'training', percent: shown.percent ?? 0, error: shown.error }} title="Training" /> : emptyOtherFamily ? null : <p className="muted">No run yet. Choose the settings and start training.</p>}
             {shown && metrics.data?.placement?.type === 'machine' && metrics.data?.jobId ? (
               <RunPlacementStatus
                 jobId={metrics.data.jobId}
@@ -463,7 +465,15 @@ export function TrainPage() {
                 {waitingHint({ waiting: true, since: shown?.startedAt, nowMs: waitingNow })}
               </p>
             ) : null}
-            <TrainingResults
+            {emptyOtherFamily ? (
+              <div className="res">
+                <div className="res-empty" role="status" style={{ minHeight: 220 }}>
+                  <strong>No run yet</strong>
+                  <span>Choose the settings and start training. The scores, three charts and the confusion matrix appear here while it trains.</span>
+                </div>
+              </div>
+            ) : (
+              <TrainingResults
               contract={contract}
               epochs={epochs}
               bestEpoch={metrics.data?.bestEpoch}
@@ -475,7 +485,8 @@ export function TrainPage() {
               sampleMasks={metrics.data?.sampleMasks}
               sampleMasksListed={metrics.data?.sampleMasksListed}
               runId={shown?.runId ?? ''}
-            />
+              />
+            )}
           </div>
         </section>
       </div>

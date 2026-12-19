@@ -462,6 +462,17 @@ describe('the setup form, rendered from the contract', () => {
     expect(screen.getByText('Finds each object of the classes you labelled and outlines its exact shape, in every frame.')).toBeInTheDocument();
   });
 
+  it('shows one empty state, not the detection tiles, when a segmentation model is chosen and nothing has run', async () => {
+    await open(server());
+    // Detection keeps its score tiles before any run.
+    expect(screen.getByRole('list', { name: 'Scores' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'yolo26s-seg' }));
+    expect(screen.getByText('No run yet')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Scores' })).toBeNull();
+    expect(screen.queryByText('Precision')).toBeNull();
+  });
+
   it('starts a segmentation run with the chosen model and the family parameters', async () => {
     const s = server();
     await open(s);
