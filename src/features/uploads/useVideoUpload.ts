@@ -1,20 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useServices } from '@/app/services.tsx';
 import { ApiError } from '@/shared/api/problem.ts';
-import { useUnloadWarning } from '@/shared/hooks/useUnloadWarning.ts';
-import { UploadCancelled, UploadHttpError, UploadNetworkError, UploadRejected, uploadInBlocks } from './blockUploader.ts';
-import { createUploadDeps } from './uploadDeps.ts';
-
-type UploadState =
-  | { phase: 'idle' }
-  | { phase: 'uploading'; sent: number; total: number }
-  | { phase: 'verifying'; total: number }
-  | { phase: 'done' }
-  | { phase: 'error'; message: string; code?: string };
+import { UploadHttpError, UploadNetworkError, UploadRejected } from './blockUploader.ts';
 
 // The codes the server's video check rejects: no retry of the same file can help, the person
 // must choose a different one. They all get " Choose a different video."
-const NEEDS_NEW_FILE = new Set(['upload.invalid_codec', 'upload.invalid_container', 'upload.too_large_dimensions', 'upload.too_long', 'upload.too_many_frames', 'media.bad_index']);
+export const NEEDS_NEW_FILE = new Set(['upload.invalid_codec', 'upload.invalid_container', 'upload.too_large_dimensions', 'upload.too_long', 'upload.too_many_frames', 'media.bad_index']);
 
 // The server's stable codes for a file it refuses for what it is: NEEDS_NEW_FILE plus
 // `unsupported_type` and `too_large`, which are refused before any byte is sent.
@@ -37,7 +26,7 @@ const tooLargeMessage = (fileSize: number) =>
   `This file is ${sizeText(fileSize)}. The most we accept is 20 GB. Split or trim the recording, then upload the parts as separate jobs.`;
 
 /** A reason fit for the person, from the server's stable rejection code. `fileSize` is the refused file's size in bytes. */
-function describeUploadError(error: unknown, fileSize: number): { message: string; code?: string } {
+export function describeUploadError(error: unknown, fileSize: number): { message: string; code?: string } {
   if (error instanceof UploadRejected) {
     return {
       code: error.code,
@@ -68,63 +57,4 @@ function describeUploadError(error: unknown, fileSize: number): { message: strin
     return { message: error.message, ...(error.code !== undefined ? { code: error.code } : {}) };
   }
   return { message: error instanceof Error ? error.message : 'The upload failed.' };
-}
-
-/**
- * Upload one video to a job and report progress. Starting while an upload runs is ignored;
- * leaving the page (unmount) cancels the upload and removes it on the server.
- * `start` reports `mayBeStored` when the attempt ended after every byte was sent: the
- * server may hold the whole video even though the answer was lost or the attempt failed.
- */
-export function useVideoUpload() {
-  const { api, auth, uploads, config } = useServices();
-  const deps = uploads;
-  const [state, setState] = useState<UploadState>({ phase: 'idle' });
-  const controller = useRef<AbortController | null>(null);
-
-  useEffect(() => () => controller.current?.abort(), []);
-  // Closing the tab while the video is still being sent would lose it: ask first.
-  useUnloadWarning(state.phase === 'uploading' || state.phase === 'verifying');
-
-  const start = useCallback(
-    async (jobId: string, file: File): Promise<{ ok: boolean; code?: string; mayBeStored?: boolean }> => {
-      if (controller.current) return { ok: false };
-      const abort = new AbortController();
-      controller.current = abort;
-      setState({ phase: 'uploading', sent: 0, total: file.size });
-      // True once every byte has been sent: after that the server may hold the whole
-      // video, even when the attempt ends with an error.
-      let allSent = false;
-      try {
-        await uploadInBlocks(file, createUploadDeps(api, jobId, auth, { ...(deps ?? {}), baseUrl: config.apiBaseUrl }), {
-          signal: abort.signal,
-          onProgress: (sent, total) => {
-            if (sent >= total) allSent = true;
-            setState(sent >= total ? { phase: 'verifying', total } : { phase: 'uploading', sent, total });
-          },
-        });
-        setState({ phase: 'done' });
-        return { ok: true };
-      } catch (error) {
-        if (error instanceof UploadCancelled) {
-          setState({ phase: 'idle' });
-          return { ok: false, mayBeStored: allSent };
-        }
-        const described = describeUploadError(error, file.size);
-        setState({ phase: 'error', ...described });
-        // A refused file was not kept by the server; any other failure after the last
-        // byte may have stored the whole video.
-        const mayBeStored = allSent && !(error instanceof UploadRejected) && !isFileRefusal(described.code);
-        return { ok: false, code: described.code, mayBeStored };
-      } finally {
-        controller.current = null;
-      }
-    },
-    [api, auth, deps, config.apiBaseUrl],
-  );
-
-  const cancel = useCallback(() => controller.current?.abort(), []);
-  const reset = useCallback(() => setState({ phase: 'idle' }), []);
-
-  return { state, start, cancel, reset };
 }

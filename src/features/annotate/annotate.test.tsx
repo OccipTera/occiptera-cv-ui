@@ -564,7 +564,10 @@ describe('a job whose video never arrived', () => {
     await screen.findByText('This job has no video yet');
     await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
     expect(await screen.findByText(/This file is 4 bytes\. The most we accept is 20 GB\. Split or trim the recording, then upload the parts as separate jobs\./)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    // A refused file cannot be sent again: the panel asks for a different one.
+    expect(screen.getByRole('heading', { name: 'The upload stopped' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose a different file' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
   it('says the upload failed because of a server error, quoting the trace id', async () => {
@@ -603,7 +606,10 @@ describe('a job whose video never arrived', () => {
     });
     await screen.findByText('This job has no video yet');
     await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
-    expect(await screen.findByText('That block is too large.')).toBeInTheDocument();
+    // On the panel, and once more as the toast for a person who has moved on.
+    expect((await screen.findAllByText('That block is too large.')).length).toBeGreaterThan(0);
+    expect(within(screen.getByLabelText('Continue the upload')).getByRole('alert')).toHaveTextContent('That block is too large.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });
 

@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useBlocker, useNavigate } from '@tanstack/react-router';
+import { useBlocker } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { usePreferences } from '@/features/settings/preferences.ts';
 import { readVideoFacts, type VideoFacts } from '@/features/uploads/videoFacts.ts';
 import { readVideoPoster } from '@/features/uploads/videoPoster.ts';
-import { isFileRefusal, sizeText, useVideoUpload } from '@/features/uploads/useVideoUpload.ts';
+import { useUploadManager } from '@/features/uploads/UploadManagerProvider.tsx';
+import { isFileRefusal, sizeText } from '@/features/uploads/useVideoUpload.ts';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { FileVideo, Info, Plus, Upload, X } from 'lucide-react';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -13,7 +14,6 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { TextInput } from '@/shared/ui/Field.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
-import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { jobKeys } from './queries.ts';
 
@@ -57,30 +57,40 @@ function isSupportedVideo(file: File): boolean {
 }
 
 /**
- * Create a job: name the labels, pick the video, and the video uploads in blocks straight
- * to storage while this dialog shows progress. A failed upload keeps the new (draft) job,
- * so "Try again" resumes it instead of making another one; a file the server refuses for
- * what it is removes the empty job at once — unless an earlier upload to that job may
- * have stored a video, in which case the job is kept — and the form is ready for a
- * different file.
+ * Create a job: name the labels, pick the video. "Create & start" makes the job and hands the
+ * video to the app's upload manager; the dialog closes as soon as the server accepted the upload,
+ * and the upload carries on in the background. What the server refuses at once (type, size, quota)
+ * is shown here with the form intact; a file it refuses for what it is takes the empty job with it
+ * (the manager removes it, unless an earlier upload to that job may have stored a video), and a
+ * failure worth retrying keeps the job so "Try again" does not make another one.
+ * `initialName` and `initialLabels` fill the form for "Start again".
  */
-export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void; initialFile?: File }) {
+export function CreateJobDialog({
+  onClose,
+  initialFile,
+  initialName,
+  initialLabels,
+}: {
+  onClose: () => void;
+  initialFile?: File;
+  initialName?: string;
+  initialLabels?: Array<{ name: string; color: string }>;
+}) {
   const api = useApi();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const upload = useVideoUpload();
+  const manager = useUploadManager();
   const palette = usePreferences().classPalette;
-  const [name, setName] = useState('');
-  const [labels, setLabels] = useState<LabelRow[]>([]);
+  const [name, setName] = useState(initialName ?? '');
+  const [labels, setLabels] = useState<LabelRow[]>(() => (initialLabels ?? []).map((label) => ({ key: nextKey++, name: label.name, color: label.color })));
   // A file dropped on the page arrives here already chosen: refuse it at once if it is not a
   // video, so no job is ever made from it.
   const [file, setFile] = useState<File | null>(initialFile && isSupportedVideo(initialFile) ? initialFile : null);
   const [errors, setErrors] = useState<LabelErrors>(initialFile && !isSupportedVideo(initialFile) ? { video: UNSUPPORTED_TYPE } : {});
   const [jobId, setJobId] = useState<string | null>(null);
-  // The job whose upload ended after every byte was sent: the server may hold that video,
-  // so a later refusal of another file must not delete the job. Never cleared by a later
-  // failed attempt on the same job.
-  const mayHoldVideo = useRef<string | null>(null);
+  // What the server said when it did not accept the upload (the dialog is still open then).
+  const [failure, setFailure] = useState<{ message: string; code?: string } | null>(null);
+  // True from the moment the upload is handed to the manager until the server accepted or refused it.
+  const [starting, setStarting] = useState(false);
   const [dragging, setDragging] = useState(false);
   // What the chosen video says about itself (length, pixel size): a note under the file row when it
   // goes beyond what this feature tests for. A newly chosen file resets it.
@@ -98,7 +108,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   const dirty = file !== null || labels.length > 0;
   // The question shows when the person asked to close (asking) or the router blocked a navigation.
   const [asking, setAsking] = useState(false);
-  // A ref, not state: submit() navigates before React has rendered again, so the blocker must see this at once.
+  // A ref, not state: submit() closes before React has rendered again, so the blocker must see this at once.
   const finished = useRef(false);
   // True once the person confirmed leaving, or once this dialog unmounted: a job created after that starts no upload.
   const abandoned = useRef(false);
@@ -126,22 +136,19 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
       (await api.POST('/api/v1/jobs', { body: { name: name.trim(), classes: labels.map((l) => ({ name: l.name.trim(), color: l.color })) } })).data!,
   });
 
-  const state = upload.state;
   // A file the server refuses for what it is (type, codec, container, dimensions, length,
   // frame count, index, size) can never work: it is gone from the form and the empty job is
-  // removed — kept only when an earlier upload to that job may have stored a video — so the
-  // person picks another file and closing the dialog leaves nothing behind.
-  // Cleared during render (not in an effect), so the refused file is never shown as attached.
-  const refused = state.phase === 'error' && isFileRefusal(state.code);
-  const uploading = state.phase === 'uploading' || state.phase === 'verifying';
-  const working = createJob.isPending || uploading;
+  // removed by the manager, so the person picks another file and closing the dialog leaves
+  // nothing behind. Cleared during render (not in an effect), so the refused file is never shown as attached.
+  const refused = failure !== null && isFileRefusal(failure.code);
+  const working = createJob.isPending || starting;
 
   async function submit() {
     const found = validateNewJob(name, labels, file);
     setErrors(found);
-    // After a server refusal the error state still holds the server's message: reset it, so
+    // After a server refusal the error still holds the server's message: reset it, so
     // pressing the button again shows only the form's own message.
-    if (refused && (found.name || found.labels || found.video || !file)) upload.reset();
+    if (refused && (found.name || found.labels || found.video || !file)) setFailure(null);
     if (found.name || found.labels || found.video || !file) return;
     // Still here and starting: an earlier "leave" that never took the dialog away no longer counts.
     abandoned.current = false;
@@ -157,38 +164,28 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
       id = created.jobId;
       setJobId(id);
     }
-    const result = await upload.start(id, file);
-    // An attempt that ended after the last byte may have left the video on the server:
-    // remember it, so a later refusal of another file does not delete the job.
-    if (result.mayBeStored) mayHoldVideo.current = id;
+    setFailure(null);
+    setStarting(true);
+    const { accepted } = manager.start(id, file, {
+      jobName: name.trim(),
+      labels: labels.map((l) => ({ name: l.name.trim(), color: l.color })),
+      ownsEmptyJob: true,
+    });
+    const result = await accepted;
+    setStarting(false);
     void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
     if (result.ok) {
-      // The video arrived after the person chose to leave: they stay on the page they went to.
-      if (abandoned.current) return;
-      // A ref, not state: submit() navigates before React has rendered again, so the blocker must see this at once.
+      // A ref, not state: the blocker must see this before React has rendered again.
       finished.current = true;
-      onClose();
-      void navigate({ to: '/jobs/$jobId/annotate', params: { jobId: id } });
+      toast.success('Upload started. You can keep working; progress is in the top bar.', 'upload-started');
+      if (!abandoned.current) onClose();
       return;
     }
-    // The server refused the file itself: the empty job is removed at once, so the jobs list
-    // keeps no draft nobody can fill, the labels become editable again, and closing the
-    // dialog leaves nothing behind — unless an earlier upload to this job may have stored a
-    // video: then the job is kept and the person is told to check the jobs list. A failure
-    // worth retrying keeps the job and "Try again".
-    if (isFileRefusal(result.code)) {
-      setJobId(null);
-      if (mayHoldVideo.current === id) {
-        toast.info('The earlier upload may have reached the server, so its job was kept. You can check it in the jobs list.', 'job-kept');
-      } else {
-        try {
-          await api.DELETE('/api/v1/jobs/{job_id}', { params: { path: { job_id: id } } });
-        } catch {
-          toast.error('The empty job could not be removed. You can delete it from the jobs list.', 'empty-job-not-removed');
-        }
-      }
-      void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });
-    }
+    // The server did not accept it. A refused file's empty job is already removed (or kept, and said so)
+    // by the manager: the form is ready for a different file. A failure worth retrying keeps the job
+    // and "Try again" starts the same job again.
+    setFailure({ message: result.message ?? 'The upload failed.', ...(result.code !== undefined ? { code: result.code } : {}) });
+    if (isFileRefusal(result.code)) setJobId(null);
   }
 
   function choose(picked: File | undefined) {
@@ -197,12 +194,12 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
       setErrors((e) => ({ ...e, video: UNSUPPORTED_TYPE }));
       // After a server refusal the error state still holds the server's message: reset it, so
       // only the type message shows and there is no "Try again".
-      if (refused) upload.reset();
+      if (refused) setFailure(null);
       return;
     }
     setFile(picked);
     setErrors((e) => ({ ...e, video: undefined }));
-    upload.reset();
+    setFailure(null);
     // The facts are read in the background: they never block or delay the upload.
     void readVideoFacts(picked).then((found) => setRead((cur) => (cur?.file === picked ? { file: picked, facts: found } : cur)));
     setRead({ file: picked, facts: null });
@@ -222,7 +219,7 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   function onDrop(event: DragEvent) {
     event.preventDefault();
     setDragging(false);
-    // While an upload runs a dropped file must not replace the video or reset the upload.
+    // While the job is being made a dropped file must not replace the video.
     if (working) return;
     choose(event.dataTransfer.files[0]);
   }
@@ -238,9 +235,8 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
   // The one question, shown when the person asked to close or the router blocked a navigation.
   // Its wording follows the state: an upload in flight, a draft job that exists, or nothing yet.
   const ask = asking || blocker.status === 'blocked';
-  const question = uploading
-    ? { title: 'Leave and stop the upload?', text: 'The job stays in your jobs list as a draft; open it to add the video.', confirmLabel: 'Leave', danger: true }
-    : jobId || createJob.isPending
+  const question =
+    jobId || createJob.isPending
       ? { title: 'Close without finishing the upload?', text: 'The job stays in your jobs list as a draft; open it to add the video.', confirmLabel: 'Close anyway', danger: false }
       : { title: 'Discard this new job?', text: 'The video and labels you entered will be lost.', confirmLabel: 'Discard', danger: true };
   return (
@@ -251,15 +247,11 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
       onClose={requestClose}
       footer={
         <>
-          {uploading ? (
-            <Button onClick={upload.cancel}>Cancel upload</Button>
-          ) : (
-            <Button className="create-job-cancel" onClick={requestClose} disabled={working}>
-              {jobId ? 'Close' : 'Cancel'}
-            </Button>
-          )}
+          <Button className="create-job-cancel" onClick={requestClose} disabled={working}>
+            {jobId ? 'Close' : 'Cancel'}
+          </Button>
           <Button variant="primary" className="create-job-create" busy={working} onClick={() => void submit()}>
-            {(state.phase === 'error' && !refused) || (state.phase === 'idle' && jobId) ? 'Try again' : 'Create & start'}
+            {jobId && !refused ? 'Try again' : 'Create & start'}
           </Button>
         </>
       }
@@ -339,13 +331,9 @@ export function CreateJobDialog({ onClose, initialFile }: { onClose: () => void;
           <div className="create-job-error" role="alert" aria-live="polite">
             {errors.video ? <span className="create-job-error-item">&#10005; {errors.video}</span> : null}
           </div>
-          {state.phase === 'uploading' ? (
-            <ProgressBar percent={(100 * state.sent) / Math.max(1, state.total)} label={`Uploading ${sizeText(state.sent)} of ${sizeText(state.total)}`} />
-          ) : null}
-          {state.phase === 'verifying' ? <ProgressBar percent={100} label="Checking the video…" /> : null}
-          {state.phase === 'error' ? (
+          {failure ? (
             <div className="create-job-error" role="alert">
-              <span className="create-job-error-item">&#10005; {state.message}</span>
+              <span className="create-job-error-item">&#10005; {failure.message}</span>
             </div>
           ) : null}
           <input ref={picker} type="file" accept="video/*" aria-label="Video file" className="create-job-file-input" hidden onChange={(e) => choose(e.target.files?.[0])} />
