@@ -17,7 +17,6 @@
 .settings-colours li { display: inline-flex; align-items: center; gap: 2px; }
 .settings-colours input[type='color'] { width: 32px; height: 26px; padding: 0; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--surface); cursor: pointer; }
 .settings-colour-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.settings-note { margin: 12px 0 8px; font-size: var(--text-xs); }
 @media (max-width: 700px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); }
   .settings-nav { grid-auto-flow: column; }
