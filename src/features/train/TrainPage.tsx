@@ -89,8 +89,8 @@ export function TrainPage() {
   const waitingNow = useNow(waitingForWorker);
   const metrics = useQuery({ ...trainingRunOptions(api, shown?.runId ?? '', isActiveRun(shown)), enabled: Boolean(shown) });
 
-  // The form: what I typed, else the earlier run's settings, else my saved defaults, else the chosen preset's values.
-  // Once a preset is chosen explicitly (or Reset is pressed) the earlier-run and saved-defaults layers are
+  // The form: what I typed, else the earlier run's settings, else the chosen preset's values.
+  // Once a preset is chosen explicitly (or Reset is pressed) the earlier-run layer is
   // skipped, so the form shows exactly the preset's values.
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [presetChoice, setPresetChoice] = useState<string | null>(null);
@@ -105,13 +105,11 @@ export function TrainPage() {
   const familyParams = parametersForFamily(contract, models.data?.find((m) => m.id === chosen)?.family);
   const plainParams = familyParams.filter((parameter) => !parameter.advanced);
   const advancedParams = familyParams.filter((parameter) => parameter.advanced);
-  const savedDefaults = defaults as Record<string, unknown> | undefined;
   const values: Record<string, string> = {};
   for (const parameter of familyParams) {
     values[parameter.id] =
       typed[parameter.id] ??
       (explicitPreset ? undefined : asText(earlierValue(earlierSettings, parameter))) ??
-      (explicitPreset ? undefined : asText(savedDefaults?.[parameter.id])) ??
       asText(selectedPreset?.values[parameter.id]) ??
       asText(parameter.default) ??
       '';
@@ -245,7 +243,7 @@ export function TrainPage() {
     setPresetChoice(id);
     setExplicitPreset(true);
     setTyped({});
-    savePreferences.mutate({ trainingDefaults: { ...(defaults ?? {}), preset: id as PresetId } });
+    savePreferences.mutate({ trainingDefaults: { preset: id as PresetId } });
   };
 
   const field = (parameter: ContractParameter) => (

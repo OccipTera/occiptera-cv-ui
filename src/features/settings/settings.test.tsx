@@ -35,13 +35,14 @@ async function openSettings(s: Server) {
 }
 
 describe('the settings page', () => {
-  it('opens from the rail button as a page, with General, Labels and Training sections', async () => {
+  it('opens from the rail button as a page, with General and Labels sections only', async () => {
     const { sections, router } = await openSettings(server());
     expect(router.state.location.pathname).toBe('/settings');
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
     expect(within(sections).getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page');
     expect(within(sections).getByRole('button', { name: 'Labels' })).toBeInTheDocument();
-    expect(within(sections).getByRole('button', { name: 'Training' })).toBeInTheDocument();
+    expect(within(sections).queryByRole('button', { name: 'Training' })).toBeNull();
+    expect(within(sections).getAllByRole('button')).toHaveLength(2);
   });
 
   it('saves the theme at once, paints it, and says it saved', async () => {
@@ -106,31 +107,6 @@ describe('the settings page', () => {
     const confirm = await screen.findByRole('dialog', { name: 'Reset label colours' });
     await userEvent.click(within(confirm).getByRole('button', { name: 'Reset colours' }));
     await waitFor(() => expect(s.patches).toEqual([{ classPalette: [...DEFAULT_PALETTE] }]));
-  });
-
-  it('saves training defaults a moment after the last keystroke', async () => {
-    const s = server();
-    await openSettings(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Training' }));
-    const epochs = screen.getByLabelText('Epochs');
-    await userEvent.clear(epochs);
-    await userEvent.type(epochs, '80');
-    // Not on the keystroke: the save waits out its half-second.
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(s.patches).toEqual([]);
-    await waitFor(() => expect(s.patches).toEqual([{ trainingDefaults: { epochs: 80, batchSize: 16, imageSize: 640 } }]));
-  });
-
-  it('shows an alert for a number out of bounds and sends nothing for it', async () => {
-    const s = server();
-    await openSettings(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Training' }));
-    const epochs = screen.getByLabelText('Epochs');
-    await userEvent.clear(epochs);
-    await userEvent.type(epochs, '5000');
-    const alert = await screen.findByText('Enter a whole number from 1 to 1000.');
-    expect(alert).toHaveRole('alert');
-    expect(s.patches).toEqual([]);
   });
 
   it('comes back to the old value and says Not saved when the server refuses', async () => {
