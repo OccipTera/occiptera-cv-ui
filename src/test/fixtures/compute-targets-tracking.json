@@ -7,6 +7,15 @@
     },
     {
       "available": true,
+      "devices": [
+        {
+          "available": true,
+          "deviceId": "GPU-5f1c",
+          "freeVramMb": 21000,
+          "name": "NVIDIA GeForce RTX 3090",
+          "vramMb": 24576
+        }
+      ],
       "machineId": "AG01J0000000000000000FIXED",
       "name": "Desk PC",
       "type": "machine"

@@ -92,7 +92,8 @@ describe('the where-to-run picker', () => {
     // One machine: it is chosen for the user, with its GPU and free memory.
     const row = within(list).getByRole('radio', { name: /Desk PC/ });
     expect(row).toBeChecked();
-    expect(within(list).getByText('RTX 3090 · 21 GB free')).toBeInTheDocument();
+    expect(within(list).getByText('RTX 3090')).toBeInTheDocument();
+    expect(within(list).getByText('24 GB · 21 GB free')).toBeInTheDocument();
     expect(within(list).queryByRole('radio', { name: /Any of my machines/ })).not.toBeInTheDocument();
     await waitFor(() => expect(s.patches).toEqual([{ computeTargets: { 'tracking.run': 'machine:AG01J0000000000000000FIXED' } }]));
   });
@@ -414,7 +415,7 @@ describe('the GPU step under a chosen machine', () => {
     mount(s, 'machine');
     const step = await screen.findByRole('radiogroup', { name: 'GPU on Studio' });
     expect(within(step).getByRole('radio', { name: /RTX 3080/ })).toBeDisabled();
-    expect(within(step).getByText('Busy: 1 GB free, needs an NVIDIA GPU with 6 GB (compute 7.0 or newer)')).toBeInTheDocument();
+    expect(within(step).getByText('Busy: 1 GB free, needs an NVIDIA GPU with 6 GB (compute 7.5 or newer)')).toBeInTheDocument();
   });
 
   it('round-trips a device id that contains a colon', async () => {
@@ -497,7 +498,7 @@ describe('the GPU step under a chosen machine', () => {
     expect(within(step).getByRole('radio', { name: /RTX A2000/ })).toBeDisabled();
     expect(within(step).getByText('Turned off in the connector')).toBeInTheDocument();
     expect(within(step).getByRole('radio', { name: /GTX 1650/ })).toBeDisabled();
-    expect(within(step).getByText('Too small: 4 GB, needs an NVIDIA GPU with 6 GB (compute 7.0 or newer)')).toBeInTheDocument();
+    expect(within(step).getByText('Too small: 4 GB, needs an NVIDIA GPU with 6 GB (compute 7.5 or newer)')).toBeInTheDocument();
   });
 
   it('says the choice is remembered and shows the start error below it when startError is set', async () => {
