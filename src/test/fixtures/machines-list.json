@@ -11,6 +11,7 @@
       "currentRun": null,
       "gpus": [
         {
+          "disabled": false,
           "freeVramMb": 21000,
           "name": "NVIDIA GeForce RTX 3090",
           "vramMb": 24576
