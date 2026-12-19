@@ -9,7 +9,7 @@ import { Menu } from '@/shared/ui/Menu.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import '@/shared/ui/Table.css';
-import { trainingContractOptions } from '@/features/train/contract.ts';
+import { tileMetric, trainingContractOptions } from '@/features/train/contract.ts';
 import { trainingRunOptions } from '@/features/train/runs.ts';
 import { LazyTrainingResults as TrainingResults } from '@/features/train/results/LazyTrainingResults.tsx';
 import { modelOptions, openLink } from '../queries.ts';
@@ -51,9 +51,12 @@ export function ModelPage() {
   const epochs = run.data?.epochs ?? [];
   // The first two score tiles of the contract, read at the best epoch (the latest when the run has none).
   const family = run.data?.family ?? contract?.families[0]?.id;
+  // The task label of the run's family, when the contract gives its family a task.
+  const familyEntry = contract?.families.find((entry) => entry.id === family);
+  const taskLabel = contract?.tasks.find((task) => task.id === familyEntry?.task)?.label;
   const scorePoint = epochs.find((p) => p.epoch === run.data?.bestEpoch) ?? epochs[epochs.length - 1];
   const headlineScores = (contract?.tiles ?? [])
-    .map((id) => contract?.metrics.find((metric) => metric.id === id))
+    .map((tile) => contract?.metrics.find((metric) => metric.id === tileMetric(tile).metric))
     .filter((metric) => metric != null && family != null && metric.families.includes(family))
     .slice(0, 2)
     .map((metric) => {
@@ -167,6 +170,12 @@ export function ModelPage() {
             <dl className="model-facts">
               <dt>Base model</dt>
               <dd>{settings.modelId ?? m.modelId ?? '–'}</dd>
+              {taskLabel != null ? (
+                <>
+                  <dt>Task</dt>
+                  <dd>{taskLabel}</dd>
+                </>
+              ) : null}
               <dt>Run id</dt>
               <dd className="mono">{m.runId}</dd>
               <dt>Started</dt>

@@ -62,6 +62,24 @@ describe('the model page', () => {
     expect(screen.getByRole('button', { name: 'mAP50-95' })).toBeInTheDocument();
   });
 
+  it('shows the task of the run\'s family in the Run card', async () => {
+    await renderApp('/models/train-a', server());
+    const runCard = await screen.findByRole('region', { name: 'Run details' });
+    // The run's family is the contract's first one, whose task is "Object detection".
+    expect(within(runCard).getByText('Task')).toBeInTheDocument();
+    expect(within(runCard).getByText('Object detection')).toBeInTheDocument();
+  });
+
+  it('shows no Task row when the run\'s family has no task', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/models/:id', () => model());
+    mock.on('GET', '/api/v1/catalog/training-contract', () => ({ ...contractFixture, tasks: [], families: contractFixture.families.map((family) => ({ ...family, task: null })) }));
+    mock.on('GET', '/api/v1/training-runs/:id', () => ({ runId: 'train-a', status: 'COMPLETED', modelPath: null, metrics: { epochs: [], finalMetrics: {} } }));
+    await renderApp('/models/train-a', mock);
+    await screen.findByRole('heading', { name: 'yolov8n' });
+    expect(screen.queryByText('Task')).not.toBeInTheDocument();
+  });
+
   it('keeps the not-built options in the More menu, under Coming soon, and none of them starts anything', async () => {
     await renderApp('/models/train-a', server());
     await userEvent.click(await screen.findByRole('button', { name: 'More things to do with this model' }));

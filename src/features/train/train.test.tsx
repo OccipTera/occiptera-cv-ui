@@ -443,6 +443,41 @@ describe('the setup form, rendered from the contract', () => {
     expect(screen.queryByRole('spinbutton', { name: 'Epochs' })).toBeNull();
   });
 
+  it('groups the base models by their family\'s task, in the contract\'s task order', async () => {
+    await open(server());
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    // The contract's two tasks are the groups, each with its models under its label.
+    const detection = screen.getByRole('group', { name: 'Object detection' });
+    const segmentation = screen.getByRole('group', { name: 'Instance segmentation' });
+    expect(within(detection).getAllByRole('option').map((option) => option.textContent)).toEqual(['yolo26n', 'yolo26s', 'yolo26m', 'yolov8n', 'yolov8s', 'yolov8m']);
+    expect(within(segmentation).getAllByRole('option').map((option) => option.textContent)).toEqual(['yolo26n-seg', 'yolo26s-seg', 'yolo26m-seg']);
+  });
+
+  it('shows the chosen model\'s family help as the field hint', async () => {
+    await open(server());
+    // The fresh page has the first model chosen: the detection family's help.
+    expect(screen.getByText('Finds and boxes objects of the classes you labelled, in every frame.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'yolo26s-seg' }));
+    expect(screen.getByText('Finds each object of the classes you labelled and outlines its exact shape, in every frame.')).toBeInTheDocument();
+  });
+
+  it('starts a segmentation run with the chosen model and the family parameters', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'yolo26s-seg' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    // The body carries the chosen model id and the parameters of its family, as for a detection run.
+    expect(s.starts[0]!.body).toEqual({
+      modelId: 'yolo26s-seg',
+      preset: 'balanced',
+      parameters: { epochs: 50, batchSize: 16, imageSize: 640, learningRate: 'auto', augmentation: 'standard', patience: 20 },
+      target: { type: 'cloud' },
+    });
+  });
+
   it('choosing a preset fills the values, and a changed one shows "Custom (from …)" with a reset', async () => {
     await open(server());
     await userEvent.click(await screen.findByRole('radio', { name: /Fast/ }));
