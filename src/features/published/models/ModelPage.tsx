@@ -53,9 +53,10 @@ export function ModelPage() {
   const family = run.data?.family ?? contract?.families[0]?.id;
   // The task label of the run's family, when the contract gives its family a task.
   const familyEntry = contract?.families.find((entry) => entry.id === family);
-  const taskLabel = contract?.tasks.find((task) => task.id === familyEntry?.task)?.label;
+  // The first task is detection, whose page keeps its original look, so it gets no Task row.
+  const taskLabel = familyEntry?.task !== contract?.tasks[0]?.id ? contract?.tasks.find((task) => task.id === familyEntry?.task)?.label : undefined;
   const scorePoint = epochs.find((p) => p.epoch === run.data?.bestEpoch) ?? epochs[epochs.length - 1];
-  const headlineScores = (contract?.tiles ?? [])
+  const headlineScores = (familyEntry?.tiles ?? contract?.tiles ?? [])
     .map((tile) => contract?.metrics.find((metric) => metric.id === tileMetric(tile).metric))
     .filter((metric) => metric != null && family != null && metric.families.includes(family))
     .slice(0, 2)

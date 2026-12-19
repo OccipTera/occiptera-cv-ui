@@ -62,12 +62,23 @@ describe('the model page', () => {
     expect(screen.getByRole('button', { name: 'mAP50-95' })).toBeInTheDocument();
   });
 
-  it('shows the task of the run\'s family in the Run card', async () => {
+  it('shows the task of a segmentation run\'s family in the Run card, and its mask scores as the headline', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/models/:id', () => model());
+    mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
+    mock.on('GET', '/api/v1/training-runs/:id', () => ({ runId: 'train-a', status: 'COMPLETED', modelPath: null, metrics: { epochs: [{ epoch: 1, maskMap5095: 0.61, maskMap50: 0.87 }], finalMetrics: {}, family: 'ultralytics.segment', bestEpoch: 1 } }));
+    await renderApp('/models/train-a', mock);
+    const runCard = await screen.findByRole('region', { name: 'Run details' });
+    expect(within(runCard).getByText('Task')).toBeInTheDocument();
+    expect(within(runCard).getByText('Instance segmentation')).toBeInTheDocument();
+    const scores = screen.getAllByRole('list', { name: 'Scores' })[0]!;
+    expect(within(scores).getByText('0.61')).toBeInTheDocument();
+  });
+
+  it('shows no Task row for a detection run, so its page looks as it always did', async () => {
     await renderApp('/models/train-a', server());
     const runCard = await screen.findByRole('region', { name: 'Run details' });
-    // The run's family is the contract's first one, whose task is "Object detection".
-    expect(within(runCard).getByText('Task')).toBeInTheDocument();
-    expect(within(runCard).getByText('Object detection')).toBeInTheDocument();
+    expect(within(runCard).queryByText('Task')).not.toBeInTheDocument();
   });
 
   it('shows no Task row when the run\'s family has no task', async () => {
