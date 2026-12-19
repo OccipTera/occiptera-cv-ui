@@ -63,8 +63,11 @@ await page.route('http://api.test/**', async (route) => {
 const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
 const shot = async (kind, state, theme) => {
-  await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+  // Switch the way a user's system does, so the app's theme store follows and the logo changes with it.
+  await page.emulateMedia({ colorScheme: theme });
   await page.waitForTimeout(300);
+  const logo = (await page.locator('img.topbar-logo').getAttribute('src')) ?? '';
+  check(logo.endsWith(theme === 'dark' ? 'logo-dark.png' : 'logo-light.png'), `${kind} ${state} ${theme}: the ${theme} logo`);
   await page.screenshot({ path: `e2e/out/${kind}-readiness-${state}${theme === 'dark' ? '-dark' : ''}.png` });
 };
 const visit = async (path, ready) => { await page.goto(APP + path); await page.waitForSelector(ready, { timeout: 15000 }); await page.waitForTimeout(800); };
@@ -102,6 +105,8 @@ state.which = 'warnings'; state.running = true;
 await visit('/datasets/ds_1/dsv_1/train?run=run-1', '.train-layout');
 await page.getByRole('button', { name: 'Show' }).click();
 check((await page.locator('.readiness-line .readiness-item').count()) === 2 && (await page.locator('.train-setup[data-locked]').count()) === 1, 'train running: the line stays readable while the form is locked');
+await page.getByRole('button', { name: 'Hide' }).click(); // the mock train-readiness-running shows the line collapsed
+check((await page.getByRole('button', { name: 'Show' }).getAttribute('aria-expanded')) === 'false', 'train running: collapsed for the screenshots');
 for (const theme of ['light', 'dark']) await shot('train', 'running', theme);
 
 check(problems.length === 0, 'no page errors ' + problems.join('; '));
