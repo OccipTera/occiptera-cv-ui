@@ -151,7 +151,7 @@ The dataset page shows the dataset and its versions.
 
 - **Versions** (left): pick a version. The list says when each was published.
 - **What is in <version>**: the frames, the classes, the train/validation split and the
-  class balance of the selected version.
+  class balance of the selected version. Each class shows the colour it has in the job, here and in the Datasets list.
 - **Made from <dataset>**: everything made from any of its versions — models and exports,
   each with its settings, its state and its version. A finished training run opens its model
   page; a finished export offers **Download**. **Run again** opens the option with the

@@ -31,3 +31,8 @@ export function formatEta(seconds: number | null | undefined): string {
 
 /** "Job 1002" for numeric ids, the id itself otherwise: only where no name is known. */
 export const jobLabel = (jobId: string): string => (/^\d+$/.test(jobId) ? `Job ${jobId}` : jobId);
+
+/** A class colour when it is a plain hex value (it ends up in a style), else null. */
+export function hexColor(value: string | undefined | null): string | null {
+  return value && /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(value) ? value : null;
+}

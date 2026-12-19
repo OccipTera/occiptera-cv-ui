@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { formatBytes } from '@/features/dataset/datasetQueries.ts';
-import { relativeTime } from '@/shared/lib/format.ts';
+import { hexColor, relativeTime } from '@/shared/lib/format.ts';
 import { Database } from 'lucide-react';
 import { EmptyState } from '@/shared/ui/EmptyState.tsx';
 import { SearchInput } from '@/shared/ui/Field.tsx';
@@ -16,8 +16,8 @@ import './library.css';
 
 const MIX_COLORS = ['var(--accent)', 'var(--teal)', 'var(--amber)', '#e2557a', '#4f8ef7', '#8bc34a'];
 
-/** The classes of a dataset as one stacked bar (largest first), with the count beside it. */
-function ClassMix({ counts }: { counts: Record<string, number> }) {
+/** The classes of a dataset as one stacked bar (largest first), with the count beside it. Segments use the job's class colours. */
+function ClassMix({ counts, colors }: { counts: Record<string, number>; colors?: Record<string, string> }) {
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const total = rows.reduce((sum, [, n]) => sum + n, 0);
   if (rows.length === 0 || total === 0) return <span className="muted">—</span>;
@@ -25,7 +25,7 @@ function ClassMix({ counts }: { counts: Record<string, number> }) {
     <span className="class-mix" title={rows.map(([name, n]) => `${name}: ${n}`).join(', ')}>
       <span className="class-mix-bar" aria-hidden="true">
         {rows.map(([name, n], index) => (
-          <i key={name} style={{ width: `${(n / total) * 100}%`, background: MIX_COLORS[index % MIX_COLORS.length] }} />
+          <i key={name} style={{ width: `${(n / total) * 100}%`, background: hexColor(colors?.[name]) ?? MIX_COLORS[index % MIX_COLORS.length] }} />
         ))}
       </span>
       <span className="mono">{rows.length}</span>
@@ -96,7 +96,7 @@ export function DatasetsPage() {
                     )}
                   </td>
                   <td>
-                    <ClassMix counts={d.classCounts ?? {}} />
+                    <ClassMix counts={d.classCounts ?? {}} colors={d.classColors} />
                   </td>
                   <td className="num">{d.frameCount}</td>
                   <td className="num">{typeof d.sizeBytes === 'number' ? formatBytes(d.sizeBytes) : '—'}</td>
