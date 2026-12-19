@@ -185,12 +185,11 @@ describe('the train page', () => {
     expect(s.mock.calls.some((c) => c.method === 'POST' && c.url.pathname === '/api/v1/datasets/ds_1/versions/dsv_2/training-runs')).toBe(true);
   });
 
-  it('fills the form from the saved defaults', async () => {
+  it('does not fill the form from numbers saved by the retired Settings section', async () => {
     await open(server([], { trainingDefaults: { epochs: 120, batchSize: 8, imageSize: 512 } }));
-    // The fields are always visible; the saved defaults fill them.
-    expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toHaveValue(120);
-    expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(8);
-    expect(screen.getByRole('spinbutton', { name: 'Image size' })).toHaveValue(512);
+    expect(await screen.findByRole('spinbutton', { name: 'Epochs' })).not.toHaveValue(120);
+    expect(screen.getByRole('spinbutton', { name: 'Batch size' })).not.toHaveValue(8);
+    expect(screen.getByRole('spinbutton', { name: 'Image size' })).not.toHaveValue(512);
   });
 
   it('will not start with settings the server would refuse', async () => {
@@ -541,17 +540,17 @@ describe('the setup form, rendered from the contract', () => {
     expect(screen.getByRole('link', { name: 'Open dataset' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_2');
   });
 
-  it('a chosen preset wins over the earlier run and the saved defaults', async () => {
-    const s = server([], { trainingDefaults: { epochs: 120, batchSize: 4, imageSize: 256 } });
+  it('a chosen preset wins over the earlier run', async () => {
+    const s = server();
     s.extraOutputs = [{
       outputId: 'train-old', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', state: 'COMPLETED', percent: 100, createdAt: '2026-11-10T00:00:00+00:00',
       settings: { modelId: 'yolo26n', epochs: 30, batchSize: 8, imageSize: 512 },
     }];
     await open(s, '?from=train-old');
-    // Before a preset is chosen, the earlier run's settings fill the form over the saved defaults.
+    // Before a preset is chosen, the earlier run's settings fill the form.
     expect(await screen.findByRole('spinbutton', { name: 'Epochs' })).toHaveValue(30);
     await userEvent.click(screen.getByRole('radio', { name: /Fast/ }));
-    // The chosen preset's values win over both layers.
+    // The chosen preset's values win over it.
     expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toHaveValue(20);
     expect(screen.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('spinbutton', { name: 'Early stopping' })).toHaveValue(10);

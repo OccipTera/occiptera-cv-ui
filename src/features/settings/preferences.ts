@@ -9,9 +9,6 @@ const schema = z.object({
   classPalette: z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).optional().catch(undefined),
   trainingDefaults: z
     .object({
-      epochs: z.number().optional().catch(undefined),
-      batchSize: z.number().optional().catch(undefined),
-      imageSize: z.number().optional().catch(undefined),
       preset: z.enum(['fast', 'balanced', 'best']).optional().catch(undefined),
     })
     .optional()

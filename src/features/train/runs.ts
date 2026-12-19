@@ -239,7 +239,6 @@ export function earlierValue(settings: Record<string, unknown>, parameter: Contr
   return settings[parameter.id];
 }
 
-export type FormValues = { epochs: string; batchSize: string; imageSize: string };
 
 /** The error of one contract parameter's value, or undefined when it is within the contract's bounds. */
 function parameterError(parameter: ContractParameter, value: string): string | undefined {

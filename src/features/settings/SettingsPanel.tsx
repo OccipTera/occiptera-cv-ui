@@ -1,14 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Monitor, Moon, Plus, RotateCcw, SlidersHorizontal, Sun, Tag, X, BrainCircuit } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Monitor, Moon, Plus, RotateCcw, SlidersHorizontal, Sun, Tag, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { readNotifyPreference, writeNotifyPreference } from '@/features/activity/notifyPreference.ts';
-import { LIMITS, validateForm, type FormValues } from '@/features/train/runs.ts';
 import { DEFAULT_PALETTE } from '@/shared/lib/color.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
-import { Field, TextInput } from '@/shared/ui/Field.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { Switch } from '@/shared/ui/Switch.tsx';
@@ -16,14 +14,12 @@ import { toast } from '@/shared/ui/toast.ts';
 import { preferencesOptions, useUpdatePreferences, type Preferences } from './preferences.ts';
 import './SettingsPanel.css';
 
-type Section = 'general' | 'labels' | 'training';
+type Section = 'general' | 'labels';
 const MAX_COLORS = 32;
-const SAVE_DELAY_MS = 500;
 
 const SECTIONS: { id: Section; label: string; icon: ReactNode }[] = [
   { id: 'general', label: 'General', icon: <SlidersHorizontal /> },
   { id: 'labels', label: 'Labels', icon: <Tag /> },
-  { id: 'training', label: 'Training', icon: <BrainCircuit /> },
 ];
 
 /** One setting: its name and what it does on the left, its control on the right. */
@@ -39,48 +35,15 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
   );
 }
 
-function trainingFrom(saved: Preferences): FormValues {
-  return {
-    epochs: String(saved.trainingDefaults?.epochs ?? LIMITS.epochs.fallback),
-    batchSize: String(saved.trainingDefaults?.batchSize ?? LIMITS.batchSize.fallback),
-    imageSize: String(saved.trainingDefaults?.imageSize ?? LIMITS.imageSize.fallback),
-  };
-}
-
 function Editor({ saved }: { saved: Preferences }) {
   const save = useUpdatePreferences();
   const [section, setSection] = useState<Section>('general');
   const [notify, setNotify] = useState(() => readNotifyPreference());
-  const [training, setTraining] = useState<FormValues>(() => trainingFrom(saved));
   const [confirmReset, setConfirmReset] = useState(false);
   const palette = saved.classPalette ?? [...DEFAULT_PALETTE];
-  const errors = validateForm(training);
-
-  // Typed values (the training numbers) are saved a moment after the last keystroke, and only when they are valid.
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-  function typeTraining(next: FormValues) {
-    setTraining(next);
-    if (timer.current) clearTimeout(timer.current);
-    if (Object.keys(validateForm(next)).length > 0) return;
-    timer.current = setTimeout(
-      () => save.mutate({ trainingDefaults: { epochs: Number(next.epochs), batchSize: Number(next.batchSize), imageSize: Number(next.imageSize) } }),
-      SAVE_DELAY_MS,
-    );
-  }
 
   const setPalette = (next: string[]) => save.mutate({ classPalette: next.map((c) => c.toLowerCase()) });
   const state = save.isPending ? 'Saving…' : save.isError ? 'Not saved' : save.isSuccess ? 'Saved' : '';
-  const rows: Array<[keyof FormValues, string]> = [
-    ['epochs', 'Epochs'],
-    ['batchSize', 'Batch size'],
-    ['imageSize', 'Image size (px)'],
-  ];
 
   return (
     <div className="settings">
@@ -163,25 +126,6 @@ function Editor({ saved }: { saved: Preferences }) {
             </Row>
           ) : null}
 
-          {section === 'training' ? (
-            <>
-              {rows.map(([key, label]) => (
-                <Row key={key} title={label}>
-                  <Field label={label} error={errors[key]}>
-                    <TextInput
-                      type="number"
-                      min={LIMITS[key].min}
-                      max={LIMITS[key].max}
-                      value={training[key]}
-                      aria-label={label}
-                      onChange={(event) => typeTraining({ ...training, [key]: event.target.value })}
-                    />
-                  </Field>
-                </Row>
-              ))}
-              <p className="muted settings-note">These fill the form on the Train page. You can still change them for each run.</p>
-            </>
-          ) : null}
         </div>
       </div>
 
