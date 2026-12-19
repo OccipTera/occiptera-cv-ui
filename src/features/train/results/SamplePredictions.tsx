@@ -113,7 +113,7 @@ export function SamplePredictions({
           const points = pointsOf(detection.polygon);
           return (
             <Fragment key={k}>
-              {points ? <polygon className="res-mask" points={points} fill={colour} stroke={colour} vector-effect="non-scaling-stroke" /> : null}
+              {points ? <polygon className="res-mask" points={points} fill={colour} stroke={colour} vectorEffect="non-scaling-stroke" /> : null}
               <rect
                 className="res-box"
                 x={four(detection.box[0])}
@@ -121,7 +121,7 @@ export function SamplePredictions({
                 width={four(detection.box[2] - detection.box[0])}
                 height={four(detection.box[3] - detection.box[1])}
                 stroke={colour}
-                vector-effect="non-scaling-stroke"
+                vectorEffect="non-scaling-stroke"
               />
             </Fragment>
           );
@@ -171,7 +171,7 @@ export function SamplePredictions({
       </div>
       <ul className="res-classkey" aria-label="Classes">
         {legend.map(({ name, classId }) => (
-          <li key={name}>
+          <li key={classId}>
             <span className="res-chip" style={{ '--c': colourOf(classId) } as CSSProperties} aria-hidden="true" />
             {name}
           </li>
