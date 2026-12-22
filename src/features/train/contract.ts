@@ -80,7 +80,8 @@ const tileSchema = z.union([z.string(), z.object({ metric: z.string(), label: z.
 /**
  * One licence record: the SPDX code of the training code and of the weights, whether hosted commercial use is
  * allowed, the obligations it carries, the terms' source and the date they were checked, and the family's warning.
- * An old string (the placeholder type before #242) or any other bad value reads as null: "not recorded".
+ * An old string (the placeholder type before #242) or any other bad value reads as null: "not recorded". A record
+ * whose `code` is empty or not a string counts as not recorded too: the whole record reads as null.
  */
 export const licenceSchema = z
   .object({
@@ -93,13 +94,17 @@ export const licenceSchema = z
     checkedOn: z.string().catch(''),
     warning: z.string().optional().catch(undefined),
   })
+  .transform((licence) => (licence.code === '' ? null : licence))
   .nullable()
   .optional()
   .catch(null);
 export type ContractLicence = z.infer<typeof licenceSchema>;
 
-/** The tier a family or a model belongs to: only `free` is offered until accounts and billing exist (#212). */
-export const tierSchema = z.enum(['free', 'licensed']).catch('free');
+/**
+ * The tier a family or a model belongs to. A tier that is present but not `free` or `licensed` reads as
+ * `licensed` (fail-closed); an absent tier stays absent, and the page treats it as free (#242).
+ */
+export const tierSchema = z.enum(['free', 'licensed']).optional().catch('licensed');
 export type ContractTier = z.infer<typeof tierSchema>;
 
 /** One entry of a closed vocabulary the contract declares (an obligation id, or a hosted-use id), with its plain text. */

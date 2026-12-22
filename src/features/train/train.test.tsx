@@ -16,7 +16,8 @@ import trainingModels from '@/test/fixtures/training-models.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 import { outputsPolling } from '@/features/published/queries.ts';
-import { polling, validateForm } from './runs.ts';
+import { contractKeys } from './contract.ts';
+import { polling, trainingKeys, validateForm } from './runs.ts';
 
 // The plot is a lazy chunk; load it once up front so a loaded machine does not time the first test out.
 beforeAll(() => import('@/shared/charts/ChartImpl.tsx'));
@@ -676,7 +677,7 @@ describe('the base model licence line', () => {
     expect(within(panel).getByText('Terms checked 21 Dec 2026')).toBeInTheDocument();
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(document.querySelector('.licence-details')).toBeNull();
+    expect(document.querySelector('.licence-details')).toHaveAttribute('hidden');
   });
 
   it('shows the same licence for a segmentation model', async () => {
@@ -776,6 +777,101 @@ describe('the base model licence line', () => {
     await open(s);
     expect(await screen.findByText('Licence not recorded yet')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Base model' })).toHaveTextContent('yolo26n');
+  });
+
+  it('does not offer a model whose tier is garbage in a licensed family', async () => {
+    const s = server();
+    withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => (family.id === 'ultralytics.detect' ? { ...family, tier: 'licensed' } : family)) });
+    withModels(s, [...trainingModels, { id: 'garbage-x', name: 'garbage-x', family: 'ultralytics.detect', tier: 'platinum' }]);
+    await renderApp('/datasets/ds_1/dsv_2/train', s.mock);
+    await screen.findByRole('heading', { name: 'Train a model' });
+    // The garbage tier reads as licensed, so the whole detect family stays hidden and the first segment model is chosen.
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Base model' })).toHaveTextContent('yolo26n-seg'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(screen.queryByRole('option', { name: 'garbage-x' })).toBeNull();
+  });
+
+  it('does not offer a model whose tier is garbage in a free family', async () => {
+    const s = server();
+    withModels(s, [...trainingModels, { id: 'garbage-x', name: 'garbage-x', family: 'ultralytics.detect', tier: 'platinum' }]);
+    await open(s);
+    expect(await screen.findByRole('combobox', { name: 'Base model' })).toHaveTextContent('yolo26n');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(screen.queryByRole('option', { name: 'garbage-x' })).toBeNull();
+  });
+
+  it('does not offer a model whose own tier is free in a licensed family', async () => {
+    const s = server();
+    withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => (family.id === 'ultralytics.detect' ? { ...family, tier: 'licensed' } : family)) });
+    withModels(s, [...trainingModels, { id: 'free-x', name: 'free-x', family: 'ultralytics.detect', tier: 'free' }]);
+    await renderApp('/datasets/ds_1/dsv_2/train', s.mock);
+    await screen.findByRole('heading', { name: 'Train a model' });
+    // The family's licence wins over the model's free tier, so the detect family stays hidden.
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Base model' })).toHaveTextContent('yolo26n-seg'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(screen.queryByRole('option', { name: 'free-x' })).toBeNull();
+  });
+
+  it('offers no model and blocks Start when the contract query failed', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/catalog/training-contract', () => json({ code: 'http.500', detail: 'boom' }, 500));
+    const view = await renderApp('/datasets/ds_1/dsv_2/train', s.mock);
+    await screen.findByRole('heading', { name: 'Train a model' });
+    // Once the contract query has failed for good, every model stays hidden (its family is unknown).
+    await waitFor(() => expect(view.queryClient.getQueryState(contractKeys.contract)?.status).toBe('error'));
+    expect(screen.getByRole('combobox', { name: 'Base model' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    expect(screen.queryByText('yolo26n')).toBeNull();
+  });
+
+  it('offers no model and blocks Start while the contract is still pending', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/catalog/training-contract', async () => {
+      await gate;
+      return contractFixture;
+    });
+    await renderApp('/datasets/ds_1/dsv_2/train', s.mock);
+    await screen.findByRole('heading', { name: 'Train a model' });
+    expect(screen.getByRole('combobox', { name: 'Base model' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeDisabled();
+    release();
+  });
+
+  it('shows no licence line when the models query failed', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/catalog/training-models', () => json({ code: 'http.500', detail: 'boom' }, 500));
+    const view = await renderApp('/datasets/ds_1/dsv_2/train', s.mock);
+    await screen.findByRole('heading', { name: 'Train a model' });
+    // Once the models query has failed for good there is no licence to read: not the line, not "not recorded".
+    await waitFor(() => expect(view.queryClient.getQueryState(trainingKeys.models)?.status).toBe('error'));
+    expect(screen.queryByText(/Licence/)).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Base model' })).toBeDisabled();
+  });
+
+  it.each([[{}], [{ code: '' }], [{ code: 5 }]])('reads a family licence of %j as not recorded', async (licence) => {
+    const s = server();
+    withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => ({ ...family, licence })) });
+    await open(s);
+    expect(await screen.findByText('Licence not recorded yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+  });
+
+  it('marks the family warning as a note and keeps aria-controls pointing at the panel, closed and open', async () => {
+    await open(server());
+    const warning = await screen.findByText(/A model trained with this family/);
+    expect(warning.closest('p')).toHaveAttribute('role', 'note');
+    const toggle = screen.getByRole('button', { name: 'Details' });
+    const controls = toggle.getAttribute('aria-controls');
+    expect(controls).toBeTruthy();
+    expect(document.getElementById(controls!)).toHaveAttribute('hidden');
+    await userEvent.click(toggle);
+    expect(document.getElementById(controls!)).not.toHaveAttribute('hidden');
+    await userEvent.click(toggle);
+    expect(document.getElementById(controls!)).toHaveAttribute('hidden');
   });
 });
 

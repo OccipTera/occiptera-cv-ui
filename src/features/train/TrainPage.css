@@ -16,6 +16,7 @@
 .licence-toggle svg { width: 14px; height: 14px; transition: transform 0.12s; }
 .licence-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .licence-details { display: grid; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--sunken); font-size: var(--text-sm); }
+.licence-details[hidden] { display: none; }
 .licence-details dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
 .licence-details dt { color: var(--muted); }
 .licence-details dd { margin: 0; font-weight: 500; }
