@@ -95,7 +95,7 @@ export const packageSchema = z.object({
       file: z.string().catch(''),
       formatLabel: z.string().catch(''),
       size: z.number().catch(0),
-      sha256: z.string().nullable().catch(null),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/i).nullable().catch(null),
       checksum: z.string().catch('unavailable'),
     })
     .catch({ file: '', formatLabel: '', size: 0, sha256: null, checksum: 'unavailable' }),
@@ -129,7 +129,8 @@ export async function savePackageFile(api: Api, runId: string, name: string) {
   try {
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = name.split('/').pop() ?? name;
+    const base = name.split('/').pop() ?? '';
+    anchor.download = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$/.test(base) ? base : 'model-file';
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();

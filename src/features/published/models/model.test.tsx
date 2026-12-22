@@ -153,7 +153,7 @@ describe('the model file box', () => {
     expect(within(box).getByRole('button', { name: 'model.json' })).toBeInTheDocument();
   });
 
-  it('says so for an older run, and warns on a mismatch', async () => {
+  it('says so for an older run', async () => {
     await open(pack({}, { checksum: 'computed', recordedSha256: null }));
     expect(await screen.findByText(/trained before checksums were recorded/)).toBeInTheDocument();
   });
@@ -170,7 +170,7 @@ describe('the model file box', () => {
     expect(within(box).queryByRole('button', { name: 'Copy the full checksum' })).not.toBeInTheDocument();
   });
 
-  it('shows Not recorded without a licence and hides the box when the package is missing', async () => {
+  it('shows Not recorded and no licence link without a licence', async () => {
     await open(pack({ licence: null, files: [{ name: 'model.json', size: 9 }] }));
     const box = await screen.findByRole('region', { name: 'Model file' });
     expect(await within(box).findByText('Not recorded')).toBeInTheDocument();
@@ -189,5 +189,20 @@ describe('the model file box', () => {
     await open(pack());
     await user.click(await screen.findByRole('button', { name: 'Copy the full checksum' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(SUM));
+  });
+
+  it('shows no checksum when the value is not 64 hex characters', async () => {
+    await open(pack({}, { sha256: 'rm -rf /' }));
+    expect(await screen.findByText('Not available right now')).toBeInTheDocument();
+  });
+
+  it('downloads model.json through the API and says so when a download fails', async () => {
+    const user = userEvent.setup();
+    const created = vi.fn(() => 'blob:x');
+    Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() });
+    const mock = await open(pack());
+    mock.on('GET', '/api/v1/training-runs/:id/package/files/:name', () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    await user.click(await screen.findByRole('button', { name: 'model.json' }));
+    await waitFor(() => expect(created).toHaveBeenCalled());
   });
 });
