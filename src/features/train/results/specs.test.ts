@@ -23,7 +23,7 @@ describe('the line specs, from the contract declarations', () => {
     expect(spec.y).toBe('auto');
     expect(spec.x.values).toEqual(points.map((p) => p.epoch));
     expect(spec.series.map((s) => s.label)).toEqual(['Training', 'Validation']);
-    expect(spec.series.map((s) => s.colorToken)).toEqual(['--accent', '--teal']);
+    expect(spec.series.map((s) => s.colorToken)).toEqual(['--accent', '--brand-orange']);
     expect(spec.series.map((s) => s.dashed)).toEqual([false, true]);
     expect(spec.series[0]!.values[0]).toBe(points[0]!.values['trainBoxLoss']);
   });
