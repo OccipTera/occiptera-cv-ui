@@ -22,9 +22,10 @@ function contrast(a: string, b: string): number {
 }
 
 describe('contrast', () => {
-  it('the accent text on --accent-soft clears 4.5:1 in the light theme', () => {
-    // --accent-text (#3f4fd6) on --accent-soft (#eef0fe) in the light theme.
-    expect(contrast('#3f4fd6', '#eef0fe')).toBeGreaterThanOrEqual(4.5);
+  it('the accent text on --accent-soft clears 4.5:1 in both themes', () => {
+    // tokens.css: light --accent-text #2a68cf on --accent-soft #eff5fe; dark #5a97f4 on #101d3c.
+    expect(contrast('#2a68cf', '#eff5fe')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#5a97f4', '#101d3c')).toBeGreaterThanOrEqual(4.5);
   });
 });
 

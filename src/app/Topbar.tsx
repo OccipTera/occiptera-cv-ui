@@ -11,8 +11,8 @@ export function Topbar() {
 
   return (
     <header className="topbar">
-      <Link to="/" className="topbar-home" aria-label="OccipTera Foundry home">
-        <img className="topbar-logo" src={theme === 'dark' ? '/occiptera-logo-dark.png' : '/occiptera-logo-light.png'} alt="" />
+      <Link to="/" className="topbar-home" aria-label="OccipLab home">
+        <img className="topbar-logo" src={theme === 'dark' ? '/occiplab-logo-dark-bg.svg' : '/occiplab-logo-light-bg.svg'} alt="" />
       </Link>
       <div className="topbar-right">
         <UploadsIndicator />

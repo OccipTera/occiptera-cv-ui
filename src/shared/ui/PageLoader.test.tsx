@@ -29,7 +29,7 @@ describe('PageLoader', () => {
     render(<PageLoader delayMs={0} />);
     const logo = screen.getByRole('status', { name: 'Loading job' }).querySelector('.page-loader-logo');
     expect(logo).not.toBeNull();
-    expect(logo).toHaveAttribute('src', '/occiptera_loader.svg');
+    expect(logo).toHaveAttribute('src', '/occiplab-loader.svg');
     expect(logo).toHaveAttribute('alt', '');
   });
 });

@@ -1,24 +1,7 @@
+/* Colour lives in tokens.css (the one source); this file keeps only the shape, type and job-card
+   glass tokens, which load last and win. */
 :root,
 [data-theme='light'] {
-  color-scheme: light;
-  --bg: #f6f7f9;
-  --bg-elevated: #ffffff;
-  --bg-sunken: #eceef1;
-  --border: #e5e7eb;
-  --text: #111827;
-  --text-muted: #6b7280;
-  --accent: #4f5df0;
-  --accent-hover: #4350d6;
-  /* --accent on --accent-soft is 4.46:1; this darker variant clears 4.5:1 for text on that surface. */
-  --accent-text: #3f4fd6;
-  --accent-bg: rgba(79, 93, 240, 0.1);
-  --accent-soft: #eef0fe;
-  --success: #16a34a;
-  --warn: #d97706;
-  --danger: #dc2626;
-  --shadow: 0 8px 24px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.08);
-  --terminal-bg: #10131a;
-  --terminal-text: #d7dbe4;
   --radius: 12px;
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, Consolas, 'SFMono-Regular', monospace;
@@ -29,25 +12,6 @@
 }
 
 [data-theme='dark'] {
-  color-scheme: dark;
-  --bg: #14161c;
-  --bg-elevated: #1c1f27;
-  --bg-sunken: #10121a;
-  --border: #2c3140;
-  --text: #e7e9ee;
-  --text-muted: #9aa2b1;
-  --accent: #7c88f5;
-  --accent-hover: #4f5df0;
-  /* The dark theme's --accent already clears 4.5:1 on --accent-soft, so it needs no darker variant. */
-  --accent-text: #7c88f5;
-  --accent-bg: rgba(124, 136, 245, 0.16);
-  --accent-soft: #23264a;
-  --success: #4ade80;
-  --warn: #fbbf24;
-  --danger: #f87171;
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.35);
-  --terminal-bg: #0a0c11;
-  --terminal-text: #d7dbe4;
   /* Job-card glass surface + glow (Issue 8) — stronger accent glow in dark. */
   --card-surface: color-mix(in srgb, var(--bg-elevated) 62%, transparent);
   --card-glow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 14%, transparent), 0 4px 16px rgba(0, 0, 0, 0.4);
@@ -237,11 +201,11 @@ select {
 }
 
 .log-debug .log-badge {
-  color: #a78bfa;
+  color: var(--accent-text);
 }
 
 .log-source {
-  color: #9ca3af;
+  color: var(--faint);
   flex-shrink: 0;
 }
 
@@ -636,7 +600,7 @@ input[type='color'] {
   padding: 0 4px;
   border-radius: 9px;
   background: var(--warn);
-  color: #1a1205;
+  color: var(--brand-ink);
   display: grid;
   place-items: center;
   font-size: 11px;
@@ -679,7 +643,7 @@ input[type='color'] {
 
 .issue-thumb-status-notvisible {
   background: var(--warn);
-  color: #1a1205;
+  color: var(--brand-ink);
 }
 
 /* Bulk-selection bar: shown above the strip when one or more frames are
@@ -982,10 +946,10 @@ input[type='color'] {
 
 .review-box-row-modified {
   font-size: 10px;
-  color: #f5a623;
+  color: var(--warn);
   padding: 1px 6px;
   border-radius: 8px;
-  background: rgba(245, 166, 35, 0.15);
+  background: var(--warn-soft);
 }
 
 /* ---------- Toasts ---------- */
@@ -1837,7 +1801,7 @@ input[type='color'] {
 
 .review-unsaved-badge {
   font-size: 12px;
-  color: var(--warning, #f5a623);
+  color: var(--warn);
   white-space: nowrap;
 }
 
@@ -1886,13 +1850,13 @@ input[type='color'] {
 
 /* Train: stage badge colors (preparing = amber, training = green). */
 .train-stage-badge[data-stage="preparing"] {
-  background: rgba(245, 158, 11, 0.14);
-  color: #b45309;
+  background: var(--warn-soft);
+  color: var(--warn);
 }
 
 .train-stage-badge[data-stage="training"] {
-  background: rgba(22, 163, 74, 0.12);
-  color: #15803d;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 /* Train: the loss and accuracy charts (src/shared/charts) and their controls. */
@@ -1982,6 +1946,7 @@ input[type='color'] {
 }
 
 .auth-card {
+  position: relative;
   width: 100%;
   max-width: 400px;
   display: flex;
@@ -1993,12 +1958,25 @@ input[type='color'] {
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: var(--shadow-lg, 0 8px 30px rgba(0, 0, 0, 0.12));
+  overflow: hidden;
+}
+
+/* The brand band across the top of the card, clipped to its rounded corners. */
+.auth-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--brand-gradient);
 }
 
 .auth-logo {
-  width: 120px;
+  width: 180px;
   height: auto;
-  margin-bottom: 8px;
+  display: block;
+  margin: 0 auto 8px;
 }
 
 .auth-title {
@@ -2125,10 +2103,10 @@ input[type='color'] {
 
 /* Live progress on running job cards */
 .job-progress { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; }
-.job-progress-track { height: 6px; border-radius: 3px; background: var(--border, #e2e8f0); overflow: hidden; }
-.job-progress-fill { height: 100%; width: 0; border-radius: 3px; background: var(--primary, #2563eb); transition: width 0.4s ease; }
-.job-progress-label { font-size: 12px; color: var(--muted, #64748b); }
-.job-progress--done .job-progress-fill { background: var(--success, #16a34a); }
+.job-progress-track { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.job-progress-fill { height: 100%; width: 0; border-radius: 3px; background: var(--accent); transition: width 0.4s ease; }
+.job-progress-label { font-size: 12px; color: var(--muted); }
+.job-progress--done .job-progress-fill { background: var(--success); }
 /* Checking: the bar has no known end, so a segment slides along it. */
 .job-progress-fill.is-indeterminate { width: 38% !important; animation: upl-slide 1.4s ease-in-out infinite; }
 @keyframes upl-slide { 0% { margin-left: -38%; } 100% { margin-left: 100%; } }
@@ -2137,15 +2115,15 @@ input[type='color'] {
 .run-progress { margin: 0; }
 .run-progress-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .run-progress-title { font-weight: 600; }
-.run-progress-status { font-size: 13px; color: var(--muted, #64748b); }
-.run-progress--failed .job-progress-fill { background: var(--danger, #dc2626); }
+.run-progress-status { font-size: 13px; color: var(--muted); }
+.run-progress--failed .job-progress-fill { background: var(--danger); }
 .run-progress--compact { margin: 4px 0 0; gap: 2px; }
 .run-progress--compact .job-progress-track { height: 4px; }
 
 /* Skeleton: a grey placeholder for content that is loading into an area. */
 .skeleton-region { display: grid; gap: 8px; min-height: 1px; }
 .skeleton-region--grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-.skeleton { min-height: 16px; border-radius: 6px; background: var(--border, #e2e8f0); opacity: 0.6; animation: skeleton-pulse 1.4s ease-in-out infinite; }
+.skeleton { min-height: 16px; border-radius: 6px; background: var(--border); opacity: 0.6; animation: skeleton-pulse 1.4s ease-in-out infinite; }
 .skeleton-line { height: 14px; }
 .skeleton-card { height: 120px; border-radius: 10px; }
 @keyframes skeleton-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.8; } }
@@ -2334,18 +2312,18 @@ input[type='color'] {
 
 .frame-mark-accepted,
 .frame-mark-reannotated {
-  color: var(--success, #15803d);
+  color: var(--success);
 }
 
 .frame-mark-ignored,
 .frame-mark-not_visible {
-  color: var(--warn, #b45309);
+  color: var(--warn);
 }
 
 
-.dataset-ws-label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted, #64748b); }
+.dataset-ws-label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 
-.tool-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 12px; font-size: 13px; color: var(--muted, #64748b); }
+.tool-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
 .tool-breadcrumb a { color: var(--accent-text); text-decoration: none; }
 .tool-breadcrumb a:hover { text-decoration: underline; }
 .tool-breadcrumb [aria-current='page'] { color: inherit; font-weight: 600; }

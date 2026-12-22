@@ -82,7 +82,7 @@ state.delay = 1200;
 const noScroll = async (what) => check(!(await page.evaluate(() => { const s = document.querySelector('.view-slot'); return s ? s.scrollHeight > s.clientHeight + 1 : false; })), 'no scrollbar on ' + what);
 await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/track');
 await page.waitForTimeout(700);
-check((await page.locator('.page-loader').count()) === 1, 'the OccipTera logo covers the page area while the job loads');
+check((await page.locator('.page-loader').count()) === 1, 'the OccipLab logo covers the page area while the job loads');
 state.delay = 0;
 await page.waitForSelector('.trackfix-view', { timeout: 15000 });
 await page.waitForTimeout(500);

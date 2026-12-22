@@ -14,7 +14,7 @@ export function windowSeries(points: EpochPoint[], windowSize: number | null): E
 /**
  * One line chart from a contract chart declaration and the run's points: a series per metric the
  * declaration names (its label from the contract, the validation split dashed, the first line
- * `--accent` and the second `--teal`), the declaration's y domain, and the epoch range to highlight.
+ * `--accent` and the second `--brand-orange`), the declaration's y domain, and the epoch range to highlight.
  */
 export function lineSpecFor(
   chart: ContractChart,
@@ -36,7 +36,7 @@ export function lineSpecFor(
       return {
         id,
         label: metric?.label ?? id,
-        colorToken: index % 2 === 0 ? '--accent' : '--teal',
+        colorToken: index % 2 === 0 ? '--accent' : '--brand-orange',
         dashed: metric?.split === 'val',
         values: points.map((p) => p.values[id] ?? null),
       };

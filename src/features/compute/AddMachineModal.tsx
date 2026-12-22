@@ -122,7 +122,7 @@ export function AddMachineModal({ onClose }: { onClose: () => void }) {
           <div className="add-machine-step-body">
             <div>
               <div className="add-machine-step-title">Pair it with this code</div>
-              <div className="muted add-machine-step-sub">Paste it into the Foundry Connector window that opens after you install. The code works once.</div>
+              <div className="muted add-machine-step-sub">Paste it into the OccipLab Connector window that opens after you install. The code works once.</div>
             </div>
             {createCode.isPending ? (
               <div className="add-machine-code" role="status">

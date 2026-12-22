@@ -14,7 +14,7 @@ import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { libraryDatasetsOptions } from './queries.ts';
 import './library.css';
 
-const MIX_COLORS = ['var(--accent)', 'var(--teal)', 'var(--amber)', '#e2557a', '#4f8ef7', '#8bc34a'];
+const MIX_COLORS = ['var(--accent)', 'var(--brand-orange)', 'var(--amber)', '#e2557a', '#4f8ef7', '#8bc34a'];
 
 /** The classes of a dataset as one stacked bar (largest first), with the count beside it. Segments use the job's class colours. */
 function ClassMix({ counts, colors }: { counts: Record<string, number>; colors?: Record<string, string> }) {
