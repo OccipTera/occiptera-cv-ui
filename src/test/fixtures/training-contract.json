@@ -12,6 +12,42 @@
       "help": "Finds each object you labelled and outlines its exact shape."
     }
   ],
+  "obligations": [
+    {
+      "id": "include-licence-text",
+      "label": "Give the licence text with every copy of the model or code."
+    },
+    {
+      "id": "keep-notices",
+      "label": "Keep the copyright and licence notices."
+    },
+    {
+      "id": "share-source-over-network",
+      "label": "If people use the model over a network, such as an app or an API, offer them the complete source code of that service under the same licence."
+    },
+    {
+      "id": "same-licence",
+      "label": "Release changed or combined work under the same licence."
+    },
+    {
+      "id": "state-changes",
+      "label": "Mark the changes you made."
+    }
+  ],
+  "hostedUse": [
+    {
+      "id": "yes",
+      "label": "Hosted commercial use is allowed"
+    },
+    {
+      "id": "needs-agreement",
+      "label": "Hosted commercial use needs an agreement with the vendor"
+    },
+    {
+      "id": "no",
+      "label": "Hosted commercial use is not allowed"
+    }
+  ],
   "families": [
     {
       "id": "ultralytics.detect",
@@ -21,8 +57,16 @@
       "layout": "yolo-boxes",
       "runner": "ultralytics",
       "weights": "framework",
-      "licence": null,
-      "tier": null
+      "licence": {
+        "code": "AGPL-3.0-only",
+        "weights": "AGPL-3.0-only",
+        "commercialHostedUse": "needs-agreement",
+        "obligations": ["include-licence-text", "keep-notices", "share-source-over-network", "same-licence", "state-changes"],
+        "source": "https://www.ultralytics.com/licensing",
+        "checkedOn": "2026-12-21",
+        "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics."
+      },
+      "tier": "free"
     },
     {
       "id": "ultralytics.segment",
@@ -32,8 +76,16 @@
       "layout": "yolo-polygons",
       "runner": "ultralytics",
       "weights": "framework",
-      "licence": null,
-      "tier": null,
+      "licence": {
+        "code": "AGPL-3.0-only",
+        "weights": "AGPL-3.0-only",
+        "commercialHostedUse": "needs-agreement",
+        "obligations": ["include-licence-text", "keep-notices", "share-source-over-network", "same-licence", "state-changes"],
+        "source": "https://www.ultralytics.com/licensing",
+        "checkedOn": "2026-12-21",
+        "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics."
+      },
+      "tier": "free",
       "best": "maskMap5095",
       "tiles": [
         "maskMap5095",

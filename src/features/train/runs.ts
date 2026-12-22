@@ -2,7 +2,7 @@ import { pollMs } from '@/features/realtime/streamState.ts';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import type { Api } from '@/shared/api/client.ts';
-import type { ContractParameter } from './contract.ts';
+import { licenceSchema, tierSchema, type ContractParameter } from './contract.ts';
 
 export const trainingKeys = {
   runs: (jobId: string) => ['training-runs', jobId] as const,
@@ -250,7 +250,15 @@ export function trainingRunPredictionsOptions(api: Api, runId: string) {
   });
 }
 
-const modelSchema = z.object({ id: z.string(), name: z.string(), family: z.string().optional().catch(undefined) });
+const modelSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  family: z.string().optional().catch(undefined),
+  /** The model's own tier when the catalogue overrides it; the family's tier otherwise. */
+  tier: tierSchema,
+  /** The model's own licence when the catalogue overrides it; the family's licence otherwise. */
+  licence: licenceSchema,
+});
 
 export function trainingModelsOptions(api: Api) {
   return queryOptions({

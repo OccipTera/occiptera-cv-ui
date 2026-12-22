@@ -650,6 +650,126 @@ describe('the setup form, rendered from the contract', () => {
   });
 });
 
+describe('the base model licence line', () => {
+  const withContract = (s: Server, contract: unknown) => s.mock.on('GET', '/api/v1/catalog/training-contract', () => contract);
+  const withModels = (s: Server, models: unknown) => s.mock.on('GET', '/api/v1/catalog/training-models', () => models);
+  const licensedModel = { id: 'licensed-x', name: 'licensed-x', family: 'ultralytics.detect', tier: 'licensed' };
+
+  it('shows the chosen model\'s licence line and the family warning', async () => {
+    await open(server());
+    expect(await screen.findByText(/AGPL-3\.0 · Hosted commercial use needs an agreement with the vendor/)).toBeInTheDocument();
+    expect(screen.getByText('Licence:')).toBeInTheDocument();
+    expect(screen.getByText(/A model trained with this family is covered by AGPL-3\.0\./)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Details' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens and closes the details panel, listing the five obligations and the checked date', async () => {
+    await open(server());
+    const toggle = await screen.findByRole('button', { name: 'Details' });
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const panel = document.querySelector('.licence-details')!;
+    expect(within(panel).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(panel).getByText('Give the licence text with every copy of the model or code.')).toBeInTheDocument();
+    expect(within(panel).getByText('Mark the changes you made.')).toBeInTheDocument();
+    expect(within(panel).getAllByText('AGPL-3.0-only')).toHaveLength(2); // the Code and the Weights
+    expect(within(panel).getByText('Terms checked 21 Dec 2026')).toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelector('.licence-details')).toBeNull();
+  });
+
+  it('shows the same licence for a segmentation model', async () => {
+    await open(server());
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'yolo26s-seg' }));
+    expect(await screen.findByText(/AGPL-3\.0 · Hosted commercial use needs an agreement with the vendor/)).toBeInTheDocument();
+    expect(screen.getByText(/A model trained with this family is covered by AGPL-3\.0\./)).toBeInTheDocument();
+  });
+
+  it('says "Licence not recorded yet" and offers no Details when neither the model nor the family has a licence', async () => {
+    const s = server();
+    withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => ({ ...family, licence: null })) });
+    await open(s);
+    expect(await screen.findByText('Licence not recorded yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+    expect(screen.queryByText(/A model trained with this family/)).toBeNull();
+  });
+
+  it('shows no licence line while the models are loading', async () => {
+    const s = server();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    s.mock.on('GET', '/api/v1/catalog/training-models', async () => {
+      await gate;
+      return trainingModels;
+    });
+    await renderApp('/datasets/ds_1/dsv_2/train', s.mock);
+    await screen.findByRole('heading', { name: 'Train a model' });
+    expect(screen.queryByText(/Licence/)).toBeNull();
+    release();
+    expect(await screen.findByText(/AGPL-3\.0 · Hosted/)).toBeInTheDocument();
+  });
+
+  it('hides a licensed model from the list and never chooses it', async () => {
+    const s = server();
+    withModels(s, [...trainingModels, licensedModel]);
+    await open(s);
+    expect(await screen.findByRole('combobox', { name: 'Base model' })).toHaveTextContent('yolo26n');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(screen.queryByRole('option', { name: 'licensed-x' })).toBeNull();
+  });
+
+  it('falls back to the first allowed model when an earlier run used a licensed one', async () => {
+    const s = server();
+    withModels(s, [...trainingModels, licensedModel]);
+    s.extraOutputs = [{
+      outputId: 'train-old', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', state: 'COMPLETED', percent: 100, createdAt: '2026-11-10T00:00:00+00:00',
+      settings: { modelId: 'licensed-x' },
+    }];
+    await open(s, '?from=train-old');
+    expect(await screen.findByRole('combobox', { name: 'Base model' })).toHaveTextContent('yolo26n');
+  });
+
+  it('links an https source in a new tab, with the hostname as its text', async () => {
+    await open(server());
+    await userEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    const panel = document.querySelector('.licence-details')!;
+    const link = within(panel).getByRole('link', { name: /www\.ultralytics\.com/ });
+    expect(link).toHaveAttribute('href', 'https://www.ultralytics.com/licensing');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it.each(['javascript:alert(1)', 'http://www.ultralytics.com/licensing'])('shows the %s source as plain text, not a link', async (source) => {
+    const s = server();
+    withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => ({ ...family, licence: { ...family.licence, source } })) });
+    await open(s);
+    await userEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    const panel = document.querySelector('.licence-details')!;
+    expect(within(panel).queryByRole('link')).toBeNull();
+    expect(within(panel).getByText(source)).toBeInTheDocument();
+  });
+
+  it('renders a warning that looks like markup as literal text', async () => {
+    const s = server();
+    withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => ({ ...family, licence: { ...family.licence, warning: '<img src=x onerror=alert(1)>' } })) });
+    await open(s);
+    expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
+    expect(document.querySelector('img[src="x"]')).toBeNull();
+  });
+
+  it('reads an old contract whose licence is a string and has no tier without crashing', async () => {
+    const s = server();
+    withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => ({ ...family, licence: 'AGPL-3.0', tier: undefined })) });
+    await open(s);
+    expect(await screen.findByText('Licence not recorded yet')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Base model' })).toHaveTextContent('yolo26n');
+  });
+});
+
 describe('the charts of a run recorded before box loss was kept', () => {
   it('lists no Box loss line and draws no Loss chart (#161)', async () => {
     const s = server([run()]);
