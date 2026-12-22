@@ -76,3 +76,16 @@ jobs:
       name: cvf-web
       dockerfile: Dockerfile
       context: .
+
+  names:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: No old product name outside .naming-allowlist
+        shell: bash
+        run: bash scripts/check-names.sh
+      - name: The check itself fails when it should
+        shell: bash
+        run: bash scripts/check-names.sh --self-test
