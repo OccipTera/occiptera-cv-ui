@@ -255,7 +255,7 @@ const modelSchema = z.object({
   name: z.string(),
   family: z.string().optional().catch(undefined),
   /** The model's own tier when the catalogue overrides it; the family's tier otherwise. */
-  tier: tierSchema,
+  tier: tierSchema.optional(),
   /** The model's own licence when the catalogue overrides it; the family's licence otherwise. */
   licence: licenceSchema,
 });

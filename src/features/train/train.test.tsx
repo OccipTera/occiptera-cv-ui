@@ -668,7 +668,7 @@ describe('the base model licence line', () => {
     const toggle = await screen.findByRole('button', { name: 'Details' });
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const panel = document.querySelector('.licence-details')!;
+    const panel = document.querySelector<HTMLElement>('.licence-details')!;
     expect(within(panel).getAllByRole('listitem')).toHaveLength(5);
     expect(within(panel).getByText('Give the licence text with every copy of the model or code.')).toBeInTheDocument();
     expect(within(panel).getByText('Mark the changes you made.')).toBeInTheDocument();
@@ -722,6 +722,15 @@ describe('the base model licence line', () => {
     expect(screen.queryByRole('option', { name: 'licensed-x' })).toBeNull();
   });
 
+  it('hides the models of a licensed family when the model carries no tier of its own', async () => {
+    const s = server();
+    withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => (family.id === 'ultralytics.detect' ? { ...family, tier: 'licensed' } : family)) });
+    await renderApp('/datasets/ds_1/dsv_2/train', s.mock);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Base model' })).toHaveTextContent('yolo26n-seg'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(screen.queryByRole('option', { name: 'yolo26s' })).toBeNull();
+  });
+
   it('falls back to the first allowed model when an earlier run used a licensed one', async () => {
     const s = server();
     withModels(s, [...trainingModels, licensedModel]);
@@ -736,7 +745,7 @@ describe('the base model licence line', () => {
   it('links an https source in a new tab, with the hostname as its text', async () => {
     await open(server());
     await userEvent.click(await screen.findByRole('button', { name: 'Details' }));
-    const panel = document.querySelector('.licence-details')!;
+    const panel = document.querySelector<HTMLElement>('.licence-details')!;
     const link = within(panel).getByRole('link', { name: /www\.ultralytics\.com/ });
     expect(link).toHaveAttribute('href', 'https://www.ultralytics.com/licensing');
     expect(link).toHaveAttribute('target', '_blank');
@@ -748,7 +757,7 @@ describe('the base model licence line', () => {
     withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => ({ ...family, licence: { ...family.licence, source } })) });
     await open(s);
     await userEvent.click(await screen.findByRole('button', { name: 'Details' }));
-    const panel = document.querySelector('.licence-details')!;
+    const panel = document.querySelector<HTMLElement>('.licence-details')!;
     expect(within(panel).queryByRole('link')).toBeNull();
     expect(within(panel).getByText(source)).toBeInTheDocument();
   });
