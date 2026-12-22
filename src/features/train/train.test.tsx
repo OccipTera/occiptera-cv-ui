@@ -659,7 +659,7 @@ describe('the base model licence line', () => {
 
   it('shows the chosen model\'s licence line and the family warning', async () => {
     await open(server());
-    expect(await screen.findByText(/AGPL-3\.0 · Hosted commercial use needs an agreement with the vendor/)).toBeInTheDocument();
+    expect(await screen.findByText(/AGPL-3\.0 · Commercial hosted use needs an agreement with the vendor/)).toBeInTheDocument();
     expect(screen.getByText('Licence:')).toBeInTheDocument();
     expect(screen.getByText(/A model trained with this family is covered by AGPL-3\.0\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Details' })).toHaveAttribute('aria-expanded', 'false');
@@ -672,8 +672,8 @@ describe('the base model licence line', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const panel = document.querySelector<HTMLElement>('.licence-details')!;
     expect(within(panel).getAllByRole('listitem')).toHaveLength(5);
-    expect(within(panel).getByText('Give the licence text with every copy of the model or code.')).toBeInTheDocument();
-    expect(within(panel).getByText('Mark the changes you made.')).toBeInTheDocument();
+    expect(within(panel).getByText('Include the licence text')).toBeInTheDocument();
+    expect(within(panel).getByText('State your changes')).toBeInTheDocument();
     expect(within(panel).getAllByText('AGPL-3.0-only')).toHaveLength(2); // the Code and the Weights
     expect(within(panel).getByText('Terms checked 21 Dec 2026')).toBeInTheDocument();
     await userEvent.click(toggle);
@@ -685,7 +685,7 @@ describe('the base model licence line', () => {
     await open(server());
     await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
     await userEvent.click(await screen.findByRole('option', { name: 'yolo26s-seg' }));
-    expect(await screen.findByText(/AGPL-3\.0 · Hosted commercial use needs an agreement with the vendor/)).toBeInTheDocument();
+    expect(await screen.findByText(/AGPL-3\.0 · Commercial hosted use needs an agreement with the vendor/)).toBeInTheDocument();
     expect(screen.getByText(/A model trained with this family is covered by AGPL-3\.0\./)).toBeInTheDocument();
   });
 
@@ -712,7 +712,7 @@ describe('the base model licence line', () => {
     await screen.findByRole('heading', { name: 'Train a model' });
     expect(screen.queryByText(/Licence/)).toBeNull();
     release();
-    expect(await screen.findByText(/AGPL-3\.0 · Hosted/)).toBeInTheDocument();
+    expect(await screen.findByText(/AGPL-3\.0 · Commercial hosted/)).toBeInTheDocument();
   });
 
   it('hides a licensed model from the list and never chooses it', async () => {

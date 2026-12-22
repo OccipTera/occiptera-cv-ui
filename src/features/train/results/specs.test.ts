@@ -103,14 +103,14 @@ describe('the training contract parser', () => {
       weights: 'AGPL-3.0-only',
       commercialHostedUse: 'needs-agreement',
       obligations: ['include-licence-text', 'keep-notices', 'share-source-over-network', 'same-licence', 'state-changes'],
-      texts: [],
+      texts: ['AGPL-3.0-only'],
       source: 'https://www.ultralytics.com/licensing',
       checkedOn: '2026-12-21',
       warning: 'A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics.',
     });
     expect(detect.tier).toBe('free');
-    expect(contract.obligations.map((entry) => entry.id)).toEqual(['include-licence-text', 'keep-notices', 'share-source-over-network', 'same-licence', 'state-changes']);
-    expect(contract.hostedUse.map((entry) => entry.id)).toEqual(['yes', 'needs-agreement', 'no']);
+    expect(contract.obligations.map((entry) => entry.id)).toEqual(['include-licence-text', 'keep-notices', 'share-source-over-network', 'same-licence', 'state-changes', 'attribution', 'non-commercial-only']);
+    expect(contract.hostedUse.map((entry) => entry.id)).toEqual(['yes', 'no', 'needs-agreement', 'unknown']);
     expect(detect.best).toBeUndefined();
     expect(detect.tiles).toBeUndefined();
     const segment = contract.families.find((family) => family.id === 'ultralytics.segment')!;
