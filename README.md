@@ -29,7 +29,7 @@ a change to the API shows up here as a reviewable diff. Do not hand-edit `src/sh
 ## What is here
 The annotation editor (SVG overlay in video-pixel space), the step-by-step job workflow
 (annotate, track, fix, review, train), the job lists with live progress, the terminal, the Activity
-center and the published-dataset pages. `src/shared/styles/foundry.css` is the one stylesheet;
+center and the published-dataset pages. `src/shared/styles/app.css` is the one stylesheet;
 components use its class names.
 
 ## Deploy

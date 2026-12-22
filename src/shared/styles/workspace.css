@@ -1,5 +1,5 @@
 /* Inside a job: the stage is edge to edge, the tools are one slim strip, the side panel is compact, and a timeline shows where each object
-   is in the video. Loaded after foundry.css and pages.css. */
+   is in the video. Loaded after app.css and pages.css. */
 
 /* The job pages fill the slot with no gutter of their own: the stage meets the edges. */
 .job-frame .view-slot { padding: 12px; }
