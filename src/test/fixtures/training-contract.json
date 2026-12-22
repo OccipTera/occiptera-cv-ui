@@ -182,6 +182,37 @@
         "recall"
       ],
       "weights": "framework"
+    },
+    {
+      "artifact": {
+        "format": "rfdetr-pth",
+        "formatLabel": "PyTorch checkpoint (RF-DETR)",
+        "weightsFile": "best.pth"
+      },
+      "help": "A transformer detector that finds and boxes the objects you labelled; often more accurate than YOLO, a little slower.",
+      "id": "rfdetr.detect",
+      "label": "Object detection (RF-DETR)",
+      "layout": "coco-boxes",
+      "licence": {
+        "checkedOn": "2026-12-22",
+        "code": "Apache-2.0",
+        "commercialHostedUse": "yes",
+        "obligations": [
+          "include-licence-text",
+          "keep-notices",
+          "state-changes"
+        ],
+        "source": "https://github.com/roboflow/rf-detr#license",
+        "texts": [
+          "Apache-2.0"
+        ],
+        "weights": "Apache-2.0"
+      },
+      "maxRunMinutes": 720,
+      "runner": "rfdetr",
+      "task": "detect",
+      "tier": "free",
+      "weights": "catalog"
     }
   ],
   "hostedUse": [
@@ -207,7 +238,8 @@
       "better": "lower",
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "How wrong the box positions still are on the training frames. Lower is better.",
       "id": "trainBoxLoss",
@@ -220,7 +252,8 @@
       "better": "lower",
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "How wrong the box positions are on frames the model does not train on. Lower is better.",
       "id": "valBoxLoss",
@@ -233,7 +266,8 @@
       "better": "lower",
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "How often the class name is still wrong on the training frames. Lower is better.",
       "id": "trainClsLoss",
@@ -246,7 +280,8 @@
       "better": "lower",
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "How often the class name is wrong on frames the model does not train on. Lower is better.",
       "id": "valClsLoss",
@@ -263,7 +298,8 @@
       "better": "higher",
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "Of the objects it reports, how many are real.",
       "id": "precision",
@@ -278,7 +314,8 @@
       "better": "higher",
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "Of the real objects, how many it finds.",
       "id": "recall",
@@ -293,7 +330,8 @@
       "better": "higher",
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "Overall accuracy when a box only roughly needs to match.",
       "id": "map50",
@@ -308,7 +346,8 @@
       "better": "higher",
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "Overall accuracy when boxes must match tightly; the strictest score.",
       "id": "map5095",
@@ -439,7 +478,8 @@
       "default": 50,
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "How many times the model studies every training frame. More can help, but takes longer.",
       "id": "epochs",
@@ -455,7 +495,8 @@
       "default": 16,
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "How many frames it studies at once. Lower it if training runs out of GPU memory.",
       "id": "batchSize",
@@ -471,7 +512,8 @@
       "default": 640,
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "Frames are resized to this width before training. Larger finds small objects better but is slower.",
       "id": "imageSize",
@@ -487,7 +529,8 @@
       "default": "auto",
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "How big each learning step is. Automatic picks a good value for your dataset.",
       "id": "learningRate",
@@ -531,7 +574,8 @@
       "default": null,
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.detect"
       ],
       "help": "Stops when accuracy has not improved for this many epochs, so a run does not waste time. 0 turns it off.",
       "id": "patience",
@@ -549,6 +593,9 @@
       "id": "fast",
       "label": "Fast",
       "overrides": {
+        "rfdetr.detect": {
+          "batchSize": 4
+        },
         "ultralytics.segment": {
           "batchSize": 8
         }
@@ -569,6 +616,9 @@
       "id": "balanced",
       "label": "Balanced",
       "overrides": {
+        "rfdetr.detect": {
+          "batchSize": 4
+        },
         "ultralytics.segment": {
           "batchSize": 8
         }
@@ -589,6 +639,9 @@
       "id": "best",
       "label": "Best",
       "overrides": {
+        "rfdetr.detect": {
+          "batchSize": 4
+        },
         "ultralytics.segment": {
           "batchSize": 8
         }

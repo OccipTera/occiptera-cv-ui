@@ -11,7 +11,7 @@ const STEPS: Step[] = [
   { title: '1 · Annotate', body: 'Draw bounding boxes on the video frames. Pick an object class, then drag a box on the canvas — use scroll to zoom and drag to pan. Every box you draw appears in the Objects list on the right.' },
   { title: '2 · Track & fix', body: 'Pick a SAM 2 model and start tracking — the model propagates your boxes across every frame. Progress and backend logs stream live below. Afterwards, fix any flagged frames: adjust boxes inline, or mark them accepted / not visible / ignored.' },
   { title: '3 · Review', body: 'Step through the dataset frame by frame. Exclude any frames you do not want in the dataset, and check the per-frame boxes on the right. When you are happy, finish the review.' },
-  { title: '4 · Use dataset', body: 'Your dataset is ready — pick any path. Start with "Train a model": choose a dataset and a base YOLO model, then start training. Watch the epoch progress and loss / accuracy charts live, and download your trained model when it finishes. You can come back and take another path later.' },
+  { title: '4 · Use dataset', body: 'Your dataset is ready — pick any path. Start with "Train a model": choose a dataset and a base model (YOLO or RF-DETR), then start training. Watch the epoch progress and loss / accuracy charts live, and download your trained model when it finishes. You can come back and take another path later.' },
   { title: 'Settings', body: 'Use the gear icon anytime to change the theme and the label colours.' },
 ];
 

@@ -214,5 +214,89 @@
     },
     "name": "yolo26m-seg",
     "tier": "free"
+  },
+  {
+    "family": "rfdetr.detect",
+    "id": "rfdetr-nano",
+    "licence": {
+      "checkedOn": "2026-12-22",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "yes",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://github.com/roboflow/rf-detr#license",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "weights": "Apache-2.0"
+    },
+    "name": "rfdetr-nano",
+    "tier": "free"
+  },
+  {
+    "family": "rfdetr.detect",
+    "id": "rfdetr-small",
+    "licence": {
+      "checkedOn": "2026-12-22",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "yes",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://github.com/roboflow/rf-detr#license",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "weights": "Apache-2.0"
+    },
+    "name": "rfdetr-small",
+    "tier": "free"
+  },
+  {
+    "family": "rfdetr.detect",
+    "id": "rfdetr-medium",
+    "licence": {
+      "checkedOn": "2026-12-22",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "yes",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://github.com/roboflow/rf-detr#license",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "weights": "Apache-2.0"
+    },
+    "name": "rfdetr-medium",
+    "tier": "free"
+  },
+  {
+    "family": "rfdetr.detect",
+    "id": "rfdetr-large",
+    "licence": {
+      "checkedOn": "2026-12-22",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "yes",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://github.com/roboflow/rf-detr#license",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "weights": "Apache-2.0"
+    },
+    "name": "rfdetr-large",
+    "tier": "free"
   }
 ]

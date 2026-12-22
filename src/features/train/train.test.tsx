@@ -451,14 +451,26 @@ describe('the setup form, rendered from the contract', () => {
     // The contract's two tasks are the groups, each with its models under its label.
     const detection = screen.getByRole('group', { name: 'Object detection' });
     const segmentation = screen.getByRole('group', { name: 'Instance segmentation' });
-    expect(within(detection).getAllByRole('option').map((option) => option.textContent)).toEqual(['yolo26n', 'yolo26s', 'yolo26m', 'yolov8n', 'yolov8s', 'yolov8m']);
+    expect(within(detection).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'yolo26n', 'yolo26s', 'yolo26m', 'yolov8n', 'yolov8s', 'yolov8m', 'rfdetr-nano', 'rfdetr-small', 'rfdetr-medium', 'rfdetr-large',
+    ]);
     expect(within(segmentation).getAllByRole('option').map((option) => option.textContent)).toEqual(['yolo26n-seg', 'yolo26s-seg', 'yolo26m-seg']);
+  });
+
+  it('offers the four RF-DETR models under Object detection and drops Augmentation for them', async () => {
+    await open(server());
+    expect(screen.getAllByText('Augmentation').length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'rfdetr-small' }));
+    await screen.findByText('rfdetr-small');
+    expect(screen.queryByText('Augmentation')).toBeNull();
+    expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toBeInTheDocument();
   });
 
   it('shows the chosen model\'s family help as the field hint', async () => {
     await open(server());
     // The fresh page has the first model chosen: detection keeps its plain hint, as it always had.
-    expect(screen.getByText('YOLO weights to fine-tune')).toBeInTheDocument();
+    expect(screen.getByText('The weights to fine-tune')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
     await userEvent.click(await screen.findByRole('option', { name: 'yolo26s-seg' }));
     expect(screen.getByText('Finds each object of the classes you labelled and outlines its exact shape, in every frame.')).toBeInTheDocument();
