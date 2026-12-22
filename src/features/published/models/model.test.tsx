@@ -122,3 +122,72 @@ describe('the model page', () => {
     expect(await screen.findByText('This model could not be opened.')).toBeInTheDocument();
   });
 });
+
+describe('the model file box', () => {
+  const SUM = '41d0be8a7c25f963e08b1d74a2c6f5390e87b2d1a6c4f09e3b58d7a12c6e0f94';
+  function pack(over: Record<string, unknown> = {}, weights: Record<string, unknown> = {}) {
+    return {
+      manifest: { family: 'ultralytics.detect' }, source: 'package', tier: 'free',
+      weights: { file: 'weights/best.pt', format: 'ultralytics-pt', formatLabel: 'PyTorch weights (Ultralytics)', size: 22540123, sha256: SUM, recordedSha256: SUM, checksum: 'verified', ...weights },
+      licence: { code: 'AGPL-3.0-only', weights: 'AGPL-3.0-only', commercialHostedUse: 'needs-agreement', obligations: [], texts: [], source: '', checkedOn: '2026-12-01' },
+      files: [{ name: 'model.json', size: 900 }, { name: 'licence/licence.json', size: 800 }, { name: 'licence/AGPL-3.0-only.txt', size: 34000 }],
+      ...over,
+    };
+  }
+  async function open(body: unknown, status = 200) {
+    const mock = server();
+    mock.on('GET', '/api/v1/training-runs/:id/package', () => json(body, status));
+    await renderApp('/models/train-a', mock);
+    return mock;
+  }
+
+  it('shows the family, format, licence and checksum of a verified model', async () => {
+    await open(pack());
+    const box = await screen.findByRole('region', { name: 'Model file' });
+    expect(await within(box).findByText('PyTorch weights (Ultralytics)')).toBeInTheDocument();
+    expect(within(box).getByText('21.5 MB', { exact: false })).toBeInTheDocument();
+    expect(within(box).getByText('AGPL-3.0-only')).toBeInTheDocument();
+    expect(within(box).getByText(`${SUM.slice(0, 16)}…`)).toHaveAttribute('title', SUM);
+    expect(within(box).getByText('Matches the checksum recorded when training finished.')).toBeInTheDocument();
+    expect(within(box).getByRole('button', { name: 'Licence text' })).toBeInTheDocument();
+    expect(within(box).getByRole('button', { name: 'model.json' })).toBeInTheDocument();
+  });
+
+  it('says so for an older run, and warns on a mismatch', async () => {
+    await open(pack({}, { checksum: 'computed', recordedSha256: null }));
+    expect(await screen.findByText(/trained before checksums were recorded/)).toBeInTheDocument();
+  });
+
+  it('warns when the file no longer matches', async () => {
+    await open(pack({}, { checksum: 'mismatch' }));
+    expect(await screen.findByText(/no longer matches the one recorded then/)).toBeInTheDocument();
+  });
+
+  it('reads a null manifest as not available, with no checksum', async () => {
+    await open(pack({ manifest: null }));
+    const box = await screen.findByRole('region', { name: 'Model file' });
+    expect(await within(box).findByText('Not available right now')).toBeInTheDocument();
+    expect(within(box).queryByRole('button', { name: 'Copy the full checksum' })).not.toBeInTheDocument();
+  });
+
+  it('shows Not recorded without a licence and hides the box when the package is missing', async () => {
+    await open(pack({ licence: null, files: [{ name: 'model.json', size: 9 }] }));
+    const box = await screen.findByRole('region', { name: 'Model file' });
+    expect(await within(box).findByText('Not recorded')).toBeInTheDocument();
+    expect(within(box).queryByRole('button', { name: 'Licence text' })).not.toBeInTheDocument();
+  });
+
+  it('is not shown when the package answers 404', async () => {
+    await open({ detail: 'none' }, 404);
+    await screen.findByRole('region', { name: 'Run details' });
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Model file' })).not.toBeInTheDocument());
+  });
+
+  it('copies the full checksum', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await open(pack());
+    await user.click(await screen.findByRole('button', { name: 'Copy the full checksum' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(SUM));
+  });
+});

@@ -1,5 +1,7 @@
 import { pollMs } from '@/features/realtime/streamState.ts';
 import { queryOptions } from '@tanstack/react-query';
+import { z } from 'zod';
+import { licenceSchema } from '@/features/train/contract.ts';
 import type { Api } from '@/shared/api/client.ts';
 
 export const publishedKeys = {
@@ -8,6 +10,7 @@ export const publishedKeys = {
   version: (datasetId: string, versionId: string) => ['datasets', datasetId, 'versions', versionId] as const,
   outputs: (datasetId: string, versionId: string) => ['datasets', datasetId, 'versions', versionId, 'outputs'] as const,
   model: (runId: string) => ['models', runId] as const,
+  package: (runId: string) => ['models', runId, 'package'] as const,
 };
 
 /** How often outputs are read again while one is still moving (a test shortens it). */
@@ -79,4 +82,58 @@ export function openLink(url: string) {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
+}
+
+/**
+ * A model's package as the API serves it. Every field has a fallback, so an older or partial answer shows the box's empty values
+ * and never an error. The manifest may be null: the box then says what it can from the weights entry alone.
+ */
+export const packageSchema = z.object({
+  manifest: z.object({ family: z.string().catch('') }).passthrough().nullable().catch(null),
+  weights: z
+    .object({
+      file: z.string().catch(''),
+      formatLabel: z.string().catch(''),
+      size: z.number().catch(0),
+      sha256: z.string().nullable().catch(null),
+      checksum: z.string().catch('unavailable'),
+    })
+    .catch({ file: '', formatLabel: '', size: 0, sha256: null, checksum: 'unavailable' }),
+  licence: licenceSchema,
+  files: z.array(z.object({ name: z.string(), size: z.number().catch(0) })).catch([]),
+});
+export type ModelPackage = z.infer<typeof packageSchema>;
+
+/** The package of a finished model: read once per visit (the answer changes only if the stored file does). A 404 or an error hides the box. */
+export function packageOptions(api: Api, runId: string, enabled: boolean) {
+  return queryOptions({
+    queryKey: publishedKeys.package(runId),
+    enabled,
+    retry: false,
+    refetchOnMount: 'always',
+    queryFn: async ({ signal }): Promise<ModelPackage | null> => {
+      const { data } = await api.GET('/api/v1/training-runs/{run_id}/package', { params: { path: { run_id: runId } }, signal });
+      return data == null ? null : packageSchema.parse(data);
+    },
+  });
+}
+
+/** Saves a package file (the licence text or model.json) through the API client, which carries the sign-in token a plain link cannot. */
+export async function savePackageFile(api: Api, runId: string, name: string) {
+  const { data } = await api.GET('/api/v1/training-runs/{run_id}/package/files/{name}', {
+    params: { path: { run_id: runId, name } },
+    parseAs: 'blob',
+  });
+  if (!(data instanceof Blob)) throw new Error('The file could not be downloaded.');
+  const url = URL.createObjectURL(data);
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = name.split('/').pop() ?? name;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
