@@ -35,7 +35,7 @@ function server(items: Machine[] = []): Server {
     return null;
   });
   mock.on('POST', '/api/v1/compute/pairing-codes', () => {
-    const code = { code: 'PAIR-1234', command: 'foundry-connector --pair PAIR-1234', expiresAt: new Date(Date.now() + 5 * 60_000).toISOString() };
+    const code = { code: 'PAIR-1234', command: 'occiplab-connector pair PAIR-1234', expiresAt: new Date(Date.now() + 5 * 60_000).toISOString() };
     s.pairing.push(code);
     return code;
   });
@@ -177,7 +177,7 @@ describe('adding a machine', () => {
     // The command line sits behind a disclosure.
     const summary = within(dialog).getByText('Use the command line instead');
     await userEvent.click(summary);
-    expect(within(dialog).getByText('foundry-connector --pair PAIR-1234')).toBeInTheDocument();
+    expect(within(dialog).getByText('occiplab-connector pair PAIR-1234')).toBeInTheDocument();
 
     // Step 3: waiting until the machine appears.
     expect(within(dialog).getByText('Waiting for your machine…')).toBeInTheDocument();

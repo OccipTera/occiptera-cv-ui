@@ -66,7 +66,7 @@ page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 
 await page.route('**/config.json', (r) => json(r, {
   apiBaseUrl: 'http://api.test',
-  connectorDownloadUrl: 'https://connector.example.com/foundry-connector-setup.exe',
+  connectorDownloadUrl: 'https://connector.example.com/OccipLabConnectorSetup.exe',
   connectorDocsUrl: 'https://docs.example.com/connector',
 }));
 await page.route('http://api.test/**', async (route) => {
@@ -99,7 +99,7 @@ await page.route('http://api.test/**', async (route) => {
     // Pairing the code connects the machine on the next list read.
     state.paired = true;
     state.machines = [machine];
-    return json(route, { code: 'PAIR-1234', command: 'foundry-connector --pair PAIR-1234', expiresAt: new Date(Date.now() + 5 * 60_000).toISOString() }, 201);
+    return json(route, { code: 'PAIR-1234', command: 'occiplab-connector pair PAIR-1234', expiresAt: new Date(Date.now() + 5 * 60_000).toISOString() }, 201);
   }
   // The run list and the run's own view (placement and waiting live on the view).
   // The job has no run until one is started (an active run would lock the picker).
@@ -135,7 +135,7 @@ await page.getByRole('button', { name: 'Add a machine' }).click();
 const dialog = page.getByRole('dialog', { name: 'Add a machine' });
 await dialog.getByText('Download the connector').waitFor({ timeout: 15000 });
 // The download link points at the configured connector.
-check((await dialog.getByRole('link', { name: 'Download for Windows' }).getAttribute('href')) === 'https://connector.example.com/foundry-connector-setup.exe', 'the download link uses the configured connector URL');
+check((await dialog.getByRole('link', { name: 'Download for Windows' }).getAttribute('href')) === 'https://connector.example.com/OccipLabConnectorSetup.exe', 'the download link uses the configured connector URL');
 await dialog.getByText('PAIR-1234', { exact: true }).waitFor({ timeout: 15000 });
 check((await dialog.getByText('PAIR-1234', { exact: true }).getAttribute('aria-label')) === 'Pairing code PAIR-1234', 'the pairing code has an accessible name');
 await dialog.getByRole('button', { name: 'Copy the pairing code' }).waitFor({ timeout: 15000 });
