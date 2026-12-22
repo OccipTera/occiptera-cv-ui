@@ -1,5 +1,5 @@
-/* The inner pages in the new design. Loaded after foundry.css; it replaces the old uppercase titles, radii and flat layouts. The rules it
-   overrides are removed from foundry.css in the clean-up step. */
+/* The inner pages in the new design. Loaded after app.css; it replaces the old uppercase titles, radii and flat layouts. The rules it
+   overrides are removed from app.css in the clean-up step. */
 
 /* Section titles: sentence case, one size. */
 .panel-heading,

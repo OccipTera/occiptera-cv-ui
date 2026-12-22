@@ -13,7 +13,7 @@ import { ConfigError, loadRuntimeConfig } from '@/shared/config/runtimeConfig.ts
 import '@fontsource-variable/inter';
 import '@/shared/styles/tokens.css';
 import '@/shared/styles/global.css';
-import '@/shared/styles/foundry.css';
+import '@/shared/styles/app.css';
 import '@/shared/styles/pages.css';
 import '@/shared/styles/workspace.css';
 import { createQueryClient } from './queryClient.ts';

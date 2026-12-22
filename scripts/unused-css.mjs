@@ -1,11 +1,11 @@
-// Lists the class names in src/shared/styles/foundry.css that no .ts/.tsx source file mentions.
+// Lists the class names in src/shared/styles/app.css that no .ts/.tsx source file mentions.
 // A class counts as used when its name appears as a whole word in any source file (string, template or className).
 // Usage: node scripts/unused-css.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 
 const root = new URL('../src/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
-const cssPath = path.join(root, 'shared/styles/foundry.css');
+const cssPath = path.join(root, 'shared/styles/app.css');
 const css = fs.readFileSync(cssPath, 'utf8');
 
 function walk(dir) {
@@ -41,5 +41,5 @@ for (const r of rules) {
   if (used) out.used++;
   else out.unused.push(`${r.startLine}-${r.endLine}  ${head.replace(/\s+/g, ' ').slice(0, 100)}`);
 }
-console.log(`rules with classes: ${out.total}; used: ${out.used}; unused: ${out.unused.length}; foundry.css lines: ${css.split('\n').length}`);
+console.log(`rules with classes: ${out.total}; used: ${out.used}; unused: ${out.unused.length}; app.css lines: ${css.split('\n').length}`);
 if (process.argv.includes('--list')) console.log(out.unused.join('\n'));
