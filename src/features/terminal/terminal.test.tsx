@@ -55,7 +55,7 @@ describe('keeping lines in order', () => {
   });
 
   it('reads an event from the server and ignores junk', () => {
-    expect(parseEvent(logsFixture.items[0])).toMatchObject({ id: '1700000000000-0', message: 'Worker process starting', scope: 'tracking' });
+    expect(parseEvent(logsFixture.items[0])).toMatchObject({ id: '1700000000000-0', message: 'Tracking started.', scope: 'tracking' });
     expect(parseEvent({ nope: true })).toBeNull();
   });
 });
@@ -233,21 +233,21 @@ describe('following a job', () => {
     const f = follower({ stream: () => sseResponse([]) });
     await f.run();
     const log = useLogStore.getState().jobs['1005']!;
-    expect(log.entries.map((e) => e.message)).toEqual(['Worker process starting', 'Progress: 30/300 frames (10%).', 'Frame 40: object 1 empty']);
+    expect(log.entries.map((e) => e.message)).toEqual(['Tracking started.', 'Tracking: 10% (30 of 300 frames).']);
     expect(f.historyCalls[0]!.get('minLevel')).toBe('debug');
-    expect(f.requests[0]).toMatchObject({ url: 'http://api.test/api/v1/jobs/1005/events', lastEventId: '1700000000002-0', auth: 'Bearer tok' });
+    expect(f.requests[0]).toMatchObject({ url: 'http://api.test/api/v1/jobs/1005/events', lastEventId: '1700000000001-0', auth: 'Bearer tok' });
   });
 
   it('adds live lines as they come, in one update per batch', async () => {
-    const f = follower({ stream: (n) => sseResponse(n === 1 ? (framesFixture as string[]).slice(0, 3) : []), history: { items: [], hasOlder: false } });
+    const f = follower({ stream: (n) => sseResponse(n === 1 ? (framesFixture as string[]).slice(0, 2) : []), history: { items: [], hasOlder: false } });
     let updates = 0;
     const stop = useLogStore.subscribe(() => (updates += 1));
     const batches: Array<() => void> = [];
     await f.run({ schedule: (flush) => batches.push(flush) });
     batches.forEach((flush) => flush());
     stop();
-    expect(useLogStore.getState().jobs['1005']!.entries).toHaveLength(3);
-    expect(useLogStore.getState().jobs['1005']!.entries.map((e) => e.type)).toEqual(['log', 'progress', 'log']);
+    expect(useLogStore.getState().jobs['1005']!.entries).toHaveLength(2);
+    expect(useLogStore.getState().jobs['1005']!.entries.map((e) => e.type)).toEqual(['log', 'progress']);
     expect(updates).toBeGreaterThan(0);
   });
 
@@ -273,7 +273,7 @@ describe('following a job', () => {
       stream: (n) => sseResponse(n === 1 ? ['event: gap\ndata: {"fromId":"1-0","toId":"9-0"}\n\n'] : []),
     });
     await f.run();
-    await waitFor(() => expect(f.historyCalls.some((q) => q.get('after') === '1700000000002-0')).toBe(true));
+    await waitFor(() => expect(f.historyCalls.some((q) => q.get('after') === '1700000000001-0')).toBe(true));
   });
 
   it('notes when live updates are switched off and does not keep retrying', async () => {
