@@ -26,16 +26,15 @@ const STATUS: Record<Connection, string> = {
 const LEVEL_RANK: Record<string, number> = { debug: 0, info: 1, warning: 2, error: 3 };
 
 /** The lines the terminal shows: progress ticks belong to progress bars, and an event with no text (a run-ended marker) is not a line. */
-export function visibleLines(entries: readonly LogEvent[], minLevel: Level, search: string, scope: string | null = null): LogEvent[] {
+export function visibleLines(entries: readonly LogEvent[], minLevel: Level, search: string): LogEvent[] {
   const floor = LEVEL_RANK[minLevel] ?? 1;
   const needle = search.trim().toLowerCase();
   return entries.filter(
     (e) =>
       e.type !== 'progress' &&
       e.message.trim() !== '' &&
-      (!scope || e.scope === scope) &&
       (LEVEL_RANK[e.level] ?? 1) >= floor &&
-      (!needle || e.message.toLowerCase().includes(needle) || e.scope.toLowerCase().includes(needle)),
+      (!needle || e.message.toLowerCase().includes(needle)),
   );
 }
 
@@ -69,22 +68,18 @@ export function Terminal({
   const log = useLogStore((s) => s.jobs[jobId]);
   const [minLevel, setMinLevel] = useState<Level>('info');
   const [search, setSearch] = useState('');
-  const [scope, setScope] = useState('');
   const [clearedAt, setClearedAt] = useState<string | null>(null);
   const [older, setOlder] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const [follow, setFollow] = useState(true);
 
-  // Only the kinds of output this job has produced are offered (tracking, quality, training, ...).
-  const scopes = useMemo(() => [...new Set((log?.entries ?? []).filter((e) => e.type !== 'progress').map((e) => e.scope))].sort(), [log?.entries]);
-  const activeScope = scopes.includes(scope) ? scope : '';
   // "Clear" hides what is there now; lines that arrive afterwards still show.
   const shown = useMemo(() => {
     const entries = log?.entries ?? [];
     const cut = clearedAt ? entries.findIndex((e) => e.id === clearedAt) : -1;
     return cut >= 0 ? entries.slice(cut + 1) : entries;
   }, [log?.entries, clearedAt]);
-  const lines = useMemo(() => visibleLines(shown, minLevel, search, activeScope || null), [shown, minLevel, search, activeScope]);
+  const lines = useMemo(() => visibleLines(shown, minLevel, search), [shown, minLevel, search]);
 
   const virtual = useVirtualizer({
     count: lines.length,
@@ -164,19 +159,6 @@ export function Terminal({
             ))}
           </select>
         </label>
-        {scopes.length > 1 ? (
-          <label className="muted">
-            Show{' '}
-            <select className="terminal-filter" style={{ marginLeft: 0 }} value={activeScope} onChange={(event) => setScope(event.target.value)}>
-              <option value="">all output</option>
-              {scopes.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
         <input
           type="search"
           className="terminal-filter"
@@ -232,7 +214,6 @@ export function Terminal({
                 >
                   <span className="log-time">{clock(line.ts)}</span>
                   <span className="log-badge">{line.level.toUpperCase()}</span>
-                  <span className="log-source">[{line.scope}]</span>
                   <span className="log-message">{line.message}</span>
                 </div>
               );
