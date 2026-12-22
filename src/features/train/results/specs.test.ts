@@ -98,8 +98,19 @@ describe('the training contract parser', () => {
     expect(detect.layout).toBe('yolo-boxes');
     expect(detect.runner).toBe('ultralytics');
     expect(detect.weights).toBe('framework');
-    expect(detect.licence).toBeNull();
-    expect(detect.tier).toBeNull();
+    expect(detect.licence).toEqual({
+      code: 'AGPL-3.0-only',
+      weights: 'AGPL-3.0-only',
+      commercialHostedUse: 'needs-agreement',
+      obligations: ['include-licence-text', 'keep-notices', 'share-source-over-network', 'same-licence', 'state-changes'],
+      texts: [],
+      source: 'https://www.ultralytics.com/licensing',
+      checkedOn: '2026-12-21',
+      warning: 'A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics.',
+    });
+    expect(detect.tier).toBe('free');
+    expect(contract.obligations.map((entry) => entry.id)).toEqual(['include-licence-text', 'keep-notices', 'share-source-over-network', 'same-licence', 'state-changes']);
+    expect(contract.hostedUse.map((entry) => entry.id)).toEqual(['yes', 'needs-agreement', 'no']);
     expect(detect.best).toBeUndefined();
     expect(detect.tiles).toBeUndefined();
     const segment = contract.families.find((family) => family.id === 'ultralytics.segment')!;

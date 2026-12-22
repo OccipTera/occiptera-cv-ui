@@ -21,6 +21,8 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
+import { effectiveTier, useTierAllowed } from './entitlement.ts';
+import { ModelLicence } from './ModelLicence.tsx';
 import { LazyTrainingResults as TrainingResults } from './results/LazyTrainingResults.tsx';
 import { defaultPreset, parametersForFamily, presetById, relativeTimeLine, trainingContractOptions, type ContractParameter, type ContractPreset } from './contract.ts';
 import { ParameterField } from './ParameterField.tsx';
@@ -65,7 +67,8 @@ export function TrainPage() {
   const dataset = useQuery(datasetOptions(api, datasetId)).data;
   const version = useQuery(datasetVersionOptions(api, datasetId, versionId)).data;
   const models = useQuery(trainingModelsOptions(api));
-  const contract = useQuery(trainingContractOptions(api)).data;
+  const contractQuery = useQuery(trainingContractOptions(api));
+  const contract = contractQuery.data;
   const defaults = usePreferences().trainingDefaults;
   const savePreferences = useUpdatePreferences();
   // The settings of the output named by `from` (Run again). A fresh page copies no earlier run's settings.
@@ -100,9 +103,17 @@ export function TrainPage() {
   const presetId = presetChoice ?? (typeof earlierSettings.preset === 'string' ? earlierSettings.preset : undefined) ?? defaults?.preset ?? defaultPreset(contract)?.id ?? null;
   const selectedPreset = presetById(contract, presetId);
   const baseline = defaultPreset(contract);
-  const earlierModel = models.data?.find((m) => m.id === earlierSettings.modelId)?.id;
-  const chosen = modelId ?? earlierModel ?? models.data?.[0]?.id ?? '';
-  const modelList = models.data ?? [];
+  // The models the account may use: a licensed model stays hidden until #212 gives the account an entitlement.
+  // The effective tier is the stricter of the model's own tier and its family's tier; a model whose family the
+  // contract does not name (or while the contract is unknown) has an unknown tier and stays hidden (#242).
+  const tierAllowed = useTierAllowed();
+  const modelList = (models.data ?? []).filter((m) => {
+    const family = contract?.families.find((f) => f.id === m.family);
+    return family != null && tierAllowed(effectiveTier(m.tier, family.tier));
+  });
+  // A model that is now hidden falls back to the first allowed one, so the earlier run's choice and the default are looked up in the filtered list.
+  const earlierModel = modelList.find((m) => m.id === earlierSettings.modelId)?.id;
+  const chosen = modelId ?? earlierModel ?? modelList[0]?.id ?? '';
   const chosenModel = modelList.find((m) => m.id === chosen);
   // The base models grouped by their family's task, in the contract's task order; a group with no models is not shown.
   const taskGroups = (contract?.tasks ?? [])
@@ -115,6 +126,8 @@ export function TrainPage() {
   const grouped = taskGroups.length > 1 && taskGroups.reduce((count, group) => count + group.options.length, 0) === modelList.length;
   // The field hint is the chosen model's family help, falling back to the plain text when the family has none.
   const chosenFamily = contract?.families.find((f) => f.id === chosenModel?.family);
+  // The licence of the chosen model: the model's own when the catalogue overrides it, else its family's, else none.
+  const chosenLicence = chosenModel?.licence ?? chosenFamily?.licence ?? null;
   // The first task's family keeps today's plain hint (detection looks as it always did); every other family says what it does.
   const familyHint = chosenFamily && chosenFamily.task !== contract?.tasks[0]?.id ? chosenFamily.help : undefined;
   // With no run yet, a family other than the first task's shows one empty state, not the first family's placeholder tiles and charts; detection looks as it always did.
@@ -384,12 +397,13 @@ export function TrainPage() {
               <Select
                 aria-label="Base model"
                 value={chosen}
-                disabled={active || (models.data?.length ?? 0) === 0}
+                disabled={active || modelList.length === 0}
                 onChange={setModelId}
                 options={modelList.map((m) => ({ value: m.id, label: m.name }))}
                 groups={grouped ? taskGroups : undefined}
               />
             </Field>
+            <ModelLicence licence={chosenLicence} contract={contract} loading={models.isPending || contractQuery.isPending} failed={models.isError} />
             {plainParams.map(field)}
             {split.train != null && split.val != null ? (
               <p className="train-split">

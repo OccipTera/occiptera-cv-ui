@@ -77,6 +77,39 @@ const taskSchema = z.object({
 /** One score tile: a metric id, or an id with the label the tile shows. */
 const tileSchema = z.union([z.string(), z.object({ metric: z.string(), label: z.string().optional() })]);
 
+/**
+ * One licence record: the SPDX code of the training code and of the weights, whether hosted commercial use is
+ * allowed, the obligations it carries, the terms' source and the date they were checked, and the family's warning.
+ * An old string (the placeholder type before #242) or any other bad value reads as null: "not recorded". A record
+ * whose `code` is empty or not a string counts as not recorded too: the whole record reads as null.
+ */
+export const licenceSchema = z
+  .object({
+    code: z.string().catch(''),
+    weights: z.string().catch(''),
+    commercialHostedUse: z.string().catch(''),
+    obligations: z.array(z.string()).catch([]),
+    texts: z.array(z.string()).catch([]),
+    source: z.string().catch(''),
+    checkedOn: z.string().catch(''),
+    warning: z.string().optional().catch(undefined),
+  })
+  .transform((licence) => (licence.code === '' ? null : licence))
+  .nullable()
+  .optional()
+  .catch(null);
+export type ContractLicence = z.infer<typeof licenceSchema>;
+
+/**
+ * The tier a family or a model belongs to. A tier that is present but not `free` or `licensed` reads as
+ * `licensed` (fail-closed); an absent tier stays absent, and the page treats it as free (#242).
+ */
+export const tierSchema = z.enum(['free', 'licensed']).optional().catch('licensed');
+export type ContractTier = z.infer<typeof tierSchema>;
+
+/** One entry of a closed vocabulary the contract declares (an obligation id, or a hosted-use id), with its plain text. */
+const vocabularyEntrySchema = z.object({ id: z.string(), label: z.string() });
+
 /** One model family: its id, label, sentence, and the task, layout, runner, weights, licence, tier, best metric and tiles it owns. */
 const familySchema = z.object({
   id: z.string(),
@@ -86,8 +119,8 @@ const familySchema = z.object({
   layout: z.string().nullable().optional().catch(null),
   runner: z.string().nullable().optional().catch(null),
   weights: z.string().nullable().optional().catch(null),
-  licence: z.string().nullable().optional().catch(null),
-  tier: z.string().nullable().optional().catch(null),
+  licence: licenceSchema,
+  tier: tierSchema,
   /** The metric this family's best score is; the contract's global `best` when absent. */
   best: z.string().optional().catch(undefined),
   /** The score tiles this family shows; the contract's global `tiles` when absent. */
@@ -98,6 +131,10 @@ const contractSchema = z.object({
   version: z.number().optional().catch(0),
   tasks: z.array(taskSchema).catch([]),
   families: z.array(familySchema).catch([]),
+  /** The closed vocabulary of obligation ids the licence records refer to, with their plain text. */
+  obligations: z.array(vocabularyEntrySchema).catch([]),
+  /** The closed vocabulary of hosted-use ids the licence records refer to, with their plain text. */
+  hostedUse: z.array(vocabularyEntrySchema).catch([]),
   parameters: z.array(parameterSchema).catch([]),
   presets: z.array(presetSchema).catch([]),
   metrics: z.array(metricSchema).catch([]),
@@ -134,7 +171,7 @@ export function trainingContractOptions(api: Api) {
       const raw = (await api.GET('/api/v1/catalog/training-contract', { signal })).data;
       const parsed = contractSchema.safeParse(raw ?? {});
       // A contract that cannot be read leaves the form without parameters and presets, never broken.
-      return parsed.success ? parsed.data : { version: 0, tasks: [], families: [], parameters: [], presets: [], metrics: [], charts: [], tiles: [], documents: [] };
+      return parsed.success ? parsed.data : { version: 0, tasks: [], families: [], parameters: [], presets: [], metrics: [], charts: [], tiles: [], obligations: [], hostedUse: [], documents: [] };
     },
   });
 }
