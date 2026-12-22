@@ -65,7 +65,8 @@ function server(initial: Array<Record<string, unknown>> = [], prefs: Record<stri
   mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/jobs/:id', () => workspace);
   mock.on('GET', '/api/v1/me/preferences', () => prefs);
-  mock.on('GET', '/api/v1/catalog/training-models', () => trainingModels);
+  // Without each model's own licence and tier, so the tests below exercise the family record; the model-level cases build their own lists.
+  mock.on('GET', '/api/v1/catalog/training-models', () => trainingModels.map(({ licence: _l, tier: _t, ...m }) => m));
   mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
   // No machines are paired in these tests: the picker is hidden and runs go to the cloud.
   mock.on('GET', '/api/v1/compute/targets', () => ({ default: 'cloud', targets: [{ type: 'cloud', available: true }] }));
