@@ -67,7 +67,7 @@ const shot = async (kind, state, theme) => {
   await page.emulateMedia({ colorScheme: theme });
   await page.waitForTimeout(300);
   const logo = (await page.locator('img.topbar-logo').getAttribute('src')) ?? '';
-  check(logo.endsWith(theme === 'dark' ? 'logo-dark.png' : 'logo-light.png'), `${kind} ${state} ${theme}: the ${theme} logo`);
+  check(logo.endsWith(theme === 'dark' ? 'logo-dark-bg.svg' : 'logo-light-bg.svg'), `${kind} ${state} ${theme}: the ${theme} logo`);
   await page.screenshot({ path: `e2e/out/${kind}-readiness-${state}${theme === 'dark' ? '-dark' : ''}.png` });
 };
 const visit = async (path, ready) => { await page.goto(APP + path); await page.waitForSelector(ready, { timeout: 15000 }); await page.waitForTimeout(800); };
