@@ -47,6 +47,7 @@ What each script covers:
 - `gpu-pick.mjs`: the GPU pick (workspace#75) in every mock state and both themes — the Track "Run tracking" card and the Train Setup
   column, cropped to the element (`e2e/out/gpu-<state>.png`, `e2e/out/gpu-<state>-dark.png`), for comparing with
   `docs/design/75-gpu-picker/mocks/`.
+- `licence.mjs`: the model licence line under the Base model field on Train (#242): the line and the family warning for a detection and a segmentation model, the Details panel (obligations, checked date, source link), the not-recorded and loading states, the phone width, a `javascript:` or `http:` source shown as text and never a link, HTML in the warning shown literally, licensed models kept out of the list, and Details by keyboard. The mock strips the licence from every model so the not-recorded and source states can be reached (screenshots `e2e/out/licence-*.png`, both themes).
 - `segmentation.mjs`: the segmentation screens (#293) in every mock state and both themes — the grouped base-model picker, the
   results panel of a segmentation run (five tiles, the Mask accuracy chart, the Mask shape view) and the sample-masks overlay card
   (grid, larger view, boxes and labels off, unreadable document, three frames, narrow, phone)
