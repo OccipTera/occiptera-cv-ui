@@ -28,7 +28,7 @@ const contract = () => ({
           : null,
   })),
 });
-const models = () => [...modelsFixture.map(({ licence: _l, ...m }) => ({ ...m, tier: 'free' })), ...state.extraModels];
+const models = () => [...modelsFixture.map((m) => ({ ...Object.fromEntries(Object.entries(m).filter(([key]) => key !== 'licence')), tier: 'free' })), ...state.extraModels];
 
 const workspace = () => {
   const w = fx('job-workspace-annotated.json');
