@@ -28,7 +28,7 @@ RUN apk upgrade --no-cache \
     && : > /usr/share/nginx/html/config.json \
     && chown 101:101 /usr/share/nginx/html/config.json
 
-LABEL org.opencontainers.image.title="cv-foundry-web"
+LABEL org.opencontainers.image.title="occiplab-web"
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=4s --start-period=5s --retries=5 \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

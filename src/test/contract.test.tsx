@@ -1,6 +1,6 @@
 /**
  * The app against real API responses. The fixtures are generated from the backend by
- * backend/foundry_api/tests/test_web_contract_fixtures.py (and checked there for drift),
+ * backend/occiplab_api/tests/test_web_contract_fixtures.py (and checked there for drift),
  * so these tests break when the API and the app stop agreeing, not when a hand-written
  * mock is out of date.
  */

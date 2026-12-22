@@ -1,5 +1,5 @@
 /* The OccipLab palette (#232), revision 3: the owner's colour scheme, with the owner's blue as the one accent in both themes.
-   This file is the single source of the app's colours: main.tsx loads it, then global.css, then foundry.css, and foundry.css declares no
+   This file is the single source of the app's colours: main.tsx loads it, then global.css, then app.css, and app.css declares no
    colour custom property of its own (one source). The connector's Themes/Light.xaml and Dark.xaml mirror the semantic tokens one brush per
    token, and the site uses the same values (site-palette.css).
 
@@ -70,14 +70,14 @@
   --terminal-bg: #0b1023;             /* night */
   --terminal-text: #f3f3f8;           /* paper */
 
-  /* Old names (aliases) that foundry.css and some pages still read. */
+  /* Old names (aliases) that app.css and some pages still read. */
   --accent-bg: rgba(52, 128, 243, 0.1);
   --bg-elevated: var(--surface);
   --bg-sunken: var(--sunken);
   --text-muted: var(--muted);
   --shadow: var(--overlay);
 
-  /* Typography, space and shape. foundry.css keeps --radius, --sans and --mono (it loads last and wins). */
+  /* Typography, space and shape. app.css keeps --radius, --sans and --mono (it loads last and wins). */
   --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
