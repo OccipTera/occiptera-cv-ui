@@ -8,7 +8,7 @@
       "id": "1700000000000-0",
       "jobId": "1005",
       "level": "info",
-      "message": "Worker process starting",
+      "message": "Tracking started.",
       "scope": "tracking",
       "ts": "2026-11-14T10:00:00+00:00",
       "type": "log"
@@ -25,25 +25,13 @@
       "id": "1700000000001-0",
       "jobId": "1005",
       "level": "info",
-      "message": "Progress: 30/300 frames (10%).",
+      "message": "Tracking: 10% (30 of 300 frames).",
       "scope": "tracking",
       "ts": "2026-11-14T10:00:05+00:00",
       "type": "progress"
-    },
-    {
-      "attemptId": "A1",
-      "data": {},
-      "event": "tracking.output",
-      "id": "1700000000002-0",
-      "jobId": "1005",
-      "level": "error",
-      "message": "Frame 40: object 1 empty",
-      "scope": "tracking",
-      "ts": "2026-11-14T10:00:09+00:00",
-      "type": "log"
     }
   ],
-  "nextCursor": "1700000000002-0",
+  "nextCursor": "1700000000001-0",
   "prevCursor": "1700000000000-0",
   "source": "live"
 }
