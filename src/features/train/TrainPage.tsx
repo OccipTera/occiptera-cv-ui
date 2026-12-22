@@ -393,7 +393,7 @@ export function TrainPage() {
                 </span>
               </p>
             ) : null}
-            <Field label="Base model" hint={familyHint || 'YOLO weights to fine-tune'}>
+            <Field label="Base model" hint={familyHint || 'The weights to fine-tune'}>
               <Select
                 aria-label="Base model"
                 value={chosen}
