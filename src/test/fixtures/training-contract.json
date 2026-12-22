@@ -107,6 +107,11 @@
   ],
   "families": [
     {
+      "artifact": {
+        "format": "ultralytics-pt",
+        "formatLabel": "PyTorch weights (Ultralytics)",
+        "weightsFile": "best.pt"
+      },
       "help": "Finds and boxes objects of the classes you labelled, in every frame.",
       "id": "ultralytics.detect",
       "label": "Object detection (YOLO)",
@@ -135,6 +140,11 @@
       "weights": "framework"
     },
     {
+      "artifact": {
+        "format": "ultralytics-pt",
+        "formatLabel": "PyTorch weights (Ultralytics)",
+        "weightsFile": "best.pt"
+      },
       "best": "maskMap5095",
       "help": "Finds each object of the classes you labelled and outlines its exact shape, in every frame.",
       "id": "ultralytics.segment",
