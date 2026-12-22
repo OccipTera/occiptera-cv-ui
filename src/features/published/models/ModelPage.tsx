@@ -13,6 +13,7 @@ import { tileMetric, trainingContractOptions } from '@/features/train/contract.t
 import { trainingRunOptions } from '@/features/train/runs.ts';
 import { LazyTrainingResults as TrainingResults } from '@/features/train/results/LazyTrainingResults.tsx';
 import { modelOptions, openLink } from '../queries.ts';
+import { ModelFileBox } from './ModelFileBox.tsx';
 import '../DatasetPage.css';
 
 const STATE_STATUS: Record<string, 'ready' | 'failed' | 'stopped'> = { COMPLETED: 'ready', FAILED: 'failed', CANCELLED: 'stopped' };
@@ -164,6 +165,7 @@ export function ModelPage() {
               <p className="muted ds-small">Opens the dataset version this model learnt from.</p>
             </div>
           </section>
+          <ModelFileBox runId={runId} enabled={m.hasWeights} contract={contract} family={family} />
           <section className="box" aria-label="Run details">
             <div className="box-head">
               <h2 className="box-title">

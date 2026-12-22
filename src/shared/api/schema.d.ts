@@ -1479,6 +1479,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/training-runs/{run_id}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The model package of a completed run
+         * @description The run's weights facts, checksum state, licence and file list. Built by the API from its own records;
+         *     the checksum is the API's hash of the weights now in storage.
+         */
+        get: operations["trainingRuns_package"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-runs/{run_id}/package/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download model.json or a licence file of a run's package
+         * @description Only ``model.json`` and the run's licence files, as bytes the API built; any other name is a 404.
+         */
+        get: operations["trainingRuns_packageFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -1678,8 +1719,14 @@ export interface components {
             family: string;
             /** Id */
             id: string;
+            /** Licence */
+            licence?: {
+                [key: string]: unknown;
+            } | null;
             /** Name */
             name: string;
+            /** Tier */
+            tier: string;
         };
         /** ClassIn */
         ClassIn: {
@@ -2226,6 +2273,30 @@ export interface components {
             /** Versionnumber */
             versionNumber: number;
         };
+        /**
+         * ModelPackage
+         * @description A completed run's model package as the API builds it (the stored copy is only compared, never served).
+         */
+        ModelPackage: {
+            /** Files */
+            files: components["schemas"]["PackageFile"][];
+            /** Licence */
+            licence: {
+                [key: string]: unknown;
+            } | null;
+            /** Manifest */
+            manifest: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Source
+             * @description package when the worker's package was read, else synthesised
+             */
+            source: string;
+            /** Tier */
+            tier: string;
+            weights: components["schemas"]["PackageWeights"];
+        };
         /** Notification */
         Notification: {
             /**
@@ -2300,6 +2371,33 @@ export interface components {
             downloadPath?: string | null;
             /** Modelrunid */
             modelRunId?: string | null;
+        };
+        /** PackageFile */
+        PackageFile: {
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+        };
+        /** PackageWeights */
+        PackageWeights: {
+            /**
+             * Checksum
+             * @description verified, computed, mismatch or unavailable
+             */
+            checksum: string;
+            /** File */
+            file: string;
+            /** Format */
+            format: string;
+            /** Formatlabel */
+            formatLabel: string;
+            /** Recordedsha256 */
+            recordedSha256: string | null;
+            /** Sha256 */
+            sha256: string | null;
+            /** Size */
+            size: number;
         };
         /** PairingCodeOut */
         PairingCodeOut: {
@@ -5843,6 +5941,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainingRunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPackage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_packageFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/plain": unknown;
                 };
             };
             /** @description Validation Error */
