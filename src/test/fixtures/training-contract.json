@@ -1,178 +1,493 @@
 {
-  "version": 1,
-  "tasks": [
+  "best": "map5095",
+  "charts": [
     {
-      "id": "detect",
-      "label": "Object detection",
-      "help": "Finds and boxes the objects you labelled."
+      "help": "How wrong the model still is. Both lines should fall and level off.",
+      "id": "loss",
+      "overfitting": true,
+      "title": "Loss",
+      "views": [
+        {
+          "id": "box",
+          "label": "Box position",
+          "metrics": [
+            "trainBoxLoss",
+            "valBoxLoss"
+          ]
+        },
+        {
+          "families": [
+            "ultralytics.segment"
+          ],
+          "id": "mask",
+          "label": "Mask shape",
+          "metrics": [
+            "trainSegLoss",
+            "valSegLoss"
+          ]
+        },
+        {
+          "id": "cls",
+          "label": "Class name",
+          "metrics": [
+            "trainClsLoss",
+            "valClsLoss"
+          ]
+        }
+      ],
+      "y": "auto"
     },
     {
-      "id": "segment",
-      "label": "Instance segmentation",
-      "help": "Finds each object you labelled and outlines its exact shape."
+      "help": "How many of its reports are real (precision) and how many real objects it finds (recall). Both should climb toward 1 and settle.",
+      "id": "precisionRecall",
+      "metrics": [
+        "precision",
+        "recall"
+      ],
+      "overfitting": false,
+      "title": "Precision and recall",
+      "y": [
+        0,
+        1
+      ]
+    },
+    {
+      "help": "Overall accuracy after each epoch. Higher is better, and mAP50-95 is always the lower, stricter line.",
+      "id": "accuracy",
+      "metrics": [
+        "map50",
+        "map5095"
+      ],
+      "overfitting": false,
+      "title": "Accuracy (mAP)",
+      "y": [
+        0,
+        1
+      ]
+    },
+    {
+      "families": [
+        "ultralytics.segment"
+      ],
+      "help": "Overall accuracy of the outlines after each epoch. Higher is better, and mask mAP50-95 is always the lower, stricter line.",
+      "id": "maskAccuracy",
+      "metrics": [
+        "maskMap50",
+        "maskMap5095"
+      ],
+      "overfitting": false,
+      "title": "Mask accuracy (mAP)",
+      "y": [
+        0,
+        1
+      ]
     }
   ],
-  "obligations": [
+  "documents": [
     {
-      "id": "include-licence-text",
-      "label": "Give the licence text with every copy of the model or code."
+      "help": "Every metric after every epoch.",
+      "id": "metrics-series",
+      "title": "Training history"
     },
     {
-      "id": "keep-notices",
-      "label": "Keep the copyright and licence notices."
+      "help": "For each real class, how often the model called it each class. Rows are the true class, columns what the model said; \"background\" holds missed objects and false alarms. It counts every guess the model made, even very unsure ones (down to 0.1% confidence), so it shows many more false alarms than the Precision score, which is measured where the model does best.",
+      "id": "confusion-matrix",
+      "title": "Confusion matrix"
     },
     {
-      "id": "share-source-over-network",
-      "label": "If people use the model over a network, such as an app or an API, offer them the complete source code of that service under the same licence."
+      "help": "Frames the model did not train on, with the boxes it is at least 25% sure of.",
+      "id": "sample-predictions",
+      "title": "Sample predictions"
     },
     {
-      "id": "same-licence",
-      "label": "Release changed or combined work under the same licence."
+      "help": "Frames the model did not train on, with the outlines it is at least 25% sure of.",
+      "id": "sample-masks",
+      "title": "Sample predictions"
+    }
+  ],
+  "families": [
+    {
+      "help": "Finds and boxes objects of the classes you labelled, in every frame.",
+      "id": "ultralytics.detect",
+      "label": "Object detection (YOLO)",
+      "layout": "yolo-boxes",
+      "licence": {
+        "checkedOn": "2026-12-21",
+        "code": "AGPL-3.0-only",
+        "commercialHostedUse": "needs-agreement",
+        "obligations": [
+          "include-licence-text",
+          "keep-notices",
+          "share-source-over-network",
+          "same-licence",
+          "state-changes"
+        ],
+        "source": "https://www.ultralytics.com/licensing",
+        "texts": [
+          "AGPL-3.0-only"
+        ],
+        "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics.",
+        "weights": "AGPL-3.0-only"
+      },
+      "runner": "ultralytics",
+      "task": "detect",
+      "tier": "free",
+      "weights": "framework"
     },
     {
-      "id": "state-changes",
-      "label": "Mark the changes you made."
+      "best": "maskMap5095",
+      "help": "Finds each object of the classes you labelled and outlines its exact shape, in every frame.",
+      "id": "ultralytics.segment",
+      "label": "Instance segmentation (YOLO)",
+      "layout": "yolo-polygons",
+      "licence": {
+        "checkedOn": "2026-12-21",
+        "code": "AGPL-3.0-only",
+        "commercialHostedUse": "needs-agreement",
+        "obligations": [
+          "include-licence-text",
+          "keep-notices",
+          "share-source-over-network",
+          "same-licence",
+          "state-changes"
+        ],
+        "source": "https://www.ultralytics.com/licensing",
+        "texts": [
+          "AGPL-3.0-only"
+        ],
+        "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics.",
+        "weights": "AGPL-3.0-only"
+      },
+      "runner": "ultralytics",
+      "task": "segment",
+      "tier": "free",
+      "tiles": [
+        "maskMap5095",
+        "maskMap50",
+        {
+          "label": "Box mAP50-95",
+          "metric": "map5095"
+        },
+        "precision",
+        "recall"
+      ],
+      "weights": "framework"
     }
   ],
   "hostedUse": [
     {
       "id": "yes",
-      "label": "Hosted commercial use is allowed"
-    },
-    {
-      "id": "needs-agreement",
-      "label": "Hosted commercial use needs an agreement with the vendor"
+      "label": "Commercial hosted use is allowed"
     },
     {
       "id": "no",
-      "label": "Hosted commercial use is not allowed"
-    }
-  ],
-  "families": [
-    {
-      "id": "ultralytics.detect",
-      "label": "Object detection (YOLO)",
-      "help": "Finds and boxes objects of the classes you labelled, in every frame.",
-      "task": "detect",
-      "layout": "yolo-boxes",
-      "runner": "ultralytics",
-      "weights": "framework",
-      "licence": {
-        "code": "AGPL-3.0-only",
-        "weights": "AGPL-3.0-only",
-        "commercialHostedUse": "needs-agreement",
-        "obligations": ["include-licence-text", "keep-notices", "share-source-over-network", "same-licence", "state-changes"],
-        "source": "https://www.ultralytics.com/licensing",
-        "checkedOn": "2026-12-21",
-        "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics."
-      },
-      "tier": "free"
+      "label": "Commercial hosted use is not allowed"
     },
     {
-      "id": "ultralytics.segment",
-      "label": "Instance segmentation (YOLO)",
-      "help": "Finds each object of the classes you labelled and outlines its exact shape, in every frame.",
-      "task": "segment",
-      "layout": "yolo-polygons",
-      "runner": "ultralytics",
-      "weights": "framework",
-      "licence": {
-        "code": "AGPL-3.0-only",
-        "weights": "AGPL-3.0-only",
-        "commercialHostedUse": "needs-agreement",
-        "obligations": ["include-licence-text", "keep-notices", "share-source-over-network", "same-licence", "state-changes"],
-        "source": "https://www.ultralytics.com/licensing",
-        "checkedOn": "2026-12-21",
-        "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics."
+      "id": "needs-agreement",
+      "label": "Commercial hosted use needs an agreement with the vendor"
+    },
+    {
+      "id": "unknown",
+      "label": "Not known, so check the vendor's terms"
+    }
+  ],
+  "metrics": [
+    {
+      "better": "lower",
+      "families": [
+        "ultralytics.detect",
+        "ultralytics.segment"
+      ],
+      "help": "How wrong the box positions still are on the training frames. Lower is better.",
+      "id": "trainBoxLoss",
+      "label": "Training",
+      "quantity": "box",
+      "split": "train",
+      "unit": "loss"
+    },
+    {
+      "better": "lower",
+      "families": [
+        "ultralytics.detect",
+        "ultralytics.segment"
+      ],
+      "help": "How wrong the box positions are on frames the model does not train on. Lower is better.",
+      "id": "valBoxLoss",
+      "label": "Validation",
+      "quantity": "box",
+      "split": "val",
+      "unit": "loss"
+    },
+    {
+      "better": "lower",
+      "families": [
+        "ultralytics.detect",
+        "ultralytics.segment"
+      ],
+      "help": "How often the class name is still wrong on the training frames. Lower is better.",
+      "id": "trainClsLoss",
+      "label": "Training",
+      "quantity": "cls",
+      "split": "train",
+      "unit": "loss"
+    },
+    {
+      "better": "lower",
+      "families": [
+        "ultralytics.detect",
+        "ultralytics.segment"
+      ],
+      "help": "How often the class name is wrong on frames the model does not train on. Lower is better.",
+      "id": "valClsLoss",
+      "label": "Validation",
+      "quantity": "cls",
+      "split": "val",
+      "unit": "loss"
+    },
+    {
+      "bands": {
+        "fair": 0.6,
+        "good": 0.8
       },
-      "tier": "free",
-      "best": "maskMap5095",
-      "tiles": [
-        "maskMap5095",
-        "maskMap50",
-        {
-          "metric": "map5095",
-          "label": "Box mAP50-95"
-        },
-        "precision",
-        "recall"
-      ]
+      "better": "higher",
+      "families": [
+        "ultralytics.detect",
+        "ultralytics.segment"
+      ],
+      "help": "Of the objects it reports, how many are real.",
+      "id": "precision",
+      "label": "Precision",
+      "unit": "ratio"
+    },
+    {
+      "bands": {
+        "fair": 0.6,
+        "good": 0.8
+      },
+      "better": "higher",
+      "families": [
+        "ultralytics.detect",
+        "ultralytics.segment"
+      ],
+      "help": "Of the real objects, how many it finds.",
+      "id": "recall",
+      "label": "Recall",
+      "unit": "ratio"
+    },
+    {
+      "bands": {
+        "fair": 0.6,
+        "good": 0.8
+      },
+      "better": "higher",
+      "families": [
+        "ultralytics.detect",
+        "ultralytics.segment"
+      ],
+      "help": "Overall accuracy when a box only roughly needs to match.",
+      "id": "map50",
+      "label": "mAP50",
+      "unit": "ratio"
+    },
+    {
+      "bands": {
+        "fair": 0.4,
+        "good": 0.6
+      },
+      "better": "higher",
+      "families": [
+        "ultralytics.detect",
+        "ultralytics.segment"
+      ],
+      "help": "Overall accuracy when boxes must match tightly; the strictest score.",
+      "id": "map5095",
+      "label": "mAP50-95",
+      "unit": "ratio"
+    },
+    {
+      "bands": {
+        "fair": 0.6,
+        "good": 0.8
+      },
+      "better": "higher",
+      "families": [
+        "ultralytics.segment"
+      ],
+      "help": "Of the outlines it reports, how many are real.",
+      "id": "maskPrecision",
+      "label": "Mask precision",
+      "unit": "ratio"
+    },
+    {
+      "bands": {
+        "fair": 0.6,
+        "good": 0.8
+      },
+      "better": "higher",
+      "families": [
+        "ultralytics.segment"
+      ],
+      "help": "Of the real objects, how many it outlines.",
+      "id": "maskRecall",
+      "label": "Mask recall",
+      "unit": "ratio"
+    },
+    {
+      "bands": {
+        "fair": 0.6,
+        "good": 0.8
+      },
+      "better": "higher",
+      "families": [
+        "ultralytics.segment"
+      ],
+      "help": "Overall accuracy when an outline only roughly needs to match.",
+      "id": "maskMap50",
+      "label": "Mask mAP50",
+      "unit": "ratio"
+    },
+    {
+      "bands": {
+        "fair": 0.4,
+        "good": 0.6
+      },
+      "better": "higher",
+      "families": [
+        "ultralytics.segment"
+      ],
+      "help": "Overall accuracy when outlines must match tightly; the strictest score.",
+      "id": "maskMap5095",
+      "label": "Mask mAP50-95",
+      "unit": "ratio"
+    },
+    {
+      "better": "lower",
+      "families": [
+        "ultralytics.segment"
+      ],
+      "help": "How wrong the outline shapes still are on the training frames. Lower is better.",
+      "id": "trainSegLoss",
+      "label": "Training",
+      "quantity": "seg",
+      "split": "train",
+      "unit": "loss"
+    },
+    {
+      "better": "lower",
+      "families": [
+        "ultralytics.segment"
+      ],
+      "help": "How wrong the outline shapes are on frames the model does not train on. Lower is better.",
+      "id": "valSegLoss",
+      "label": "Validation",
+      "quantity": "seg",
+      "split": "val",
+      "unit": "loss"
+    }
+  ],
+  "obligations": [
+    {
+      "help": "Give the full licence text to anyone you pass the model or its code on to.",
+      "id": "include-licence-text",
+      "label": "Include the licence text"
+    },
+    {
+      "help": "Leave the copyright and licence notices in place.",
+      "id": "keep-notices",
+      "label": "Keep copyright notices"
+    },
+    {
+      "help": "If people use the model through an app or an API, you must offer them the complete source code of that service.",
+      "id": "share-source-over-network",
+      "label": "Share your source if you offer it as a service"
+    },
+    {
+      "help": "Anything built on the model must be released under the same licence.",
+      "id": "same-licence",
+      "label": "Share under the same licence"
+    },
+    {
+      "help": "Say clearly what you changed and when.",
+      "id": "state-changes",
+      "label": "State your changes"
+    },
+    {
+      "help": "Name the author as the licence asks.",
+      "id": "attribution",
+      "label": "Credit the author"
+    },
+    {
+      "help": "The model may not be used to make money.",
+      "id": "non-commercial-only",
+      "label": "Non-commercial use only"
     }
   ],
   "parameters": [
     {
+      "advanced": false,
+      "default": 50,
+      "families": [
+        "ultralytics.detect",
+        "ultralytics.segment"
+      ],
+      "help": "How many times the model studies every training frame. More can help, but takes longer.",
       "id": "epochs",
       "label": "Epochs",
-      "help": "How many times the model studies every training frame. More can help, but takes longer.",
-      "type": "int",
-      "default": 50,
+      "legacyKey": "epochs",
+      "max": 1000,
+      "min": 1,
+      "step": 1,
+      "type": "int"
+    },
+    {
       "advanced": false,
+      "default": 16,
       "families": [
         "ultralytics.detect",
         "ultralytics.segment"
       ],
-      "min": 1,
-      "max": 1000,
-      "step": 1,
-      "legacyKey": "epochs"
-    },
-    {
+      "help": "How many frames it studies at once. Lower it if training runs out of GPU memory.",
       "id": "batchSize",
       "label": "Batch size",
-      "help": "How many frames it studies at once. Lower it if training runs out of GPU memory.",
-      "type": "int",
-      "default": 16,
+      "legacyKey": "batchSize",
+      "max": 256,
+      "min": 1,
+      "step": 1,
+      "type": "int"
+    },
+    {
       "advanced": false,
+      "default": 640,
       "families": [
         "ultralytics.detect",
         "ultralytics.segment"
       ],
-      "min": 1,
-      "max": 256,
-      "step": 1,
-      "legacyKey": "batchSize"
-    },
-    {
+      "help": "Frames are resized to this width before training. Larger finds small objects better but is slower.",
       "id": "imageSize",
       "label": "Image size",
-      "help": "Frames are resized to this width before training. Larger finds small objects better but is slower.",
-      "type": "int",
-      "default": 640,
-      "advanced": false,
+      "legacyKey": "imgsz",
+      "max": 2048,
+      "min": 32,
+      "step": 32,
+      "type": "int"
+    },
+    {
+      "advanced": true,
+      "default": "auto",
       "families": [
         "ultralytics.detect",
         "ultralytics.segment"
       ],
-      "min": 32,
-      "max": 2048,
-      "step": 32,
-      "legacyKey": "imgsz"
-    },
-    {
+      "help": "How big each learning step is. Automatic picks a good value for your dataset.",
       "id": "learningRate",
       "label": "Learning rate",
-      "help": "How big each learning step is. Automatic picks a good value for your dataset.",
-      "type": "autoFloat",
-      "default": "auto",
-      "advanced": true,
-      "families": [
-        "ultralytics.detect",
-        "ultralytics.segment"
-      ],
+      "max": 0.1,
       "min": 0.0001,
-      "max": 0.1
+      "type": "autoFloat"
     },
     {
-      "id": "augmentation",
-      "label": "Augmentation",
-      "help": "Small random changes to frames (colour, flips, zoom) so the model copes with new footage.",
-      "type": "choice",
-      "default": "standard",
       "advanced": true,
-      "families": [
-        "ultralytics.detect",
-        "ultralytics.segment"
-      ],
       "choices": [
         {
           "id": "off",
@@ -190,362 +505,105 @@
           "id": "strong",
           "label": "Strong"
         }
-      ]
-    },
-    {
-      "id": "patience",
-      "label": "Early stopping",
-      "help": "Stops when accuracy has not improved for this many epochs, so a run does not waste time. 0 turns it off.",
-      "type": "int",
-      "default": null,
-      "advanced": true,
+      ],
+      "default": "standard",
       "families": [
         "ultralytics.detect",
         "ultralytics.segment"
       ],
-      "min": 0,
+      "help": "Small random changes to frames (colour, flips, zoom) so the model copes with new footage.",
+      "id": "augmentation",
+      "label": "Augmentation",
+      "type": "choice"
+    },
+    {
+      "advanced": true,
+      "default": null,
+      "families": [
+        "ultralytics.detect",
+        "ultralytics.segment"
+      ],
+      "help": "Stops when accuracy has not improved for this many epochs, so a run does not waste time. 0 turns it off.",
+      "id": "patience",
+      "label": "Early stopping",
       "max": 300,
-      "step": 1
+      "min": 0,
+      "step": 1,
+      "type": "int"
     }
   ],
   "presets": [
     {
+      "default": false,
+      "help": "A quick first try, to see whether the data works.",
       "id": "fast",
       "label": "Fast",
-      "help": "A quick first try, to see whether the data works.",
-      "relativeTime": 0.4,
-      "default": false,
-      "values": {
-        "epochs": 20,
-        "batchSize": 16,
-        "imageSize": 640,
-        "learningRate": "auto",
-        "augmentation": "light",
-        "patience": 10
-      },
       "overrides": {
         "ultralytics.segment": {
           "batchSize": 8
         }
+      },
+      "relativeTime": 0.4,
+      "values": {
+        "augmentation": "light",
+        "batchSize": 16,
+        "epochs": 20,
+        "imageSize": 640,
+        "learningRate": "auto",
+        "patience": 10
       }
     },
     {
+      "default": true,
+      "help": "A good result for most datasets. Today's default length.",
       "id": "balanced",
       "label": "Balanced",
-      "help": "A good result for most datasets. Today's default length.",
-      "relativeTime": 1,
-      "default": true,
-      "values": {
-        "epochs": 50,
-        "batchSize": 16,
-        "imageSize": 640,
-        "learningRate": "auto",
-        "augmentation": "standard",
-        "patience": 20
-      },
       "overrides": {
         "ultralytics.segment": {
           "batchSize": 8
         }
+      },
+      "relativeTime": 1,
+      "values": {
+        "augmentation": "standard",
+        "batchSize": 16,
+        "epochs": 50,
+        "imageSize": 640,
+        "learningRate": "auto",
+        "patience": 20
       }
     },
     {
+      "default": false,
+      "help": "The most thorough run, for a model you will use; stops early when it stops improving.",
       "id": "best",
       "label": "Best",
-      "help": "The most thorough run, for a model you will use; stops early when it stops improving.",
-      "relativeTime": 3,
-      "default": false,
-      "values": {
-        "epochs": 150,
-        "batchSize": 16,
-        "imageSize": 640,
-        "learningRate": "auto",
-        "augmentation": "strong",
-        "patience": 40
-      },
       "overrides": {
         "ultralytics.segment": {
           "batchSize": 8
         }
+      },
+      "relativeTime": 3,
+      "values": {
+        "augmentation": "strong",
+        "batchSize": 16,
+        "epochs": 150,
+        "imageSize": 640,
+        "learningRate": "auto",
+        "patience": 40
       }
     }
   ],
-  "metrics": [
+  "tasks": [
     {
-      "id": "trainBoxLoss",
-      "label": "Training",
-      "help": "How wrong the box positions still are on the training frames. Lower is better.",
-      "unit": "loss",
-      "better": "lower",
-      "families": [
-        "ultralytics.detect",
-        "ultralytics.segment"
-      ],
-      "split": "train",
-      "quantity": "box"
+      "help": "Finds and boxes the objects you labelled.",
+      "id": "detect",
+      "label": "Object detection"
     },
     {
-      "id": "valBoxLoss",
-      "label": "Validation",
-      "help": "How wrong the box positions are on frames the model does not train on. Lower is better.",
-      "unit": "loss",
-      "better": "lower",
-      "families": [
-        "ultralytics.detect",
-        "ultralytics.segment"
-      ],
-      "split": "val",
-      "quantity": "box"
-    },
-    {
-      "id": "trainClsLoss",
-      "label": "Training",
-      "help": "How often the class name is still wrong on the training frames. Lower is better.",
-      "unit": "loss",
-      "better": "lower",
-      "families": [
-        "ultralytics.detect",
-        "ultralytics.segment"
-      ],
-      "split": "train",
-      "quantity": "cls"
-    },
-    {
-      "id": "valClsLoss",
-      "label": "Validation",
-      "help": "How often the class name is wrong on frames the model does not train on. Lower is better.",
-      "unit": "loss",
-      "better": "lower",
-      "families": [
-        "ultralytics.detect",
-        "ultralytics.segment"
-      ],
-      "split": "val",
-      "quantity": "cls"
-    },
-    {
-      "id": "precision",
-      "label": "Precision",
-      "help": "Of the objects it reports, how many are real.",
-      "unit": "ratio",
-      "better": "higher",
-      "families": [
-        "ultralytics.detect",
-        "ultralytics.segment"
-      ],
-      "bands": {
-        "good": 0.8,
-        "fair": 0.6
-      }
-    },
-    {
-      "id": "recall",
-      "label": "Recall",
-      "help": "Of the real objects, how many it finds.",
-      "unit": "ratio",
-      "better": "higher",
-      "families": [
-        "ultralytics.detect",
-        "ultralytics.segment"
-      ],
-      "bands": {
-        "good": 0.8,
-        "fair": 0.6
-      }
-    },
-    {
-      "id": "map50",
-      "label": "mAP50",
-      "help": "Overall accuracy when a box only roughly needs to match.",
-      "unit": "ratio",
-      "better": "higher",
-      "families": [
-        "ultralytics.detect",
-        "ultralytics.segment"
-      ],
-      "bands": {
-        "good": 0.8,
-        "fair": 0.6
-      }
-    },
-    {
-      "id": "map5095",
-      "label": "mAP50-95",
-      "help": "Overall accuracy when boxes must match tightly; the strictest score.",
-      "unit": "ratio",
-      "better": "higher",
-      "families": [
-        "ultralytics.detect",
-        "ultralytics.segment"
-      ],
-      "bands": {
-        "good": 0.6,
-        "fair": 0.4
-      }
-    },
-    {
-      "id": "maskPrecision",
-      "label": "Mask precision",
-      "help": "Of the outlines it reports, how many are real.",
-      "unit": "ratio",
-      "better": "higher",
-      "families": [
-        "ultralytics.segment"
-      ],
-      "bands": {
-        "good": 0.8,
-        "fair": 0.6
-      }
-    },
-    {
-      "id": "maskRecall",
-      "label": "Mask recall",
-      "help": "Of the real objects, how many it outlines.",
-      "unit": "ratio",
-      "better": "higher",
-      "families": [
-        "ultralytics.segment"
-      ],
-      "bands": {
-        "good": 0.8,
-        "fair": 0.6
-      }
-    },
-    {
-      "id": "maskMap50",
-      "label": "Mask mAP50",
-      "help": "Overall accuracy when an outline only roughly needs to match.",
-      "unit": "ratio",
-      "better": "higher",
-      "families": [
-        "ultralytics.segment"
-      ],
-      "bands": {
-        "good": 0.8,
-        "fair": 0.6
-      }
-    },
-    {
-      "id": "maskMap5095",
-      "label": "Mask mAP50-95",
-      "help": "Overall accuracy when outlines must match tightly; the strictest score.",
-      "unit": "ratio",
-      "better": "higher",
-      "families": [
-        "ultralytics.segment"
-      ],
-      "bands": {
-        "good": 0.6,
-        "fair": 0.4
-      }
-    },
-    {
-      "id": "trainSegLoss",
-      "label": "Training",
-      "help": "How wrong the outline shapes still are on the training frames. Lower is better.",
-      "unit": "loss",
-      "better": "lower",
-      "families": [
-        "ultralytics.segment"
-      ],
-      "split": "train",
-      "quantity": "seg"
-    },
-    {
-      "id": "valSegLoss",
-      "label": "Validation",
-      "help": "How wrong the outline shapes are on frames the model does not train on. Lower is better.",
-      "unit": "loss",
-      "better": "lower",
-      "families": [
-        "ultralytics.segment"
-      ],
-      "split": "val",
-      "quantity": "seg"
-    }
-  ],
-  "best": "map5095",
-  "charts": [
-    {
-      "id": "loss",
-      "title": "Loss",
-      "help": "How wrong the model still is. Both lines should fall and level off.",
-      "y": "auto",
-      "overfitting": true,
-      "views": [
-        {
-          "id": "box",
-          "label": "Box position",
-          "metrics": [
-            "trainBoxLoss",
-            "valBoxLoss"
-          ]
-        },
-        {
-          "id": "mask",
-          "label": "Mask shape",
-          "metrics": [
-            "trainSegLoss",
-            "valSegLoss"
-          ],
-          "families": [
-            "ultralytics.segment"
-          ]
-        },
-        {
-          "id": "cls",
-          "label": "Class name",
-          "metrics": [
-            "trainClsLoss",
-            "valClsLoss"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "precisionRecall",
-      "title": "Precision and recall",
-      "help": "How many of its reports are real (precision) and how many real objects it finds (recall). Both should climb toward 1 and settle.",
-      "y": [
-        0,
-        1
-      ],
-      "overfitting": false,
-      "metrics": [
-        "precision",
-        "recall"
-      ]
-    },
-    {
-      "id": "accuracy",
-      "title": "Accuracy (mAP)",
-      "help": "Overall accuracy after each epoch. Higher is better, and mAP50-95 is always the lower, stricter line.",
-      "y": [
-        0,
-        1
-      ],
-      "overfitting": false,
-      "metrics": [
-        "map50",
-        "map5095"
-      ]
-    },
-    {
-      "id": "maskAccuracy",
-      "title": "Mask accuracy (mAP)",
-      "help": "Overall accuracy of the outlines after each epoch. Higher is better, and mask mAP50-95 is always the lower, stricter line.",
-      "y": [
-        0,
-        1
-      ],
-      "overfitting": false,
-      "metrics": [
-        "maskMap50",
-        "maskMap5095"
-      ],
-      "families": [
-        "ultralytics.segment"
-      ]
+      "help": "Finds each object you labelled and outlines its exact shape.",
+      "id": "segment",
+      "label": "Instance segmentation"
     }
   ],
   "tiles": [
@@ -554,26 +612,5 @@
     "precision",
     "recall"
   ],
-  "documents": [
-    {
-      "id": "metrics-series",
-      "title": "Training history",
-      "help": "Every metric after every epoch."
-    },
-    {
-      "id": "confusion-matrix",
-      "title": "Confusion matrix",
-      "help": "For each real class, how often the model called it each class. Rows are the true class, columns what the model said; \"background\" holds missed objects and false alarms. It counts every guess the model made, even very unsure ones (down to 0.1% confidence), so it shows many more false alarms than the Precision score, which is measured where the model does best."
-    },
-    {
-      "id": "sample-predictions",
-      "title": "Sample predictions",
-      "help": "Frames the model did not train on, with the boxes it is at least 25% sure of."
-    },
-    {
-      "id": "sample-masks",
-      "title": "Sample predictions",
-      "help": "Frames the model did not train on, with the outlines it is at least 25% sure of."
-    }
-  ]
+  "version": 1
 }
