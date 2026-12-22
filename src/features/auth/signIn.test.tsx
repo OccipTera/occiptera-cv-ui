@@ -7,7 +7,7 @@ describe('the sign-in landing page', () => {
   it('shows the brand and the ways in, and signs in only when asked', async () => {
     const onSignIn = vi.fn(async () => {});
     render(<SignInPage onSignIn={onSignIn} />);
-    expect(screen.getByRole('heading', { name: 'OccipTera Foundry' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'OccipLab' })).toBeInTheDocument();
     expect(screen.getByText(/reviewable video datasets/)).toBeInTheDocument();
     expect(onSignIn).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));

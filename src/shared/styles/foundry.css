@@ -1946,6 +1946,7 @@ input[type='color'] {
 }
 
 .auth-card {
+  position: relative;
   width: 100%;
   max-width: 400px;
   display: flex;
@@ -1957,12 +1958,25 @@ input[type='color'] {
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: var(--shadow-lg, 0 8px 30px rgba(0, 0, 0, 0.12));
+  overflow: hidden;
+}
+
+/* The brand band across the top of the card, clipped to its rounded corners. */
+.auth-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--brand-gradient);
 }
 
 .auth-logo {
-  width: 120px;
+  width: 180px;
   height: auto;
-  margin-bottom: 8px;
+  display: block;
+  margin: 0 auto 8px;
 }
 
 .auth-title {

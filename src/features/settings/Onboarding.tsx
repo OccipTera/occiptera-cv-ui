@@ -7,7 +7,7 @@ interface Step {
 }
 
 const STEPS: Step[] = [
-  { title: 'Welcome to OccipTera Foundry', body: 'OccipTera Foundry turns a handful of hand-drawn boxes into a dense, reviewable training dataset. Four steps take you from a raw video to a trained model — all in one place.' },
+  { title: 'Welcome to OccipLab', body: 'OccipLab turns a handful of hand-drawn boxes into a dense, reviewable training dataset. Four steps take you from a raw video to a trained model — all in one place.' },
   { title: '1 · Annotate', body: 'Draw bounding boxes on the video frames. Pick an object class, then drag a box on the canvas — use scroll to zoom and drag to pan. Every box you draw appears in the Objects list on the right.' },
   { title: '2 · Track & fix', body: 'Pick a SAM 2 model and start tracking — the model propagates your boxes across every frame. Progress and backend logs stream live below. Afterwards, fix any flagged frames: adjust boxes inline, or mark them accepted / not visible / ignored.' },
   { title: '3 · Review', body: 'Step through the dataset frame by frame. Exclude any frames you do not want in the dataset, and check the per-frame boxes on the right. When you are happy, finish the review.' },

@@ -86,7 +86,7 @@ export function Modal({ title, onClose, dismissible = true, children, footer, si
         </div>
         {loading ? (
           <div className="modal-loading" role="status" aria-label="Working">
-            <img className="modal-loading-logo" src="/occiptera_loader.svg" alt="" draggable={false} />
+            <img className="modal-loading-logo" src="/occiplab-loader.svg" alt="" draggable={false} />
           </div>
         ) : null}
       </div>

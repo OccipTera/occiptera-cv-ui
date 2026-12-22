@@ -68,7 +68,7 @@ async function start(): Promise<void> {
     const message = error instanceof ConfigError || error instanceof Error ? error.message : 'The app could not start.';
     root.render(
       <div role="alert" style={{ padding: 24 }}>
-        <h1>CV Foundry cannot start</h1>
+        <h1>OccipLab cannot start</h1>
         <p>{message}</p>
       </div>,
     );

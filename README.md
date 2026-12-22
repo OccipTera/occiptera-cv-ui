@@ -1,6 +1,6 @@
 # occiptera-cv-ui
 
-The CV Foundry web app (React 19, TypeScript strict, Vite, TanStack Router and Query, MSAL sign-in).
+The OccipLab web app (React 19, TypeScript strict, Vite, TanStack Router and Query, MSAL sign-in).
 It talks only to `/api/v1`: uploads go to Blob Storage in parallel blocks, images and video come back
 through short-lived signed links, and live logs and progress arrive over server-sent events.
 
