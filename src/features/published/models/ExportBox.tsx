@@ -46,7 +46,9 @@ export function ExportBox({ runId, enabled }: { runId: string; enabled: boolean 
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current); }, []);
-  const [startError, setStartError] = useState<string | null>(null);
+  // The start error belongs to the list it was shown against: a new list (a refetch or a poll) retires it.
+  const [startFailure, setStartFailure] = useState<{ message: string; list: unknown } | null>(null);
+  const startError = startFailure && startFailure.list === query.data ? startFailure.message : null;
   // One key per attempt, so retrying a request that may have arrived cannot start a second export.
   const attemptKey = useRef<string | null>(null);
 
@@ -61,7 +63,7 @@ export function ExportBox({ runId, enabled }: { runId: string; enabled: boolean 
         })
       ).data;
     },
-    onMutate: () => setStartError(null),
+    onMutate: () => setStartFailure(null),
     onSuccess: () => {
       attemptKey.current = null;
       void queryClient.invalidateQueries({ queryKey: publishedKeys.exports(runId) });
@@ -69,7 +71,7 @@ export function ExportBox({ runId, enabled }: { runId: string; enabled: boolean 
     onError: (error) => {
       // Keep the key when no answer came (a network error): the request may have arrived, and a retry must not start a second export.
       if (isApiError(error)) attemptKey.current = null;
-      setStartError(isApiError(error) && error.status === 429 ? RATE_LIMITED : isApiError(error) && error.message ? error.message : 'The export could not be started. Try again.');
+      setStartFailure({ list: query.data, message: isApiError(error) && error.status === 429 ? RATE_LIMITED : isApiError(error) && error.message ? error.message : 'The export could not be started. Try again.' });
     },
   });
   const download = useMutation({
@@ -85,9 +87,6 @@ export function ExportBox({ runId, enabled }: { runId: string; enabled: boolean 
     onSuccess: openLink,
   });
   const saveLicence = useMutation({ mutationFn: (name: string) => savePackageFile(api, runId, name) });
-
-  // The list changing (a refetch or a poll) retires an old start error.
-  useEffect(() => setStartError(null), [query.data]);
 
   // Hidden with no data to show (a first read that failed) or when the route answers 404; a failed poll keeps what is on screen.
   if (!enabled || (query.isError && (!query.data || (isApiError(query.error) && query.error.status === 404)))) return null;
