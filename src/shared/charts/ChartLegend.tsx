@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { seriesWithData, type LineChartSpec } from './spec.ts';
+import { seriesWithData, type BarChartSpec, type LineChartSpec } from './spec.ts';
 
 /** The ids of the series the person switched off, and the switch. */
 export function useHiddenSeries(): [string[], (id: string) => void] {
@@ -20,5 +20,21 @@ export function ChartLegend({ spec, hidden, onToggle }: { spec: LineChartSpec; h
         </button>
       ))}
     </div>
+  );
+}
+
+/** The key of a bar chart: one chip per series, with its colour. Plain text, not a switch. */
+export function BarLegend({ spec }: { spec: BarChartSpec }) {
+  return (
+    <ul className="chart-legend chart-legend--plain" aria-label={`${spec.title} series`}>
+      {spec.series.map((s) => (
+        <li key={s.id} className="chart-legend-item">
+          <svg viewBox="0 0 10 10" aria-hidden="true">
+            <rect x="0" y="0" width="10" height="10" rx="2" fill={`var(${s.colorToken})`} />
+          </svg>
+          {s.label}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -1,11 +1,11 @@
-import { HeatmapChart, LineChart } from 'echarts/charts';
+import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
 import { AriaComponent, GridComponent, MarkAreaComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
 import { use as registerModules, type EChartsCoreOption } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
 import { formatTick } from './format.ts';
-import { seriesWithData, type ChartSpec, type HeatmapChartSpec, type LineChartSpec } from './spec.ts';
+import { seriesWithData, type BarChartSpec, type ChartSpec, type HeatmapChartSpec, type LineChartSpec } from './spec.ts';
 
-registerModules([LineChart, HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, AriaComponent, MarkAreaComponent, SVGRenderer]);
+registerModules([BarChart, LineChart, HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, AriaComponent, MarkAreaComponent, SVGRenderer]);
 
 /** Colours and the font as read from tokens.css (see ChartImpl); `tokens` is keyed by custom-property name. */
 export interface ChartTheme {
@@ -23,7 +23,7 @@ function tok(theme: ChartTheme, name: string): string {
   return theme.tokens[name] || FALLBACK;
 }
 
-function esc(text: string): string {
+export function esc(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
@@ -181,7 +181,76 @@ function heatmapOption(spec: HeatmapChartSpec, theme: ChartTheme): EChartsCoreOp
   };
 }
 
+/** A bar value as the chart words it: a count with thousands separators, or a percent with one decimal at most. */
+export function barValue(spec: BarChartSpec, value: number): string {
+  if (spec.y === 'percent') return `${Number.isInteger(value) ? value : value.toFixed(1)}%`;
+  return value.toLocaleString('en-US');
+}
+
+function barOption(spec: BarChartSpec, theme: ChartTheme): EChartsCoreOption {
+  const axisLine = { lineStyle: { color: tok(theme, '--border') } };
+  return {
+    ...baseOption(theme, spec),
+    grid: { left: 8, right: 12, top: 12, bottom: spec.xLabel ? 36 : 22, containLabel: true },
+    xAxis: {
+      type: 'category',
+      // Category names can be user text. The axis draws them as SVG text, never as markup.
+      data: spec.categories,
+      name: spec.xLabel ?? '',
+      nameLocation: 'middle',
+      nameGap: 28,
+      nameTextStyle: { color: tok(theme, '--muted'), fontSize: 10, letterSpacing: 0.5 },
+      axisLine,
+      axisTick: { show: false },
+      axisLabel: { color: tok(theme, '--muted'), hideOverlap: true, width: 90, overflow: 'truncate' },
+    },
+    yAxis: {
+      type: 'value',
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: tok(theme, '--muted'), formatter: (v: number) => (spec.y === 'percent' ? `${formatTick(v)}%` : formatTick(v)) },
+      splitLine: { lineStyle: { color: tok(theme, '--border') } },
+    },
+    tooltip: {
+      trigger: 'axis',
+      confine: true,
+      appendToBody: false,
+      padding: 0,
+      borderWidth: 0,
+      backgroundColor: 'transparent',
+      extraCssText: 'box-shadow:none;',
+      axisPointer: { type: 'shadow', shadowStyle: { color: tok(theme, '--muted'), opacity: 0.12 } },
+      formatter: (raw: unknown) => {
+        const list = (Array.isArray(raw) ? raw : [raw]) as Array<{ dataIndex: number; seriesIndex: number }>;
+        const at = list[0]?.dataIndex ?? 0;
+        const rows = spec.series
+          .map((s, i) => ({ s, i }))
+          .filter(({ i }) => list.some((p) => p.seriesIndex === i))
+          .map(({ s }) => `<div class="chart-tip-row"><span class="chart-tip-swatch" style="background:${esc(tok(theme, s.colorToken))}"></span><span>${esc(s.label)}</span><b>${esc(barValue(spec, s.values[at] ?? 0))}</b></div>`)
+          .join('');
+        return `<div class="chart-tip"><div class="chart-tip-head">${esc(spec.details?.[at] ?? spec.categories[at] ?? '')}</div>${rows}</div>`;
+      },
+    },
+    series: spec.series.map((s) => {
+      const color = tok(theme, s.colorToken);
+      return {
+        id: s.id,
+        name: s.label,
+        type: 'bar',
+        data: s.values,
+        color,
+        itemStyle: { color },
+        barMaxWidth: 36,
+        ...(spec.stacked ? { stack: 'total' } : { barGap: '10%' }),
+        emphasis: { focus: 'none' },
+      };
+    }),
+  };
+}
+
 /** The ECharts option for a neutral spec. Pure: the same spec, theme and hidden list give the same option. */
 export function toEChartsOption(spec: ChartSpec, theme: ChartTheme, hidden: string[] = []): EChartsCoreOption {
-  return spec.kind === 'line' ? lineOption(spec, theme, hidden) : heatmapOption(spec, theme);
+  if (spec.kind === 'line') return lineOption(spec, theme, hidden);
+  if (spec.kind === 'bar') return barOption(spec, theme);
+  return heatmapOption(spec, theme);
 }

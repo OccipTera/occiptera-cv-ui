@@ -15,12 +15,14 @@ const STATES = {
   running: { exports: [exp({ state: 'RUNNING', stage: 'verifying', percent: 60 })] },
   ready: { exports: [READY] },
   failed: { exports: [exp({ state: 'FAILED', error: "The ONNX model did not reproduce the trained model's predictions, so it is not offered." })] },
+  cancelled: { exports: [exp({ state: 'CANCELLED', error: 'The export did not start in time. Try again.' })] },
   unavailable: { exports: [], formats: [] },
   'weights-changed': { exports: [], checksum: 'mismatch' },
 };
 const WANT = {
   idle: ['Export as ONNX'], queued: ['Waiting for a GPU worker'], running: ['Checking predictions · 60%'],
   ready: ['Download ONNX', 'yolo26n-train-a.onnx', 'largest difference 0.0004, allowed 0.001'], failed: ['Export again', 'did not reproduce'],
+  cancelled: ['Export again', 'did not start in time'],
   unavailable: ['This model family cannot be exported yet.'], 'weights-changed': ['no longer match the checksum'],
 };
 

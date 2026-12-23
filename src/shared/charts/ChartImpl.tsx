@@ -1,7 +1,7 @@
 import { init, type ECharts } from 'echarts/core';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { formatTick } from './format.ts';
-import { BASE_TOKENS, toEChartsOption, type ChartTheme } from './echartsOption.ts';
+import { BASE_TOKENS, barValue, toEChartsOption, type ChartTheme } from './echartsOption.ts';
 import { seriesWithData, type ChartSpec } from './spec.ts';
 
 function readTheme(seriesTokens: string[]): ChartTheme {
@@ -18,6 +18,10 @@ function describeAt(spec: ChartSpec, index: number, hidden: string[]): string {
     const cell = spec.cells[index];
     return cell ? `${spec.rows[cell.row]}, ${spec.columns[cell.column]}: ${cell.label}` : '';
   }
+  if (spec.kind === 'bar') {
+    const parts = spec.series.map((s) => `${s.label} ${barValue(spec, s.values[index] ?? 0)}`);
+    return `${spec.details?.[index] ?? spec.categories[index] ?? ''}: ${parts.join(', ')}`;
+  }
   const parts = seriesWithData(spec)
     .filter((s) => !hidden.includes(s.id) && s.values[index] != null)
     .map((s) => `${s.label} ${formatTick(s.values[index] as number)}`);
@@ -25,6 +29,7 @@ function describeAt(spec: ChartSpec, index: number, hidden: string[]): string {
 }
 
 function positions(spec: ChartSpec): number {
+  if (spec.kind === 'bar') return spec.categories.length;
   return spec.kind === 'heatmap' ? spec.cells.length : spec.x.values.length;
 }
 
@@ -34,7 +39,7 @@ export default function ChartImpl({ spec, hidden = [] }: { spec: ChartSpec; hidd
   const chart = useRef<ECharts | null>(null);
   const at = useRef(-1);
   // Which tokens the chart reads: the theme only needs reading again when this changes, not on every new spec object.
-  const tokenKey = spec.kind === 'line' ? spec.series.map((s) => s.colorToken).join(',') : '';
+  const tokenKey = spec.kind === 'line' || spec.kind === 'bar' ? spec.series.map((s) => s.colorToken).join(',') : '';
   const [theme, setTheme] = useState<ChartTheme>(() => readTheme(tokenKey ? tokenKey.split(',') : []));
   const [live, setLive] = useState('');
   const applied = useRef('');
@@ -81,7 +86,7 @@ export default function ChartImpl({ spec, hidden = [] }: { spec: ChartSpec; hidd
   }, [option]);
 
   // The option holds only the shown series, so the series index is counted among them.
-  const shownCount = spec.kind === 'line' ? seriesWithData(spec).filter((s) => !hidden.includes(s.id)).length : 1;
+  const shownCount = spec.kind === 'line' ? seriesWithData(spec).filter((s) => !hidden.includes(s.id)).length : spec.kind === 'bar' ? spec.series.length : 1;
 
   function show(index: number) {
     const count = positions(spec);
@@ -155,6 +160,33 @@ function DataTable({ spec }: { spec: ChartSpec }) {
               <th scope="row">{r}</th>
               {spec.columns.map((_column, ci) => (
                 <td key={`cell-${ri}-${ci}`}>{spec.cells.find((cell) => cell.row === ri && cell.column === ci)?.label ?? ''}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  }
+  if (spec.kind === 'bar') {
+    return (
+      <table className="visually-hidden">
+        <caption>{spec.title}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{spec.xLabel ?? ''}</th>
+            {spec.series.map((s) => (
+              <th key={s.id} scope="col">
+                {s.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {spec.categories.map((c, i) => (
+            <tr key={`row-${i}`}>
+              <th scope="row">{spec.details?.[i] ?? c}</th>
+              {spec.series.map((s) => (
+                <td key={s.id}>{barValue(spec, s.values[i] ?? 0)}</td>
               ))}
             </tr>
           ))}

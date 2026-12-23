@@ -14,6 +14,7 @@ import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
+import { HealthBox } from './health/HealthBox.tsx';
 import { Readiness } from './readiness/Readiness.tsx';
 import { OptionCards } from './options/OptionCards.tsx';
 import { findOption, OPTIONS } from './options/registry.ts';
@@ -242,6 +243,7 @@ export function DatasetPage() {
 
       <div className="ds-grid">
         <div className="ds-main">
+          {selected && ready ? <HealthBox key={selected.versionId} datasetId={datasetId} versionId={selected.versionId} versionName={selected.name} /> : null}
           <section className="box" aria-label="Class balance of the version">
             <div className="box-head">
               <h2 className="box-title">

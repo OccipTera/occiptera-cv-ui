@@ -134,6 +134,28 @@ describe('the export box', () => {
     expect(within(b).queryByRole('button', { name: /Download/ })).not.toBeInTheDocument();
   });
 
+  it('shows a cancelled export like a failed one, with its reason and Export again', async () => {
+    await renderApp('/models/train-a', setup({ list: () => ({ exports: [exp({ state: 'CANCELLED', error: 'The export did not start in time. Try again.' })], formats: [FORMAT] }) }));
+    const b = await box();
+    expect(await within(b).findByRole('alert')).toHaveTextContent('The export did not start in time. Try again.');
+    expect(within(b).getByRole('button', { name: 'Export again' })).toBeEnabled();
+    expect(within(b).queryByRole('button', { name: /Download/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the 409 texts for an unknown placement and too many exports inline', async () => {
+    const user = userEvent.setup();
+    const mock = setup();
+    let detail = 'Where this run was trained could not be determined, so it cannot be exported.';
+    mock.on('POST', '/api/v1/training-runs/:id/exports', () => json({ code: 'x', detail }, 409));
+    await renderApp('/models/train-a', mock);
+    const b = await box();
+    await user.click(await within(b).findByRole('button', { name: 'Export as ONNX' }));
+    expect(await within(b).findByRole('alert')).toHaveTextContent(detail);
+    detail = 'This run already has too many exports.';
+    await user.click(within(b).getByRole('button', { name: 'Export as ONNX' }));
+    await waitFor(() => expect(within(b).getByRole('alert')).toHaveTextContent(detail));
+  });
+
   it('shows the unavailable line and no button for a family without formats', async () => {
     await renderApp('/models/train-a', setup({ formats: [] }));
     const b = await box();

@@ -290,6 +290,18 @@ describe('the train page', () => {
     expect(asked).toBe('?redirect=false');
   });
 
+  it('shows the model and settings a run was started with when it is opened by ?run=', async () => {
+    const s = server();
+    // A finished run of another model than the first in the list: a reload must not fall back to the first model's form.
+    s.extraOutputs = [{
+      outputId: 'train-old', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', state: 'COMPLETED', percent: 100, createdAt: '2026-11-10T00:00:00+00:00',
+      settings: { modelId: 'yolo26s', epochs: 30, batchSize: 8, imageSize: 512 },
+    }];
+    await renderApp('/datasets/ds_1/dsv_2/train?run=train-old', s.mock);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Base model' })).toHaveTextContent('yolo26s'));
+    expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toHaveValue(30);
+  });
+
   it('opens a fresh page when the version has history', async () => {
     const s = server([
       run({ runId: 'run-2', status: 'COMPLETED', percent: 100, startedAt: '2026-11-14T02:00:00+00:00' }),
