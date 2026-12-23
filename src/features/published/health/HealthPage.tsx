@@ -315,7 +315,7 @@ export function HealthPage() {
             <Loader className="hb-spin" aria-hidden="true" />
             Checking this version...
           </p>
-          <ProgressBar percent={data.percent ?? 0} label="Checking this version" indeterminate={data.percent == null} />
+          <ProgressBar percent={data.percent} label="Checking this version" />
           <span className="muted">The report appears here when the check ends.</span>
         </div>
       </section>

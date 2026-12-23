@@ -74,7 +74,7 @@ export function HealthBox({ datasetId, versionId, versionName }: { datasetId: st
           <Loader className="hb-spin" aria-hidden="true" />
           Checking this version...
         </p>
-        <ProgressBar percent={data.percent ?? 0} label="Checking this version" indeterminate={data.percent == null} />
+        <ProgressBar percent={data.percent} label="Checking this version" />
         {data.startedAt ? <span className="muted">Started {ago(data.startedAt)}</span> : null}
       </div>
     );

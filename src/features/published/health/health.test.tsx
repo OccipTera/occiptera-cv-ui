@@ -72,7 +72,7 @@ describe('the Health box on the dataset page', () => {
   });
 
   it('offers Check this version for a version never checked; one click posts once and the box moves to checking', async () => {
-    let state: unknown = { state: 'none', percent: null, error: null, startedAt: null, finishedAt: null, report: null };
+    let state: unknown = { state: 'none', percent: 0, error: null, startedAt: null, finishedAt: null, report: null };
     const mock = server(() => state);
     mock.on('POST', HEALTH, () => {
       state = { state: 'queued', percent: 0, error: null, startedAt: null, finishedAt: null, report: null };
@@ -87,7 +87,7 @@ describe('the Health box on the dataset page', () => {
   });
 
   it('says why a check failed and checks again with one request', async () => {
-    let state: unknown = { state: 'failed', percent: null, error: 'The source video could not be opened.', startedAt: null, finishedAt: null, report: null };
+    let state: unknown = { state: 'failed', percent: 0, error: 'The source video could not be opened.', startedAt: null, finishedAt: null, report: null };
     const mock = server(() => state);
     mock.on('POST', HEALTH, () => {
       state = { state: 'queued', percent: 0, error: null, startedAt: null, finishedAt: null, report: null };
@@ -102,7 +102,7 @@ describe('the Health box on the dataset page', () => {
   });
 
   it.each([409, 429])('shows the refusal of a %s inline and leaves the button', async (status) => {
-    const mock = server(() => ({ state: 'none', percent: null, error: null, startedAt: null, finishedAt: null, report: null }));
+    const mock = server(() => ({ state: 'none', percent: 0, error: null, startedAt: null, finishedAt: null, report: null }));
     mock.on('POST', HEALTH, () => json({ code: `http.${status}`, detail: 'A check for this version is already running.' }, status));
     await renderApp('/datasets/ds_1', mock);
     await userEvent.click(await screen.findByRole('button', { name: 'Check this version' }));
@@ -214,12 +214,12 @@ describe('the health report', () => {
   });
 
   it('asks for a check of a version that has none, and says why a failed one failed', async () => {
-    await renderApp('/datasets/ds_1/dsv_3/health', server(() => ({ state: 'none', percent: null, error: null, startedAt: null, finishedAt: null, report: null })));
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => ({ state: 'none', percent: 0, error: null, startedAt: null, finishedAt: null, report: null })));
     expect(await screen.findByRole('button', { name: 'Check this version' })).toBeInTheDocument();
   });
 
   it('shows a failed check with its reason and Check again', async () => {
-    await renderApp('/datasets/ds_1/dsv_3/health', server(() => ({ state: 'failed', percent: null, error: 'The health report could not be read. Check again.', startedAt: null, finishedAt: null, report: null })));
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => ({ state: 'failed', percent: 0, error: 'The health report could not be read. Check again.', startedAt: null, finishedAt: null, report: null })));
     expect(await screen.findByText('The check could not finish: The health report could not be read. Check again.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
   });

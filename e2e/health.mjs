@@ -23,9 +23,9 @@ const noMasks = structuredClone(ready);
 noMasks.report.checks = noMasks.report.checks.map((c) => (c.id === 'masks' ? { ...c, status: 'skipped', reason: 'This version has no masks.', count: 0, total: 0 } : c));
 noMasks.report.summary.warnings = 3;
 noMasks.report.flagged = noMasks.report.flagged.filter((f) => !f.reasons.some((r) => /mask/i.test(r)));
-const none = { state: 'none', percent: null, error: null, startedAt: null, finishedAt: null, report: null };
+const none = { state: 'none', percent: 0, error: null, startedAt: null, finishedAt: null, report: null };
 const running = { state: 'running', percent: 46, error: null, startedAt: new Date(Date.now() - 40_000).toISOString(), finishedAt: null, report: null };
-const failed = { state: 'failed', percent: null, error: 'The source video could not be opened.', startedAt: null, finishedAt: null, report: null };
+const failed = { state: 'failed', percent: 0, error: 'The source video could not be opened.', startedAt: null, finishedAt: null, report: null };
 
 const version = { versionId: 'dsv_3', jobId: '1001', datasetId: 'ds_1', number: 3, name: 'v3', notes: '', createdAt: hoursAgo(2), source: 'draft', state: 'ready', error: null, frameCount: 1240, classCounts: { 0: 1880, 1: 640, 2: 95 }, classNames: { 0: 'forklift', 1: 'person', 2: 'pallet' }, split: { train: 992, val: 248 }, readiness: [] };
 const env = { health: ready, jobDeleted: false, hold: null, posts: 0 };
@@ -101,7 +101,7 @@ for (const [name, health] of Object.entries(boxStates)) {
   const box = page.getByRole('region', { name: 'Health of the version' });
   if (name === 'warnings') {
     check((await box.getByText('4 warnings, 3 notes').count()) === 1, 'box warnings: the counts');
-    check((await box.getByText('Validation frames are near copies of training frames').count()) === 1, 'box warnings: the headline');
+    check((await box.getByText('Validation next to training').count()) === 1, 'box warnings: the headline');
     check((await box.getByRole('link', { name: 'Open health report' }).getAttribute('href')) === '/datasets/ds_1/dsv_3/health', 'box warnings: the link to the report');
   }
   if (name === 'checking') check((await box.getByRole('progressbar').getAttribute('aria-valuenow')) === '46', 'box checking: the progress');
