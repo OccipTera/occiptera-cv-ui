@@ -1574,7 +1574,7 @@ export interface paths {
         put?: never;
         /**
          * Check a version's data for leakage, duplicates and label problems
-         * @description Starts the check; no body. With an ``Idempotency-Key`` a retry answers with the state instead of a 409.
+         * @description Starts the check; no body (one with any field is a 422). With an ``Idempotency-Key`` a retry answers with the state instead of a 409.
          */
         post: operations["datasets_checkHealth"];
         delete?: never;
@@ -3305,6 +3305,11 @@ export interface components {
              */
             state: "none" | "queued" | "running" | "ready" | "failed";
         };
+        /**
+         * CheckHealth
+         * @description The check takes no input: a body with any field is refused.
+         */
+        CheckHealth: Record<string, never>;
     };
     responses: never;
     parameters: never;
@@ -6357,7 +6362,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CheckHealth"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

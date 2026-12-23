@@ -5207,6 +5207,13 @@
         ],
         "title": "VersionHealth",
         "type": "object"
+      },
+      "CheckHealth": {
+        "additionalProperties": false,
+        "description": "The check takes no input: a body with any field is refused.",
+        "properties": {},
+        "title": "CheckHealth",
+        "type": "object"
       }
     }
   },
@@ -9923,7 +9930,7 @@
         ]
       },
       "post": {
-        "description": "Starts the check; no body. With an ``Idempotency-Key`` a retry answers with the state instead of a 409.",
+        "description": "Starts the check; no body (one with any field is a 422). With an ``Idempotency-Key`` a retry answers with the state instead of a 409.",
         "operationId": "datasets_checkHealth",
         "parameters": [
           {
@@ -9961,6 +9968,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CheckHealth"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "content": {
