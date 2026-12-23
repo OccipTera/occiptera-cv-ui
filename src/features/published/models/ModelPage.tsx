@@ -13,6 +13,7 @@ import { tileMetric, trainingContractOptions } from '@/features/train/contract.t
 import { trainingRunOptions } from '@/features/train/runs.ts';
 import { LazyTrainingResults as TrainingResults } from '@/features/train/results/LazyTrainingResults.tsx';
 import { modelOptions, openLink } from '../queries.ts';
+import { ExportBox } from './ExportBox.tsx';
 import { ModelFileBox } from './ModelFileBox.tsx';
 import '../DatasetPage.css';
 
@@ -166,6 +167,7 @@ export function ModelPage() {
             </div>
           </section>
           <ModelFileBox runId={runId} enabled={m.hasWeights} contract={contract} family={family} />
+          <ExportBox runId={runId} enabled={m.hasWeights} />
           <section className="box" aria-label="Run details">
             <div className="box-head">
               <h2 className="box-title">

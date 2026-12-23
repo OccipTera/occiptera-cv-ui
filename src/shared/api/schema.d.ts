@@ -1479,6 +1479,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/training-runs/{run_id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The exports of a completed run and the formats it can be exported to
+         * @description The latest export of each format, and the formats the run's family offers (an empty list: it cannot be exported yet).
+         *     The file size and SHA-256 are the API's own, taken from the stored file. The answer is never cached.
+         */
+        get: operations["trainingRuns_exports"];
+        put?: never;
+        /**
+         * Export a completed run's model to another format
+         * @description Queues an export where the run was trained (the cloud, or one of your Windows machines). With an
+         *     ``Idempotency-Key`` a retry returns the export it started. 409: the family cannot be exported, the weights changed,
+         *     an export is already running, or no machine can take it; 429: a run or daily limit; 503: try again.
+         */
+        post: operations["trainingRuns_startExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-runs/{run_id}/exports/{export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a completed export
+         * @description A short-lived link to the export's file, saved as an attachment. Only a completed export whose stored file
+         *     matches the API's own checksum has one. A browser link cannot send the bearer token, so a page asks with
+         *     ``redirect=false`` and opens the returned link itself.
+         */
+        get: operations["trainingRuns_exportDownload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/training-runs/{run_id}/package": {
         parameters: {
             query?: never;
@@ -1968,6 +2017,56 @@ export interface components {
             /** Orphanedartifacts */
             orphanedArtifacts?: string[];
         };
+        /** ExportFile */
+        ExportFile: {
+            /**
+             * Name
+             * @description The file name a download is saved as.
+             */
+            name: string;
+            /**
+             * Sha256
+             * @description The API's own SHA-256 of the stored file (null while it could not be hashed).
+             */
+            sha256: string | null;
+            /**
+             * Size
+             * @description The API's own measure of the stored file.
+             */
+            size: number;
+        };
+        /** ExportFormatInfo */
+        ExportFormatInfo: {
+            /** Extension */
+            extension: string;
+            /** Format */
+            format: string;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Machineonly
+             * @description The run was trained on a machine, so it can only be exported on a machine
+             */
+            machineOnly: boolean;
+        };
+        /** ExportParity */
+        ExportParity: {
+            /** Atol */
+            atol: number;
+            /** Images */
+            images: number;
+            /** Maxabsdiff */
+            maxAbsDiff: number;
+            /** Rtol */
+            rtol: number;
+            /**
+             * Source
+             * @description stored: the run's validation pictures; generated: synthetic pictures
+             */
+            source: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2272,6 +2371,75 @@ export interface components {
             versionName: string;
             /** Versionnumber */
             versionNumber: number;
+        };
+        /**
+         * ModelExport
+         * @description One export of a run. Everything here is mapped or measured by the API, never copied from a worker's text.
+         */
+        ModelExport: {
+            /**
+             * Checksum
+             * @description verified, mismatch or unavailable (completed exports only); only verified is downloadable
+             */
+            checksum?: string | null;
+            /** Createdat */
+            createdAt: string;
+            /**
+             * Downloadpath
+             * @description The download route, only for a verified export
+             */
+            downloadPath?: string | null;
+            /**
+             * Error
+             * @description One of a fixed set of reasons, for a failed or stopped export
+             */
+            error?: string | null;
+            /** Exportid */
+            exportId: string;
+            file?: components["schemas"]["ExportFile"] | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /** Format */
+            format: string;
+            /** Frameworkversions */
+            frameworkVersions?: {
+                [key: string]: string;
+            } | null;
+            /** Imagesize */
+            imageSize?: number | null;
+            /** Opset */
+            opset?: number | null;
+            parity?: components["schemas"]["ExportParity"] | null;
+            /** Percent */
+            percent: number;
+            /**
+             * Placement
+             * @description cloud or machine: where it runs, copied from where the run was trained
+             */
+            placement: string;
+            /**
+             * Stage
+             * @description preparing, downloading, staging, converting, verifying or uploading
+             */
+            stage?: string | null;
+            /**
+             * State
+             * @description QUEUED, RUNNING, COMPLETED, FAILED or CANCELLED
+             */
+            state: string;
+        };
+        /** ModelExports */
+        ModelExports: {
+            /**
+             * Exports
+             * @description The latest export of each format
+             */
+            exports: components["schemas"]["ModelExport"][];
+            /**
+             * Formats
+             * @description The formats the run's family can be exported to (none: not yet)
+             */
+            formats: components["schemas"]["ExportFormatInfo"][];
         };
         /**
          * ModelPackage
@@ -2689,6 +2857,17 @@ export interface components {
              * @default false
              */
             includeFrames: boolean;
+        };
+        /**
+         * StartModelExport
+         * @description The one thing the caller chooses: the format. Where it runs, the file names and the weights all come from the server.
+         */
+        StartModelExport: {
+            /**
+             * Format
+             * @constant
+             */
+            format: "onnx";
         };
         /**
          * StartReanchor
@@ -5941,6 +6120,116 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainingRunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_exports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelExports"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_startExport: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartModelExport"];
+            };
+        };
+        responses: {
+            /** @description A completed export of these weights already exists; nothing was queued. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelExport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_exportDownload: {
+        parameters: {
+            query?: {
+                /** @description false: answer with the link as JSON instead of redirecting */
+                redirect?: boolean;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to a short-lived read-only link. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
