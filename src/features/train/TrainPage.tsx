@@ -71,9 +71,10 @@ export function TrainPage() {
   const contract = contractQuery.data;
   const defaults = usePreferences().trainingDefaults;
   const savePreferences = useUpdatePreferences();
-  // The settings of the output named by `from` (Run again). A fresh page copies no earlier run's settings.
+  // The settings of the output named by `from` (Run again), or else of the run being shown (`run`): a reload or a link to a run
+  // must show the model and settings that run used, not the first model's. A fresh page copies no earlier run's settings.
   const outputs = useQuery(datasetOutputsOptions(api, datasetId, versionId)).data?.items;
-  const earlier = outputs?.find((o) => o.outputId === from);
+  const earlier = outputs?.find((o) => o.outputId === (from ?? run));
   const earlierSettings = (earlier?.settings ?? {}) as Record<string, unknown>;
 
   // The run to show: the one named by `?run=` when it is a train output of this version, else none. An unknown `run` id shows the fresh page.
