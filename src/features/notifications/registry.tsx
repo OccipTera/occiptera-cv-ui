@@ -84,6 +84,8 @@ const KINDS: Record<string, Kind> = {
   'quality.failed': { icon: ListChecks, open: toJob('/jobs/$jobId/review') },
   'training.completed': { icon: BrainCircuit, open: toModel },
   'training.failed': { icon: BrainCircuit, open: toTool('train') },
+  'model-export.completed': { icon: Download, open: toModel },
+  'model-export.failed': { icon: Download, open: toModel },
   'export.completed': { icon: Download, open: toTool('export') },
   'export.failed': { icon: Download, open: toTool('export') },
   'upload.completed': { icon: Upload, open: toJob('/jobs/$jobId/annotate') },

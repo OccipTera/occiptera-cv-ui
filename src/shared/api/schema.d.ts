@@ -306,6 +306,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The state of a version's health check and its report */
+        get: operations["datasets_versionHealth"];
+        put?: never;
+        /**
+         * Check a version's data for leakage, duplicates and label problems
+         * @description Starts the check; no body (one with any field is a 422). With an ``Idempotency-Key`` a retry answers with the state instead of a 409.
+         */
+        post: operations["datasets_checkHealth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/datasets/{dataset_id}/versions/{version_id}/outputs": {
         parameters: {
             query?: never;
@@ -1479,6 +1500,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/training-runs/{run_id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The exports of a completed run and the formats it can be exported to
+         * @description The latest export of each format, and the formats the run's family offers (an empty list: it cannot be exported yet).
+         *     The file size and SHA-256 are the API's own, taken from the stored file. The answer is never cached.
+         */
+        get: operations["trainingRuns_exports"];
+        put?: never;
+        /**
+         * Export a completed run's model to another format
+         * @description Queues an export where the run was trained (the cloud, or one of your Windows machines). With an
+         *     ``Idempotency-Key`` a retry returns the export it started. 409: the family cannot be exported, the weights changed,
+         *     an export is already running, or no machine can take it; 429: a run or daily limit; 503: try again.
+         */
+        post: operations["trainingRuns_startExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-runs/{run_id}/exports/{export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a completed export
+         * @description A short-lived link to the export's file, saved as an attachment. Only a completed export whose stored file
+         *     matches the API's own checksum has one. A browser link cannot send the bearer token, so a page asks with
+         *     ``redirect=false`` and opens the returned link itself.
+         */
+        get: operations["trainingRuns_exportDownload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/training-runs/{run_id}/package": {
         parameters: {
             query?: never;
@@ -1556,27 +1626,6 @@ export interface paths {
         get: operations["health_ready"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/datasets/{dataset_id}/versions/{version_id}/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The state of a version's health check and its report */
-        get: operations["datasets_versionHealth"];
-        put?: never;
-        /**
-         * Check a version's data for leakage, duplicates and label problems
-         * @description Starts the check; no body (one with any field is a 422). With an ``Idempotency-Key`` a retry answers with the state instead of a 409.
-         */
-        post: operations["datasets_checkHealth"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1749,6 +1798,33 @@ export interface components {
             /** Tier */
             tier: string;
         };
+        /**
+         * CheckHealth
+         * @description The check takes no input: a body with any field is refused.
+         */
+        CheckHealth: Record<string, never>;
+        /** CheckResult */
+        CheckResult: {
+            /** Count */
+            count: number;
+            /** Id */
+            id: string;
+            /** Needs */
+            needs: ("labels" | "masks" | "split" | "tracks" | "frames")[];
+            /** Nextstep */
+            nextStep: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "warning" | "note" | "passed" | "skipped";
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
+        };
         /** ClassIn */
         ClassIn: {
             /**
@@ -1760,6 +1836,21 @@ export interface components {
             id?: string | null;
             /** Name */
             name: string;
+        };
+        /** ClassRow */
+        ClassRow: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Trainframes */
+            trainFrames: number;
+            /** Traininstances */
+            trainInstances: number;
+            /** Valframes */
+            valFrames: number;
+            /** Valinstances */
+            valInstances: number;
         };
         /** CompleteUpload */
         CompleteUpload: {
@@ -1989,10 +2080,187 @@ export interface components {
             /** Orphanedartifacts */
             orphanedArtifacts?: string[];
         };
+        /** DuplicateGroup */
+        DuplicateGroup: {
+            /** Frames */
+            frames: number[];
+            /** Train */
+            train: number;
+            /** Val */
+            val: number;
+        };
+        /** Duplicates */
+        Duplicates: {
+            /** Distincttrain */
+            distinctTrain: number;
+            /** Distinctval */
+            distinctVal: number;
+            /** Groups */
+            groups: components["schemas"]["DuplicateGroup"][];
+        };
+        /** ExportFile */
+        ExportFile: {
+            /**
+             * Name
+             * @description The file name a download is saved as.
+             */
+            name: string;
+            /**
+             * Sha256
+             * @description The API's own SHA-256 of the stored file (null while it could not be hashed).
+             */
+            sha256: string | null;
+            /**
+             * Size
+             * @description The API's own measure of the stored file.
+             */
+            size: number;
+        };
+        /** ExportFormatInfo */
+        ExportFormatInfo: {
+            /** Extension */
+            extension: string;
+            /** Format */
+            format: string;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Machineonly
+             * @description The run was trained on a machine, so it can only be exported on a machine
+             */
+            machineOnly: boolean;
+        };
+        /** ExportParity */
+        ExportParity: {
+            /** Atol */
+            atol: number;
+            /** Images */
+            images: number;
+            /** Maxabsdiff */
+            maxAbsDiff: number;
+            /** Rtol */
+            rtol: number;
+            /**
+             * Source
+             * @description stored: the run's validation pictures; generated: synthetic pictures
+             */
+            source: string;
+        };
+        /** FlaggedFrame */
+        FlaggedFrame: {
+            /** Detail */
+            detail: string;
+            /** Frame */
+            frame: number;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "train" | "val" | "both";
+        };
+        /** FrameHash */
+        FrameHash: {
+            /** Dhash */
+            dhash: string;
+            /** Frame */
+            frame: number;
+            /** Phash */
+            phash: string;
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "train" | "val" | "both";
+        };
+        /** FrameSize */
+        FrameSize: {
+            /** Height */
+            height: number;
+            /** Width */
+            width: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Headline */
+        Headline: {
+            /** Nextstep */
+            nextStep: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** HealthDocument */
+        HealthDocument: {
+            /** Checks */
+            checks: components["schemas"]["CheckResult"][];
+            /** Classes */
+            classes: components["schemas"]["ClassRow"][];
+            /** Coreversion */
+            coreVersion: string;
+            /** Createdat */
+            createdAt: string;
+            duplicates: components["schemas"]["Duplicates"];
+            /** Flagged */
+            flagged: components["schemas"]["FlaggedFrame"][];
+            frame: components["schemas"]["FrameSize"];
+            /** Framehashes */
+            frameHashes: components["schemas"]["FrameHash"][];
+            headline: components["schemas"]["Headline"] | null;
+            histograms: components["schemas"]["Histograms"];
+            inputs: components["schemas"]["Inputs"];
+            /** Jobid */
+            jobId: string;
+            leakage: components["schemas"]["Leakage"];
+            /**
+             * Schema
+             * @constant
+             */
+            schema: "dataset-health";
+            summary: components["schemas"]["Summary"];
+            truncated: components["schemas"]["Truncated"];
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+            /** Versionid */
+            versionId: string;
+        };
+        /** Histogram */
+        Histogram: {
+            /** Edges */
+            edges: number[];
+            /** Train */
+            train: number[];
+            /** Val */
+            val: number[];
+        };
+        /** Histograms */
+        Histograms: {
+            boxArea: components["schemas"]["Histogram"];
+            objectsPerFrame: components["schemas"]["Histogram"];
+            timeline: components["schemas"]["Histogram"];
+        };
+        /** Inputs */
+        Inputs: {
+            /** Frames */
+            frames: boolean;
+            /** Labels */
+            labels: boolean;
+            /** Masks */
+            masks: boolean;
+            /** Split */
+            split: boolean;
+            /** Tracks */
+            tracks: boolean;
         };
         /** JobCard */
         JobCard: {
@@ -2124,6 +2392,21 @@ export interface components {
             workflow?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** Leakage */
+        Leakage: {
+            /** Hashdistance */
+            hashDistance: number;
+            /** Neighbourgap */
+            neighbourGap: number;
+            /** Tracks */
+            tracks: number;
+            /** Tracksinbothsplits */
+            tracksInBothSplits: number;
+            /** Valneartrain */
+            valNearTrain: number;
+            /** Valwithtrainneighbour */
+            valWithTrainNeighbour: number;
         };
         /** LibraryModel */
         LibraryModel: {
@@ -2293,6 +2576,75 @@ export interface components {
             versionName: string;
             /** Versionnumber */
             versionNumber: number;
+        };
+        /**
+         * ModelExport
+         * @description One export of a run. Everything here is mapped or measured by the API, never copied from a worker's text.
+         */
+        ModelExport: {
+            /**
+             * Checksum
+             * @description verified, mismatch or unavailable (completed exports only); only verified is downloadable
+             */
+            checksum?: string | null;
+            /** Createdat */
+            createdAt: string;
+            /**
+             * Downloadpath
+             * @description The download route, only for a verified export
+             */
+            downloadPath?: string | null;
+            /**
+             * Error
+             * @description One of a fixed set of reasons, for a failed or stopped export
+             */
+            error?: string | null;
+            /** Exportid */
+            exportId: string;
+            file?: components["schemas"]["ExportFile"] | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /** Format */
+            format: string;
+            /** Frameworkversions */
+            frameworkVersions?: {
+                [key: string]: string;
+            } | null;
+            /** Imagesize */
+            imageSize?: number | null;
+            /** Opset */
+            opset?: number | null;
+            parity?: components["schemas"]["ExportParity"] | null;
+            /** Percent */
+            percent: number;
+            /**
+             * Placement
+             * @description cloud or machine: where it runs, copied from where the run was trained
+             */
+            placement: string;
+            /**
+             * Stage
+             * @description preparing, downloading, staging, converting, verifying or uploading
+             */
+            stage?: string | null;
+            /**
+             * State
+             * @description QUEUED, RUNNING, COMPLETED, FAILED or CANCELLED
+             */
+            state: string;
+        };
+        /** ModelExports */
+        ModelExports: {
+            /**
+             * Exports
+             * @description The latest export of each format
+             */
+            exports: components["schemas"]["ModelExport"][];
+            /**
+             * Formats
+             * @description The formats the run's family can be exported to (none: not yet)
+             */
+            formats: components["schemas"]["ExportFormatInfo"][];
         };
         /**
          * ModelPackage
@@ -2712,6 +3064,17 @@ export interface components {
             includeFrames: boolean;
         };
         /**
+         * StartModelExport
+         * @description The one thing the caller chooses: the format. Where it runs, the file names and the weights all come from the server.
+         */
+        StartModelExport: {
+            /**
+             * Format
+             * @constant
+             */
+            format: "onnx";
+        };
+        /**
          * StartReanchor
          * @description One or more objects to restart from a corrected box, as one operation.
          */
@@ -2754,6 +3117,27 @@ export interface components {
             target?: components["schemas"]["ComputeTarget"] | null;
             /** Versionid */
             versionId?: string | null;
+        };
+        /** Summary */
+        Summary: {
+            /** Classes */
+            classes: number;
+            /** Flaggedframes */
+            flaggedFrames: number;
+            /** Frames */
+            frames: number;
+            /** Instances */
+            instances: number;
+            /** Notes */
+            notes: number;
+            /** Objects */
+            objects: number;
+            /** Train */
+            train: number;
+            /** Val */
+            val: number;
+            /** Warnings */
+            warnings: number;
         };
         /**
          * TargetDevice
@@ -2934,6 +3318,15 @@ export interface components {
             versionId?: string | null;
             waiting?: components["schemas"]["Waiting"] | null;
         };
+        /** Truncated */
+        Truncated: {
+            /** Flagged */
+            flagged: number;
+            /** Framehashes */
+            frameHashes: number;
+            /** Groups */
+            groups: number;
+        };
         /** UnreadCount */
         UnreadCount: {
             /** Unreadcount */
@@ -2990,6 +3383,29 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VersionHealth
+         * @description The check of a version's data: its state and, once ready, the validated report.
+         */
+        VersionHealth: {
+            /** Error */
+            error?: string | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /**
+             * Percent
+             * @default 0
+             */
+            percent: number;
+            report?: components["schemas"]["HealthDocument"] | null;
+            /** Startedat */
+            startedAt?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "queued" | "running" | "ready" | "failed";
         };
         /** VersionList */
         VersionList: {
@@ -3073,243 +3489,6 @@ export interface components {
              */
             state: "none" | "pending" | "ready" | "failed" | "skipped";
         };
-        /** CheckResult */
-        CheckResult: {
-            /** Count */
-            count: number;
-            /** Id */
-            id: string;
-            /** Needs */
-            needs: ("labels" | "masks" | "split" | "tracks" | "frames")[];
-            /** Nextstep */
-            nextStep: string;
-            /** Reason */
-            reason: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "warning" | "note" | "passed" | "skipped";
-            /** Title */
-            title: string;
-            /** Total */
-            total: number;
-        };
-        /** ClassRow */
-        ClassRow: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Trainframes */
-            trainFrames: number;
-            /** Traininstances */
-            trainInstances: number;
-            /** Valframes */
-            valFrames: number;
-            /** Valinstances */
-            valInstances: number;
-        };
-        /** DuplicateGroup */
-        DuplicateGroup: {
-            /** Frames */
-            frames: number[];
-            /** Train */
-            train: number;
-            /** Val */
-            val: number;
-        };
-        /** Duplicates */
-        Duplicates: {
-            /** Distincttrain */
-            distinctTrain: number;
-            /** Distinctval */
-            distinctVal: number;
-            /** Groups */
-            groups: components["schemas"]["DuplicateGroup"][];
-        };
-        /** FlaggedFrame */
-        FlaggedFrame: {
-            /** Detail */
-            detail: string;
-            /** Frame */
-            frame: number;
-            /** Reasons */
-            reasons: string[];
-            /**
-             * Split
-             * @enum {string}
-             */
-            split: "train" | "val" | "both";
-        };
-        /** FrameHash */
-        FrameHash: {
-            /** Dhash */
-            dhash: string;
-            /** Frame */
-            frame: number;
-            /** Phash */
-            phash: string;
-            /**
-             * Split
-             * @enum {string}
-             */
-            split: "train" | "val" | "both";
-        };
-        /** FrameSize */
-        FrameSize: {
-            /** Height */
-            height: number;
-            /** Width */
-            width: number;
-        };
-        /** Headline */
-        Headline: {
-            /** Nextstep */
-            nextStep: string;
-            /** Text */
-            text: string;
-            /** Title */
-            title: string;
-        };
-        /** HealthDocument */
-        HealthDocument: {
-            /** Checks */
-            checks: components["schemas"]["CheckResult"][];
-            /** Classes */
-            classes: components["schemas"]["ClassRow"][];
-            /** Coreversion */
-            coreVersion: string;
-            /** Createdat */
-            createdAt: string;
-            duplicates: components["schemas"]["Duplicates"];
-            /** Flagged */
-            flagged: components["schemas"]["FlaggedFrame"][];
-            frame: components["schemas"]["FrameSize"];
-            /** Framehashes */
-            frameHashes: components["schemas"]["FrameHash"][];
-            headline: components["schemas"]["Headline"] | null;
-            histograms: components["schemas"]["Histograms"];
-            inputs: components["schemas"]["Inputs"];
-            /** Jobid */
-            jobId: string;
-            leakage: components["schemas"]["Leakage"];
-            /**
-             * Schema
-             * @constant
-             */
-            schema: "dataset-health";
-            summary: components["schemas"]["Summary"];
-            truncated: components["schemas"]["Truncated"];
-            /**
-             * Version
-             * @constant
-             */
-            version: 1;
-            /** Versionid */
-            versionId: string;
-        };
-        /** Histogram */
-        Histogram: {
-            /** Edges */
-            edges: number[];
-            /** Train */
-            train: number[];
-            /** Val */
-            val: number[];
-        };
-        /** Histograms */
-        Histograms: {
-            boxArea: components["schemas"]["Histogram"];
-            objectsPerFrame: components["schemas"]["Histogram"];
-            timeline: components["schemas"]["Histogram"];
-        };
-        /** Inputs */
-        Inputs: {
-            /** Frames */
-            frames: boolean;
-            /** Labels */
-            labels: boolean;
-            /** Masks */
-            masks: boolean;
-            /** Split */
-            split: boolean;
-            /** Tracks */
-            tracks: boolean;
-        };
-        /** Leakage */
-        Leakage: {
-            /** Hashdistance */
-            hashDistance: number;
-            /** Neighbourgap */
-            neighbourGap: number;
-            /** Tracks */
-            tracks: number;
-            /** Tracksinbothsplits */
-            tracksInBothSplits: number;
-            /** Valneartrain */
-            valNearTrain: number;
-            /** Valwithtrainneighbour */
-            valWithTrainNeighbour: number;
-        };
-        /** Summary */
-        Summary: {
-            /** Classes */
-            classes: number;
-            /** Flaggedframes */
-            flaggedFrames: number;
-            /** Frames */
-            frames: number;
-            /** Instances */
-            instances: number;
-            /** Notes */
-            notes: number;
-            /** Objects */
-            objects: number;
-            /** Train */
-            train: number;
-            /** Val */
-            val: number;
-            /** Warnings */
-            warnings: number;
-        };
-        /** Truncated */
-        Truncated: {
-            /** Flagged */
-            flagged: number;
-            /** Framehashes */
-            frameHashes: number;
-            /** Groups */
-            groups: number;
-        };
-        /**
-         * VersionHealth
-         * @description The check of a version's data: its state and, once ready, the validated report.
-         */
-        VersionHealth: {
-            /** Error */
-            error?: string | null;
-            /** Finishedat */
-            finishedAt?: string | null;
-            /**
-             * Percent
-             * @default 0
-             */
-            percent: number;
-            report?: components["schemas"]["HealthDocument"] | null;
-            /** Startedat */
-            startedAt?: string | null;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "none" | "queued" | "running" | "ready" | "failed";
-        };
-        /**
-         * CheckHealth
-         * @description The check takes no input: a body with any field is refused.
-         */
-        CheckHealth: Record<string, never>;
     };
     responses: never;
     parameters: never;
@@ -3813,6 +3992,90 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    datasets_versionHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionHealth"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_checkHealth: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CheckHealth"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionHealth"];
+                };
+            };
+            /** @description The version is not ready, a check is in progress, it is already checked or it failed too often. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The caller already has as many checks in progress as allowed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6212,6 +6475,116 @@ export interface operations {
             };
         };
     };
+    trainingRuns_exports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelExports"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_startExport: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartModelExport"];
+            };
+        };
+        responses: {
+            /** @description A completed export of these weights already exists; nothing was queued. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelExport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_exportDownload: {
+        parameters: {
+            query?: {
+                /** @description false: answer with the link as JSON instead of redirecting */
+                redirect?: boolean;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to a short-lived read-only link. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     trainingRuns_package: {
         parameters: {
             query?: never;
@@ -6315,90 +6688,6 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
-            };
-        };
-    };
-    datasets_versionHealth: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataset_id: string;
-                version_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VersionHealth"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    datasets_checkHealth: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: string | null;
-            };
-            path: {
-                dataset_id: string;
-                version_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CheckHealth"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VersionHealth"];
-                };
-            };
-            /** @description The version is not ready, a check is in progress, it is already checked or it failed too often. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description The caller already has as many checks in progress as allowed. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

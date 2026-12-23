@@ -13,5 +13,10 @@
     "kind": "training.run",
     "name": "Training",
     "needs": "an NVIDIA GPU with 8 GB (compute 7.5 or newer)"
+  },
+  {
+    "kind": "model.export",
+    "name": "Model export",
+    "needs": "a Windows machine with the connector"
   }
 ]

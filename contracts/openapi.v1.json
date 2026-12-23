@@ -430,6 +430,87 @@
         "title": "CatalogModel",
         "type": "object"
       },
+      "CheckHealth": {
+        "additionalProperties": false,
+        "description": "The check takes no input: a body with any field is refused.",
+        "properties": {},
+        "title": "CheckHealth",
+        "type": "object"
+      },
+      "CheckResult": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "id": {
+            "maxLength": 60,
+            "title": "Id",
+            "type": "string"
+          },
+          "needs": {
+            "items": {
+              "enum": [
+                "labels",
+                "masks",
+                "split",
+                "tracks",
+                "frames"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Needs",
+            "type": "array"
+          },
+          "nextStep": {
+            "maxLength": 300,
+            "title": "Nextstep",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "warning",
+              "note",
+              "passed",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string"
+          },
+          "total": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "needs",
+          "status",
+          "reason",
+          "nextStep",
+          "count",
+          "total"
+        ],
+        "title": "CheckResult",
+        "type": "object"
+      },
       "ClassIn": {
         "additionalProperties": false,
         "properties": {
@@ -462,6 +543,56 @@
           "name"
         ],
         "title": "ClassIn",
+        "type": "object"
+      },
+      "ClassRow": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "title": "Name",
+            "type": "string"
+          },
+          "trainFrames": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Trainframes",
+            "type": "integer"
+          },
+          "trainInstances": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Traininstances",
+            "type": "integer"
+          },
+          "valFrames": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Valframes",
+            "type": "integer"
+          },
+          "valInstances": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Valinstances",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "trainInstances",
+          "valInstances",
+          "trainFrames",
+          "valFrames"
+        ],
+        "title": "ClassRow",
         "type": "object"
       },
       "CompleteUpload": {
@@ -1083,6 +1214,276 @@
         "title": "DeleteResult",
         "type": "object"
       },
+      "DuplicateGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "frames": {
+            "items": {
+              "maximum": 10000000.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 200,
+            "title": "Frames",
+            "type": "array"
+          },
+          "train": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Train",
+            "type": "integer"
+          },
+          "val": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Val",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "frames",
+          "train",
+          "val"
+        ],
+        "title": "DuplicateGroup",
+        "type": "object"
+      },
+      "Duplicates": {
+        "additionalProperties": false,
+        "properties": {
+          "distinctTrain": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Distincttrain",
+            "type": "integer"
+          },
+          "distinctVal": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Distinctval",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicateGroup"
+            },
+            "maxItems": 500,
+            "title": "Groups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups",
+          "distinctTrain",
+          "distinctVal"
+        ],
+        "title": "Duplicates",
+        "type": "object"
+      },
+      "ExportFile": {
+        "properties": {
+          "name": {
+            "description": "The file name a download is saved as.",
+            "title": "Name",
+            "type": "string"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The API's own SHA-256 of the stored file (null while it could not be hashed).",
+            "title": "Sha256"
+          },
+          "size": {
+            "description": "The API's own measure of the stored file.",
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "size",
+          "sha256"
+        ],
+        "title": "ExportFile",
+        "type": "object"
+      },
+      "ExportFormatInfo": {
+        "properties": {
+          "extension": {
+            "title": "Extension",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "machineOnly": {
+            "description": "The run was trained on a machine, so it can only be exported on a machine",
+            "title": "Machineonly",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "format",
+          "label",
+          "extension",
+          "help",
+          "machineOnly"
+        ],
+        "title": "ExportFormatInfo",
+        "type": "object"
+      },
+      "ExportParity": {
+        "properties": {
+          "atol": {
+            "title": "Atol",
+            "type": "number"
+          },
+          "images": {
+            "title": "Images",
+            "type": "integer"
+          },
+          "maxAbsDiff": {
+            "title": "Maxabsdiff",
+            "type": "number"
+          },
+          "rtol": {
+            "title": "Rtol",
+            "type": "number"
+          },
+          "source": {
+            "description": "stored: the run's validation pictures; generated: synthetic pictures",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "images",
+          "source",
+          "maxAbsDiff",
+          "rtol",
+          "atol"
+        ],
+        "title": "ExportParity",
+        "type": "object"
+      },
+      "FlaggedFrame": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "maxLength": 300,
+            "title": "Detail",
+            "type": "string"
+          },
+          "frame": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "maxLength": 300,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Reasons",
+            "type": "array"
+          },
+          "split": {
+            "enum": [
+              "train",
+              "val",
+              "both"
+            ],
+            "title": "Split",
+            "type": "string"
+          }
+        },
+        "required": [
+          "frame",
+          "split",
+          "reasons",
+          "detail"
+        ],
+        "title": "FlaggedFrame",
+        "type": "object"
+      },
+      "FrameHash": {
+        "additionalProperties": false,
+        "properties": {
+          "dhash": {
+            "pattern": "^[0-9a-f]{16}$",
+            "title": "Dhash",
+            "type": "string"
+          },
+          "frame": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "phash": {
+            "pattern": "^[0-9a-f]{16}$",
+            "title": "Phash",
+            "type": "string"
+          },
+          "split": {
+            "enum": [
+              "train",
+              "val",
+              "both"
+            ],
+            "title": "Split",
+            "type": "string"
+          }
+        },
+        "required": [
+          "frame",
+          "split",
+          "phash",
+          "dhash"
+        ],
+        "title": "FrameHash",
+        "type": "object"
+      },
+      "FrameSize": {
+        "additionalProperties": false,
+        "properties": {
+          "height": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "width": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width",
+          "height"
+        ],
+        "title": "FrameSize",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1094,6 +1495,253 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Headline": {
+        "additionalProperties": false,
+        "properties": {
+          "nextStep": {
+            "maxLength": 300,
+            "title": "Nextstep",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 300,
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text",
+          "nextStep"
+        ],
+        "title": "Headline",
+        "type": "object"
+      },
+      "HealthDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckResult"
+            },
+            "maxItems": 9,
+            "title": "Checks",
+            "type": "array"
+          },
+          "classes": {
+            "items": {
+              "$ref": "#/components/schemas/ClassRow"
+            },
+            "maxItems": 1000,
+            "title": "Classes",
+            "type": "array"
+          },
+          "coreVersion": {
+            "maxLength": 40,
+            "title": "Coreversion",
+            "type": "string"
+          },
+          "createdAt": {
+            "maxLength": 300,
+            "title": "Createdat",
+            "type": "string"
+          },
+          "duplicates": {
+            "$ref": "#/components/schemas/Duplicates"
+          },
+          "flagged": {
+            "items": {
+              "$ref": "#/components/schemas/FlaggedFrame"
+            },
+            "maxItems": 500,
+            "title": "Flagged",
+            "type": "array"
+          },
+          "frame": {
+            "$ref": "#/components/schemas/FrameSize"
+          },
+          "frameHashes": {
+            "items": {
+              "$ref": "#/components/schemas/FrameHash"
+            },
+            "maxItems": 20000,
+            "title": "Framehashes",
+            "type": "array"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Headline"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "histograms": {
+            "$ref": "#/components/schemas/Histograms"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/Inputs"
+          },
+          "jobId": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Jobid",
+            "type": "string"
+          },
+          "leakage": {
+            "$ref": "#/components/schemas/Leakage"
+          },
+          "schema": {
+            "const": "dataset-health",
+            "title": "Schema",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary"
+          },
+          "truncated": {
+            "$ref": "#/components/schemas/Truncated"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          },
+          "versionId": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Versionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema",
+          "version",
+          "jobId",
+          "versionId",
+          "createdAt",
+          "coreVersion",
+          "frame",
+          "inputs",
+          "summary",
+          "checks",
+          "classes",
+          "histograms",
+          "headline",
+          "leakage",
+          "duplicates",
+          "flagged",
+          "frameHashes",
+          "truncated"
+        ],
+        "title": "HealthDocument",
+        "type": "object"
+      },
+      "Histogram": {
+        "additionalProperties": false,
+        "properties": {
+          "edges": {
+            "items": {
+              "maximum": 10000000.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "maxItems": 101,
+            "minItems": 2,
+            "title": "Edges",
+            "type": "array"
+          },
+          "train": {
+            "items": {
+              "maximum": 10000000.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "title": "Train",
+            "type": "array"
+          },
+          "val": {
+            "items": {
+              "maximum": 10000000.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "title": "Val",
+            "type": "array"
+          }
+        },
+        "required": [
+          "edges",
+          "train",
+          "val"
+        ],
+        "title": "Histogram",
+        "type": "object"
+      },
+      "Histograms": {
+        "additionalProperties": false,
+        "properties": {
+          "boxArea": {
+            "$ref": "#/components/schemas/Histogram"
+          },
+          "objectsPerFrame": {
+            "$ref": "#/components/schemas/Histogram"
+          },
+          "timeline": {
+            "$ref": "#/components/schemas/Histogram"
+          }
+        },
+        "required": [
+          "boxArea",
+          "objectsPerFrame",
+          "timeline"
+        ],
+        "title": "Histograms",
+        "type": "object"
+      },
+      "Inputs": {
+        "additionalProperties": false,
+        "properties": {
+          "frames": {
+            "title": "Frames",
+            "type": "boolean"
+          },
+          "labels": {
+            "title": "Labels",
+            "type": "boolean"
+          },
+          "masks": {
+            "title": "Masks",
+            "type": "boolean"
+          },
+          "split": {
+            "title": "Split",
+            "type": "boolean"
+          },
+          "tracks": {
+            "title": "Tracks",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "labels",
+          "masks",
+          "split",
+          "tracks",
+          "frames"
+        ],
+        "title": "Inputs",
         "type": "object"
       },
       "JobCard": {
@@ -1510,6 +2158,57 @@
           "job"
         ],
         "title": "JobWorkspace",
+        "type": "object"
+      },
+      "Leakage": {
+        "additionalProperties": false,
+        "properties": {
+          "hashDistance": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Hashdistance",
+            "type": "integer"
+          },
+          "neighbourGap": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Neighbourgap",
+            "type": "integer"
+          },
+          "tracks": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Tracks",
+            "type": "integer"
+          },
+          "tracksInBothSplits": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Tracksinbothsplits",
+            "type": "integer"
+          },
+          "valNearTrain": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Valneartrain",
+            "type": "integer"
+          },
+          "valWithTrainNeighbour": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Valwithtrainneighbour",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "neighbourGap",
+          "valWithTrainNeighbour",
+          "tracks",
+          "tracksInBothSplits",
+          "hashDistance",
+          "valNearTrain"
+        ],
+        "title": "Leakage",
         "type": "object"
       },
       "LibraryModel": {
@@ -1997,6 +2696,188 @@
           "status"
         ],
         "title": "Model",
+        "type": "object"
+      },
+      "ModelExport": {
+        "description": "One export of a run. Everything here is mapped or measured by the API, never copied from a worker's text.",
+        "properties": {
+          "checksum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "verified, mismatch or unavailable (completed exports only); only verified is downloadable",
+            "title": "Checksum"
+          },
+          "createdAt": {
+            "title": "Createdat",
+            "type": "string"
+          },
+          "downloadPath": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The download route, only for a verified export",
+            "title": "Downloadpath"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of a fixed set of reasons, for a failed or stopped export",
+            "title": "Error"
+          },
+          "exportId": {
+            "title": "Exportid",
+            "type": "string"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportFile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finishedat"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "frameworkVersions": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frameworkversions"
+          },
+          "imageSize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imagesize"
+          },
+          "opset": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opset"
+          },
+          "parity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportParity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "number"
+          },
+          "placement": {
+            "description": "cloud or machine: where it runs, copied from where the run was trained",
+            "title": "Placement",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "preparing, downloading, staging, converting, verifying or uploading",
+            "title": "Stage"
+          },
+          "state": {
+            "description": "QUEUED, RUNNING, COMPLETED, FAILED or CANCELLED",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exportId",
+          "format",
+          "state",
+          "percent",
+          "createdAt",
+          "placement"
+        ],
+        "title": "ModelExport",
+        "type": "object"
+      },
+      "ModelExports": {
+        "properties": {
+          "exports": {
+            "description": "The latest export of each format",
+            "items": {
+              "$ref": "#/components/schemas/ModelExport"
+            },
+            "title": "Exports",
+            "type": "array"
+          },
+          "formats": {
+            "description": "The formats the run's family can be exported to (none: not yet)",
+            "items": {
+              "$ref": "#/components/schemas/ExportFormatInfo"
+            },
+            "title": "Formats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "exports",
+          "formats"
+        ],
+        "title": "ModelExports",
         "type": "object"
       },
       "ModelPackage": {
@@ -3151,6 +4032,22 @@
         "title": "StartExport",
         "type": "object"
       },
+      "StartModelExport": {
+        "additionalProperties": false,
+        "description": "The one thing the caller chooses: the format. Where it runs, the file names and the weights all come from the server.",
+        "properties": {
+          "format": {
+            "const": "onnx",
+            "title": "Format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "title": "StartModelExport",
+        "type": "object"
+      },
       "StartReanchor": {
         "additionalProperties": false,
         "description": "One or more objects to restart from a corrected box, as one operation.",
@@ -3317,6 +4214,78 @@
           "modelId"
         ],
         "title": "StartTrainingRun",
+        "type": "object"
+      },
+      "Summary": {
+        "additionalProperties": false,
+        "properties": {
+          "classes": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Classes",
+            "type": "integer"
+          },
+          "flaggedFrames": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Flaggedframes",
+            "type": "integer"
+          },
+          "frames": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Frames",
+            "type": "integer"
+          },
+          "instances": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Instances",
+            "type": "integer"
+          },
+          "notes": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Notes",
+            "type": "integer"
+          },
+          "objects": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Objects",
+            "type": "integer"
+          },
+          "train": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Train",
+            "type": "integer"
+          },
+          "val": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Val",
+            "type": "integer"
+          },
+          "warnings": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "frames",
+          "train",
+          "val",
+          "instances",
+          "objects",
+          "classes",
+          "warnings",
+          "notes",
+          "flaggedFrames"
+        ],
+        "title": "Summary",
         "type": "object"
       },
       "TargetDevice": {
@@ -3999,6 +4968,36 @@
         "title": "TrainingRunSummary",
         "type": "object"
       },
+      "Truncated": {
+        "additionalProperties": false,
+        "properties": {
+          "flagged": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Flagged",
+            "type": "integer"
+          },
+          "frameHashes": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Framehashes",
+            "type": "integer"
+          },
+          "groups": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Groups",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flagged",
+          "groups",
+          "frameHashes"
+        ],
+        "title": "Truncated",
+        "type": "object"
+      },
       "UnreadCount": {
         "properties": {
           "unreadCount": {
@@ -4197,6 +5196,75 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionHealth": {
+        "description": "The check of a version's data: its state and, once ready, the validated report.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finishedat"
+          },
+          "percent": {
+            "default": 0.0,
+            "title": "Percent",
+            "type": "number"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealthDocument"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedat"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "queued",
+              "running",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "VersionHealth",
         "type": "object"
       },
       "VersionList": {
@@ -4444,775 +5512,6 @@
           "state"
         ],
         "title": "WorkspacePlayback",
-        "type": "object"
-      },
-      "CheckResult": {
-        "additionalProperties": false,
-        "properties": {
-          "count": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Count",
-            "type": "integer"
-          },
-          "id": {
-            "maxLength": 60,
-            "title": "Id",
-            "type": "string"
-          },
-          "needs": {
-            "items": {
-              "enum": [
-                "labels",
-                "masks",
-                "split",
-                "tracks",
-                "frames"
-              ],
-              "type": "string"
-            },
-            "maxItems": 5,
-            "title": "Needs",
-            "type": "array"
-          },
-          "nextStep": {
-            "maxLength": 300,
-            "title": "Nextstep",
-            "type": "string"
-          },
-          "reason": {
-            "maxLength": 300,
-            "title": "Reason",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "warning",
-              "note",
-              "passed",
-              "skipped"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "title": {
-            "maxLength": 300,
-            "title": "Title",
-            "type": "string"
-          },
-          "total": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "needs",
-          "status",
-          "reason",
-          "nextStep",
-          "count",
-          "total"
-        ],
-        "title": "CheckResult",
-        "type": "object"
-      },
-      "ClassRow": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Id",
-            "type": "integer"
-          },
-          "name": {
-            "maxLength": 100,
-            "title": "Name",
-            "type": "string"
-          },
-          "trainFrames": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Trainframes",
-            "type": "integer"
-          },
-          "trainInstances": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Traininstances",
-            "type": "integer"
-          },
-          "valFrames": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Valframes",
-            "type": "integer"
-          },
-          "valInstances": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Valinstances",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "trainInstances",
-          "valInstances",
-          "trainFrames",
-          "valFrames"
-        ],
-        "title": "ClassRow",
-        "type": "object"
-      },
-      "DuplicateGroup": {
-        "additionalProperties": false,
-        "properties": {
-          "frames": {
-            "items": {
-              "maximum": 10000000.0,
-              "minimum": 0.0,
-              "type": "integer"
-            },
-            "maxItems": 200,
-            "title": "Frames",
-            "type": "array"
-          },
-          "train": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Train",
-            "type": "integer"
-          },
-          "val": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Val",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "frames",
-          "train",
-          "val"
-        ],
-        "title": "DuplicateGroup",
-        "type": "object"
-      },
-      "Duplicates": {
-        "additionalProperties": false,
-        "properties": {
-          "distinctTrain": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Distincttrain",
-            "type": "integer"
-          },
-          "distinctVal": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Distinctval",
-            "type": "integer"
-          },
-          "groups": {
-            "items": {
-              "$ref": "#/components/schemas/DuplicateGroup"
-            },
-            "maxItems": 500,
-            "title": "Groups",
-            "type": "array"
-          }
-        },
-        "required": [
-          "groups",
-          "distinctTrain",
-          "distinctVal"
-        ],
-        "title": "Duplicates",
-        "type": "object"
-      },
-      "FlaggedFrame": {
-        "additionalProperties": false,
-        "properties": {
-          "detail": {
-            "maxLength": 300,
-            "title": "Detail",
-            "type": "string"
-          },
-          "frame": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Frame",
-            "type": "integer"
-          },
-          "reasons": {
-            "items": {
-              "maxLength": 300,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "title": "Reasons",
-            "type": "array"
-          },
-          "split": {
-            "enum": [
-              "train",
-              "val",
-              "both"
-            ],
-            "title": "Split",
-            "type": "string"
-          }
-        },
-        "required": [
-          "frame",
-          "split",
-          "reasons",
-          "detail"
-        ],
-        "title": "FlaggedFrame",
-        "type": "object"
-      },
-      "FrameHash": {
-        "additionalProperties": false,
-        "properties": {
-          "dhash": {
-            "pattern": "^[0-9a-f]{16}$",
-            "title": "Dhash",
-            "type": "string"
-          },
-          "frame": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Frame",
-            "type": "integer"
-          },
-          "phash": {
-            "pattern": "^[0-9a-f]{16}$",
-            "title": "Phash",
-            "type": "string"
-          },
-          "split": {
-            "enum": [
-              "train",
-              "val",
-              "both"
-            ],
-            "title": "Split",
-            "type": "string"
-          }
-        },
-        "required": [
-          "frame",
-          "split",
-          "phash",
-          "dhash"
-        ],
-        "title": "FrameHash",
-        "type": "object"
-      },
-      "FrameSize": {
-        "additionalProperties": false,
-        "properties": {
-          "height": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Height",
-            "type": "integer"
-          },
-          "width": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Width",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "width",
-          "height"
-        ],
-        "title": "FrameSize",
-        "type": "object"
-      },
-      "Headline": {
-        "additionalProperties": false,
-        "properties": {
-          "nextStep": {
-            "maxLength": 300,
-            "title": "Nextstep",
-            "type": "string"
-          },
-          "text": {
-            "maxLength": 300,
-            "title": "Text",
-            "type": "string"
-          },
-          "title": {
-            "maxLength": 300,
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "text",
-          "nextStep"
-        ],
-        "title": "Headline",
-        "type": "object"
-      },
-      "HealthDocument": {
-        "additionalProperties": false,
-        "properties": {
-          "checks": {
-            "items": {
-              "$ref": "#/components/schemas/CheckResult"
-            },
-            "maxItems": 9,
-            "title": "Checks",
-            "type": "array"
-          },
-          "classes": {
-            "items": {
-              "$ref": "#/components/schemas/ClassRow"
-            },
-            "maxItems": 1000,
-            "title": "Classes",
-            "type": "array"
-          },
-          "coreVersion": {
-            "maxLength": 40,
-            "title": "Coreversion",
-            "type": "string"
-          },
-          "createdAt": {
-            "maxLength": 300,
-            "title": "Createdat",
-            "type": "string"
-          },
-          "duplicates": {
-            "$ref": "#/components/schemas/Duplicates"
-          },
-          "flagged": {
-            "items": {
-              "$ref": "#/components/schemas/FlaggedFrame"
-            },
-            "maxItems": 500,
-            "title": "Flagged",
-            "type": "array"
-          },
-          "frame": {
-            "$ref": "#/components/schemas/FrameSize"
-          },
-          "frameHashes": {
-            "items": {
-              "$ref": "#/components/schemas/FrameHash"
-            },
-            "maxItems": 20000,
-            "title": "Framehashes",
-            "type": "array"
-          },
-          "headline": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Headline"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "histograms": {
-            "$ref": "#/components/schemas/Histograms"
-          },
-          "inputs": {
-            "$ref": "#/components/schemas/Inputs"
-          },
-          "jobId": {
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Jobid",
-            "type": "string"
-          },
-          "leakage": {
-            "$ref": "#/components/schemas/Leakage"
-          },
-          "schema": {
-            "const": "dataset-health",
-            "title": "Schema",
-            "type": "string"
-          },
-          "summary": {
-            "$ref": "#/components/schemas/Summary"
-          },
-          "truncated": {
-            "$ref": "#/components/schemas/Truncated"
-          },
-          "version": {
-            "const": 1,
-            "title": "Version",
-            "type": "integer"
-          },
-          "versionId": {
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Versionid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "schema",
-          "version",
-          "jobId",
-          "versionId",
-          "createdAt",
-          "coreVersion",
-          "frame",
-          "inputs",
-          "summary",
-          "checks",
-          "classes",
-          "histograms",
-          "headline",
-          "leakage",
-          "duplicates",
-          "flagged",
-          "frameHashes",
-          "truncated"
-        ],
-        "title": "HealthDocument",
-        "type": "object"
-      },
-      "Histogram": {
-        "additionalProperties": false,
-        "properties": {
-          "edges": {
-            "items": {
-              "maximum": 10000000.0,
-              "minimum": 0.0,
-              "type": "number"
-            },
-            "maxItems": 101,
-            "minItems": 2,
-            "title": "Edges",
-            "type": "array"
-          },
-          "train": {
-            "items": {
-              "maximum": 10000000.0,
-              "minimum": 0.0,
-              "type": "integer"
-            },
-            "maxItems": 100,
-            "title": "Train",
-            "type": "array"
-          },
-          "val": {
-            "items": {
-              "maximum": 10000000.0,
-              "minimum": 0.0,
-              "type": "integer"
-            },
-            "maxItems": 100,
-            "title": "Val",
-            "type": "array"
-          }
-        },
-        "required": [
-          "edges",
-          "train",
-          "val"
-        ],
-        "title": "Histogram",
-        "type": "object"
-      },
-      "Histograms": {
-        "additionalProperties": false,
-        "properties": {
-          "boxArea": {
-            "$ref": "#/components/schemas/Histogram"
-          },
-          "objectsPerFrame": {
-            "$ref": "#/components/schemas/Histogram"
-          },
-          "timeline": {
-            "$ref": "#/components/schemas/Histogram"
-          }
-        },
-        "required": [
-          "boxArea",
-          "objectsPerFrame",
-          "timeline"
-        ],
-        "title": "Histograms",
-        "type": "object"
-      },
-      "Inputs": {
-        "additionalProperties": false,
-        "properties": {
-          "frames": {
-            "title": "Frames",
-            "type": "boolean"
-          },
-          "labels": {
-            "title": "Labels",
-            "type": "boolean"
-          },
-          "masks": {
-            "title": "Masks",
-            "type": "boolean"
-          },
-          "split": {
-            "title": "Split",
-            "type": "boolean"
-          },
-          "tracks": {
-            "title": "Tracks",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "labels",
-          "masks",
-          "split",
-          "tracks",
-          "frames"
-        ],
-        "title": "Inputs",
-        "type": "object"
-      },
-      "Leakage": {
-        "additionalProperties": false,
-        "properties": {
-          "hashDistance": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Hashdistance",
-            "type": "integer"
-          },
-          "neighbourGap": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Neighbourgap",
-            "type": "integer"
-          },
-          "tracks": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Tracks",
-            "type": "integer"
-          },
-          "tracksInBothSplits": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Tracksinbothsplits",
-            "type": "integer"
-          },
-          "valNearTrain": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Valneartrain",
-            "type": "integer"
-          },
-          "valWithTrainNeighbour": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Valwithtrainneighbour",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "neighbourGap",
-          "valWithTrainNeighbour",
-          "tracks",
-          "tracksInBothSplits",
-          "hashDistance",
-          "valNearTrain"
-        ],
-        "title": "Leakage",
-        "type": "object"
-      },
-      "Summary": {
-        "additionalProperties": false,
-        "properties": {
-          "classes": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Classes",
-            "type": "integer"
-          },
-          "flaggedFrames": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Flaggedframes",
-            "type": "integer"
-          },
-          "frames": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Frames",
-            "type": "integer"
-          },
-          "instances": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Instances",
-            "type": "integer"
-          },
-          "notes": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Notes",
-            "type": "integer"
-          },
-          "objects": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Objects",
-            "type": "integer"
-          },
-          "train": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Train",
-            "type": "integer"
-          },
-          "val": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Val",
-            "type": "integer"
-          },
-          "warnings": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Warnings",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "frames",
-          "train",
-          "val",
-          "instances",
-          "objects",
-          "classes",
-          "warnings",
-          "notes",
-          "flaggedFrames"
-        ],
-        "title": "Summary",
-        "type": "object"
-      },
-      "Truncated": {
-        "additionalProperties": false,
-        "properties": {
-          "flagged": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Flagged",
-            "type": "integer"
-          },
-          "frameHashes": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Framehashes",
-            "type": "integer"
-          },
-          "groups": {
-            "maximum": 10000000.0,
-            "minimum": 0.0,
-            "title": "Groups",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "flagged",
-          "groups",
-          "frameHashes"
-        ],
-        "title": "Truncated",
-        "type": "object"
-      },
-      "VersionHealth": {
-        "description": "The check of a version's data: its state and, once ready, the validated report.",
-        "properties": {
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "finishedAt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Finishedat"
-          },
-          "percent": {
-            "default": 0.0,
-            "title": "Percent",
-            "type": "number"
-          },
-          "report": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HealthDocument"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "startedAt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Startedat"
-          },
-          "state": {
-            "enum": [
-              "none",
-              "queued",
-              "running",
-              "ready",
-              "failed"
-            ],
-            "title": "State",
-            "type": "string"
-          }
-        },
-        "required": [
-          "state"
-        ],
-        "title": "VersionHealth",
-        "type": "object"
-      },
-      "CheckHealth": {
-        "additionalProperties": false,
-        "description": "The check takes no input: a body with any field is refused.",
-        "properties": {},
-        "title": "CheckHealth",
         "type": "object"
       }
     }
@@ -5906,6 +6205,146 @@
           }
         },
         "summary": "Export a version as a zip",
+        "tags": [
+          "Datasets"
+        ]
+      }
+    },
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/health": {
+      "get": {
+        "operationId": "datasets_versionHealth",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The state of a version's health check and its report",
+        "tags": [
+          "Datasets"
+        ]
+      },
+      "post": {
+        "description": "Starts the check; no body (one with any field is a 422). With an ``Idempotency-Key`` a retry answers with the state instead of a 409.",
+        "operationId": "datasets_checkHealth",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CheckHealth"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The version is not ready, a check is in progress, it is already checked or it failed too often."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "The caller already has as many checks in progress as allowed."
+          }
+        },
+        "summary": "Check a version's data for leakage, duplicates and label problems",
         "tags": [
           "Datasets"
         ]
@@ -9739,6 +10178,181 @@
         ]
       }
     },
+    "/api/v1/training-runs/{run_id}/exports": {
+      "get": {
+        "description": "The latest export of each format, and the formats the run's family offers (an empty list: it cannot be exported yet).\nThe file size and SHA-256 are the API's own, taken from the stored file. The answer is never cached.",
+        "operationId": "trainingRuns_exports",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelExports"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The exports of a completed run and the formats it can be exported to",
+        "tags": [
+          "Training runs"
+        ]
+      },
+      "post": {
+        "description": "Queues an export where the run was trained (the cloud, or one of your Windows machines). With an\n``Idempotency-Key`` a retry returns the export it started. 409: the family cannot be exported, the weights changed,\nan export is already running, or no machine can take it; 429: a run or daily limit; 503: try again.",
+        "operationId": "trainingRuns_startExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartModelExport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A completed export of these weights already exists; nothing was queued."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export a completed run's model to another format",
+        "tags": [
+          "Training runs"
+        ]
+      }
+    },
+    "/api/v1/training-runs/{run_id}/exports/{export_id}/download": {
+      "get": {
+        "description": "A short-lived link to the export's file, saved as an attachment. Only a completed export whose stored file\nmatches the API's own checksum has one. A browser link cannot send the bearer token, so a page asks with\n``redirect=false`` and opens the returned link itself.",
+        "operationId": "trainingRuns_exportDownload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "title": "Export Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "false: answer with the link as JSON instead of redirecting",
+            "in": "query",
+            "name": "redirect",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "false: answer with the link as JSON instead of redirecting",
+              "title": "Redirect",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Redirect to a short-lived read-only link."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download a completed export",
+        "tags": [
+          "Training runs"
+        ]
+      }
+    },
     "/api/v1/training-runs/{run_id}/package": {
       "get": {
         "description": "The run's weights facts, checksum state, licence and file list. Built by the API from its own records;\nthe checksum is the API's hash of the weights now in storage.",
@@ -9876,146 +10490,6 @@
         "summary": "Readiness probe",
         "tags": [
           "Health"
-        ]
-      }
-    },
-    "/api/v1/datasets/{dataset_id}/versions/{version_id}/health": {
-      "get": {
-        "operationId": "datasets_versionHealth",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "dataset_id",
-            "required": true,
-            "schema": {
-              "title": "Dataset Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "version_id",
-            "required": true,
-            "schema": {
-              "title": "Version Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VersionHealth"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "The state of a version's health check and its report",
-        "tags": [
-          "Datasets"
-        ]
-      },
-      "post": {
-        "description": "Starts the check; no body (one with any field is a 422). With an ``Idempotency-Key`` a retry answers with the state instead of a 409.",
-        "operationId": "datasets_checkHealth",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "dataset_id",
-            "required": true,
-            "schema": {
-              "title": "Dataset Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "version_id",
-            "required": true,
-            "schema": {
-              "title": "Version Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Idempotency-Key"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/CheckHealth"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VersionHealth"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "409": {
-            "description": "The version is not ready, a check is in progress, it is already checked or it failed too often."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "429": {
-            "description": "The caller already has as many checks in progress as allowed."
-          }
-        },
-        "summary": "Check a version's data for leakage, duplicates and label problems",
-        "tags": [
-          "Datasets"
         ]
       }
     }
