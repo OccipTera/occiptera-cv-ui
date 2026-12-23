@@ -1562,6 +1562,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The state of a version's health check and its report */
+        get: operations["datasets_versionHealth"];
+        put?: never;
+        /**
+         * Check a version's data for leakage, duplicates and label problems
+         * @description Starts the check; no body (one with any field is a 422). With an ``Idempotency-Key`` a retry answers with the state instead of a 409.
+         */
+        post: operations["datasets_checkHealth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3052,6 +3073,243 @@ export interface components {
              */
             state: "none" | "pending" | "ready" | "failed" | "skipped";
         };
+        /** CheckResult */
+        CheckResult: {
+            /** Count */
+            count: number;
+            /** Id */
+            id: string;
+            /** Needs */
+            needs: ("labels" | "masks" | "split" | "tracks" | "frames")[];
+            /** Nextstep */
+            nextStep: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "warning" | "note" | "passed" | "skipped";
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
+        };
+        /** ClassRow */
+        ClassRow: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Trainframes */
+            trainFrames: number;
+            /** Traininstances */
+            trainInstances: number;
+            /** Valframes */
+            valFrames: number;
+            /** Valinstances */
+            valInstances: number;
+        };
+        /** DuplicateGroup */
+        DuplicateGroup: {
+            /** Frames */
+            frames: number[];
+            /** Train */
+            train: number;
+            /** Val */
+            val: number;
+        };
+        /** Duplicates */
+        Duplicates: {
+            /** Distincttrain */
+            distinctTrain: number;
+            /** Distinctval */
+            distinctVal: number;
+            /** Groups */
+            groups: components["schemas"]["DuplicateGroup"][];
+        };
+        /** FlaggedFrame */
+        FlaggedFrame: {
+            /** Detail */
+            detail: string;
+            /** Frame */
+            frame: number;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "train" | "val" | "both";
+        };
+        /** FrameHash */
+        FrameHash: {
+            /** Dhash */
+            dhash: string;
+            /** Frame */
+            frame: number;
+            /** Phash */
+            phash: string;
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "train" | "val" | "both";
+        };
+        /** FrameSize */
+        FrameSize: {
+            /** Height */
+            height: number;
+            /** Width */
+            width: number;
+        };
+        /** Headline */
+        Headline: {
+            /** Nextstep */
+            nextStep: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** HealthDocument */
+        HealthDocument: {
+            /** Checks */
+            checks: components["schemas"]["CheckResult"][];
+            /** Classes */
+            classes: components["schemas"]["ClassRow"][];
+            /** Coreversion */
+            coreVersion: string;
+            /** Createdat */
+            createdAt: string;
+            duplicates: components["schemas"]["Duplicates"];
+            /** Flagged */
+            flagged: components["schemas"]["FlaggedFrame"][];
+            frame: components["schemas"]["FrameSize"];
+            /** Framehashes */
+            frameHashes: components["schemas"]["FrameHash"][];
+            headline: components["schemas"]["Headline"] | null;
+            histograms: components["schemas"]["Histograms"];
+            inputs: components["schemas"]["Inputs"];
+            /** Jobid */
+            jobId: string;
+            leakage: components["schemas"]["Leakage"];
+            /**
+             * Schema
+             * @constant
+             */
+            schema: "dataset-health";
+            summary: components["schemas"]["Summary"];
+            truncated: components["schemas"]["Truncated"];
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+            /** Versionid */
+            versionId: string;
+        };
+        /** Histogram */
+        Histogram: {
+            /** Edges */
+            edges: number[];
+            /** Train */
+            train: number[];
+            /** Val */
+            val: number[];
+        };
+        /** Histograms */
+        Histograms: {
+            boxArea: components["schemas"]["Histogram"];
+            objectsPerFrame: components["schemas"]["Histogram"];
+            timeline: components["schemas"]["Histogram"];
+        };
+        /** Inputs */
+        Inputs: {
+            /** Frames */
+            frames: boolean;
+            /** Labels */
+            labels: boolean;
+            /** Masks */
+            masks: boolean;
+            /** Split */
+            split: boolean;
+            /** Tracks */
+            tracks: boolean;
+        };
+        /** Leakage */
+        Leakage: {
+            /** Hashdistance */
+            hashDistance: number;
+            /** Neighbourgap */
+            neighbourGap: number;
+            /** Tracks */
+            tracks: number;
+            /** Tracksinbothsplits */
+            tracksInBothSplits: number;
+            /** Valneartrain */
+            valNearTrain: number;
+            /** Valwithtrainneighbour */
+            valWithTrainNeighbour: number;
+        };
+        /** Summary */
+        Summary: {
+            /** Classes */
+            classes: number;
+            /** Flaggedframes */
+            flaggedFrames: number;
+            /** Frames */
+            frames: number;
+            /** Instances */
+            instances: number;
+            /** Notes */
+            notes: number;
+            /** Objects */
+            objects: number;
+            /** Train */
+            train: number;
+            /** Val */
+            val: number;
+            /** Warnings */
+            warnings: number;
+        };
+        /** Truncated */
+        Truncated: {
+            /** Flagged */
+            flagged: number;
+            /** Framehashes */
+            frameHashes: number;
+            /** Groups */
+            groups: number;
+        };
+        /**
+         * VersionHealth
+         * @description The check of a version's data: its state and, once ready, the validated report.
+         */
+        VersionHealth: {
+            /** Error */
+            error?: string | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /**
+             * Percent
+             * @default 0
+             */
+            percent: number;
+            report?: components["schemas"]["HealthDocument"] | null;
+            /** Startedat */
+            startedAt?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "queued" | "running" | "ready" | "failed";
+        };
+        /**
+         * CheckHealth
+         * @description The check takes no input: a body with any field is refused.
+         */
+        CheckHealth: Record<string, never>;
     };
     responses: never;
     parameters: never;
@@ -6057,6 +6315,90 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+        };
+    };
+    datasets_versionHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionHealth"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_checkHealth: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CheckHealth"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionHealth"];
+                };
+            };
+            /** @description The version is not ready, a check is in progress, it is already checked or it failed too often. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The caller already has as many checks in progress as allowed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

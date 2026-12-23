@@ -8,6 +8,7 @@ import { usePublishAction } from '@/features/publish/usePublishAction.tsx';
 import { parseWorkflow } from '@/features/workspace/workflow.ts';
 import { Flag } from 'lucide-react';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
+import { frameParam } from './frameParam.ts';
 import { FrameReview } from './ReviewPage.tsx';
 
 type ReviewFilter = 'flagged' | 'all';
@@ -21,12 +22,12 @@ export function ReviewPage() {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as { filter?: ReviewFilter };
+  const search = useSearch({ strict: false }) as { filter?: ReviewFilter; frame?: unknown };
   const workflow = parseWorkflow(useQuery(workspaceOptions(api, jobId)).data?.workflow);
   // The flagged view found nothing to show (no check run, or no frame flagged): the switch to it is off and All frames stays in view.
   const [reportedEmpty, setReportedEmpty] = useState(false);
   const noFlagged = reportedEmpty && workflow.flaggedPending === 0;
-  const filter: ReviewFilter = noFlagged ? 'all' : (search.filter ?? (workflow.flaggedPending > 0 ? 'flagged' : 'all'));
+  const filter: ReviewFilter = noFlagged ? 'all' : (search.filter ?? (frameParam(search.frame) !== undefined || workflow.flaggedPending === 0 ? 'all' : 'flagged'));
 
   const show = (next: ReviewFilter) => void navigate({ to: '/jobs/$jobId/review', params: { jobId }, search: { filter: next }, replace: true });
 

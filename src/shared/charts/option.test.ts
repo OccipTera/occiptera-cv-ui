@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToSvgString } from '@/test/renderChartSvg.ts';
 import { toEChartsOption, type ChartTheme } from './echartsOption.ts';
-import type { HeatmapChartSpec, LineChartSpec } from './spec.ts';
+import type { BarChartSpec, HeatmapChartSpec, LineChartSpec } from './spec.ts';
 
 const theme: ChartTheme = { font: 'Inter', tokens: { '--accent': '#4f5df0', '--teal': '#0f9fa8', '--text': '#111', '--on-accent': '#fff', '--accent-soft': '#eef', '--surface': '#fff', '--border': '#ddd', '--muted': '#666' } };
 
@@ -127,5 +127,51 @@ describe('rendering on the server', () => {
     expect(svg).toContain('80%');
     expect(svg).toContain('truck');
     expect(svg).toContain('Predicted class');
+  });
+});
+
+const HOSTILE = '<img src=x onerror=alert(1)>';
+const bars: BarChartSpec = {
+  kind: 'bar',
+  title: 'Class balance by split',
+  description: 'Boxes per class.',
+  categories: [HOSTILE, 'person'],
+  stacked: true,
+  y: 'count',
+  series: [
+    { id: 'train', label: 'Train', colorToken: '--accent', values: [1504, 512] },
+    { id: 'val', label: 'Validation', colorToken: '--accent', values: [376, 128] },
+  ],
+};
+
+describe('the bar option', () => {
+  const option = (spec: BarChartSpec) => toEChartsOption(spec, theme) as any;
+
+  it('draws one bar series per series, stacked or side by side, in the token colour', () => {
+    const stacked = option(bars).series;
+    expect(stacked.map((s: any) => [s.id, s.type, s.stack, s.color])).toEqual([['train', 'bar', 'total', '#4f5df0'], ['val', 'bar', 'total', '#4f5df0']]);
+    const grouped = option({ ...bars, stacked: false }).series;
+    expect(grouped.every((s: any) => s.stack === undefined)).toBe(true);
+  });
+
+  it('keeps a class named like markup as plain text in the axis, the tooltip and the drawing', () => {
+    const o = option(bars);
+    // The axis holds the name as text; the SVG renderer writes it as text, never as a tag.
+    expect(o.xAxis.data[0]).toBe(HOSTILE);
+    const tip: string = o.tooltip.formatter([{ dataIndex: 0, seriesIndex: 0 }, { dataIndex: 0, seriesIndex: 1 }]);
+    expect(tip).not.toContain('<img');
+    expect(tip).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    const hostileSeries = option({ ...bars, series: [{ id: 'a', label: HOSTILE, colorToken: '--accent', values: [1, 2] }] });
+    expect(hostileSeries.tooltip.formatter([{ dataIndex: 1, seriesIndex: 0 }])).not.toContain('<img');
+    const svg = renderToSvgString(bars, theme);
+    expect(svg).not.toContain('<img');
+    expect(svg).toContain('&lt;img');
+  });
+
+  it('words counts with separators and percents with a sign', () => {
+    expect(option(bars).tooltip.formatter([{ dataIndex: 0, seriesIndex: 0 }])).toContain('1,504');
+    const pct = option({ ...bars, y: 'percent', series: [{ id: 'train', label: 'Train', colorToken: '--accent', values: [33, 24.9] }] });
+    expect(pct.tooltip.formatter([{ dataIndex: 1, seriesIndex: 0 }])).toContain('24.9%');
+    expect(pct.yAxis.axisLabel.formatter(30)).toBe('30%');
   });
 });

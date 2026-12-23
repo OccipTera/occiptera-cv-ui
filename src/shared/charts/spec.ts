@@ -45,7 +45,32 @@ export interface HeatmapChartSpec extends ChartBase {
   columnLabel?: string;
 }
 
-export type ChartSpec = LineChartSpec | HeatmapChartSpec;
+export interface BarSeries {
+  id: string;
+  /** What the legend, the tooltip and the data table call the series. */
+  label: string;
+  /** A CSS custom property from tokens.css, for example `--accent`. */
+  colorToken: string;
+  /** One value per category. */
+  values: number[];
+}
+
+/** Bars per category: side by side, or stacked on each other. The legend is plain chips (no toggle). */
+export interface BarChartSpec extends ChartBase {
+  kind: 'bar';
+  /** User text (class names): drawn and written into tooltips only as escaped text. */
+  categories: string[];
+  /** A fuller name per category for the tooltip and the screen-reader line ("Frames 0-21" under the axis label "0"). */
+  details?: string[];
+  series: BarSeries[];
+  stacked: boolean;
+  /** How the values read: a count, or a percent (the tooltip and the axis then add a % sign). */
+  y: 'count' | 'percent';
+  /** The words under the axis, for example "Class". */
+  xLabel?: string;
+}
+
+export type ChartSpec = LineChartSpec | HeatmapChartSpec | BarChartSpec;
 
 /** The series that have at least one number: the ones a legend lists and a chart draws. */
 export function seriesWithData(spec: LineChartSpec): ChartSeries[] {
