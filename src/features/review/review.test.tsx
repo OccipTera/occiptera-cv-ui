@@ -132,6 +132,7 @@ describe('the review step', () => {
   it('opens on the last frame when the address names one past the end', async () => {
     await renderApp('/jobs/1001/review?filter=all&frame=500', server().mock);
     await screen.findByText(/Frame 20 of 20/);
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '1 looked at')).toBeInTheDocument();
   });
 
   it.each(['-1', 'abc', '1.5', ''])('opens on the first frame for ?frame=%s', async (value) => {

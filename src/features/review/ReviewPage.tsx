@@ -59,7 +59,7 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   const [edits, dispatch] = useReducer(editsReducer, {});
   const [selected, setSelected] = useState<number[]>([]);
   const [zoom, setZoom] = useState(1);
-  const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([startFrame]));
+  const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set());
   const region = useRef<HTMLDivElement>(null);
 
   // The frames come in aligned windows of 32, so stepping within a window is one request for the whole run.
@@ -106,11 +106,11 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   const go = useCallback(
     (to: number) => {
       const target = Math.min(Math.max(0, to), Math.max(0, total - 1));
-      setVisited((seen) => (seen.has(target) ? seen : new Set(seen).add(target)));
+      setVisited((seen) => new Set(seen).add(frame).add(target));
       setFrame(target);
       setSelected([]);
     },
-    [total],
+    [total, frame],
   );
 
   // -- boxes on screen ------------------------------------------------------------------
@@ -224,7 +224,8 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   if (!total || !width || !height) {
     return <p role="status">The video details are not ready yet. Check back in a moment.</p>;
   }
-  const reviewedCount = visited.size;
+  // The frame on show counts as seen: the clamped one, when the address named a frame past the end.
+  const reviewedCount = visited.has(frame) ? visited.size : visited.size + 1;
   const includedCount = Math.max(0, total - excluded.size);
   const rows =
     showing && frameData

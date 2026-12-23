@@ -94,9 +94,9 @@ export function HealthBox({ datasetId, versionId, versionName }: { datasetId: st
         <div className="hb-body">
           <p className="hb-headline">
             <TriangleAlert aria-hidden="true" />
-            {report.headline?.title || first?.title || 'This version has warnings'}
+            {first?.title || report.headline?.title || 'This version has warnings'}
           </p>
-          {first?.reason ? <p className="hb-sentence">{first.reason}</p> : null}
+          {first ? (first.reason ? <p className="hb-sentence">{first.reason}</p> : null) : report.headline?.text ? <p className="hb-sentence">{report.headline.text}</p> : null}
           <div className="hb-foot">
             {reportLink}
             {when}

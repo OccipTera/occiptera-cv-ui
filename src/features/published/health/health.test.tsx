@@ -31,10 +31,18 @@ describe('the Health box on the dataset page', () => {
     await renderApp('/datasets/ds_1', server(() => ready));
     const box = await screen.findByRole('region', { name: 'Health of the version' });
     expect(await within(box).findByText('4 warnings, 3 notes')).toBeInTheDocument();
-    expect(within(box).getByText('Validation frames are near copies of training frames')).toBeInTheDocument();
+    expect(within(box).getByText('Validation next to training')).toBeInTheDocument();
     expect(within(box).getByText('246 of 248 validation frames have a training frame within 3 frames.')).toBeInTheDocument();
     expect(within(box).getByRole('link', { name: 'Open health report' })).toHaveAttribute('href', '/datasets/ds_1/dsv_3/health');
     expect(within(box).getByText(/^Checked /)).toBeInTheDocument();
+  });
+
+  it('pairs the headline with its own text when no warning check is listed, never mixing the two', async () => {
+    const noChecks = withReport({ checks: [] });
+    await renderApp('/datasets/ds_1', server(() => noChecks));
+    const box = await screen.findByRole('region', { name: 'Health of the version' });
+    expect(await within(box).findByText('Validation frames are near copies of training frames')).toBeInTheDocument();
+    expect(within(box).getByText(/^Validation frames sit between training frames/)).toBeInTheDocument();
   });
 
   it('says no problems were found when nothing warns', async () => {
