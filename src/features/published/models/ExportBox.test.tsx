@@ -198,6 +198,68 @@ describe('the export box', () => {
   });
 });
 
+describe('the export box under failure', () => {
+  it('keeps the box and keeps polling when a poll fails during an active export', async () => {
+    exportsPolling.ms = 150;
+    let n = 0;
+    const mock = setup();
+    mock.on('GET', '/api/v1/training-runs/:id/exports', () => {
+      n += 1;
+      if (n === 3) return json({ detail: 'down' }, 503);
+      return { exports: [n < 5 ? exp({ state: 'RUNNING', stage: 'converting', percent: 30 }) : READY], formats: [FORMAT] };
+    });
+    await renderApp('/models/train-a', mock);
+    const b = await box();
+    expect(await within(b).findByRole('button', { name: 'Download ONNX' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(n).toBeGreaterThanOrEqual(5);
+  });
+
+  it('shows the 503 message inline', async () => {
+    const user = userEvent.setup();
+    const mock = setup();
+    mock.on('POST', '/api/v1/training-runs/:id/exports', () => json({ code: 'x', detail: 'Try again in a moment.' }, 503));
+    await renderApp('/models/train-a', mock);
+    const b = await box();
+    await user.click(await within(b).findByRole('button', { name: 'Export as ONNX' }));
+    expect(await within(b).findByRole('alert')).toHaveTextContent('Try again in a moment.');
+  });
+
+  it('keeps the idempotency key after a network error and drops it after an API answer', async () => {
+    const user = userEvent.setup();
+    const mock = setup();
+    const keys: Array<string | null> = [];
+    let step = 0;
+    mock.on('POST', '/api/v1/training-runs/:id/exports', (request) => {
+      keys.push(request.headers.get('Idempotency-Key'));
+      step += 1;
+      if (step === 1) throw new TypeError('network');
+      return json({ code: 'x', detail: 'An export is already running.' }, 409);
+    });
+    await renderApp('/models/train-a', mock);
+    const b = await box();
+    const button = await within(b).findByRole('button', { name: 'Export as ONNX' });
+    await user.click(button);
+    await waitFor(() => expect(keys).toHaveLength(1));
+    await waitFor(() => expect(within(b).getByRole('button', { name: 'Export as ONNX' })).toBeEnabled());
+    await user.click(within(b).getByRole('button', { name: 'Export as ONNX' }));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).toBe(keys[0]);
+    await within(b).findByRole('alert');
+    await user.click(within(b).getByRole('button', { name: 'Export as ONNX' }));
+    await waitFor(() => expect(keys).toHaveLength(3));
+    expect(keys[2]).not.toBe(keys[1]);
+  });
+
+  it('announces a copied checksum politely', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    await renderApp('/models/train-a', setup({ list: () => ({ exports: [READY], formats: [FORMAT] }) }));
+    const b = await box();
+    await user.click(await within(b).findByRole('button', { name: 'Copy the full checksum' }));
+    expect(await within(b).findByRole('status')).toHaveTextContent('Copied');
+  });
+});
+
 describe('parityText', () => {
   const p = { images: 8, source: 'stored', maxAbsDiff: 0.03, rtol: 0.001, atol: 0.001 };
   it('states a difference that passed on the relative tolerance honestly', () => {

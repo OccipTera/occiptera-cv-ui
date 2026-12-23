@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Box, Check, Copy, Download, TriangleAlert } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { isApiError } from '@/shared/api/problem.ts';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -44,6 +44,8 @@ export function ExportBox({ runId, enabled }: { runId: string; enabled: boolean 
   const query = useQuery(exportsOptions(api, runId, enabled));
   const pack = useQuery(packageOptions(api, runId, enabled)).data;
   const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current); }, []);
   const [startError, setStartError] = useState<string | null>(null);
   // One key per attempt, so retrying a request that may have arrived cannot start a second export.
   const attemptKey = useRef<string | null>(null);
@@ -65,7 +67,8 @@ export function ExportBox({ runId, enabled }: { runId: string; enabled: boolean 
       void queryClient.invalidateQueries({ queryKey: publishedKeys.exports(runId) });
     },
     onError: (error) => {
-      attemptKey.current = null;
+      // Keep the key when no answer came (a network error): the request may have arrived, and a retry must not start a second export.
+      if (isApiError(error)) attemptKey.current = null;
       setStartError(isApiError(error) && error.status === 429 ? RATE_LIMITED : isApiError(error) && error.message ? error.message : 'The export could not be started. Try again.');
     },
   });
@@ -83,7 +86,11 @@ export function ExportBox({ runId, enabled }: { runId: string; enabled: boolean 
   });
   const saveLicence = useMutation({ mutationFn: (name: string) => savePackageFile(api, runId, name) });
 
-  if (!enabled || query.isError) return null;
+  // The list changing (a refetch or a poll) retires an old start error.
+  useEffect(() => setStartError(null), [query.data]);
+
+  // Hidden with no data to show (a first read that failed) or when the route answers 404; a failed poll keeps what is on screen.
+  if (!enabled || (query.isError && (!query.data || (isApiError(query.error) && query.error.status === 404)))) return null;
   const head = (
     <div className="box-head">
       <h2 className="box-title">
@@ -123,7 +130,8 @@ export function ExportBox({ runId, enabled }: { runId: string; enabled: boolean 
     try {
       await navigator.clipboard.writeText(sha);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
     }
@@ -170,6 +178,7 @@ export function ExportBox({ runId, enabled }: { runId: string; enabled: boolean 
                 <button type="button" className="mf-copy" aria-label="Copy the full checksum" title="Copy the full checksum" onClick={() => void copy(sha)}>
                   {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
                 </button>
+                <span className="visually-hidden" role="status">{copied ? 'Copied' : ''}</span>
               </span>
             ) : null}
             {latest.parity ? (
