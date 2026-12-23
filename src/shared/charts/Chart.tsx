@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import './Chart.css';
-import { ChartLegend } from './ChartLegend.tsx';
+import { BarLegend, ChartLegend } from './ChartLegend.tsx';
 import type { ChartSpec } from './spec.ts';
 
 // The chart library is its own chunk, fetched the first time a page shows a chart.
@@ -21,6 +21,7 @@ export function Chart({ spec, hidden = [], onToggle, headerExtra }: { spec: Char
       ) : (
         <figcaption className="chart-title">{spec.title}</figcaption>
       )}
+      {spec.kind === 'bar' ? <BarLegend spec={spec} /> : null}
       {spec.kind === 'line' && onToggle ? <ChartLegend spec={spec} hidden={hidden} onToggle={onToggle} /> : null}
       <Suspense fallback={<div className="chart-plot chart-canvas" aria-busy="true" />}>
         <ChartImpl spec={spec} hidden={hidden} />

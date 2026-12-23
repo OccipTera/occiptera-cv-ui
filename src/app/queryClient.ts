@@ -38,6 +38,9 @@ export function createQueryClient(): QueryClient {
         // also show the generic toast: the mutation's `meta.inlineCodes` names the codes it shows.
         const inlineCodes = mutation.options.meta?.inlineCodes;
         if (isApiError(error) && Array.isArray(inlineCodes) && inlineCodes.includes(error.code)) return;
+        // The same for a mutation that shows every refusal with these statuses (a 409 or 429 under its button).
+        const inlineStatuses = mutation.options.meta?.inlineStatuses;
+        if (isApiError(error) && Array.isArray(inlineStatuses) && inlineStatuses.includes(error.status)) return;
         report(error);
       },
     }),

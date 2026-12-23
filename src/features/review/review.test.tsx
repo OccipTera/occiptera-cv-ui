@@ -123,6 +123,22 @@ describe('the review step', () => {
     expect(pageStatus()).toHaveTextContent('All edits saved');
   });
 
+  it('opens on the frame the address names (a link from the health report), with all frames in view even when frames are flagged', async () => {
+    await renderApp('/jobs/1001/review?frame=12', server(3).mock);
+    await screen.findByText(/Frame 13 of 20/);
+    expect(screen.queryByText(/Frame 1 of 20/)).not.toBeInTheDocument();
+  });
+
+  it('opens on the last frame when the address names one past the end', async () => {
+    await renderApp('/jobs/1001/review?filter=all&frame=500', server().mock);
+    await screen.findByText(/Frame 20 of 20/);
+  });
+
+  it.each(['-1', 'abc', '1.5', ''])('opens on the first frame for ?frame=%s', async (value) => {
+    await renderApp(`/jobs/1001/review?filter=all&frame=${value}`, server().mock);
+    await screen.findByText(/Frame 1 of 20/);
+  });
+
   it('steps with the buttons, the slider and the arrow keys (only inside the review)', async () => {
     await open(server());
     await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));

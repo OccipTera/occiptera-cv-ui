@@ -22,6 +22,8 @@ import { MyMachinesPage } from '@/features/compute/MyMachinesPage.tsx';
 import { ReviewPage } from '@/features/review/ReviewStep.tsx';
 import { markJobOpening } from '@/features/workspace/jobLoading.ts';
 import { DatasetPage } from '@/features/published/DatasetPage.tsx';
+import { frameParam } from '@/features/review/frameParam.ts';
+import { HealthPage } from '@/features/published/health/HealthPage.tsx';
 import { ModelPage } from '@/features/published/models/ModelPage.tsx';
 import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
 import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
@@ -161,8 +163,10 @@ const reviewRoute = createRoute({
   getParentRoute: () => jobRoute,
   path: 'review',
   beforeLoad: unlockGuard('review', STEP_LABELS.review),
-  validateSearch: (search: Record<string, unknown>): { filter?: 'flagged' | 'all'; publish?: boolean } => ({
+  validateSearch: (search: Record<string, unknown>): { filter?: 'flagged' | 'all'; frame?: number; publish?: boolean } => ({
     ...(search.filter === 'flagged' || search.filter === 'all' ? { filter: search.filter } : {}),
+    // The frame to open on (a link from the health report): a whole number, 0 or more; anything else is dropped.
+    ...(frameParam(search.frame) !== undefined ? { frame: frameParam(search.frame) } : {}),
     ...(search.publish === true || search.publish === 'true' ? { publish: true } : {}),
   }),
   component: ReviewPage,
@@ -233,6 +237,13 @@ const datasetRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { version?: string } =>
     typeof search.version === 'string' && search.version ? { version: search.version } : {},
   component: () => <ViewSlot><DatasetPage /></ViewSlot>,
+});
+
+/** The health report of one version. Declared before the option route, which would take `health` for an option name. */
+const healthRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'datasets/$datasetId/$versionId/health',
+  component: () => <ViewSlot><HealthPage /></ViewSlot>,
 });
 
 /** The options are on the dataset page now; this old address opens it on that version. */
@@ -319,6 +330,7 @@ const routeTree = rootRoute.addChildren([
   datasetsRoute,
   datasetRoute,
   useRoute,
+  healthRoute,
   optionRoute,
   modelsRoute,
   modelRoute,

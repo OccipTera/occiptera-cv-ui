@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { useBlocker, useParams } from '@tanstack/react-router';
+import { useBlocker, useParams, useSearch } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { AnnotationStage, type BoxChange, type StageBox } from '@/features/annotate/AnnotationStage.tsx';
@@ -16,6 +16,7 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { FramePicture } from './FramePicture.tsx';
+import { frameParam } from './frameParam.ts';
 import { editedFrames, editsReducer, effectiveBox, padFrame, savePayload } from './overrides.ts';
 import { usePictureCache } from './pictureCache.ts';
 import { excludedFramesOptions, FRAME_WINDOW, reviewKeys, reviewWindowOptions, windowStart } from './queries.ts';
@@ -50,11 +51,15 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
   const objects = useEditor((s) => s.objects);
   const classes = useEditor((s) => s.classes);
 
-  const [frame, setFrame] = useState(0);
+  // A link from the health report names the frame to open on (?frame=); without one the review starts at the first.
+  const startFrame = frameParam((useSearch({ strict: false }) as { frame?: unknown }).frame) ?? 0;
+  const [wantedFrame, setFrame] = useState(startFrame);
+  // A frame past the end of the video (a stale link) opens on the last one.
+  const frame = total > 0 ? Math.min(wantedFrame, total - 1) : wantedFrame;
   const [edits, dispatch] = useReducer(editsReducer, {});
   const [selected, setSelected] = useState<number[]>([]);
   const [zoom, setZoom] = useState(1);
-  const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]));
+  const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([startFrame]));
   const region = useRef<HTMLDivElement>(null);
 
   // The frames come in aligned windows of 32, so stepping within a window is one request for the whole run.
