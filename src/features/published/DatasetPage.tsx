@@ -15,6 +15,7 @@ import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
 import { HealthBox } from './health/HealthBox.tsx';
+import { versionHealthOptions } from './health/queries.ts';
 import { Readiness } from './readiness/Readiness.tsx';
 import { OptionCards } from './options/OptionCards.tsx';
 import { findOption, OPTIONS } from './options/registry.ts';
@@ -99,6 +100,8 @@ export function DatasetPage() {
   const versions = useQuery(datasetVersionsOptions(api, datasetId));
   const items = versions.data?.items ?? [];
   const selected = items.find((v) => v.versionId === search.version) ?? items.find((v) => v.state === 'ready') ?? items[0] ?? null;
+  // The selected version's health, for the readiness line: the same key as the Health box, so the query is shared.
+  const health = useQuery(versionHealthOptions(api, datasetId, selected?.state === 'ready' ? selected.versionId : ''));
 
   // Everything made from the dataset: the outputs of every ready version, newest first.
   const outputQueries = useQueries({
@@ -144,6 +147,7 @@ export function DatasetPage() {
   if (!dataset.data) return <p className="empty-hint">This dataset could not be opened.</p>;
   const d = dataset.data;
   const ready = selected?.state === 'ready';
+  const healthWarnings = health.data?.state === 'ready' && health.data.report ? health.data.report.summary.warnings : undefined;
   const jobId = d.sourceJobIds[0];
   const pick = (versionId: string) =>
     void navigate({
@@ -239,7 +243,7 @@ export function DatasetPage() {
         <p className="box-empty">Nothing is published in this dataset yet.</p>
       )}
 
-      {selected && ready && Array.isArray(selected.readiness) ? <Readiness variant="panel" items={selected.readiness} jobId={d.jobDeleted ? null : jobId} /> : null}
+      {selected && ready && Array.isArray(selected.readiness) ? <Readiness variant="panel" items={selected.readiness} jobId={d.jobDeleted ? null : jobId} healthWarnings={healthWarnings} /> : null}
 
       <div className="ds-grid">
         <div className="ds-main">

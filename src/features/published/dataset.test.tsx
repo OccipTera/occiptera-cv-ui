@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import healthFixture from '@/test/fixtures/dataset-health-ready.json';
 import readinessFixture from '@/test/fixtures/dataset-versions-readiness.json';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
@@ -275,6 +276,30 @@ describe('the readiness advice on the dataset page', () => {
     await renderApp('/datasets/ds_1', server({ versions: [v] }));
     const balance = await screen.findByRole('list', { name: 'Class balance' });
     expect(within(balance).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['person5', 'car3']);
+  });
+
+  it('mentions the health warnings on the quiet line when the version health has them', async () => {
+    const mock = server({ versions: [version(1, { readiness: [] })] });
+    mock.on('GET', '/api/v1/datasets/:id/versions/:vid/health', () => healthFixture);
+    await renderApp('/datasets/ds_1', mock);
+    expect(await screen.findByText('Looks ready to train. Checked: frames, validation split and classes. Health found 4 warnings; they do not block training.')).toBeInTheDocument();
+  });
+
+  it('leaves the quiet line unchanged when the health is missing, still checking or none', async () => {
+    // No health route at all: the query fails and the line stays as it is.
+    const missing = await renderApp('/datasets/ds_1', server({ versions: [version(1, { readiness: [] })] }));
+    expect(await screen.findByText('Looks ready to train. Checked: frames, validation split and classes.')).toBeInTheDocument();
+    missing.unmount();
+
+    const checking = server({ versions: [version(1, { readiness: [] })] });
+    checking.on('GET', '/api/v1/datasets/:id/versions/:vid/health', () => ({ state: 'running', percent: 46, error: null, startedAt: null, finishedAt: null, report: null }));
+    await renderApp('/datasets/ds_1', checking);
+    expect(await screen.findByText('Looks ready to train. Checked: frames, validation split and classes.')).toBeInTheDocument();
+
+    const none = server({ versions: [version(1, { readiness: [] })] });
+    none.on('GET', '/api/v1/datasets/:id/versions/:vid/health', () => ({ state: 'none', percent: 0, error: null, startedAt: null, finishedAt: null, report: null }));
+    await renderApp('/datasets/ds_1', none);
+    expect(await screen.findByText('Looks ready to train. Checked: frames, validation split and classes.')).toBeInTheDocument();
   });
 });
 

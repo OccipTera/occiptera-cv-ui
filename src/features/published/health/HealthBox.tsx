@@ -39,7 +39,6 @@ export function HealthBox({ datasetId, versionId, versionName }: { datasetId: st
   const check = useCheckHealth(datasetId, versionId);
   const data = health.data;
   const report = data?.state === 'ready' ? data.report : null;
-  const first = report?.checks.find((c) => c.status === 'warning');
   const reportLink = (
     <Link to="/datasets/$datasetId/$versionId/health" params={{ datasetId, versionId }} className="btn btn-primary btn-sm">
       <ExternalLink aria-hidden="true" />
@@ -90,13 +89,32 @@ export function HealthBox({ datasetId, versionId, versionName }: { datasetId: st
     const when = <span className="muted">Checked {ago(data.finishedAt ?? report.createdAt)}</span>;
     if (report.summary.warnings > 0) {
       status = countsText(report.summary);
+      const warnings = report.checks.filter((c) => c.status === 'warning');
+      const shown = warnings.slice(0, 5);
+      const hidden = warnings.length - shown.length;
       body = (
         <div className="hb-body">
-          <p className="hb-headline">
-            <TriangleAlert aria-hidden="true" />
-            {first?.title || report.headline?.title || 'This version has warnings'}
-          </p>
-          {first ? (first.reason ? <p className="hb-sentence">{first.reason}</p> : null) : report.headline?.text ? <p className="hb-sentence">{report.headline.text}</p> : null}
+          {shown.length > 0 ? (
+            <ul className="hb-warnings">
+              {shown.map((c, index) => (
+                <li key={`${c.id}-${index}`} className="hb-warning">
+                  <TriangleAlert aria-hidden="true" />
+                  <span className="hb-warning-title">{c.title}</span>
+                  {c.reason ? <span className="hb-warning-reason">{c.reason}</span> : null}
+                </li>
+              ))}
+              {hidden > 0 ? <li className="hb-advice">and {hidden} more in the report</li> : null}
+            </ul>
+          ) : (
+            <>
+              <p className="hb-headline">
+                <TriangleAlert aria-hidden="true" />
+                {report.headline?.title || 'This version has warnings'}
+              </p>
+              {report.headline?.text ? <p className="hb-sentence">{report.headline.text}</p> : null}
+            </>
+          )}
+          <p className="hb-advice">Warnings are advice and do not block training.</p>
           <div className="hb-foot">
             {reportLink}
             {when}
