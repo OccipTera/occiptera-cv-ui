@@ -460,14 +460,16 @@ describe('the setup form, rendered from the contract', () => {
   it('groups the base models by their family\'s task, in the contract\'s task order', async () => {
     await open(server());
     await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
-    // The contract's two tasks are the groups, each with its models under its label.
+    // The contract's three tasks are the groups, each with its models under its label.
     const detection = screen.getByRole('group', { name: 'Object detection' });
     const segmentation = screen.getByRole('group', { name: 'Instance segmentation' });
+    const oriented = screen.getByRole('group', { name: 'Oriented object detection' });
     // Each option's text is its name plus the licence line under it.
     expect(within(detection).getAllByRole('option').map((option) => option.textContent)).toEqual([
       'yolo26nAGPL-3.0', 'yolo26sAGPL-3.0', 'yolo26mAGPL-3.0', 'yolov8nAGPL-3.0', 'yolov8sAGPL-3.0', 'yolov8mAGPL-3.0', 'rfdetr-nanoApache-2.0', 'rfdetr-smallApache-2.0', 'rfdetr-mediumApache-2.0', 'rfdetr-largeApache-2.0',
     ]);
     expect(within(segmentation).getAllByRole('option').map((option) => option.textContent)).toEqual(['yolo26n-segAGPL-3.0', 'yolo26s-segAGPL-3.0', 'yolo26m-segAGPL-3.0']);
+    expect(within(oriented).getAllByRole('option').map((option) => option.textContent)).toEqual(['yolo26n-obbAGPL-3.0', 'yolo26s-obbAGPL-3.0', 'yolo26m-obbAGPL-3.0']);
   });
 
   it('offers the four RF-DETR models under Object detection and drops Augmentation for them', async () => {
@@ -918,6 +920,7 @@ describe('the licence line under each option of the base model list', () => {
       'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0',
       'Apache-2.0', 'Apache-2.0', 'Apache-2.0', 'Apache-2.0',
       'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0',
+      'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0',
     ]);
   });
 
@@ -935,7 +938,7 @@ describe('the licence line under each option of the base model list', () => {
     withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => ({ ...family, licence: null })) });
     await open(s);
     await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
-    expect(rows().map((row) => row.licence)).toEqual(Array(13).fill('Licence not recorded'));
+    expect(rows().map((row) => row.licence)).toEqual(Array(16).fill('Licence not recorded'));
   });
 
   it('shows a code that looks like markup as literal text', async () => {

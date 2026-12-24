@@ -17,6 +17,17 @@
         },
         {
           "families": [
+            "ultralytics.obb"
+          ],
+          "id": "angle",
+          "label": "Box angle",
+          "metrics": [
+            "trainAngleLoss",
+            "valAngleLoss"
+          ]
+        },
+        {
+          "families": [
             "ultralytics.segment"
           ],
           "id": "mask",
@@ -203,6 +214,40 @@
     },
     {
       "artifact": {
+        "format": "ultralytics-pt",
+        "formatLabel": "PyTorch weights (Ultralytics)",
+        "weightsFile": "best.pt"
+      },
+      "exports": [],
+      "help": "Finds the objects you labelled and fits a rotated box around each, so long or tilted objects are boxed tightly.",
+      "id": "ultralytics.obb",
+      "label": "Oriented object detection (YOLO)",
+      "layout": "yolo-obb",
+      "licence": {
+        "checkedOn": "2026-12-21",
+        "code": "AGPL-3.0-only",
+        "commercialHostedUse": "needs-agreement",
+        "obligations": [
+          "include-licence-text",
+          "keep-notices",
+          "share-source-over-network",
+          "same-licence",
+          "state-changes"
+        ],
+        "source": "https://www.ultralytics.com/licensing",
+        "texts": [
+          "AGPL-3.0-only"
+        ],
+        "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics.",
+        "weights": "AGPL-3.0-only"
+      },
+      "runner": "ultralytics",
+      "task": "obb",
+      "tier": "free",
+      "weights": "framework"
+    },
+    {
+      "artifact": {
         "format": "rfdetr-pth",
         "formatLabel": "PyTorch checkpoint (RF-DETR)",
         "weightsFile": "best.pth"
@@ -258,6 +303,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "How wrong the box positions still are on the training frames. Lower is better.",
@@ -272,6 +318,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "How wrong the box positions are on frames the model does not train on. Lower is better.",
@@ -286,6 +333,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "How often the class name is still wrong on the training frames. Lower is better.",
@@ -300,6 +348,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "How often the class name is wrong on frames the model does not train on. Lower is better.",
@@ -318,6 +367,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "Of the objects it reports, how many are real.",
@@ -334,6 +384,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "Of the real objects, how many it finds.",
@@ -350,6 +401,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "Overall accuracy when a box only roughly needs to match.",
@@ -366,6 +418,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "Overall accuracy when boxes must match tightly; the strictest score.",
@@ -452,6 +505,30 @@
       "quantity": "seg",
       "split": "val",
       "unit": "loss"
+    },
+    {
+      "better": "lower",
+      "families": [
+        "ultralytics.obb"
+      ],
+      "help": "How wrong the box angles still are on the training frames. Lower is better.",
+      "id": "trainAngleLoss",
+      "label": "Training",
+      "quantity": "angle",
+      "split": "train",
+      "unit": "loss"
+    },
+    {
+      "better": "lower",
+      "families": [
+        "ultralytics.obb"
+      ],
+      "help": "How wrong the box angles are on frames the model does not train on. Lower is better.",
+      "id": "valAngleLoss",
+      "label": "Validation",
+      "quantity": "angle",
+      "split": "val",
+      "unit": "loss"
     }
   ],
   "obligations": [
@@ -498,6 +575,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "How many times the model studies every training frame. More can help, but takes longer.",
@@ -515,6 +593,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "How many frames it studies at once. Lower it if training runs out of GPU memory.",
@@ -532,6 +611,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "Frames are resized to this width before training. Larger finds small objects better but is slower.",
@@ -549,6 +629,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "How big each learning step is. Automatic picks a good value for your dataset.",
@@ -581,7 +662,8 @@
       "default": "standard",
       "families": [
         "ultralytics.detect",
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "ultralytics.obb"
       ],
       "help": "Small random changes to frames (colour, flips, zoom) so the model copes with new footage.",
       "id": "augmentation",
@@ -594,6 +676,7 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
+        "ultralytics.obb",
         "rfdetr.detect"
       ],
       "help": "Stops when accuracy has not improved for this many epochs, so a run does not waste time. 0 turns it off.",
@@ -686,6 +769,11 @@
       "help": "Finds each object you labelled and outlines its exact shape.",
       "id": "segment",
       "label": "Instance segmentation"
+    },
+    {
+      "help": "Finds the objects you labelled and fits a rotated box around each, so long or tilted objects are boxed tightly.",
+      "id": "obb",
+      "label": "Oriented object detection"
     }
   ],
   "tiles": [
