@@ -107,6 +107,9 @@ const CHECK_UNITS: Record<string, string> = {
   'split-neighbours': 'validation frames',
   'near-duplicates-across': 'validation frames',
   'near-duplicates-within': 'frames compared',
+  'box-sanity': 'boxes flagged',
+  'tiny-boxes': 'boxes',
+  'empty-frames': 'frames',
 };
 
 function ChecksBox({ report }: { report: HealthReport }) {
