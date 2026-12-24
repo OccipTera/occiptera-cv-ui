@@ -268,3 +268,24 @@ describe('the health report', () => {
     expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
   });
 });
+
+describe('the headline next step', () => {
+  it('offers to upload a different video in place, and closing leaves the report unchanged', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => ready));
+    const headline = await screen.findByRole('region', { name: 'Headline' });
+    const nextStep = ready.report.headline!.nextStep;
+    expect(within(headline).getByText(/Next step:/).parentElement!.textContent).toContain(nextStep);
+    await userEvent.click(within(headline).getByRole('button', { name: 'Upload a different video' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New job' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New job' })).toBeNull());
+    expect(screen.getByRole('heading', { level: 1, name: 'Health of v3' })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Headline' })).getByText(/Next step:/).parentElement!.textContent).toContain(nextStep);
+  });
+
+  it('shows no button when the report has no headline', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => withReport({ headline: null })));
+    await screen.findByRole('region', { name: 'Checks' });
+    expect(screen.queryByRole('button', { name: 'Upload a different video' })).toBeNull();
+  });
+});

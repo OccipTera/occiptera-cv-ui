@@ -3,6 +3,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { Ban, ChevronLeft, ChevronRight, ChartBar, CircleAlert, CircleCheck, ExternalLink, Info, Loader, RotateCw, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
+import { CreateJobDialog } from '@/features/jobs/CreateJobDialog.tsx';
 import { Chart } from '@/shared/charts/Chart.tsx';
 import type { BarChartSpec } from '@/shared/charts/spec.ts';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -324,6 +325,7 @@ export function HealthPage() {
   const version = useQuery(datasetVersionOptions(api, datasetId, versionId)).data;
   const health = useQuery(versionHealthOptions(api, datasetId, versionId));
   const check = useCheckHealth(datasetId, versionId);
+  const [newJob, setNewJob] = useState(false);
   const data = health.data;
   const report = data?.state === 'ready' ? data.report : null;
   const jobId = !dataset || dataset.jobDeleted ? null : (dataset.sourceJobIds[0] ?? null);
@@ -393,9 +395,12 @@ export function HealthPage() {
             </h2>
             <p>{report.headline.text}</p>
             {report.headline.nextStep ? (
-              <p className="hr-next">
-                <span>Next step:</span> {report.headline.nextStep}
-              </p>
+              <div className="hr-next-row">
+                <p className="hr-next">
+                  <span>Next step:</span> {report.headline.nextStep}
+                </p>
+                <Button size="sm" onClick={() => setNewJob(true)}>Upload a different video</Button>
+              </div>
             ) : null}
           </section>
         ) : null}
@@ -424,6 +429,7 @@ export function HealthPage() {
       <Breadcrumb datasetId={datasetId} versionId={versionId} label="Health" />
       <PageHeader title={`Health of ${name}`} />
       {body}
+      {newJob ? <CreateJobDialog onClose={() => setNewJob(false)} /> : null}
     </section>
   );
 }
