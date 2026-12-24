@@ -129,6 +129,17 @@ describe('the review step', () => {
     expect(screen.queryByText(/Frame 1 of 20/)).not.toBeInTheDocument();
   });
 
+  it('shows the frame id the Health report uses next to the position, and follows Next', async () => {
+    await renderApp('/jobs/1001/review?filter=all&frame=5', server().mock);
+    await screen.findByText(/Frame 6 of 20, id 000005/);
+    const counter = document.querySelector('.review-frame-counter');
+    expect(counter?.textContent).toMatch(/^6 \/ 20/);
+    expect(document.querySelector('.review-frame-id')).toHaveTextContent('000005');
+    await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
+    await screen.findByText(/Frame 7 of 20, id 000006/);
+    expect(document.querySelector('.review-frame-id')).toHaveTextContent('000006');
+  });
+
   it('opens on the last frame when the address names one past the end', async () => {
     await renderApp('/jobs/1001/review?filter=all&frame=500', server().mock);
     await screen.findByText(/Frame 20 of 20/);
