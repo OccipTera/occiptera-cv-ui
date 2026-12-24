@@ -60,6 +60,9 @@
 .hr-note svg { width: 13px; height: 13px; flex: none; }
 .hr-tipwrap { display: inline-block; }
 
+.hr-callout .hr-next-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--border); }
+.hr-callout .hr-next-row .hr-next { padding-top: 0; border-top: 0; }
+
 /* The Health box lists every warning check compactly (#580). */
 .hb-warnings { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .hb-warning { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: var(--text-sm); line-height: 1.45; }
