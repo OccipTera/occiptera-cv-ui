@@ -206,6 +206,30 @@ describe('the health report', () => {
     expect(await screen.findByText('40 more flagged frames are not listed.')).toBeInTheDocument();
   });
 
+  it('agrees on the total, explains the cap and the overlap, and words the cut-off note per filter', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => withReport({ truncated: { flagged: 40, groups: 0, frameHashes: 0 } })));
+    await screen.findAllByRole('table');
+    const box = await screen.findByRole('region', { name: 'Flagged frames' });
+    expect(box.querySelector('.box-count')).toHaveTextContent('108');
+    expect(within(box).getByRole('radio', { name: /^All ?108$/ })).toBeInTheDocument();
+    expect(within(box).getByText('The first 68 are listed, warnings first.')).toBeInTheDocument();
+    expect(within(box).getByText(/A frame can have several reasons, so the reason counts add up to more than the number of frames\./)).toBeInTheDocument();
+    expect(within(box).getByText('40 more flagged frames are not listed.')).toBeInTheDocument();
+    await userEvent.click(within(box).getByRole('radio', { name: /^Tiny box ?2$/ }));
+    expect(within(box).queryByText('40 more flagged frames are not listed.')).not.toBeInTheDocument();
+    expect(within(box).getByText('Counts for this reason cover the 68 listed frames only. The 40 not listed may carry it too.')).toBeInTheDocument();
+  });
+
+  it('shows no cut-off note under any filter when nothing was left out', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => ready));
+    await screen.findAllByRole('table');
+    const box = await screen.findByRole('region', { name: 'Flagged frames' });
+    expect(within(box).queryByText(/not listed/)).not.toBeInTheDocument();
+    await userEvent.click(within(box).getByRole('radio', { name: /^Tiny box ?2$/ }));
+    expect(within(box).queryByText(/not listed/)).not.toBeInTheDocument();
+    expect(within(box).queryByText(/listed frames only/)).not.toBeInTheDocument();
+  });
+
   it('shows the states that have no report: running, not checked, failed', async () => {
     healthPolling.ms = 5000;
     await renderApp('/datasets/ds_1/dsv_3/health', server(() => ({ state: 'running', percent: 10, error: null, startedAt: null, finishedAt: null, report: null })));

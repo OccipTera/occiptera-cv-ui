@@ -170,14 +170,17 @@ function FlaggedBox({ report, jobId }: { report: HealthReport; jobId: string | n
   const at = Math.min(page, pages - 1);
   const shown = rows.slice(at * PAGE_SIZE, (at + 1) * PAGE_SIZE);
   const hidden = report.truncated.flagged;
+  const total = report.flagged.length + hidden;
+  const listed = report.flagged.length.toLocaleString('en-US');
   return (
     <section className="box" aria-label="Flagged frames">
       <div className="box-head">
         <h2 className="box-title">
           <TriangleAlert aria-hidden="true" /> Flagged frames
         </h2>
-        <span className="box-count">{(report.flagged.length + hidden).toLocaleString('en-US')}</span>
+        <span className="box-count">{total.toLocaleString('en-US')}</span>
       </div>
+      {hidden > 0 ? <p className="hr-note">The first {listed} are listed, warnings first.</p> : null}
       {report.flagged.length === 0 ? (
         <p className="box-empty">No frames were flagged.</p>
       ) : (
@@ -192,11 +195,14 @@ function FlaggedBox({ report, jobId }: { report: HealthReport; jobId: string | n
                 setPage(0);
               }}
               segments={[
-                { value: 'all', label: 'All', count: report.flagged.length },
+                { value: 'all', label: 'All', count: total },
                 ...reasons.map((r) => ({ value: `r:${r}`, label: r, count: report.flagged.filter((f) => f.reasons.includes(r)).length })),
               ]}
             />
           </div>
+          <p className="hr-note">
+            <Info aria-hidden="true" />A frame can have several reasons, so the reason counts add up to more than the number of frames.
+          </p>
           <div className="dt-wrap">
             <table className="dt">
               <thead>
@@ -257,7 +263,9 @@ function FlaggedBox({ report, jobId }: { report: HealthReport; jobId: string | n
       {hidden > 0 ? (
         <p className="hr-note">
           <Info aria-hidden="true" />
-          {hidden.toLocaleString('en-US')} more flagged frames are not listed.
+          {reason === 'all'
+            ? `${hidden.toLocaleString('en-US')} more flagged frames are not listed.`
+            : `Counts for this reason cover the ${listed} listed frames only. The ${hidden.toLocaleString('en-US')} not listed may carry it too.`}
         </p>
       ) : null}
       <p className="hr-note">
