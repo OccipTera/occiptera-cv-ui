@@ -463,10 +463,11 @@ describe('the setup form, rendered from the contract', () => {
     // The contract's two tasks are the groups, each with its models under its label.
     const detection = screen.getByRole('group', { name: 'Object detection' });
     const segmentation = screen.getByRole('group', { name: 'Instance segmentation' });
+    // Each option's text is its name plus the licence line under it.
     expect(within(detection).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'yolo26n', 'yolo26s', 'yolo26m', 'yolov8n', 'yolov8s', 'yolov8m', 'rfdetr-nano', 'rfdetr-small', 'rfdetr-medium', 'rfdetr-large',
+      'yolo26nAGPL-3.0', 'yolo26sAGPL-3.0', 'yolo26mAGPL-3.0', 'yolov8nAGPL-3.0', 'yolov8sAGPL-3.0', 'yolov8mAGPL-3.0', 'rfdetr-nanoApache-2.0', 'rfdetr-smallApache-2.0', 'rfdetr-mediumApache-2.0', 'rfdetr-largeApache-2.0',
     ]);
-    expect(within(segmentation).getAllByRole('option').map((option) => option.textContent)).toEqual(['yolo26n-seg', 'yolo26s-seg', 'yolo26m-seg']);
+    expect(within(segmentation).getAllByRole('option').map((option) => option.textContent)).toEqual(['yolo26n-segAGPL-3.0', 'yolo26s-segAGPL-3.0', 'yolo26m-segAGPL-3.0']);
   });
 
   it('offers the four RF-DETR models under Object detection and drops Augmentation for them', async () => {
@@ -897,6 +898,63 @@ describe('the base model licence line', () => {
     expect(document.getElementById(controls!)).not.toHaveAttribute('hidden');
     await userEvent.click(toggle);
     expect(document.getElementById(controls!)).toHaveAttribute('hidden');
+  });
+});
+
+describe('the licence line under each option of the base model list', () => {
+  const withContract = (s: Server, contract: unknown) => s.mock.on('GET', '/api/v1/catalog/training-contract', () => contract);
+  const withModels = (s: Server, models: unknown) => s.mock.on('GET', '/api/v1/catalog/training-models', () => models);
+  /** Each option's name and its licence line, in the order the list shows them. */
+  const rows = () =>
+    screen.getAllByRole('option').map((option) => ({
+      name: document.getElementById(option.getAttribute('aria-labelledby') ?? '')?.textContent ?? '',
+      licence: option.querySelector('.select-item-description')?.textContent ?? null,
+    }));
+
+  it('shows every option its licence code as a quiet second line', async () => {
+    await open(server());
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(rows().map((row) => row.licence)).toEqual([
+      'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0',
+      'Apache-2.0', 'Apache-2.0', 'Apache-2.0', 'Apache-2.0',
+      'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0',
+    ]);
+  });
+
+  it('lets a model\'s own licence win over its family\'s', async () => {
+    const s = server();
+    withModels(s, [...trainingModels, { id: 'own-x', name: 'own-x', family: 'ultralytics.detect', licence: { code: 'MIT-only' } }]);
+    await open(s);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(rows().find((row) => row.name === 'own-x')?.licence).toBe('MIT');
+    expect(rows().find((row) => row.name === 'yolo26n')?.licence).toBe('AGPL-3.0');
+  });
+
+  it('says "Licence not recorded" on every option when no licence is recorded anywhere', async () => {
+    const s = server();
+    withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => ({ ...family, licence: null })) });
+    await open(s);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(rows().map((row) => row.licence)).toEqual(Array(13).fill('Licence not recorded'));
+  });
+
+  it('shows a code that looks like markup as literal text', async () => {
+    const s = server();
+    withModels(s, [...trainingModels, { id: 'markup-x', name: 'markup-x', family: 'ultralytics.detect', licence: { code: '<b>x</b>' } }]);
+    await open(s);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(rows().find((row) => row.name === 'markup-x')?.licence).toBe('<b>x</b>');
+    expect(document.querySelector('.select-content b')).toBeNull();
+  });
+
+  it('shows the line in the flat list too, when one task holds every model', async () => {
+    const s = server();
+    // Only the two detection families, so the contract's single detect task holds every model and the list stays flat.
+    withModels(s, trainingModels.filter((m) => m.family === 'ultralytics.detect' || m.family === 'rfdetr.detect'));
+    await open(s);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(screen.queryByRole('group', { name: 'Object detection' })).toBeNull();
+    expect(rows().map((row) => row.licence)).toEqual([...Array(6).fill('AGPL-3.0'), ...Array(4).fill('Apache-2.0')]);
   });
 });
 

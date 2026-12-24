@@ -1,6 +1,6 @@
 import { ChevronRight, ExternalLink, TriangleAlert } from 'lucide-react';
 import { useId, useState } from 'react';
-import type { ContractLicence, TrainingContract } from './contract.ts';
+import { shortCode, type ContractLicence, type TrainingContract } from './contract.ts';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -10,9 +10,6 @@ function checkedOnText(checkedOn: string): string | undefined {
   const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
   return match && month ? `${Number(match[3])} ${month} ${match[1]}` : undefined;
 }
-
-/** The licence code without its trailing "-only" or "-or-later": "AGPL-3.0-only" reads as "AGPL-3.0". */
-const shortCode = (code: string): string => code.replace(/-(?:only|or-later)$/, '');
 
 /** The source as a link in a new tab when it is https, else as plain text: never a link to a script or an insecure page. */
 function SourceLink({ source }: { source: string }) {
