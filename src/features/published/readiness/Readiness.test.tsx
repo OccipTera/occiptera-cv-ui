@@ -47,6 +47,24 @@ describe('Readiness', () => {
     render(<Readiness variant="panel" items={[items[0]!]} />);
     expect(screen.getByRole('heading', { name: '1 thing to check before training' })).toBeInTheDocument();
   });
+
+  it('the quiet line mentions health warnings in the plural', () => {
+    render(<Readiness variant="panel" items={[]} healthWarnings={3} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Looks ready to train. Checked: frames, validation split and classes. Health found 3 warnings; they do not block training.');
+  });
+
+  it('the quiet line uses the singular for one health warning', () => {
+    render(<Readiness variant="panel" items={[]} healthWarnings={1} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Looks ready to train. Checked: frames, validation split and classes. Health found 1 warning; it does not block training.');
+  });
+
+  it('the quiet line is unchanged when healthWarnings is undefined or 0', () => {
+    const { unmount } = render(<Readiness variant="panel" items={[]} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Looks ready to train. Checked: frames, validation split and classes.');
+    unmount();
+    render(<Readiness variant="panel" items={[]} healthWarnings={0} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Looks ready to train. Checked: frames, validation split and classes.');
+  });
 });
 
 describe('Readiness order', () => {
