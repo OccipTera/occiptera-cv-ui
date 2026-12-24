@@ -350,8 +350,11 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
                 {frame + 1} / {total}
                 <span className="visually-hidden">
                   {' '}
-                  Frame {frame + 1} of {total}
+                  Frame {frame + 1} of {total}, id {padFrame(frame)}
                 </span>
+              </span>
+              <span className="review-frame-id" title={`Frame id ${padFrame(frame)} (the number the Health report uses)`}>
+                {padFrame(frame)}
               </span>
               <input
                 className="review-frame-input"
