@@ -35,13 +35,14 @@ async function openSettings(s: Server) {
 }
 
 describe('the settings page', () => {
-  it('opens from the rail button as a page, with General, Labels and Training sections', async () => {
+  it('opens from the rail button as a page, with General and Labels sections only', async () => {
     const { sections, router } = await openSettings(server());
     expect(router.state.location.pathname).toBe('/settings');
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
     expect(within(sections).getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page');
     expect(within(sections).getByRole('button', { name: 'Labels' })).toBeInTheDocument();
-    expect(within(sections).getByRole('button', { name: 'Training' })).toBeInTheDocument();
+    expect(within(sections).queryByRole('button', { name: 'Training' })).toBeNull();
+    expect(within(sections).getAllByRole('button')).toHaveLength(2);
   });
 
   it('saves the theme at once, paints it, and says it saved', async () => {
@@ -108,31 +109,6 @@ describe('the settings page', () => {
     await waitFor(() => expect(s.patches).toEqual([{ classPalette: [...DEFAULT_PALETTE] }]));
   });
 
-  it('saves training defaults a moment after the last keystroke', async () => {
-    const s = server();
-    await openSettings(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Training' }));
-    const epochs = screen.getByLabelText('Epochs');
-    await userEvent.clear(epochs);
-    await userEvent.type(epochs, '80');
-    // Not on the keystroke: the save waits out its half-second.
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(s.patches).toEqual([]);
-    await waitFor(() => expect(s.patches).toEqual([{ trainingDefaults: { epochs: 80, batchSize: 16, imageSize: 640 } }]));
-  });
-
-  it('shows an alert for a number out of bounds and sends nothing for it', async () => {
-    const s = server();
-    await openSettings(s);
-    await userEvent.click(screen.getByRole('button', { name: 'Training' }));
-    const epochs = screen.getByLabelText('Epochs');
-    await userEvent.clear(epochs);
-    await userEvent.type(epochs, '5000');
-    const alert = await screen.findByText('Enter a whole number from 1 to 1000.');
-    expect(alert).toHaveRole('alert');
-    expect(s.patches).toEqual([]);
-  });
-
   it('comes back to the old value and says Not saved when the server refuses', async () => {
     const s = server({ theme: 'light' }, true);
     await openSettings(s);
@@ -158,27 +134,38 @@ describe('the theme choice in the account menu', () => {
 });
 
 describe('the guided tour', () => {
-  it('opens on the first visit, walks through the steps, and is not shown again once finished', async () => {
-    window.localStorage.removeItem('onboarding_done');
-    const { unmount } = await renderApp('/', server().mock);
-    const tour = await screen.findByRole('dialog', { name: 'Guided tour' });
-    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
-    await userEvent.click(within(tour).getByRole('button', { name: 'Next' }));
-    expect(within(tour).getByRole('heading', { name: '1 · Annotate' })).toBeInTheDocument();
-    await userEvent.click(within(tour).getByRole('button', { name: 'Back' }));
-    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
-    await userEvent.click(within(tour).getByRole('button', { name: 'Skip' }));
-    expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
-    unmount();
+  it('does not open by itself on a first visit', async () => {
+    window.localStorage.clear();
     await renderApp('/', server().mock);
     await screen.findByRole('navigation', { name: 'Main' });
     expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
   });
 
-  it('can be opened again from the Help button', async () => {
+  it('opens from the Help button at step 1, goes forward and back, and starts again after Skip', async () => {
     await renderApp('/', server().mock);
     await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
-    expect(await screen.findByRole('dialog', { name: 'Guided tour' })).toBeInTheDocument();
+    let tour = await screen.findByRole('dialog', { name: 'Guided tour' });
+    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
+    await userEvent.click(within(tour).getByRole('button', { name: 'Next' }));
+    expect(within(tour).getByRole('heading', { name: '1 · Annotate' })).toBeInTheDocument();
+    await userEvent.click(within(tour).getByRole('button', { name: 'Back' }));
+    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
+    await userEvent.click(within(tour).getByRole('button', { name: 'Next' }));
+    await userEvent.click(within(tour).getByRole('button', { name: 'Skip' }));
+    expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Help' }));
+    tour = await screen.findByRole('dialog', { name: 'Guided tour' });
+    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
+  });
+
+  it('closes with Get started on the last step', async () => {
+    await renderApp('/', server().mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
+    const tour = await screen.findByRole('dialog', { name: 'Guided tour' });
+    for (let i = 0; i < 5; i += 1) await userEvent.click(within(tour).getByRole('button', { name: 'Next' }));
+    expect(within(tour).getByText('Step 6 of 6')).toBeInTheDocument();
+    await userEvent.click(within(tour).getByRole('button', { name: 'Get started' }));
+    expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
   });
 });
 

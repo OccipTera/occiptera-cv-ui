@@ -3,7 +3,7 @@ import type { StatusKey } from './status.ts';
 import { formatEta } from '@/shared/lib/format.ts';
 
 /** The part of a run this component reads. A run from `useJobRuns` fits, and so does the joined tracking session. */
-export interface RunProgressRun {
+interface RunProgressRun {
   state: string;
   stage?: string | null | undefined;
   percent: number;
@@ -22,6 +22,8 @@ interface Props {
   title?: string;
   /** When the time left may first be shown: after this percent or this many seconds of running. */
   now?: number;
+  /** What a run that has not started says instead of "Queued", e.g. "Waiting for a GPU worker". */
+  queuedLabel?: string;
 }
 
 const STAGES: Record<string, string> = {
@@ -37,6 +39,8 @@ const STAGES: Record<string, string> = {
   checking: 'Checking quality',
   publishing: 'Saving results',
   finalizing: 'Finishing',
+  converting: 'Converting',
+  verifying: 'Checking predictions',
 };
 
 const ORDINALS = ['1st', '2nd', '3rd'];
@@ -49,14 +53,16 @@ const ETA_AFTER_SECONDS = 30;
 const ENDED_LABEL: Record<string, string> = { COMPLETED: 'Done', FAILED: 'Failed', CANCELLED: 'Stopped' };
 
 /** The one sentence about where a run is: "Queued · 2nd in line", "Tracking · 34%", "Done". */
-export function runStatusText(run: RunProgressRun): string {
+export function runStatusText(run: RunProgressRun, queuedLabel?: string): string {
   const state = run.state.toUpperCase();
   const ended = run.ended ?? ['COMPLETED', 'FAILED', 'CANCELLED'].includes(state);
   if (ended) return ENDED_LABEL[state] ?? state.toLowerCase();
   if (state === 'CANCELLING') return 'Stopping…';
+  if (state === 'RETRYING' || (state === 'QUEUED' && Boolean(run.error))) return 'Waiting to retry';
   const stage = (run.stage ?? '').toLowerCase();
   const percent = Math.round(Math.max(0, Math.min(99, run.percent)));
-  const waiting = state === 'QUEUED' || state === 'RETRYING' || stage === 'queued';
+  const waiting = state === 'QUEUED' || stage === 'queued';
+  if (waiting && queuedLabel) return queuedLabel;
   if (waiting) return run.queuePosition && run.queuePosition > 0 ? `Queued · ${ordinal(run.queuePosition)} in line` : 'Queued';
   const label = STAGES[stage] ?? (state === 'STARTING' ? 'Starting' : 'Working');
   return run.percent > 0 ? `${label} · ${percent}%` : `${label}…`;
@@ -82,12 +88,12 @@ export function runTimeLeft(run: RunProgressRun, now: number = Date.now()): stri
  * The one way a background run is shown: stage, percent, time left and place in the queue, on one bar.
  * A run with nothing reported yet shows its stage with no number (never a spinner next to the bar).
  */
-export function RunProgress({ run, variant = 'full', title, now }: Props) {
+export function RunProgress({ run, variant = 'full', title, now, queuedLabel }: Props) {
   const state = run.state.toUpperCase();
   const ended = run.ended ?? ['COMPLETED', 'FAILED', 'CANCELLED'].includes(state);
   const failed = state === 'FAILED';
   const value = ended ? (state === 'COMPLETED' ? 100 : Math.max(0, Math.min(100, run.percent))) : Math.max(0, Math.min(99, run.percent));
-  const status = runStatusText(run);
+  const status = runStatusText(run, queuedLabel);
   const left = runTimeLeft(run, now);
   const label = title ? `${title}: ${status}` : status;
   const modifiers = `${ended && state === 'COMPLETED' ? ' job-progress--done' : ''}${failed ? ' run-progress--failed' : ''}`;

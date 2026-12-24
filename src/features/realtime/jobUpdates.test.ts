@@ -253,6 +253,34 @@ describe('following the job-updates stream', () => {
     expect(invalidated).toBe(1);
   });
 
+  it('continues from the last event when it is opened again after being closed', async () => {
+    const resume = { lastEventId: null as string | null };
+    const sent: Array<string | null> = [];
+    const follow = async (frame: string) => {
+      const controller = new AbortController();
+      let calls = 0;
+      await followJobUpdates({
+        baseUrl: 'http://api.test',
+        auth: { getToken: async () => null },
+        queryClient: new QueryClient(),
+        signal: controller.signal,
+        resume,
+        fetch: (async (_input: RequestInfo | URL, init?: RequestInit) => {
+          calls += 1;
+          if (calls > 1) controller.abort(); // the stream ended once; stop on the reconnect
+          else sent.push(new Headers(init?.headers).get('last-event-id'));
+          return sse(frame);
+        }) as typeof fetch,
+        reconnectMs: 5,
+      });
+    };
+    await follow('id: 7-0\nevent: update\ndata: {"jobId":"1","percent":1}\n\n');
+    await follow('id: 8-0\nevent: update\ndata: {"jobId":"1","percent":2}\n\n');
+    await follow('event: gap\ndata: {}\n\n'); // a frame without an id keeps the last one
+    expect(sent).toEqual([null, '7-0', '8-0']);
+    expect(resume.lastEventId).toBe('8-0');
+  });
+
   it('stops quietly when live updates are switched off on the server (503)', async () => {
     let calls = 0;
     await followJobUpdates({

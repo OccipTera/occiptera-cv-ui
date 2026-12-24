@@ -157,7 +157,14 @@ export function ExportToolPage() {
           ) : !latest ? (
             <p className="empty-hint">Nothing has been exported from this version yet.</p>
           ) : exportRunning ? (
-            <RunProgress run={{ state: latest.state, percent: latest.percent }} variant="full" title="Export" />
+            <>
+              <RunProgress run={{ state: latest.state, percent: latest.percent, error: latest.error }} variant="full" title="Export" />
+              {latest.error ? (
+                <p className="muted">
+                  The last attempt failed: {latest.error} It is tried again by itself in a few minutes.
+                </p>
+              ) : null}
+            </>
           ) : latestState === 'COMPLETED' ? (
             <div className="export-tool-result">
               <span className="muted">

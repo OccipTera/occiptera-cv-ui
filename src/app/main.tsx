@@ -6,13 +6,14 @@ import { createRoot } from 'react-dom/client';
 import { CALLBACK_PATH, takeReturnTo } from '@/features/auth/returnTo.ts';
 import { SignInPage, startingTheme } from '@/features/auth/SignInPage.tsx';
 import { fetchAuthConfig, startAuth, type MsalApp } from '@/features/auth/bootstrap.ts';
+import { UploadManagerProvider } from '@/features/uploads/UploadManagerProvider.tsx';
 import { RealtimeProvider } from '@/features/realtime/RealtimeProvider.tsx';
 import { createApi } from '@/shared/api/client.ts';
 import { ConfigError, loadRuntimeConfig } from '@/shared/config/runtimeConfig.ts';
 import '@fontsource-variable/inter';
 import '@/shared/styles/tokens.css';
 import '@/shared/styles/global.css';
-import '@/shared/styles/foundry.css';
+import '@/shared/styles/app.css';
 import '@/shared/styles/pages.css';
 import '@/shared/styles/workspace.css';
 import { createQueryClient } from './queryClient.ts';
@@ -54,9 +55,11 @@ async function start(): Promise<void> {
       <StrictMode>
         <ServicesProvider services={services}>
           <QueryClientProvider client={queryClient}>
-            <RealtimeProvider>
-              <RouterProvider router={router} />
-            </RealtimeProvider>
+            <UploadManagerProvider>
+              <RealtimeProvider>
+                <RouterProvider router={router} />
+              </RealtimeProvider>
+            </UploadManagerProvider>
           </QueryClientProvider>
         </ServicesProvider>
       </StrictMode>,
@@ -65,7 +68,7 @@ async function start(): Promise<void> {
     const message = error instanceof ConfigError || error instanceof Error ? error.message : 'The app could not start.';
     root.render(
       <div role="alert" style={{ padding: 24 }}>
-        <h1>CV Foundry cannot start</h1>
+        <h1>OccipLab cannot start</h1>
         <p>{message}</p>
       </div>,
     );

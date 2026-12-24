@@ -18,6 +18,8 @@ const issue = (frameId: string, over: Partial<Issue> = {}): Issue => ({
   ...over,
 });
 
+const pictureOf = (n: number) => `/api/v1/jobs/1001/dataset/files/content?path=previews/${String(n).padStart(6, '0')}.jpg&v=etag${n}`;
+
 function mount(
   issues: Issue[],
   onPick: (frameId: string, mode: 'single' | 'toggle' | 'range') => void = vi.fn(),
@@ -25,6 +27,12 @@ function mount(
 ) {
   const mock = mockApi();
   mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 }));
+  mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', (_request, params) => ({
+    frame: Number(params.n),
+    imageUrl: pictureOf(Number(params.n)),
+    boxes: [],
+    overrides: {},
+  }));
   const api = createApi({ baseUrl: 'http://api.test', fetch: mock.fetch as typeof fetch });
   const queryClient = createQueryClient();
   queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
@@ -69,8 +77,9 @@ describe('the flagged-frames strip', () => {
     expect(thumbs[0]!.textContent).toContain('000000.jpg');
     expect(thumbs[1]!.textContent).toContain('000020.jpg');
     expect(thumbs[1]!.querySelector('.issue-thumb-count')!.textContent).toBe('2'); // one error plus one warning
-    await waitFor(() => expect(strip.querySelectorAll('img')).toHaveLength(2));
-    expect(strip.querySelectorAll('img')[0]).toHaveAttribute('data-source', '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg');
+    // The versioned link the server gave, the same one the editor reads.
+    await waitFor(() => expect(strip.querySelectorAll('img')[0]).toHaveAttribute('data-source', pictureOf(0)));
+    expect(strip.querySelectorAll('img')).toHaveLength(2);
   });
 
   it('marks the picked frames, and the one being edited differently', () => {

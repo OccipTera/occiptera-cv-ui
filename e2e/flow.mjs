@@ -58,6 +58,11 @@ await page.route('http://api.test/**', async (route) => {
     return json(route, { action: body.action, applied: body.frameIds ?? [], skipped: [] });
   }
   if (p === '/api/v1/jobs/1001/dataset/files/content') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'image/png' }, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') });
+  if (p === '/api/v1/jobs/1001/review/frames') {
+    const from = Number(url.searchParams.get('from') ?? 0);
+    const count = Number(url.searchParams.get('count') ?? 32);
+    return json(route, { frames: Array.from({ length: count }, (_, n) => ({ frame: from + n, imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg', boxes: [{ objectId: 1, bbox: [100, 80, 200, 140] }], overrides: {} })) });
+  }
   if (p.startsWith('/api/v1/jobs/1001/review/frames/')) return json(route, { frame: Number(p.split('/').pop()), imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg', boxes: [{ objectId: 1, bbox: [100, 80, 200, 140] }], overrides: {} });
   if (p === '/api/v1/jobs/1001/reanchors' && m === 'POST') { state.reanchors += 1; return json(route, { operationId: 'op1', status: 'QUEUED' }, 202); }
   if (p === '/api/v1/jobs/1001/reanchors/op1') return json(route, { operationId: 'op1', status: 'COMPLETED' });
@@ -77,7 +82,7 @@ state.delay = 1200;
 const noScroll = async (what) => check(!(await page.evaluate(() => { const s = document.querySelector('.view-slot'); return s ? s.scrollHeight > s.clientHeight + 1 : false; })), 'no scrollbar on ' + what);
 await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/track');
 await page.waitForTimeout(700);
-check((await page.locator('.page-loader').count()) === 1, 'the OccipTera logo covers the page area while the job loads');
+check((await page.locator('.page-loader').count()) === 1, 'the OccipLab logo covers the page area while the job loads');
 state.delay = 0;
 await page.waitForSelector('.trackfix-view', { timeout: 15000 });
 await page.waitForTimeout(500);

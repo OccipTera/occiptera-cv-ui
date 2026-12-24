@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { currentRun, isActiveRun, newestFirst, parseMetrics, parseRuns, runLabel } from './runs.ts';
+import type { ContractParameter } from './contract.ts';
+import { earlierValue, isActiveRun, parseMetrics } from './runs.ts';
 
 const run = (over: Record<string, unknown> = {}) => ({
   runId: 'run-1',
@@ -15,32 +16,6 @@ const run = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('the run list', () => {
-  it('drops the entries the server does not describe, and keeps the rest', () => {
-    const runs = parseRuns([run(), { runId: 'nope' }, null, 42, { ...run({ runId: 'run-2' }), status: 'TRAINING' }]);
-    expect(runs.map((r) => r.runId)).toEqual(['run-1', 'run-2']);
-    expect(parseRuns('not a list')).toEqual([]);
-    expect(parseRuns(null)).toEqual([]);
-  });
-
-  it('keeps the optional fields as sent, and drops a value of the wrong type', () => {
-    const [minimal] = parseRuns([{ runId: 'run-1', status: 'COMPLETED' }]);
-    expect(minimal).toEqual({ runId: 'run-1', status: 'COMPLETED' }); // nothing is invented
-    const [nulled] = parseRuns([{ runId: 'run-1', status: 'COMPLETED', percent: null, error: null, startedAt: null }]);
-    expect(nulled).toEqual({ runId: 'run-1', status: 'COMPLETED', percent: null, error: null, startedAt: null });
-    const [wrong] = parseRuns([{ runId: 'run-1', status: 'COMPLETED', percent: 'fifty' }]);
-    expect(wrong).toEqual({ runId: 'run-1', status: 'COMPLETED', percent: 0 }); // the schema's fallback
-  });
-
-  it('orders the runs newest first, with the run id breaking ties', () => {
-    const older = run({ runId: 'run-1', startedAt: '2026-11-13T01:00:00+00:00' });
-    const newer = run({ runId: 'run-2', startedAt: '2026-11-14T01:00:00+00:00' });
-    const tiedA = run({ runId: 'run-a', startedAt: '2026-11-14T01:00:00+00:00' });
-    const tiedB = run({ runId: 'run-b', startedAt: '2026-11-14T01:00:00+00:00' });
-    const noTime = run({ runId: 'run-0', startedAt: null });
-    expect(newestFirst([older, noTime, tiedA, newer, tiedB]).map((r) => r.runId)).toEqual(['run-b', 'run-a', 'run-2', 'run-1', 'run-0']);
-    expect(newestFirst([older, newer])).not.toBe([older, newer]); // a new array, the input is not sorted in place
-  });
-
   it('tells which statuses still move', () => {
     for (const status of ['PREPARING', 'QUEUED', 'STARTING', 'TRAINING', 'CANCELLING']) expect(isActiveRun(run({ status }))).toBe(true);
     for (const status of ['COMPLETED', 'FAILED', 'CANCELLED']) expect(isActiveRun(run({ status }))).toBe(false);
@@ -48,37 +23,13 @@ describe('the run list', () => {
     expect(isActiveRun(undefined)).toBe(false);
   });
 
-  it('shows the run in progress, else the newest', () => {
-    const older = run({ runId: 'run-1', startedAt: '2026-11-13T01:00:00+00:00' });
-    const active = run({ runId: 'run-2', status: 'TRAINING', startedAt: '2026-11-14T01:00:00+00:00' });
-    const newest = run({ runId: 'run-3', startedAt: '2026-11-15T01:00:00+00:00' });
-    expect(currentRun([older, active])?.runId).toBe('run-2'); // in progress wins over the newest
-    expect(currentRun([older, active, newest])?.runId).toBe('run-2');
-    expect(currentRun([older, newest])?.runId).toBe('run-3');
-    expect(currentRun([])).toBeNull();
-  });
-});
-
-describe('the run labels', () => {
-  it('names the epoch a training run has reached', () => {
-    expect(runLabel(run({ status: 'TRAINING' }), [])).toBe('Training…');
-    expect(runLabel(run({ status: 'TRAINING' }), [{ epoch: 7, boxLoss: 1, map5095: 0.1 }])).toBe('Training, epoch 7 done');
-  });
-
-  it('translates the other statuses, and shows the raw one it does not know', () => {
-    expect(runLabel(run({ status: 'COMPLETED' }), [])).toBe('Training finished');
-    expect(runLabel(run({ status: 'FAILED' }), [])).toBe('Training failed');
-    expect(runLabel(run({ status: 'CANCELLED' }), [])).toBe('Training was cancelled');
-    expect(runLabel(run({ status: 'QUEUED' }), [])).toBe('Waiting for a GPU worker');
-    expect(runLabel(run({ status: 'SOMETHING NEW' }), [])).toBe('SOMETHING NEW');
-  });
 });
 
 describe('the per-epoch metrics', () => {
   it('keeps the points it can read and drops the rest', () => {
     const metrics = parseMetrics({
       epochs: [
-        { epoch: 1, boxLoss: 1.2, map5095: 0.1 },
+        { epoch: 1, boxLoss: 1.2, map5095: 0.1, precision: 'nope' },
         { epoch: 2 },
         'nope',
         { epoch: 3, boxLoss: 0.9, map5095: 0.25 },
@@ -86,14 +37,114 @@ describe('the per-epoch metrics', () => {
       finalMetrics: { box_loss: 0.9, map5095: 0.25 },
     });
     expect(metrics.epochs.map((e) => e.epoch)).toEqual([1, 2, 3]);
-    expect(metrics.epochs[0]).toEqual({ epoch: 1, boxLoss: 1.2, map5095: 0.1 });
-    expect(metrics.epochs[1]).toEqual({ epoch: 2 }); // a point without metrics stays without them
+    // A point keeps every metric the server sent as a finite number, under its own id.
+    expect(metrics.epochs[0]).toEqual({ epoch: 1, values: { boxLoss: 1.2, map5095: 0.1 } });
+    expect(metrics.epochs[1]).toEqual({ epoch: 2, values: {} }); // a point without metrics stays without them
     expect(metrics.finalMetrics).toEqual({ box_loss: 0.9, map5095: 0.25 });
   });
 
+  it('reads the family, the best epoch and the documents of a finished run', () => {
+    const metrics = parseMetrics({
+      epochs: [{ epoch: 1, trainBoxLoss: 1.2 }],
+      family: 'ultralytics.detect',
+      bestEpoch: 1,
+      documents: { 'confusion-matrix': { type: 'confusion-matrix', version: 1, classes: ['a', 'b'], matrix: [[1, 0], [0, 1]] } },
+    });
+    expect(metrics.family).toBe('ultralytics.detect');
+    expect(metrics.bestEpoch).toBe(1);
+    expect(metrics.documents['confusion-matrix']?.matrix).toEqual([[1, 0], [0, 1]]);
+  });
+
+  it('refuses a confusion matrix that is not square', () => {
+    const metrics = parseMetrics({
+      epochs: [],
+      documents: {
+        'confusion-matrix': { type: 'confusion-matrix', version: 1, classes: ['a', 'b'], matrix: [[1, 0, 0]] },
+        'other-thing': { type: 'other-thing', version: 1 },
+      },
+    });
+    expect(metrics.documents).toEqual({});
+  });
+
+  it('keeps a sample-predictions document beside the confusion matrix', () => {
+    const metrics = parseMetrics({
+      epochs: [],
+      documents: {
+        'confusion-matrix': { type: 'confusion-matrix', version: 1, classes: ['a', 'b'], matrix: [[1, 0], [0, 1]] },
+        'sample-predictions': { type: 'sample-predictions', version: 1, items: [{ index: 1, file: 'a.jpg' }, { index: 2, file: 'b.jpg' }] },
+      },
+    });
+    expect(metrics.documents['confusion-matrix']?.matrix).toEqual([[1, 0], [0, 1]]);
+    expect(metrics.samplePredictions?.items.map((item) => item.index)).toEqual([1, 2]);
+  });
+
+  it('refuses a sample-predictions document with seven pictures or a repeated index', () => {
+    const items = (indexes: number[]) => indexes.map((index, i) => ({ index, file: `f${i}.jpg` }));
+    const refused = (doc: Record<string, unknown>) => {
+      const metrics = parseMetrics({ epochs: [], documents: { 'sample-predictions': doc } });
+      expect(metrics.samplePredictions).toBeUndefined();
+    };
+    refused({ type: 'sample-predictions', version: 1, items: items([1, 2, 3, 4, 5, 6, 7]) });
+    refused({ type: 'sample-predictions', version: 1, items: items([1, 1, 2]) });
+    refused({ type: 'sample-predictions', version: 1, items: [] });
+    refused({ type: 'sample-predictions', version: 1, items: items([0, 1]) });
+  });
+
   it('answers empty for an answer it cannot read', () => {
-    expect(parseMetrics(null)).toEqual({ epochs: [], finalMetrics: null });
-    expect(parseMetrics('nope')).toEqual({ epochs: [], finalMetrics: null });
-    expect(parseMetrics({ epochs: 'nope' })).toEqual({ epochs: [], finalMetrics: null });
+    const empty = { epochs: [], finalMetrics: null, family: undefined, bestEpoch: null, documents: {}, sampleMasksListed: false };
+    expect(parseMetrics(null)).toEqual(empty);
+    expect(parseMetrics('nope')).toEqual(empty);
+    expect(parseMetrics({ epochs: 'nope' })).toEqual(empty);
+  });
+});
+
+describe('the sample-masks document', () => {
+  const detection = (over: Record<string, unknown> = {}) => ({ classId: 0, confidence: 0.5, box: [0, 0, 1, 1], polygon: [[0, 0], [1, 0], [1, 1]], ...over });
+  const item = (over: Record<string, unknown> = {}) => ({ index: 1, width: 1920, height: 1080, detections: [detection()], ...over });
+  const doc = (over: Record<string, unknown> = {}) => ({ type: 'sample-masks', version: 1, classes: ['person', 'forklift', 'pallet'], items: [item()], ...over });
+
+  it('reads a document whose coordinates, points and class ids are all in range', () => {
+    const metrics = parseMetrics({ epochs: [], documents: { 'sample-masks': doc() } });
+    expect(metrics.sampleMasksListed).toBe(true);
+    expect(metrics.sampleMasks?.classes).toEqual(['person', 'forklift', 'pallet']);
+    expect(metrics.sampleMasks?.items[0]?.detections[0]?.confidence).toBe(0.5);
+    expect(metrics.sampleMasks?.items[0]?.width).toBe(1920);
+  });
+
+  it('refuses a polygon of two points, a coordinate outside 0..1, a classId outside the classes and a repeated index', () => {
+    const refused = (document: Record<string, unknown>) => {
+      const metrics = parseMetrics({ epochs: [], documents: { 'sample-masks': document } });
+      expect(metrics.sampleMasks).toBeUndefined();
+      expect(metrics.sampleMasksListed).toBe(true);
+    };
+    refused(doc({ items: [item({ detections: [detection({ polygon: [[0, 0], [1, 0]] })] })] }));
+    refused(doc({ items: [item({ detections: [detection({ box: [0, 0, 1.2, 1] })] })] }));
+    refused(doc({ items: [item({ detections: [detection({ classId: 3 })] })] }));
+    refused(doc({ items: [item(), item({ index: 1 })] }));
+    refused(doc({ items: [item({ detections: Array.from({ length: 51 }, () => detection()) })] }));
+  });
+
+  it('lists a sample-masks key even when the document cannot be read, and never reads it as a sample-predictions document', () => {
+    const metrics = parseMetrics({ epochs: [], documents: { 'sample-masks': { type: 'sample-masks', version: 1, classes: ['a'], items: [] } } });
+    expect(metrics.sampleMasksListed).toBe(true);
+    expect(metrics.sampleMasks).toBeUndefined();
+    expect(metrics.samplePredictions).toBeUndefined();
+  });
+});
+
+describe('the earlier run\'s settings', () => {
+  const parameter = { id: 'imageSize', label: 'Image size', help: '', type: 'int', families: [], choices: [], legacyKey: 'imgsz' } satisfies ContractParameter;
+
+  it('reads the parameters object first, then the legacy key, then the parameter id', () => {
+    expect(earlierValue({ parameters: { imageSize: 512 }, imgsz: 256, imageSize: 128 }, parameter)).toBe(512);
+    expect(earlierValue({ imgsz: 256, imageSize: 128 }, parameter)).toBe(256);
+    expect(earlierValue({ imageSize: 128 }, parameter)).toBe(128);
+    expect(earlierValue({}, parameter)).toBeUndefined();
+  });
+
+  it('skips a parameters entry that is not an object and null values', () => {
+    expect(earlierValue({ parameters: 'nope', imgsz: 256 }, parameter)).toBe(256);
+    expect(earlierValue({ parameters: { imageSize: null }, imgsz: 256 }, parameter)).toBe(256);
+    expect(earlierValue({ parameters: { other: 1 } }, parameter)).toBeUndefined();
   });
 });

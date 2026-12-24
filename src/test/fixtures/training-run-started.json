@@ -5,9 +5,11 @@
   "modelId": "yolo26n",
   "modelPath": null,
   "percent": 40.0,
+  "placement": null,
   "runId": "run-1",
   "settings": {},
   "startedAt": "2026-11-14T00:00:00+00:00",
   "status": "TRAINING",
-  "versionId": null
+  "versionId": null,
+  "waiting": null
 }

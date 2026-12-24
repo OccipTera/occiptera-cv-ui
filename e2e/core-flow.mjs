@@ -173,9 +173,11 @@ check(true, 'the old /jobs/1001/train address lands on the dataset');
 
 // D. The notification panel: what happened, unread first, no progress; a new one arrives on the stream with no request for it.
 const day = (ago) => new Date(Date.now() - ago).toISOString();
+// For what must be listed under Today: just after midnight, "an hour ago" is yesterday, so it stops at the start of the day.
+const today = (ago) => new Date(Math.max(Date.now() - ago, new Date().setHours(0, 0, 0, 0))).toISOString();
 state.notifications = [
-  { id: 'n1', type: 'publish.completed', level: 'success', title: 'clip first cut is published', body: '', createdAt: day(600000), readAt: null, source: { jobId: '1001', datasetId: 'ds_1', versionId: 'dsv_1' } },
-  { id: 'n2', type: 'training.failed', level: 'error', title: 'Training failed: clip', body: 'Out of memory.', createdAt: day(3600000), readAt: null, source: { jobId: '1001', datasetId: 'ds_1', versionId: 'dsv_1' } },
+  { id: 'n1', type: 'publish.completed', level: 'success', title: 'clip first cut is published', body: '', createdAt: today(600000), readAt: null, source: { jobId: '1001', datasetId: 'ds_1', versionId: 'dsv_1' } },
+  { id: 'n2', type: 'training.failed', level: 'error', title: 'Training failed: clip', body: 'Out of memory.', createdAt: today(3600000), readAt: null, source: { jobId: '1001', datasetId: 'ds_1', versionId: 'dsv_1' } },
   { id: 'n3', type: 'export.completed', level: 'success', title: 'Export finished: clip', body: '', createdAt: day(172800000), readAt: day(86400000), source: { jobId: '1001', runId: 'e1' } },
 ];
 await page.goto(`${APP}/datasets/ds_1`);

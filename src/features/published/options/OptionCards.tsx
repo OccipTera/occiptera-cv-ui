@@ -4,8 +4,8 @@ import { OPTION_GROUPS, OPTIONS } from './registry.ts';
 
 /**
  * What can be done with a version, as cards in two groups. It sits at the foot of the dataset page and follows the chosen version. A
- * card for an option that is not built yet says so and cannot start anything; the others open their page and show a tick when they
- * have already been used on this version.
+ * card for an option that is not built yet says so and cannot start anything; the others open their page. Export shows a tick when it
+ * has already been used on this version; Train always offers a fresh Start, so it is never marked used.
  */
 export function OptionCards({ datasetId, versionId, versionName, used }: { datasetId: string; versionId: string; versionName: string; used: ReadonlySet<string> }) {
   return (
@@ -19,7 +19,8 @@ export function OptionCards({ datasetId, versionId, versionName, used }: { datas
           <ul className="opt-cards" aria-label={group.title}>
             {OPTIONS.filter((option) => option.group === group.id).map((option) => {
               const soon = option.status === 'soon';
-              const isUsed = used.has(option.id);
+              // Train always starts a fresh session, so it is never marked used; Export keeps its "used" state.
+              const isUsed = option.id !== 'train' && used.has(option.id);
               return (
                 <li key={option.id} className={`opt-card${soon ? ' soon' : ''}`}>
                   <div className="opt-card-top">

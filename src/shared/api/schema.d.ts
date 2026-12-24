@@ -42,6 +42,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/training-contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The training settings, presets, metrics, charts and result documents */
+        get: operations["catalog_trainingContract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/training-models": {
         parameters: {
             query?: never;
@@ -51,6 +68,129 @@ export interface paths {
         };
         /** Base models available for training */
         get: operations["catalog_trainingModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compute/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your machines
+         * @description The machines paired to your account, with their live status.
+         *
+         *     A machine is online when it checked in within the last 90 seconds.
+         */
+        get: operations["compute_listMachines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compute/machines/{machine_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a machine
+         * @description Revokes the machine: it can do nothing from then on. Work running on it
+         *     ends with "machine removed" when its lease expires.
+         */
+        delete: operations["compute_removeMachine"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a machine or choose which workloads it may run
+         * @description Changes the machine's name and/or the workloads it may run.
+         *
+         *     ``allowedKinds`` is a list of workload kinds (``GET /compute/workloads``
+         *     lists them); a kind the machine cannot meet is refused.
+         */
+        patch: operations["compute_updateMachine"];
+        trace?: never;
+    };
+    "/api/v1/compute/pairing-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a pairing code for a machine
+         * @description A one-time code for pairing a machine: shown once, ten minutes, single use.
+         */
+        post: operations["compute_createPairingCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compute/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where a workload can run, and why a machine cannot
+         * @description The data behind the "where to run" picker for one workload.
+         *
+         *     ``default`` is the choice remembered for this workload (``cloud`` when none
+         *     was saved) and ``defaultDeviceId`` the remembered device when the saved
+         *     choice names one the machine still reports. A machine's ``reason`` when it
+         *     is not available: ``offline``, ``paused``, ``not_enough_vram``,
+         *     ``gpus_disabled`` (every GPU was turned off on the machine),
+         *     ``update_required`` or ``workload_not_allowed``. Each machine target lists
+         *     its ``devices`` — the machine's reported GPUs, in order — each with its own
+         *     ``reason`` when it cannot take this workload: ``disabled``, ``too_small``
+         *     or ``busy`` (an offline machine's devices carry no ``freeVramMb`` and are
+         *     never ``busy``).
+         */
+        get: operations["compute_targets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compute/workloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workloads a machine may run
+         * @description The offloadable workloads the web app may offer, with what each needs in words.
+         *
+         *     The canary (``compute.selftest``) is not among them.
+         */
+        get: operations["compute_workloads"];
         put?: never;
         post?: never;
         delete?: never;
@@ -160,6 +300,27 @@ export interface paths {
         put?: never;
         /** Export a version as a zip */
         post: operations["datasets_startExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The state of a version's health check and its report */
+        get: operations["datasets_versionHealth"];
+        put?: never;
+        /**
+         * Check a version's data for leakage, duplicates and label problems
+         * @description Starts the check; no body (one with any field is a 422). With an ``Idempotency-Key`` a retry answers with the state instead of a 409.
+         */
+        post: operations["datasets_checkHealth"];
         delete?: never;
         options?: never;
         head?: never;
@@ -339,6 +500,11 @@ export interface paths {
          * Read one small dataset file (image, text, JSON or XML)
          * @description The file's bytes with its real content type and a safe download name. Large
          *     files and unsupported types are refused. Pictures shown on a page are read from here too, with the user's sign-in.
+         *
+         *     Caching: a 200 carries the file's ``ETag``; a request that presents it back as
+         *     ``If-None-Match`` gets ``304`` without reading the file again. The ``v`` query
+         *     parameter (the ETag the picture URL carries) marks the response ``immutable``
+         *     for a year; without it, or with a stale one, the browser revalidates after 60 s.
          */
         get: operations["dataset_getFile"];
         put?: never;
@@ -532,6 +698,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/review/frames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A range of frames: each one's boxes, the reviewer's edits and a link to its image
+         * @description The frames that exist in ``[from, from + count)``, in order; each element is
+         *     exactly what ``GET .../frames/{n}`` returns for that frame. A range over the end
+         *     yields only the frames that exist; ``from`` at or past the frame count yields none.
+         */
+        get: operations["review_getFrames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/review/frames/{frame_index}": {
         parameters: {
             query?: never;
@@ -592,6 +780,29 @@ export interface paths {
         get: operations["jobRuns_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/runs/{run_id}/retarget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a waiting machine run to the cloud
+         * @description "Run in the cloud instead": a machine run that no connector has started
+         *     goes to the cloud queue. ``409`` when a connector picked it up in the
+         *     meantime (``compute.retarget_conflict``) or the user is at their cloud run
+         *     limit (``dispatch.run_limit``); the run keeps waiting in both cases.
+         */
+        post: operations["jobRuns_retarget"];
         delete?: never;
         options?: never;
         head?: never;
@@ -832,10 +1043,11 @@ export interface paths {
          * The job's video (HTTP Range supported)
          * @description The video's bytes, for the owner only. The ``<video>`` element cannot
          *     send a bearer token, so it presents the short-lived ticket instead; the
-         *     ownership check runs either way, so a ticket for a foreign job is a 404.
+         *     ticket names its user, whose ownership of the job is checked on every read.
          *
-         *     Streams in chunks (200 for the whole file, 206 for a range) — the file is
-         *     never read into memory at once.
+         *     One request answers at most ``video_range_max_bytes`` (8 MiB by default): a missing or longer range
+         *     (``bytes=N-``) is a 206 with the exact ``Content-Range``, and the player asks again as it goes. A 200 is sent
+         *     only when the file fits. ``ETag``, ``Last-Modified`` and ``If-Range`` are supported.
          */
         get: operations["jobs_getVideo"];
         put?: never;
@@ -863,7 +1075,11 @@ export interface paths {
         /**
          * A short-lived ticket for the video route
          * @description A ticket that lets the ``<video>`` element (which cannot send a bearer
-         *     token) read this job's video for a few seconds.
+         *     token) read this job's video, as you, until it expires.
+         *
+         *     ``{"rendition": "playback"}`` asks for the smaller playback copy; it is
+         *     issued only while the copy is ready (409 ``video.playback_not_ready``
+         *     otherwise). No body, or ``source``, reads the uploaded video as today.
          */
         post: operations["jobs_createVideoTicket"];
         delete?: never;
@@ -971,6 +1187,27 @@ export interface paths {
         put?: never;
         /** Renew the upload (its expiry and limits) */
         post: operations["videoUploads_renew"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/video/frames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The video's frame table
+         * @description The time of every frame of the job's video, for the owner only: gzip JSON
+         *     ``{"v":1,"timescale","firstPts","count","runs":[[frames,ticks]],"keyframes","rotation"}``.
+         */
+        get: operations["jobs_getFrameTable"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1223,6 +1460,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/training-runs/{run_id}/artifacts/predictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Links to the run's sample prediction images
+         * @description Short-lived read links to the run's sample prediction images, one per stored image.
+         *
+         *     An unfinished run, or one without a readable predictions document, gets an empty list. An image
+         *     that is no longer there, or larger than the size cap, is left out. The answer is never cached.
+         */
+        get: operations["trainingRuns_predictions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/training-runs/{run_id}/cancel": {
         parameters: {
             query?: never;
@@ -1234,6 +1494,96 @@ export interface paths {
         put?: never;
         /** Cancel a training run */
         post: operations["trainingRuns_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-runs/{run_id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The exports of a completed run and the formats it can be exported to
+         * @description The latest export of each format, and the formats the run's family offers (an empty list: it cannot be exported yet).
+         *     The file size and SHA-256 are the API's own, taken from the stored file. The answer is never cached.
+         */
+        get: operations["trainingRuns_exports"];
+        put?: never;
+        /**
+         * Export a completed run's model to another format
+         * @description Queues an export where the run was trained (the cloud, or one of your Windows machines). With an
+         *     ``Idempotency-Key`` a retry returns the export it started. 409: the family cannot be exported, the weights changed,
+         *     an export is already running, or no machine can take it; 429: a run or daily limit; 503: try again.
+         */
+        post: operations["trainingRuns_startExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-runs/{run_id}/exports/{export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a completed export
+         * @description A short-lived link to the export's file, saved as an attachment. Only a completed export whose stored file
+         *     matches the API's own checksum has one. A browser link cannot send the bearer token, so a page asks with
+         *     ``redirect=false`` and opens the returned link itself.
+         */
+        get: operations["trainingRuns_exportDownload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-runs/{run_id}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The model package of a completed run
+         * @description The run's weights facts, checksum state, licence and file list. Built by the API from its own records;
+         *     the checksum is the API's hash of the weights now in storage.
+         */
+        get: operations["trainingRuns_package"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-runs/{run_id}/package/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download model.json or a licence file of a run's package
+         * @description Only ``model.json`` and the run's licence files, as bytes the API built; any other name is a 404.
+         */
+        get: operations["trainingRuns_packageFile"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1435,10 +1785,45 @@ export interface components {
         };
         /** CatalogModel */
         CatalogModel: {
+            /** Family */
+            family: string;
             /** Id */
             id: string;
+            /** Licence */
+            licence?: {
+                [key: string]: unknown;
+            } | null;
             /** Name */
             name: string;
+            /** Tier */
+            tier: string;
+        };
+        /**
+         * CheckHealth
+         * @description The check takes no input: a body with any field is refused.
+         */
+        CheckHealth: Record<string, never>;
+        /** CheckResult */
+        CheckResult: {
+            /** Count */
+            count: number;
+            /** Id */
+            id: string;
+            /** Needs */
+            needs: ("labels" | "masks" | "split" | "tracks" | "frames")[];
+            /** Nextstep */
+            nextStep: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "warning" | "note" | "passed" | "skipped";
+            /** Title */
+            title: string;
+            /** Total */
+            total: number;
         };
         /** ClassIn */
         ClassIn: {
@@ -1452,15 +1837,51 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ClassRow */
+        ClassRow: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Trainframes */
+            trainFrames: number;
+            /** Traininstances */
+            trainInstances: number;
+            /** Valframes */
+            valFrames: number;
+            /** Valinstances */
+            valInstances: number;
+        };
         /** CompleteUpload */
         CompleteUpload: {
             /** Contenttype */
             contentType?: string | null;
         };
+        /**
+         * ComputeTarget
+         * @description ``{"type": "cloud"}`` or ``{"type": "machine", "machineId": "AG…", "deviceId": "GPU-…"}``
+         *     (no machine id = any of my machines; a device id pins one GPU of that machine).
+         */
+        ComputeTarget: {
+            /** Deviceid */
+            deviceId?: string | null;
+            /** Machineid */
+            machineId?: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "cloud" | "machine";
+        };
         /** CreateJob */
         CreateJob: {
             /** Classes */
             classes?: components["schemas"]["ClassIn"][];
+            /**
+             * Name
+             * @description Optional job name, 1 to 80 characters once trimmed.
+             */
+            name?: string | null;
         };
         /** CreateUpload */
         CreateUpload: {
@@ -1544,10 +1965,18 @@ export interface components {
         };
         /** DatasetVersion */
         DatasetVersion: {
+            /** Classcolors */
+            classColors?: {
+                [key: string]: string;
+            } | null;
             /** Classcounts */
             classCounts?: {
                 [key: string]: number;
             };
+            /** Classnames */
+            classNames?: {
+                [key: string]: string;
+            } | null;
             /** Createdat */
             createdAt: string;
             /**
@@ -1575,6 +2004,10 @@ export interface components {
             notes: string;
             /** Number */
             number: number;
+            /** Readiness */
+            readiness?: components["schemas"]["ReadinessWarningView"][] | null;
+            /** Sizebytes */
+            sizeBytes?: number | null;
             /**
              * Source
              * @default draft
@@ -1596,6 +2029,10 @@ export interface components {
         };
         /** DatasetView */
         DatasetView: {
+            /** Classcolors */
+            classColors?: {
+                [key: string]: string;
+            };
             /** Classcounts */
             classCounts?: {
                 [key: string]: number;
@@ -1614,6 +2051,8 @@ export interface components {
              * @default false
              */
             jobDeleted: boolean;
+            /** Jobname */
+            jobName?: string | null;
             /** Name */
             name: string;
             newestVersion?: components["schemas"]["DatasetVersion"] | null;
@@ -1622,6 +2061,8 @@ export interface components {
              * @default 0
              */
             outputsCount: number;
+            /** Sizebytes */
+            sizeBytes?: number | null;
             /** Sourcejobids */
             sourceJobIds: string[];
             /** Sourcevideo */
@@ -1639,10 +2080,187 @@ export interface components {
             /** Orphanedartifacts */
             orphanedArtifacts?: string[];
         };
+        /** DuplicateGroup */
+        DuplicateGroup: {
+            /** Frames */
+            frames: number[];
+            /** Train */
+            train: number;
+            /** Val */
+            val: number;
+        };
+        /** Duplicates */
+        Duplicates: {
+            /** Distincttrain */
+            distinctTrain: number;
+            /** Distinctval */
+            distinctVal: number;
+            /** Groups */
+            groups: components["schemas"]["DuplicateGroup"][];
+        };
+        /** ExportFile */
+        ExportFile: {
+            /**
+             * Name
+             * @description The file name a download is saved as.
+             */
+            name: string;
+            /**
+             * Sha256
+             * @description The API's own SHA-256 of the stored file (null while it could not be hashed).
+             */
+            sha256: string | null;
+            /**
+             * Size
+             * @description The API's own measure of the stored file.
+             */
+            size: number;
+        };
+        /** ExportFormatInfo */
+        ExportFormatInfo: {
+            /** Extension */
+            extension: string;
+            /** Format */
+            format: string;
+            /** Help */
+            help: string;
+            /** Label */
+            label: string;
+            /**
+             * Machineonly
+             * @description The run was trained on a machine, so it can only be exported on a machine
+             */
+            machineOnly: boolean;
+        };
+        /** ExportParity */
+        ExportParity: {
+            /** Atol */
+            atol: number;
+            /** Images */
+            images: number;
+            /** Maxabsdiff */
+            maxAbsDiff: number;
+            /** Rtol */
+            rtol: number;
+            /**
+             * Source
+             * @description stored: the run's validation pictures; generated: synthetic pictures
+             */
+            source: string;
+        };
+        /** FlaggedFrame */
+        FlaggedFrame: {
+            /** Detail */
+            detail: string;
+            /** Frame */
+            frame: number;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "train" | "val" | "both";
+        };
+        /** FrameHash */
+        FrameHash: {
+            /** Dhash */
+            dhash: string;
+            /** Frame */
+            frame: number;
+            /** Phash */
+            phash: string;
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "train" | "val" | "both";
+        };
+        /** FrameSize */
+        FrameSize: {
+            /** Height */
+            height: number;
+            /** Width */
+            width: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Headline */
+        Headline: {
+            /** Nextstep */
+            nextStep: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** HealthDocument */
+        HealthDocument: {
+            /** Checks */
+            checks: components["schemas"]["CheckResult"][];
+            /** Classes */
+            classes: components["schemas"]["ClassRow"][];
+            /** Coreversion */
+            coreVersion: string;
+            /** Createdat */
+            createdAt: string;
+            duplicates: components["schemas"]["Duplicates"];
+            /** Flagged */
+            flagged: components["schemas"]["FlaggedFrame"][];
+            frame: components["schemas"]["FrameSize"];
+            /** Framehashes */
+            frameHashes: components["schemas"]["FrameHash"][];
+            headline: components["schemas"]["Headline"] | null;
+            histograms: components["schemas"]["Histograms"];
+            inputs: components["schemas"]["Inputs"];
+            /** Jobid */
+            jobId: string;
+            leakage: components["schemas"]["Leakage"];
+            /**
+             * Schema
+             * @constant
+             */
+            schema: "dataset-health";
+            summary: components["schemas"]["Summary"];
+            truncated: components["schemas"]["Truncated"];
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
+            /** Versionid */
+            versionId: string;
+        };
+        /** Histogram */
+        Histogram: {
+            /** Edges */
+            edges: number[];
+            /** Train */
+            train: number[];
+            /** Val */
+            val: number[];
+        };
+        /** Histograms */
+        Histograms: {
+            boxArea: components["schemas"]["Histogram"];
+            objectsPerFrame: components["schemas"]["Histogram"];
+            timeline: components["schemas"]["Histogram"];
+        };
+        /** Inputs */
+        Inputs: {
+            /** Frames */
+            frames: boolean;
+            /** Labels */
+            labels: boolean;
+            /** Masks */
+            masks: boolean;
+            /** Split */
+            split: boolean;
+            /** Tracks */
+            tracks: boolean;
         };
         /** JobCard */
         JobCard: {
@@ -1757,10 +2375,7 @@ export interface components {
             job: {
                 [key: string]: unknown;
             };
-            /** Media */
-            media?: {
-                [key: string]: string;
-            } | null;
+            media?: components["schemas"]["WorkspaceMedia"] | null;
             /** Objects */
             objects?: {
                 [key: string]: unknown;
@@ -1777,6 +2392,21 @@ export interface components {
             workflow?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** Leakage */
+        Leakage: {
+            /** Hashdistance */
+            hashDistance: number;
+            /** Neighbourgap */
+            neighbourGap: number;
+            /** Tracks */
+            tracks: number;
+            /** Tracksinbothsplits */
+            tracksInBothSplits: number;
+            /** Valneartrain */
+            valNearTrain: number;
+            /** Valwithtrainneighbour */
+            valWithTrainNeighbour: number;
         };
         /** LibraryModel */
         LibraryModel: {
@@ -1796,6 +2426,8 @@ export interface components {
             modelId?: string | null;
             /** Runid */
             runId: string;
+            /** Sizebytes */
+            sizeBytes?: number | null;
             /** Startedat */
             startedAt?: string | null;
             /** Versionid */
@@ -1825,6 +2457,64 @@ export interface components {
              * @default live
              */
             source: string;
+        };
+        /** MachineCurrentRun */
+        MachineCurrentRun: {
+            /** Jobid */
+            jobId: string;
+            /** Kind */
+            kind: string;
+        };
+        /** MachineGpu */
+        MachineGpu: {
+            /**
+             * Disabled
+             * @default false
+             */
+            disabled: boolean;
+            /** Freevrammb */
+            freeVramMb: number;
+            /** Name */
+            name: string;
+            /** Vrammb */
+            vramMb: number;
+        };
+        /** MachineList */
+        MachineList: {
+            /** Items */
+            items: components["schemas"]["MachineOut"][];
+        };
+        /** MachineOut */
+        MachineOut: {
+            /** Allowedkinds */
+            allowedKinds?: string[];
+            /** Connectorversion */
+            connectorVersion: string;
+            currentRun?: components["schemas"]["MachineCurrentRun"] | null;
+            /** Gpus */
+            gpus?: components["schemas"]["MachineGpu"][];
+            /** Lastseenat */
+            lastSeenAt?: string | null;
+            /** Machineid */
+            machineId: string;
+            /** Name */
+            name: string;
+            /** Online */
+            online: boolean;
+            /** Os */
+            os: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * MachineUpdate
+         * @description Rename a machine and/or choose which workloads it may run.
+         */
+        MachineUpdate: {
+            /** Allowedkinds */
+            allowedKinds?: string[] | null;
+            /** Name */
+            name?: string | null;
         };
         /** MarkRead */
         MarkRead: {
@@ -1886,6 +2576,99 @@ export interface components {
             versionName: string;
             /** Versionnumber */
             versionNumber: number;
+        };
+        /**
+         * ModelExport
+         * @description One export of a run. Everything here is mapped or measured by the API, never copied from a worker's text.
+         */
+        ModelExport: {
+            /**
+             * Checksum
+             * @description verified, mismatch or unavailable (completed exports only); only verified is downloadable
+             */
+            checksum?: string | null;
+            /** Createdat */
+            createdAt: string;
+            /**
+             * Downloadpath
+             * @description The download route, only for a verified export
+             */
+            downloadPath?: string | null;
+            /**
+             * Error
+             * @description One of a fixed set of reasons, for a failed or stopped export
+             */
+            error?: string | null;
+            /** Exportid */
+            exportId: string;
+            file?: components["schemas"]["ExportFile"] | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /** Format */
+            format: string;
+            /** Frameworkversions */
+            frameworkVersions?: {
+                [key: string]: string;
+            } | null;
+            /** Imagesize */
+            imageSize?: number | null;
+            /** Opset */
+            opset?: number | null;
+            parity?: components["schemas"]["ExportParity"] | null;
+            /** Percent */
+            percent: number;
+            /**
+             * Placement
+             * @description cloud or machine: where it runs, copied from where the run was trained
+             */
+            placement: string;
+            /**
+             * Stage
+             * @description preparing, downloading, staging, converting, verifying or uploading
+             */
+            stage?: string | null;
+            /**
+             * State
+             * @description QUEUED, RUNNING, COMPLETED, FAILED or CANCELLED
+             */
+            state: string;
+        };
+        /** ModelExports */
+        ModelExports: {
+            /**
+             * Exports
+             * @description The latest export of each format
+             */
+            exports: components["schemas"]["ModelExport"][];
+            /**
+             * Formats
+             * @description The formats the run's family can be exported to (none: not yet)
+             */
+            formats: components["schemas"]["ExportFormatInfo"][];
+        };
+        /**
+         * ModelPackage
+         * @description A completed run's model package as the API builds it (the stored copy is only compared, never served).
+         */
+        ModelPackage: {
+            /** Files */
+            files: components["schemas"]["PackageFile"][];
+            /** Licence */
+            licence: {
+                [key: string]: unknown;
+            } | null;
+            /** Manifest */
+            manifest: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Source
+             * @description package when the worker's package was read, else synthesised
+             */
+            source: string;
+            /** Tier */
+            tier: string;
+            weights: components["schemas"]["PackageWeights"];
         };
         /** Notification */
         Notification: {
@@ -1962,6 +2745,42 @@ export interface components {
             /** Modelrunid */
             modelRunId?: string | null;
         };
+        /** PackageFile */
+        PackageFile: {
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+        };
+        /** PackageWeights */
+        PackageWeights: {
+            /**
+             * Checksum
+             * @description verified, computed, mismatch or unavailable
+             */
+            checksum: string;
+            /** File */
+            file: string;
+            /** Format */
+            format: string;
+            /** Formatlabel */
+            formatLabel: string;
+            /** Recordedsha256 */
+            recordedSha256: string | null;
+            /** Sha256 */
+            sha256: string | null;
+            /** Size */
+            size: number;
+        };
+        /** PairingCodeOut */
+        PairingCodeOut: {
+            /** Code */
+            code: string;
+            /** Command */
+            command: string;
+            /** Expiresat */
+            expiresAt: string;
+        };
         /**
          * PatchJob
          * @description Fields that can change on an existing job. Omitted fields are left alone.
@@ -1976,6 +2795,39 @@ export interface components {
             name?: string | null;
         };
         /**
+         * Placement
+         * @description Where a run runs (the run views carry it; cloud runs send none).
+         */
+        Placement: {
+            /** Deviceid */
+            deviceId?: string | null;
+            /** Devicename */
+            deviceName?: string | null;
+            /** Machineid */
+            machineId?: string | null;
+            /** Machinename */
+            machineName?: string | null;
+            /**
+             * Requested
+             * @default any
+             */
+            requested: string;
+            /** Type */
+            type: string;
+        };
+        /** PredictionImage */
+        PredictionImage: {
+            /** Index */
+            index: number;
+            /** Url */
+            url: string;
+        };
+        /** PredictionImages */
+        PredictionImages: {
+            /** Items */
+            items: components["schemas"]["PredictionImage"][];
+        };
+        /**
          * Preferences
          * @description Interface choices that follow you between browsers. Every field is optional;
          *     ``PATCH`` changes only the fields you send.
@@ -1983,6 +2835,10 @@ export interface components {
         Preferences: {
             /** Classpalette */
             classPalette?: string[] | null;
+            /** Computetargets */
+            computeTargets?: {
+                [key: string]: string;
+            } | null;
             /** Terminaldockcollapsed */
             terminalDockCollapsed?: boolean | null;
             /** Theme */
@@ -2075,6 +2931,25 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ReadinessWarningView */
+        ReadinessWarningView: {
+            /**
+             * Classids
+             * @default []
+             */
+            classIds: string[];
+            /** Code */
+            code: string;
+            /** Nextstep */
+            nextStep: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "warn";
+        };
         /** ReanchorIn */
         ReanchorIn: {
             bbox: components["schemas"]["BoxIn"];
@@ -2112,6 +2987,23 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * RetargetRun
+         * @description Where the run should go instead: ``{"target": {"type": "cloud"}}``. Only the cloud is offered:
+         *     a machine run can be moved to the cloud ("run in the cloud instead"); the
+         *     other way is not, because a cloud run may already be picked up.
+         */
+        RetargetRun: {
+            target: components["schemas"]["RetargetTarget"];
+        };
+        /** RetargetTarget */
+        RetargetTarget: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "cloud";
+        };
         /** ReviewFrame */
         ReviewFrame: {
             /** Boxes */
@@ -2126,6 +3018,11 @@ export interface components {
             overrides: {
                 [key: string]: unknown;
             };
+        };
+        /** ReviewFrames */
+        ReviewFrames: {
+            /** Frames */
+            frames: components["schemas"]["ReviewFrame"][];
         };
         /**
          * SaveOverrides
@@ -2167,12 +3064,24 @@ export interface components {
             includeFrames: boolean;
         };
         /**
+         * StartModelExport
+         * @description The one thing the caller chooses: the format. Where it runs, the file names and the weights all come from the server.
+         */
+        StartModelExport: {
+            /**
+             * Format
+             * @constant
+             */
+            format: "onnx";
+        };
+        /**
          * StartReanchor
          * @description One or more objects to restart from a corrected box, as one operation.
          */
         StartReanchor: {
             /** Items */
             items: components["schemas"]["ReanchorItem"][];
+            target?: components["schemas"]["ComputeTarget"] | null;
         };
         /** StartTrackingRun */
         StartTrackingRun: {
@@ -2187,28 +3096,96 @@ export interface components {
              * @enum {string}
              */
             scope: "changed" | "all";
+            target?: components["schemas"]["ComputeTarget"] | null;
         };
         /** StartTrainingRun */
         StartTrainingRun: {
-            /**
-             * Batchsize
-             * @default 16
-             */
-            batchSize: number;
-            /**
-             * Epochs
-             * @default 50
-             */
-            epochs: number;
-            /**
-             * Imagesize
-             * @default 640
-             */
-            imageSize: number;
+            /** Batchsize */
+            batchSize?: number | null;
+            /** Epochs */
+            epochs?: number | null;
+            /** Imagesize */
+            imageSize?: number | null;
             /** Modelid */
             modelId: string;
+            /** Parameters */
+            parameters?: {
+                [key: string]: number | string;
+            } | null;
+            /** Preset */
+            preset?: string | null;
+            target?: components["schemas"]["ComputeTarget"] | null;
             /** Versionid */
             versionId?: string | null;
+        };
+        /** Summary */
+        Summary: {
+            /** Classes */
+            classes: number;
+            /** Flaggedframes */
+            flaggedFrames: number;
+            /** Frames */
+            frames: number;
+            /** Instances */
+            instances: number;
+            /** Notes */
+            notes: number;
+            /** Objects */
+            objects: number;
+            /** Train */
+            train: number;
+            /** Val */
+            val: number;
+            /** Warnings */
+            warnings: number;
+        };
+        /**
+         * TargetDevice
+         * @description One GPU of a machine target, as the picker shows it.
+         */
+        TargetDevice: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Deviceid */
+            deviceId: string;
+            /** Freevrammb */
+            freeVramMb?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Vrammb */
+            vramMb?: number | null;
+        };
+        /** TargetOut */
+        TargetOut: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Devices */
+            devices?: components["schemas"]["TargetDevice"][] | null;
+            /** Machineid */
+            machineId?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Type */
+            type: string;
+        };
+        /** TargetsOut */
+        TargetsOut: {
+            /** Default */
+            default: string;
+            /** Defaultdeviceid */
+            defaultDeviceId?: string | null;
+            /** Targets */
+            targets: components["schemas"]["TargetOut"][];
         };
         /** TrackingModelOption */
         TrackingModelOption: {
@@ -2243,6 +3220,7 @@ export interface components {
             finishedAt?: string | null;
             /** Jobid */
             jobId: string;
+            placement?: components["schemas"]["Placement"] | null;
             /** Progress */
             progress?: number | null;
             /** Queueposition */
@@ -2259,6 +3237,7 @@ export interface components {
             state: string;
             /** Totalframes */
             totalFrames?: number | null;
+            waiting?: components["schemas"]["Waiting"] | null;
         };
         /** TrainingDefaults */
         TrainingDefaults: {
@@ -2268,6 +3247,8 @@ export interface components {
             epochs?: number | null;
             /** Imagesize */
             imageSize?: number | null;
+            /** Preset */
+            preset?: ("fast" | "balanced" | "best") | null;
         };
         /** TrainingRunDetail */
         TrainingRunDetail: {
@@ -2290,6 +3271,7 @@ export interface components {
              * @default 0
              */
             percent: number;
+            placement?: components["schemas"]["Placement"] | null;
             /** Runid */
             runId: string;
             /** Settings */
@@ -2302,6 +3284,7 @@ export interface components {
             status: string;
             /** Versionid */
             versionId?: string | null;
+            waiting?: components["schemas"]["Waiting"] | null;
         };
         /** TrainingRunSummary */
         TrainingRunSummary: {
@@ -2320,6 +3303,7 @@ export interface components {
              * @default 0
              */
             percent: number;
+            placement?: components["schemas"]["Placement"] | null;
             /** Runid */
             runId: string;
             /** Settings */
@@ -2332,6 +3316,16 @@ export interface components {
             status: string;
             /** Versionid */
             versionId?: string | null;
+            waiting?: components["schemas"]["Waiting"] | null;
+        };
+        /** Truncated */
+        Truncated: {
+            /** Flagged */
+            flagged: number;
+            /** Framehashes */
+            frameHashes: number;
+            /** Groups */
+            groups: number;
         };
         /** UnreadCount */
         UnreadCount: {
@@ -2390,6 +3384,29 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * VersionHealth
+         * @description The check of a version's data: its state and, once ready, the validated report.
+         */
+        VersionHealth: {
+            /** Error */
+            error?: string | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /**
+             * Percent
+             * @default 0
+             */
+            percent: number;
+            report?: components["schemas"]["HealthDocument"] | null;
+            /** Startedat */
+            startedAt?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "queued" | "running" | "ready" | "failed";
+        };
         /** VersionList */
         VersionList: {
             /** Draftchangedsince */
@@ -2401,8 +3418,76 @@ export interface components {
         VideoTicket: {
             /** Expiresin */
             expiresIn: number;
+            /** Rendition */
+            rendition: string;
             /** Ticket */
             ticket: string;
+        };
+        /**
+         * VideoTicketRequest
+         * @description The optional body of POST /video-ticket: which rendition of the video the ticket reads.
+         */
+        VideoTicketRequest: {
+            /** Rendition */
+            rendition?: ("source" | "playback") | null;
+        };
+        /**
+         * Waiting
+         * @description Why a queued machine run is waiting (only while it is QUEUED).
+         */
+        Waiting: {
+            /** Reason */
+            reason: string;
+            /** Since */
+            since?: string | null;
+        };
+        /** WorkloadOut */
+        WorkloadOut: {
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Needs */
+            needs: string;
+        };
+        /**
+         * WorkspaceMedia
+         * @description Where the workspace reads the job's video and what it needs to map time to frames. API paths, not storage links.
+         */
+        WorkspaceMedia: {
+            /** Displayheight */
+            displayHeight?: number | null;
+            /** Displaywidth */
+            displayWidth?: number | null;
+            /**
+             * Frametablestate
+             * @enum {string}
+             */
+            frameTableState: "ready" | "pending" | "failed";
+            /** Frametableurl */
+            frameTableUrl?: string | null;
+            playback?: components["schemas"]["WorkspacePlayback"] | null;
+            /** Scruburl */
+            scrubUrl?: string | null;
+            /** Vfr */
+            vfr?: boolean | null;
+            /** Videourl */
+            videoUrl: string;
+        };
+        /**
+         * WorkspacePlayback
+         * @description The playback copy of the job's video: its state, and what the player needs to know about it.
+         */
+        WorkspacePlayback: {
+            /** Height */
+            height?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "pending" | "ready" | "failed" | "skipped";
         };
     };
     responses: never;
@@ -2453,6 +3538,28 @@ export interface operations {
             };
         };
     };
+    catalog_trainingContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     catalog_trainingModels: {
         parameters: {
             query?: never;
@@ -2469,6 +3576,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogModel"][];
+                };
+            };
+        };
+    };
+    compute_listMachines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineList"];
+                };
+            };
+        };
+    };
+    compute_removeMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                machine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compute_updateMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                machine_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MachineUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compute_createPairingCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingCodeOut"];
+                };
+            };
+        };
+    };
+    compute_targets: {
+        parameters: {
+            query: {
+                /** @description The workload, e.g. tracking.run. */
+                kind: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compute_workloads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkloadOut"][];
                 };
             };
         };
@@ -2729,6 +3992,90 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    datasets_versionHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionHealth"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_checkHealth: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CheckHealth"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionHealth"];
+                };
+            };
+            /** @description The version is not ready, a check is in progress, it is already checked or it failed too often. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The caller already has as many checks in progress as allowed. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3152,8 +4499,11 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
+                v?: string | null;
             };
-            header?: never;
+            header?: {
+                "If-None-Match"?: string | null;
+            };
             path: {
                 job_id: string;
             };
@@ -3169,6 +4519,13 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description The file has not changed since the ETag the client sent. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The file is too large to preview. */
             413: {
@@ -3533,6 +4890,42 @@ export interface operations {
             };
         };
     };
+    review_getFrames: {
+        parameters: {
+            query: {
+                /** @description First frame index (0-based). */
+                from: number;
+                /** @description How many frames to ask for (at most REVIEW_BATCH_MAX_FRAMES). */
+                count: number;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewFrames"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     review_getFrame: {
         parameters: {
             query?: never;
@@ -3658,6 +5051,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobRunList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jobRuns_retarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetargetRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackingRun"];
                 };
             };
             /** @description Validation Error */
@@ -4169,7 +5598,10 @@ export interface operations {
                 /** @description A playback ticket from POST /video-ticket */
                 ticket?: string | null;
             };
-            header?: never;
+            header?: {
+                Range?: string | null;
+                "If-Range"?: string | null;
+            };
             path: {
                 job_id: string;
             };
@@ -4177,7 +5609,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description The whole file, when it is no larger than one answer's cap. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4186,7 +5618,7 @@ export interface operations {
                     "video/mp4": unknown;
                 };
             };
-            /** @description A byte range of the video. */
+            /** @description A byte range of the video, never more than the cap. */
             206: {
                 headers: {
                     [name: string]: unknown;
@@ -4263,7 +5695,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VideoTicketRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -4476,6 +5912,47 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UploadTicket"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jobs_getFrameTable: {
+        parameters: {
+            query?: {
+                /** @description Cache key of the video, as in media.frameTableUrl */
+                v?: string | null;
+            };
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The frame table, sent with Content-Encoding: gzip. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description No frame table for this video (code video.frame_table_missing). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -4936,6 +6413,37 @@ export interface operations {
             };
         };
     };
+    trainingRuns_predictions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionImages"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     trainingRuns_cancel: {
         parameters: {
             query?: never;
@@ -4954,6 +6462,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainingRunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_exports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelExports"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_startExport: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartModelExport"];
+            };
+        };
+        responses: {
+            /** @description A completed export of these weights already exists; nothing was queued. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelExport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_exportDownload: {
+        parameters: {
+            query?: {
+                /** @description false: answer with the link as JSON instead of redirecting */
+                redirect?: boolean;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to a short-lived read-only link. */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPackage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_packageFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/plain": unknown;
                 };
             };
             /** @description Validation Error */

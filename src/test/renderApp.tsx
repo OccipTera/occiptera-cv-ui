@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
+import { RouterProvider, createMemoryHistory, type RouterHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
+import { UploadManagerProvider } from '@/features/uploads/UploadManagerProvider.tsx';
 import { createQueryClient } from '@/app/queryClient.ts';
 import { createAppRouter } from '@/app/routes.tsx';
 import { ServicesProvider, type Services } from '@/app/services.tsx';
@@ -11,19 +12,21 @@ import type { MockApi } from './mockApi.ts';
 export const API_BASE = 'http://api.test';
 
 /** The whole app (router, providers, API client) at `path`, talking to the given mock API. */
-export async function renderApp(path: string, mock: MockApi, extra: Partial<Services> = {}) {
+export async function renderApp(path: string, mock: MockApi, extra: Partial<Services> = {}, history?: RouterHistory) {
   const config = { apiBaseUrl: API_BASE };
   const api = createApi({ baseUrl: API_BASE, fetch: mock.fetch as typeof fetch });
   const services: Services = { api, config, auth: noAuth, session: null, streamFetch: ((input, init) => mock.fetch(new Request(input as Request | string, init))) as typeof fetch, ...extra };
   const queryClient = createQueryClient();
   // No retries in tests: a failing request should fail the test, not hang it.
   queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
-  const router = createAppRouter({ queryClient, api }, createMemoryHistory({ initialEntries: [path] }));
+  const router = createAppRouter({ queryClient, api }, history ?? createMemoryHistory({ initialEntries: [path] }));
   await router.load();
   const view = render(
     <ServicesProvider services={services}>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <UploadManagerProvider>
+          <RouterProvider router={router} />
+        </UploadManagerProvider>
       </QueryClientProvider>
     </ServicesProvider>,
   );

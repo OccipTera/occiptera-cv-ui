@@ -1,4 +1,4 @@
-// Content-Security-Policy for the single-page app (plan 08 §3.4).
+// Content-Security-Policy for the single-page app.
 //
 // The policy names the API and the storage account, which differ per environment, so it is
 // written into the built staticwebapp.config.json at deploy time (apply-csp.mjs) rather than
@@ -24,7 +24,8 @@ export function buildCsp({ apiOrigin, storageOrigin, authorityOrigin = 'https://
     "style-src 'self' 'unsafe-inline'",
     `connect-src 'self' ${api} ${storage} ${authority}`,
     `img-src 'self' data: blob: ${storage}`,
-    `media-src 'self' blob: ${storage}`,
+    // The job video is streamed from the API with a short-lived ticket, so the API origin is allowed too.
+    `media-src 'self' blob: ${api} ${storage}`,
     "font-src 'self'",
     // MSAL renews tokens in a hidden frame on the sign-in authority.
     `frame-src 'self' ${authority}`,

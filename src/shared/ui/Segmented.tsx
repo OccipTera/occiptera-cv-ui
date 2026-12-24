@@ -2,7 +2,7 @@ import * as ToggleGroup from '@radix-ui/react-toggle-group';
 import type { ReactNode } from 'react';
 import './Segmented.css';
 
-export interface Segment<T extends string> {
+interface Segment<T extends string> {
   value: T;
   label: string;
   icon?: ReactNode;
@@ -17,12 +17,15 @@ export function Segmented<T extends string>({
   onChange,
   segments,
   label,
+  disabled,
 }: {
   value: T;
   onChange: (value: T) => void;
   segments: Segment<T>[];
   /** Names the group for assistive technology. */
   label: string;
+  /** Locks every segment while the form around it is locked. */
+  disabled?: boolean;
 }) {
   return (
     <ToggleGroup.Root
@@ -30,6 +33,7 @@ export function Segmented<T extends string>({
       className="segmented"
       value={value}
       aria-label={label}
+      disabled={disabled}
       onValueChange={(next) => {
         if (next) onChange(next as T);
       }}

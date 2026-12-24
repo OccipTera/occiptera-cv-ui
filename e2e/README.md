@@ -13,23 +13,50 @@ backend and no sign-in.
 What each script covers:
 
 - `annotate.mjs`: frame stepping, boxes on the right frame, selecting an object from the list.
+- `player-states.mjs`: the Annotate player with a frame table, while it is being indexed, without one, and while dragging the timeline,
+  with screenshots in both themes (`e2e/out/annotate-player-*.png`).
+- `upload.mjs`: a multi-block upload through the API's block route survives three dropped requests, completes, opens Annotate on the new job, plays from a ticketed link that is renewed without losing the position, and shows the timeline preview (mocked API; screenshots `e2e/out/upload-*.png`).
+- `uploads-indicator.mjs`: the uploads pill and panel in the top bar (#259 part 2): the pill's states (percent, checking, failed, ready), the panel's rows and footer, the cancel question, the refused row and the narrow layout, driven by real uploads through the mocked API (screenshots `e2e/out/uploads-*.png`).
 - `flow.mjs`: a job opens without the logo cover, Track, and the Flagged view of Review (a re-anchored frame leaves the list).
 - `lifecycle.mjs`: a tracking run's life on Track: only what changed, re-tracking everything with its warning, progress that never
   shows 100% while running, a reload mid-run, stopping, and one bar through the quality check.
 - `review-fix.mjs`: the All frames view of Review (zoom starts at 100%, the wheel raises it, floors at 100%) and the Flagged view
   (Shift+click ranges, the accept / ignore / not-visible marks that stay on the picture and the strip).
-- `train.mjs`: the Train page layout on a dataset version (no file tree, chart does not overlap the buttons).
+- `train.mjs`: the Train page layout on a dataset version (no file tree, chart does not overlap the buttons). Also resizes the window (1440, 900, 1600) with the charts showing: each plot keeps the width of its box and stays inside its card, no reload.
 - `core-flow.mjs`: Publish (blocked, then ready, then published as a named dataset: the job stays on Publish and has four steps), the
   dataset page (class balance, what was made from it, back to the job to fix labels), Use this dataset and the options page with a
   preview of an option that is not built yet (Start stays off), an option page under its breadcrumb, the Datasets and Models pages,
   the model page, the old `/jobs/<id>/train` address, and the Activity center (running, while you were away, earlier, the seen dot).
   It also saves screenshots in both themes.
+- `health.mjs`: dataset health (#266): the Health box on the dataset page in its five states, the health report in four, Check this version posting once, and Open in Review landing on its frame (`?frame=`, bad values open on frame 0), at 1440x900 and 1440x2300 in both themes (`e2e/out/dataset-health-box-*.png`, `health-report-*.png`), for comparing with `docs/design/266-dataset-health/mocks/`.
+- `readiness.mjs`: the readiness advice (#165): the panel on the dataset page (warnings, single class, nothing flagged), class names and the rare-class mark in Class balance, and the line in the Train form (collapsed, expanded, clean, running), at 1440x900 in both themes (`e2e/out/{dataset,train}-readiness-*.png`), for comparing with `docs/design/165-dataset-readiness/mocks/`.
+- `export-retry.mjs`: the retry copy while a failed export waits for its next attempt (workspace#149): the export page and the dataset page for a `QUEUED`-with-error, `RETRYING`, `FAILED` and plain `QUEUED` export output — "Waiting to retry" with the reason and a locked form, "Failed" with the reason and an open form, "Queued" with neither — at 1440x900 in both themes (`e2e/out/export-retry-*.png`).
 - `terminal.mjs`: the per-job terminal. Only the open job's lines show; lines missed while on another job appear in
   order and once; a refresh restores them; 50,000 live lines keep the DOM under 200 rows and scrolling at one frame
   per refresh (about 16.7 ms, headless).
 - `screens.mjs`: screenshots of Home, All jobs, Datasets, Models, Settings and a job's Annotate step in both themes (`e2e/out/screen-*.png`), for
   comparing the look before and after a design change.
+- `datasets-size.mjs`: the Size column of the Datasets page at 1366x768 in both themes: sizes in MB and GB, a dash when unknown, and no
+  sideways scroll (`e2e/out/datasets-size*.png`).
 - `cards.mjs`: a running job's card moves on Home and on All jobs from the live update stream.
+- `review-states.mjs`: one screenshot per state and theme of the Review views (All frames and Flagged: ready, loading, error,
+  zoomed) and the New job dialog (default, too-large, beyond-tested), at the owner's mock pixel size (`e2e/out/review-frames-*.png`,
+  `e2e/out/upload-limits-*.png`), for comparing the look against `docs/design/74-video-review-performance/mocks/`.
+- `step-bar.mjs`: the job bar's locked steps say why they are locked — a new job (no objects) at Annotate: hovering Track shows
+  "Box at least one object first." and Tab-focusing it shows the same, Review shows "Track the objects first.", and the bar keeps
+  its 56 px height (mocked API; screenshots `e2e/out/step-bar-hover.png` and `e2e/out/step-bar-focus.png`).
+- `gpu-pick.mjs`: the GPU pick (workspace#75) in every mock state and both themes — the Track "Run tracking" card and the Train Setup
+  column, cropped to the element (`e2e/out/gpu-<state>.png`, `e2e/out/gpu-<state>-dark.png`), for comparing with
+  `docs/design/75-gpu-picker/mocks/`.
+- `licence.mjs`: the model licence line under the Base model field on Train (#242): the line and the family warning for a detection and a segmentation model, the Details panel (obligations, checked date, source link), the not-recorded and loading states, the phone width, a `javascript:` or `http:` source shown as text and never a link, HTML in the warning shown literally, licensed models kept out of the list, and Details by keyboard. The mock strips the licence from every model so the not-recorded and source states can be reached (screenshots `e2e/out/licence-*.png`, both themes).
+- `segmentation.mjs`: the segmentation screens (#293) in every mock state and both themes — the grouped base-model picker, the
+  results panel of a segmentation run (five tiles, the Mask accuracy chart, the Mask shape view) and the sample-masks overlay card
+  (grid, larger view, boxes and labels off, unreadable document, three frames, narrow, phone)
+  (`e2e/out/seg-<state>.png`, `e2e/out/seg-<state>-dark.png`), for comparing with
+  `docs/design/235-common-training-mechanism/mocks/`.
+- `detection-gate.mjs`: the detection gate (#293): the fresh Train page, the open base-model list and the detection results panel
+  with its sample card, written to `$OUT` (default `e2e/out/gate`), so the lead can run it before and after a change and compare the
+  PNGs byte for byte; deterministic (frozen clock, reduced motion, charts waited for).
 
 In CI (`.github/workflows/ci.yml`, job `web-e2e`) the same scripts run against the dev server with the runner's Chrome
 (`CHROME=/usr/bin/google-chrome`, `CI=true` adds `--no-sandbox`). Software rendering there is slower than a desktop GPU, so
@@ -38,7 +65,7 @@ the scroll-smoothness limit is relaxed with `FRAME_P95_MS` (default 20 ms).
 ## Real-stack checks (upload and playback)
 
 `upload.mjs` and `upload-soak.mjs` are not mocked: they drive a real browser against a real API, Azurite storage, Redis and
-the media worker, so they are not part of `npm run e2e`. They were written to close the deploy-time checks of plan 07.
+the media worker, so they are not part of `npm run e2e`. They were written to close the deploy-time checks.
 
 Start the stack (all on loopback; the ports are chosen so they do not clash with `docker compose up`):
 

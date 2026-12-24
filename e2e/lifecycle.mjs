@@ -99,12 +99,11 @@ const open = async () => {
   await page.waitForSelector('.track-objects-table', { timeout: 15000 });
 };
 
-// A. Nothing new: nothing to track. Re-tracking everything warns first with real numbers, does nothing until confirmed, then sends scope all.
+// A. Nothing new: the primary button offers Re-track. Re-tracking everything warns first with real numbers, does nothing until confirmed, then sends scope all.
 await open();
-check(await page.getByRole('button', { name: 'Track 0 objects' }).isDisabled(), 'with every object tracked, "Track 0 objects" is not available');
+check(await page.getByRole('button', { name: 'Re-track' }).isEnabled(), 'with every object tracked, "Re-track" is available');
 check((await page.locator('.track-objects-table tbody tr').count()) === 2, 'both objects are listed with their state');
-await page.getByRole('button', { name: 'More ways to track' }).click();
-await page.getByRole('menuitem', { name: /Re-track everything/ }).click();
+await page.getByRole('button', { name: 'Re-track' }).click(); // the primary button opens the warning; the menu below stays covered too
 const dialog = page.getByRole('dialog', { name: 'Re-track everything?' });
 await dialog.waitFor({ timeout: 5000 });
 await dialog.getByText(/corrections will be dropped/).waitFor({ timeout: 5000 }); // the count arrives after the dialog opens

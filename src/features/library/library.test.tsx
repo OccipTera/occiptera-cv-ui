@@ -33,6 +33,17 @@ function server() {
 }
 
 describe('the Datasets library', () => {
+  it('colours the class mix with the job class colours and falls back to the palette', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [dataset({ classColors: { '0': '#ff0000' } })] }));
+    mock.on('GET', '/api/v1/models', () => MODELS);
+    await renderApp('/datasets', mock);
+    const table = await screen.findByRole('table');
+    const segments = table.querySelectorAll('.class-mix-bar i');
+    expect(segments[0]).toHaveStyle({ background: '#ff0000' });
+    expect(segments[1]).not.toHaveStyle({ background: '#ff0000' });
+  });
+
   it('lists one row per dataset with where it came from, and opens its page', async () => {
     await renderApp('/datasets', server());
     const table = await screen.findByRole('table');
@@ -44,6 +55,44 @@ describe('the Datasets library', () => {
     expect(within(rows[0]!).getByRole('link', { name: 'street' })).toHaveAttribute('href', '/datasets/ds_1');
     expect(within(rows[0]!).getByRole('link', { name: 'street.mp4' })).toHaveAttribute('href', '/jobs/1001');
     expect(within(rows[1]!).getByRole('link', { name: 'harbour' })).toHaveAttribute('href', '/datasets/ds_2');
+  });
+
+  it('shows the job name in the From column when the dataset has one, and the video otherwise', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({
+      items: [
+        dataset({ datasetId: 'ds_1', name: 'street', jobName: 'Street cars', sourceVideo: 'street.mp4' }),
+        dataset({ datasetId: 'ds_2', name: 'harbour', sourceJobIds: ['1002'], sourceVideo: 'harbour.mp4', jobName: null }),
+      ],
+    }));
+    await renderApp('/datasets', mock);
+    const table = await screen.findByRole('table');
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(within(rows[0]!).getByRole('link', { name: 'Street cars' })).toHaveAttribute('href', '/jobs/1001');
+    expect(within(rows[1]!).getByRole('link', { name: 'harbour.mp4' })).toHaveAttribute('href', '/jobs/1002');
+  });
+
+  it('shows each dataset size in a readable unit, and a dash when the size is not known', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({
+      items: [
+        dataset({ datasetId: 'ds_1', sizeBytes: 1572864 }),
+        dataset({ datasetId: 'ds_2', name: 'harbour', sizeBytes: null }),
+        dataset({ datasetId: 'ds_3', name: 'bridge' }),
+      ],
+    }));
+    await renderApp('/datasets', mock);
+    const table = await screen.findByRole('table');
+    const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent);
+    // The Size column sits right after Frames.
+    expect(headers[headers.indexOf('Size') - 1]).toBe('Frames');
+    // The cell is found by the position of the Size header, so a dash of another column cannot satisfy the test.
+    const size = headers.indexOf('Size');
+    const rows = within(table).getAllByRole('row').slice(1);
+    const sizeCell = (row: HTMLElement) => row.children[size]!;
+    expect(sizeCell(rows[0]!)).toHaveTextContent('1.5 MB');
+    expect(sizeCell(rows[1]!)).toHaveTextContent('—');
+    expect(sizeCell(rows[2]!)).toHaveTextContent('—');
   });
 
   it('marks a dataset whose newest version is queued or publishing, and not one that is ready', async () => {
@@ -108,6 +157,27 @@ describe('the Models library', () => {
     expect(within(rows[0]!).getByRole('link', { name: 'yolov8n' })).toHaveAttribute('href', '/models/train-a');
     expect(within(rows[0]!).getByRole('link', { name: 'street v2' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_2');
     expect(within(rows[0]!).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/models/train-a');
+  });
+
+  it('shows each model size in a readable unit, and a dash when the size is not known', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/models', () => [
+      { runId: 'train-a', jobId: '1001', datasetId: 'ds_1', datasetName: 'street', versionId: 'dsv_2', versionName: 'v2', versionNumber: 2, modelId: 'yolov8n', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.712 }, sizeBytes: 1572864 },
+      { runId: 'train-b', jobId: '1002', datasetId: 'ds_2', datasetName: 'harbour', versionId: 'dsv_7', versionName: 'v1', versionNumber: 1, modelId: 'yolov8s', startedAt: '2026-11-01T10:00:00+00:00', finishedAt: null, finalMetrics: null, sizeBytes: null },
+      { runId: 'train-c', jobId: '1003', datasetId: 'ds_3', datasetName: 'bridge', versionId: 'dsv_9', versionName: 'v1', versionNumber: 1, modelId: 'yolov8m', startedAt: '2026-10-01T10:00:00+00:00', finishedAt: '2026-10-02T10:00:00+00:00', finalMetrics: null },
+    ]);
+    await renderApp('/models', mock);
+    const table = await screen.findByRole('table');
+    const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent);
+    // The Size column sits right after mAP50.
+    expect(headers[headers.indexOf('Size') - 1]).toBe('mAP50');
+    // The cell is found by the position of the Size header, so a dash of another column cannot satisfy the test.
+    const size = headers.indexOf('Size');
+    const rows = within(table).getAllByRole('row').slice(1);
+    const sizeCell = (row: HTMLElement) => row.children[size]!;
+    expect(sizeCell(rows[0]!)).toHaveTextContent('1.5 MB');
+    expect(sizeCell(rows[1]!)).toHaveTextContent('—');
+    expect(sizeCell(rows[2]!)).toHaveTextContent('—');
   });
 
   it('reads the training worker\'s mAP50 key for a model score', async () => {

@@ -1,6 +1,6 @@
 import { useCallback, useRef, type KeyboardEvent } from 'react';
 
-export interface RovingFocusOptions {
+interface RovingFocusOptions {
   /** The arrow pair that moves between items. */
   direction: 'horizontal' | 'vertical';
   /** How many items there are. */

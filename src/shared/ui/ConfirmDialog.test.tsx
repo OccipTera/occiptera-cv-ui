@@ -37,6 +37,15 @@ describe('ConfirmDialog', () => {
     expect(props.onConfirm).not.toHaveBeenCalled();
   });
 
+  it('shows the given cancel label instead of "Cancel"', async () => {
+    const onCancel = vi.fn();
+    render(<ConfirmDialog {...props} cancelLabel="Keep editing" onCancel={onCancel} />);
+    expect(screen.getByRole('button', { name: 'Keep editing' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
   it('cancels on Escape', async () => {
     const onCancel = vi.fn();
     render(<ConfirmDialog {...props} onCancel={onCancel} />);

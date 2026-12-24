@@ -4,7 +4,7 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Router
 import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '@/app/queryClient.ts';
 import type { Notification } from './queries.ts';
-import { KNOWN_TYPES, KindIcon, openLink } from './registry.tsx';
+import { KindIcon, openLink } from './registry.tsx';
 
 const source = (over: Record<string, string | null> = {}) => ({
   jobId: '1002',
@@ -26,8 +26,13 @@ const WITH_IDS: Record<string, ReturnType<typeof source>> = {
   'quality.failed': source({ datasetId: null, versionId: null, runId: null }),
   'training.completed': source({ jobId: null, datasetId: null, versionId: null }),
   'training.failed': source({ jobId: null, runId: null }),
+  'model-export.completed': source({ jobId: null, datasetId: null, versionId: null }),
+  'model-export.failed': source({ jobId: null, datasetId: null, versionId: null }),
   'export.completed': source({ jobId: null, runId: null }),
   'export.failed': source({ jobId: null, runId: null }),
+  'upload.completed': source({ datasetId: null, versionId: null, runId: null }),
+  // A failed upload links to the jobs list, so it needs no ids at all.
+  'upload.failed': source({ jobId: null, datasetId: null, versionId: null, runId: null }),
 };
 
 /** Where each kind goes when it has the ids it needs. */
@@ -42,8 +47,12 @@ const HREF: Record<string, string> = {
   'quality.failed': '/jobs/1002/review',
   'training.completed': '/models/R1',
   'training.failed': '/datasets/ds_1/dsv_2/train',
+  'model-export.completed': '/models/R1',
+  'model-export.failed': '/models/R1',
   'export.completed': '/datasets/ds_1/dsv_2/export',
   'export.failed': '/datasets/ds_1/dsv_2/export',
+  'upload.completed': '/jobs/1002/annotate',
+  'upload.failed': '/jobs',
 };
 
 /** The registry's links are router links, so they are read inside a router. */
@@ -63,15 +72,7 @@ async function renderInRouter(node: React.ReactNode) {
 }
 
 describe('the registry', () => {
-  it('knows every type it lists, and no more', () => {
-    expect(KNOWN_TYPES).toHaveLength(12);
-    for (const type of KNOWN_TYPES) {
-      expect(WITH_IDS[type], `no ids for ${type}`).toBeTruthy();
-      expect(HREF[type], `no href for ${type}`).toBeTruthy();
-    }
-  });
-
-  for (const type of KNOWN_TYPES) {
+  for (const type of Object.keys(WITH_IDS)) {
     it(`renders a link to ${HREF[type]} for ${type} with the ids it needs`, async () => {
       const notification: Pick<Notification, 'type' | 'source'> = { type, source: WITH_IDS[type] };
       await renderInRouter(<div>{openLink(notification, <span>the row</span>, () => undefined)}</div>);
@@ -81,8 +82,13 @@ describe('the registry', () => {
     });
   }
 
+  it('opens the named training session from a failed-training notification that carries its run', async () => {
+    await renderInRouter(<div>{openLink({ type: 'training.failed', source: { ...WITH_IDS['training.failed'], runId: 'R7' } }, <span>the row</span>, () => undefined)}</div>);
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?run=R7');
+  });
+
   it('renders no link for a type it does not know', () => {
-    const notification: Pick<Notification, 'type' | 'source'> = { type: 'upload.failed', source: source() };
+    const notification: Pick<Notification, 'type' | 'source'> = { type: 'mystery.thing', source: source() };
     expect(openLink(notification, <span>the row</span>, () => undefined)).toBeNull();
   });
 
@@ -92,6 +98,7 @@ describe('the registry', () => {
     expect(openLink({ type: 'tracking.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
     expect(openLink({ type: 'training.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
     expect(openLink({ type: 'export.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
+    expect(openLink({ type: 'upload.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
     // A publish that failed without a job goes nowhere, not to a broken link.
     expect(openLink({ type: 'publish.failed', source: { ...none, datasetId: 'ds_1' } }, <span>x</span>, () => undefined)).toBeNull();
   });
@@ -105,7 +112,7 @@ describe('the registry', () => {
   });
 
   it('shows the bell for a kind it does not know, and the kind icon for the ones it does', () => {
-    const { container, rerender } = render(<KindIcon type="upload.failed" />);
+    const { container, rerender } = render(<KindIcon type="mystery.thing" />);
     expect(container.querySelector('svg.lucide-bell')).not.toBeNull();
     rerender(<KindIcon type="publish.completed" />);
     expect(container.querySelector('svg.lucide-package')).not.toBeNull();
@@ -113,5 +120,9 @@ describe('the registry', () => {
     expect(container.querySelector('svg.lucide-brain-circuit')).not.toBeNull();
     rerender(<KindIcon type="export.completed" />);
     expect(container.querySelector('svg.lucide-download')).not.toBeNull();
+    rerender(<KindIcon type="upload.completed" />);
+    expect(container.querySelector('svg.lucide-upload')).not.toBeNull();
+    rerender(<KindIcon type="upload.failed" />);
+    expect(container.querySelector('svg.lucide-upload')).not.toBeNull();
   });
 });

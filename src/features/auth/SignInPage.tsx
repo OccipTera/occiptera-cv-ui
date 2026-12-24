@@ -35,8 +35,9 @@ export function SignInPage({ onSignIn }: { onSignIn: () => Promise<void> }) {
   return (
     <div className="auth-view">
       <div className="auth-card">
-        <img className="auth-logo" src={theme === 'dark' ? '/occiptera-logo-dark.png' : '/occiptera-logo-light.png'} alt="OccipTera Foundry" />
-        <h1 className="auth-title">OccipTera Foundry</h1>
+        <h1 className="auth-title">
+          <img className="auth-logo" src={theme === 'dark' ? '/occiplab-logo-dark-bg.svg' : '/occiplab-logo-light-bg.svg'} alt="OccipLab" />
+        </h1>
         <p className="auth-subtitle">Turn sparse object prompts into dense, reviewable video datasets.</p>
         {error ? (
           <div className="auth-error" role="alert">

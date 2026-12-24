@@ -1,9 +1,9 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { Boxes, ChartBar, Clapperboard, Download, ExternalLink, GitCommitVertical, Pencil, RotateCw } from 'lucide-react';
+import { Boxes, ChartBar, Clapperboard, Download, ExternalLink, Eye, GitCommitVertical, Pencil, RotateCw, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
-import { relativeTime } from '@/shared/lib/format.ts';
+import { hexColor, relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Field, TextInput } from '@/shared/ui/Field.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
@@ -14,6 +14,8 @@ import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
+import { HealthBox } from './health/HealthBox.tsx';
+import { Readiness } from './readiness/Readiness.tsx';
 import { OptionCards } from './options/OptionCards.tsx';
 import { findOption, OPTIONS } from './options/registry.ts';
 import { datasetOptions, datasetOutputsOptions, datasetVersionsOptions, openLink } from './queries.ts';
@@ -54,22 +56,30 @@ function splitText(split: Record<string, unknown>): string {
   return train + val > 0 ? `${train} train / ${val} validation` : 'split fixed';
 }
 
-/** One row per class, its bar as long as its share of the largest class. */
-function ClassBalance({ counts }: { counts: Record<string, number> }) {
+/** One row per class, its bar as long as its share of the largest class. Rows named by a rare-class warning are marked. */
+function ClassBalance({ counts, names, colors, rareIds }: { counts: Record<string, number>; names?: Record<string, string | null> | null; colors?: Record<string, string> | null; rareIds: Set<string> }) {
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...rows.map(([, n]) => n));
   if (rows.length === 0) return <p className="empty-hint">No classes were counted for this version.</p>;
   return (
     <ul className="pd-balance" aria-label="Class balance">
-      {rows.map(([name, n]) => (
-        <li key={name} className="pd-balance-row">
-          <span className="pd-balance-name">{name}</span>
-          <span className="pd-balance-bar" aria-hidden="true">
-            <span style={{ width: `${Math.max(2, Math.round((n / max) * 100))}%` }} />
-          </span>
-          <span className="muted pd-balance-count">{n}</span>
-        </li>
-      ))}
+      {rows.map(([id, n]) => {
+        const rare = rareIds.has(id);
+        const color = hexColor(colors?.[id]);
+        return (
+          <li key={id} className="pd-balance-row">
+            <span className="pd-balance-name">
+              {color ? <i className="pd-balance-swatch" style={{ background: color }} aria-hidden="true" /> : null}
+              {names?.[id] ?? id}
+              {rare ? <TriangleAlert className="warn-icon" role="img" aria-label="Too few boxes" /> : null}
+            </span>
+            <span className="pd-balance-bar" aria-hidden="true">
+              <span style={{ width: `${Math.max(2, Math.round((n / max) * 100))}%`, ...(color ? { background: color } : {}) }} />
+            </span>
+            <span className={`muted pd-balance-count${rare ? ' is-warn' : ''}`}>{n}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -148,6 +158,7 @@ export function DatasetPage() {
   const used = (tool: string) => versionOutputs.some((o) => o.tool === tool && !['FAILED', 'CANCELLED'].includes(o.state.toUpperCase()));
   const usedOptions = new Set(OPTIONS.filter((option) => used(option.id)).map((option) => option.id));
   const split = (selected?.split ?? {}) as Record<string, unknown>;
+  const rareIds = new Set((selected?.readiness ?? []).filter((item) => item.code === 'class_rare').flatMap((item) => item.classIds ?? []));
 
   return (
     <section className="view ds" aria-label="Dataset">
@@ -228,8 +239,11 @@ export function DatasetPage() {
         <p className="box-empty">Nothing is published in this dataset yet.</p>
       )}
 
+      {selected && ready && Array.isArray(selected.readiness) ? <Readiness variant="panel" items={selected.readiness} jobId={d.jobDeleted ? null : jobId} /> : null}
+
       <div className="ds-grid">
         <div className="ds-main">
+          {selected && ready ? <HealthBox key={selected.versionId} datasetId={datasetId} versionId={selected.versionId} versionName={selected.name} /> : null}
           <section className="box" aria-label="Class balance of the version">
             <div className="box-head">
               <h2 className="box-title">
@@ -237,7 +251,7 @@ export function DatasetPage() {
               </h2>
               <span className="box-count">{selected?.name}</span>
             </div>
-            <div className="box-body">{ready ? <ClassBalance counts={selected?.classCounts ?? {}} /> : <p className="muted">Shown once the version is ready.</p>}</div>
+            <div className="box-body">{ready ? <ClassBalance counts={selected?.classCounts ?? {}} names={selected?.classNames} colors={selected?.classColors} rareIds={rareIds} /> : <p className="muted">Shown once the version is ready.</p>}</div>
           </section>
 
           <section className="box" aria-label={`Made from ${d.name}`}>
@@ -277,7 +291,7 @@ export function DatasetPage() {
                         <tr key={output.outputId}>
                           <td className="shrink">
                             {active ? (
-                              <RunProgress run={{ state, percent: output.percent }} variant="compact" />
+                              <RunProgress run={{ state, percent: output.percent, error: output.error }} variant="compact" />
                             ) : (
                               <StatusBadge status={STATE_STATUS[state as keyof typeof STATE_STATUS] ?? 'draft'} label={STATE_LABEL[state] ?? state} />
                             )}
@@ -295,9 +309,22 @@ export function DatasetPage() {
                           <td className="muted">{settingsLine(output.tool, output.settings ?? {})}</td>
                           <td className="num muted">{relativeTime(output.createdAt)}</td>
                           <td className="actions">
+                            {output.tool === 'train' ? (
+                              <Tooltip content="Open the run">
+                                <Link
+                                  to="/datasets/$datasetId/$versionId/$optionId"
+                                  params={{ datasetId, versionId: output.versionId, optionId: 'train' }}
+                                  search={{ run: output.outputId }}
+                                  aria-label="Open the run"
+                                  className="icon-btn icon-btn-sm"
+                                >
+                                  <Eye />
+                                </Link>
+                              </Tooltip>
+                            ) : null}
                             {output.tool === 'train' && state === 'COMPLETED' ? (
-                              <Tooltip content="Open">
-                                <Link to="/models/$runId" params={{ runId: output.outputId }} aria-label="Open" className="icon-btn icon-btn-sm">
+                              <Tooltip content="Open the model">
+                                <Link to="/models/$runId" params={{ runId: output.outputId }} aria-label="Open the model" className="icon-btn icon-btn-sm">
                                   <ExternalLink />
                                 </Link>
                               </Tooltip>
@@ -376,7 +403,7 @@ export function DatasetPage() {
                   <p className="ds-source">
                     Made in{' '}
                     <Link to="/jobs/$jobId" params={{ jobId }}>
-                      {d.sourceVideo ? `the job for ${d.sourceVideo}` : `job ${jobId}`}
+                      {d.jobName?.trim() ? d.jobName : (d.sourceVideo ? `the job for ${d.sourceVideo}` : `job ${jobId}`)}
                     </Link>
                   </p>
                   <p className="muted ds-small">

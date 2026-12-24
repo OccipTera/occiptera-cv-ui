@@ -7,9 +7,10 @@ import issuesFixture from '@/test/fixtures/quality-issues.json';
 import reanchorStarted from '@/test/fixtures/reanchor-started.json';
 import reviewFrame from '@/test/fixtures/review-frame.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
-import { objectsNamedIn } from './issues.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+import { computeKeys } from '@/features/compute/queries.ts';
 import { polling as runsPolling } from '@/features/runs/jobRuns.ts';
+import { useToasts } from '@/shared/ui/toast.ts';
 import { operationPolling } from './FrameEditor.tsx';
 
 function workspace() {
@@ -27,13 +28,14 @@ function workspace() {
 interface Server {
   mock: MockApi;
   issueRequests: URLSearchParams[];
+  frameRequests: number[];
   patches: Array<{ action: string; frameIds: string[]; objectId?: number }>;
-  reanchors: Array<{ items: Array<Record<string, unknown>> }>;
+  reanchors: Array<{ items: Array<Record<string, unknown>>; target?: unknown }>;
 }
 
 function server(page: unknown = issuesFixture): Server {
   const mock = mockApi();
-  const s: Server = { mock, issueRequests: [], patches: [], reanchors: [] };
+  const s: Server = { mock, issueRequests: [], frameRequests: [], patches: [], reanchors: [] };
   mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/jobs/:id', () => workspace());
   mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => {
@@ -46,9 +48,14 @@ function server(page: unknown = issuesFixture): Server {
     s.patches.push(body);
     return { ...changedFixture, action: body.action, applied: body.frameIds };
   });
-  mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', () => ({ ...reviewFrame, imageUrl: '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg' }));
+  mock.on('GET', '/api/v1/jobs/:id/review/frames/:n', (_request, params) => {
+    s.frameRequests.push(Number(params.n));
+    return { ...reviewFrame, imageUrl: `/api/v1/jobs/1001/dataset/files/content?path=previews/${String(params.n).padStart(6, '0')}.jpg` };
+  });
+  // No machines are paired in these tests: re-anchors go to the cloud.
+  mock.on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
   mock.on('POST', '/api/v1/jobs/:id/reanchors', async (request) => {
-    s.reanchors.push((await request.json()) as { items: Array<Record<string, unknown>> });
+    s.reanchors.push((await request.json()) as { items: Array<Record<string, unknown>>; target?: unknown });
     return json({ ...reanchorStarted, operationId: 'op-1' }, 202);
   });
   mock.on('GET', '/api/v1/jobs/:id/reanchors/:op', () => ({ ...reanchorStarted, operationId: 'op-1', status: 'COMPLETED' }));
@@ -62,6 +69,9 @@ beforeEach(() => {
 afterEach(() => {
   runsPolling.ms = 5000;
   operationPolling.ms = 1500;
+  // The toast store is shared by every test in the file and de-duplicates by key: a toast an
+  // earlier test showed would swallow the one a later test looks for.
+  useToasts.setState({ toasts: [] });
 });
 
 async function open(s: Server) {
@@ -83,8 +93,8 @@ describe('the fix step', () => {
     expect(within(summary).getByText('frames in all')).toBeInTheDocument();
     const frames = within(strip()).getAllByRole('button');
     expect(frames.map((f) => f.getAttribute('aria-label'))).toEqual(['Frame 0', 'Frame 20']);
-    await waitFor(() => expect(strip().querySelectorAll('img')).toHaveLength(2));
-    expect(strip().querySelectorAll('img')[0]).toHaveAttribute('data-source', '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg');
+    await waitFor(() => expect(strip().querySelectorAll('img')[0]).toHaveAttribute('data-source', '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg'));
+    expect(strip().querySelectorAll('img')).toHaveLength(2);
   });
 
   it('reads each picture through the signed-in route, never from an open link', async () => {
@@ -316,20 +326,188 @@ describe('the fix step', () => {
     expect(screen.getByRole('button', { name: 'Next flagged frame' })).toBeDisabled();
   });
 
-  it('names objects found in the check messages', () => {
-    const issue = (errors: string[], warnings: string[] = []) => ({ frameId: '1', fileName: '', errors, warnings, status: 'pending' });
-    expect(objectsNamedIn([issue(['obj3: empty mask'], ['obj1: jump']), issue(['obj3: again', 'nothing here'])])).toEqual([3, 1]);
-    expect(objectsNamedIn([issue(['object 2 is odd'])])).toEqual([]);
+  it('shows the server total in the frame counter before every page has loaded', async () => {
+    const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'pending' });
+    // One frame is loaded, but the server counts 223 flagged frames and offers a next page.
+    const pageOne = { items: [frame('000000')], summary: { flaggedFrames: 223, goodFrames: 0, totalFrames: 223 }, total: 223, nextCursor: 'c1' };
+    await open(server(pageOne));
+    expect(await screen.findByText('Frame 1 of 223')).toBeInTheDocument();
   });
 
-  it('sends the status filter to the server', async () => {
+  it('lists every flagged frame and has no Show control', async () => {
     const s = server();
     await open(s);
     expect(s.issueRequests[0]!.get('status')).toBeNull(); // every flagged frame is listed until the check is run again
-    await userEvent.selectOptions(screen.getByLabelText('Show'), 'ignored');
-    await waitFor(() => expect(s.issueRequests.some((q) => q.get('status') === 'ignored')).toBe(true));
+    expect(screen.queryByLabelText('Show')).toBeNull();
   });
 
+});
+
+describe('moving between flagged frames', () => {
+  const many = (ids: string[]) => ({
+    ...issuesFixture,
+    items: ids.map((frameId) => ({ frameId, fileName: `${frameId}.jpg`, errors: ['obj1: empty mask'], warnings: [], status: 'pending' })),
+  });
+
+  it('prefetches the next 2 and the previous 1 flagged frames, the current one first', async () => {
+    const s = server(many(['000000', '000020', '000040', '000060']));
+    await open(s);
+    // The frame in view is the first; the next two (20, 40) are asked for, and the previous one (none, it is first).
+    await waitFor(() => expect(s.frameRequests).toContain(20));
+    await waitFor(() => expect(s.frameRequests).toContain(40));
+    expect(s.frameRequests).toContain(0); // the frame in view
+    // Move to the second frame: now 40 and 60 are the next two, and 0 is the previous one.
+    await userEvent.click(screen.getByRole('button', { name: 'Next flagged frame' }));
+    await screen.findByText('Frame 2 of 4');
+    await waitFor(() => expect(s.frameRequests).toContain(60));
+    expect(s.frameRequests).toContain(20); // the frame in view now
+  });
+
+  it('keeps the same picture element when moving to the next flagged frame', async () => {
+    const s = server(many(['000000', '000020']));
+    await open(s);
+    await waitFor(() => expect(document.querySelector('img.issue-preview')).not.toBeNull());
+    const before = document.querySelector('img.issue-preview');
+    await userEvent.click(screen.getByRole('button', { name: 'Next flagged frame' }));
+    await screen.findByText('Frame 2 of 2');
+    // The picture is not remounted: the same node carries the next frame's picture.
+    await waitFor(() => expect(document.querySelector('img.issue-preview')).toBe(before));
+  });
+
+  it('does not carry the edits of one flagged frame to the next', async () => {
+    const s = server(many(['000000', '000020']));
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 });
+    fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    expect(screen.getByRole('button', { name: /Re-annotate from this frame/ })).toBeEnabled(); // the moved box is a change
+    await userEvent.click(screen.getByRole('button', { name: 'Next flagged frame' }));
+    await screen.findByText('Frame 2 of 2');
+    // The new frame starts with no edits of its own.
+    expect(screen.getByRole('button', { name: /Re-annotate from this frame/ })).toBeDisabled();
+  });
+
+  it('shows the error state for a frame whose picture failed, and loads on "Try again"', async () => {
+    const s = server(many(['000000']));
+    let fail = true;
+    s.mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => {
+      if (fail) return json({ code: 'http.404', detail: 'not found' }, 404);
+      return new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 });
+    });
+    await open(s);
+    expect(await screen.findByText('This frame’s picture could not load.')).toBeInTheDocument();
+    // The boxes overlay is held back with the error.
+    expect(screen.queryByRole('group', { name: 'Boxes on the current frame' })).toBeNull();
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 0' })).toBeInTheDocument());
+  });
+
+  it('Next stays enabled and loads the next page at the end of the loaded frames', async () => {
+    const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'pending' });
+    const pageOne = { items: [frame('000000')], summary: { flaggedFrames: 2, goodFrames: 38, totalFrames: 40 }, total: 2, nextCursor: 'c1' };
+    const pageTwo = { items: [frame('000020')], summary: { flaggedFrames: 2, goodFrames: 38, totalFrames: 40 }, total: 2, nextCursor: null };
+    const s = server(pageOne);
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => {
+      s.issueRequests.push(new URL(request.url).searchParams);
+      return new URL(request.url).searchParams.get('cursor') === 'c1' ? pageTwo : pageOne;
+    });
+    await open(s);
+    // The only loaded frame is the last one, but the server holds a next page, so Next is not dead.
+    expect(screen.getByRole('button', { name: 'Next flagged frame' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Next flagged frame' }));
+    expect(await screen.findByText('Frame 2 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Frame 20' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(s.issueRequests.some((q) => q.get('cursor') === 'c1')).toBe(true));
+  });
+
+  it('Select all to check picks the frames of every page', async () => {
+    const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'pending' });
+    const pageOne = { items: [frame('000000'), frame('000010')], summary: { flaggedFrames: 3, goodFrames: 0, totalFrames: 3 }, total: 3, nextCursor: 'c1' };
+    const pageTwo = { items: [frame('000020')], summary: { flaggedFrames: 3, goodFrames: 0, totalFrames: 3 }, total: 3, nextCursor: null };
+    const s = server(pageOne);
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => {
+      s.issueRequests.push(new URL(request.url).searchParams);
+      return new URL(request.url).searchParams.get('cursor') === 'c1' ? pageTwo : pageOne;
+    });
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Select all to check' }));
+    expect(await screen.findByText('3 frames selected')).toBeInTheDocument();
+  });
+  it('Select all to check ends when a page fails to load, keeps the loaded frames and can be used again', async () => {
+    const frame = (id: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status: 'pending' });
+    const pageOne = { items: [frame('000000'), frame('000010')], summary: { flaggedFrames: 3, goodFrames: 0, totalFrames: 3 }, total: 3, nextCursor: 'c1' };
+    const s = server(pageOne);
+    let cursorRequests = 0;
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => {
+      if (new URL(request.url).searchParams.get('cursor') === 'c1') {
+        cursorRequests += 1;
+        return json({ title: 'boom' }, 500);
+      }
+      return pageOne;
+    });
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Select all to check' }));
+    expect(await screen.findByText('2 frames selected')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Select all to check' })).toBeEnabled());
+    const seen = cursorRequests;
+    expect(seen).toBeGreaterThan(0);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(cursorRequests).toBe(seen);
+  });
+
+  it('Select all to check is enabled and works when the first page has no pending frame but the next does', async () => {
+    const frame = (id: string, status: string) => ({ frameId: id, fileName: `${id}.jpg`, errors: ['x'], warnings: [], status });
+    const pageOne = { items: [frame('000000', 'accepted'), frame('000010', 'accepted')], summary: { flaggedFrames: 4, goodFrames: 0, totalFrames: 4 }, total: 4, nextCursor: 'c1' };
+    const pageTwo = { items: [frame('000020', 'pending'), frame('000030', 'pending')], summary: { flaggedFrames: 4, goodFrames: 0, totalFrames: 4 }, total: 4, nextCursor: null };
+    const s = server(pageOne);
+    s.mock.on('GET', '/api/v1/jobs/:id/quality-issues', (request) => (new URL(request.url).searchParams.get('cursor') === 'c1' ? pageTwo : pageOne));
+    await open(s);
+    const button = screen.getByRole('button', { name: 'Select all to check' });
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(await screen.findByText('2 frames selected')).toBeInTheDocument();
+  });
+});
+
+describe('thumbnails and the picture cache', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('lets a thumbnail\u2019s picture go when it leaves the viewport, and takes it up again when it returns', async () => {
+    const watching = new Map<Element, (entries: Array<{ isIntersecting: boolean }>) => void>();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        callback: (entries: Array<{ isIntersecting: boolean }>) => void;
+        constructor(callback: (entries: Array<{ isIntersecting: boolean }>) => void) {
+          this.callback = callback;
+        }
+        observe(node: Element) {
+          watching.set(node, this.callback);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:thumb');
+    await open(server());
+    const image = strip().querySelector('img')!;
+    const see = (isIntersecting: boolean) => act(() => watching.get(image)!([{ isIntersecting }]));
+    see(true);
+    await waitFor(() => expect(image).toHaveAttribute('src', 'blob:thumb'));
+    see(false);
+    expect(image.getAttribute('src')).toMatch(/^data:/);
+    see(true);
+    await waitFor(() => expect(image).toHaveAttribute('src', 'blob:thumb'));
+  });
 });
 
 describe('re-anchoring from a flagged frame', () => {
@@ -361,6 +539,120 @@ describe('re-anchoring from a flagged frame', () => {
     expect(s.reanchors[0]!.items[0]).toMatchObject({ objectId: 1, startFrame: 0 });
     // The box moved 20 screen px right = 40 video px.
     expect((s.reanchors[0]!.items[0] as { bbox: { x1: number } }).bbox.x1).toBe(50);
+    // No saved choice: the re-anchor goes to the cloud (no target sent).
+    expect(s.reanchors[0]!.target).toBeUndefined();
+  });
+
+  it('sends the saved re-anchor target when one is remembered', async () => {
+    const s = server();
+    // The user saved a machine for re-anchors (registered before the page renders).
+    s.mock.on('GET', '/api/v1/me/preferences', () => ({ computeTargets: { 'reanchor.run': 'machine:AG01' } }));
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 }).catch(() => within(editor).getAllByRole('button').find((el) => el.getAttribute('data-object-id') === '1')!);
+    fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    await userEvent.click(screen.getByRole('button', { name: /Re-annotate from this frame/ }));
+    await waitFor(() => expect(s.reanchors).toHaveLength(1));
+    // The saved choice is sent with the re-anchor (the result line names the machine, which the operation view lacks).
+    expect(s.reanchors[0]!.target).toEqual({ type: 'machine', machineId: 'AG01' });
+  });
+
+  it('sends the machine without the device id when the saved re-anchor pins a GPU', async () => {
+    const s = server();
+    // The user saved a machine and a GPU for re-anchors (registered before the page renders).
+    s.mock.on('GET', '/api/v1/me/preferences', () => ({ computeTargets: { 'reanchor.run': 'machine:AG01:GPU-0' } }));
+    s.mock.on('GET', '/api/v1/compute/targets', () => ({
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true },
+        {
+          type: 'machine',
+          machineId: 'AG01',
+          name: 'Desk PC',
+          available: true,
+          devices: [
+            { deviceId: 'GPU-0', name: 'RTX 3090', vramMb: 24576, freeVramMb: 21000, available: true },
+            { deviceId: 'GPU-1', name: 'RTX 3060', vramMb: 12288, freeVramMb: 12288, available: true },
+          ],
+        },
+      ],
+    }));
+    const view = await open(s);
+    // Wait until the targets list has been made and answered, so the saved choice is checked against it.
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/compute/targets')).toHaveLength(1));
+    await waitFor(() => expect(view.queryClient.getQueryState(computeKeys.targets('reanchor.run'))?.status).toBe('success'));
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 }).catch(() => within(editor).getAllByRole('button').find((el) => el.getAttribute('data-object-id') === '1')!);
+    fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    await userEvent.click(screen.getByRole('button', { name: /Re-annotate from this frame/ }));
+    await waitFor(() => expect(s.reanchors).toHaveLength(1));
+    // The re-anchor never pins a GPU: the target carries the machine, and no device id.
+    expect(s.reanchors[0]!.target).toEqual({ type: 'machine', machineId: 'AG01' });
+    expect(s.reanchors[0]!.target).not.toHaveProperty('deviceId');
+  });
+
+  it('sends the machine the targets list shows when the saved re-anchor machine is gone', async () => {
+    const s = server();
+    // The user saved a machine for re-anchors that is no longer paired (registered before the page renders).
+    s.mock.on('GET', '/api/v1/me/preferences', () => ({ computeTargets: { 'reanchor.run': 'machine:GONE' } }));
+    s.mock.on('GET', '/api/v1/compute/targets', () => ({
+      default: 'cloud',
+      targets: [
+        { type: 'cloud', available: true },
+        { type: 'machine', machineId: 'AG01', name: 'Desk PC', available: true },
+      ],
+    }));
+    const view = await open(s);
+    // Wait until the targets list has been made and answered, so the saved choice is checked against it.
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/compute/targets')).toHaveLength(1));
+    await waitFor(() => expect(view.queryClient.getQueryState(computeKeys.targets('reanchor.run'))?.status).toBe('success'));
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 }).catch(() => within(editor).getAllByRole('button').find((el) => el.getAttribute('data-object-id') === '1')!);
+    fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    await userEvent.click(screen.getByRole('button', { name: /Re-annotate from this frame/ }));
+    await waitFor(() => expect(s.reanchors).toHaveLength(1));
+    // The saved machine is gone: the re-anchor goes to the machine the list shows instead of earning a 404.
+    expect(s.reanchors[0]!.target).toEqual({ type: 'machine', machineId: 'AG01' });
+    // The result line names the machine (the machines list is empty here, so it says "your machine").
+    expect(await screen.findByText(/^Re-anchored on /)).toBeInTheDocument();
+    // The fallback is only sent: nothing was saved.
+    expect(s.mock.callsTo('/api/v1/me/preferences').filter((call) => call.method === 'PATCH')).toHaveLength(0);
+  });
+
+  it('sends the cloud when the saved re-anchor machine is gone and none is paired', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/me/preferences', () => ({ computeTargets: { 'reanchor.run': 'machine:GONE' } }));
+    s.mock.on('GET', '/api/v1/compute/targets', () => ({ default: 'cloud', targets: [{ type: 'cloud', available: true }] }));
+    const view = await open(s);
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/compute/targets')).toHaveLength(1));
+    await waitFor(() => expect(view.queryClient.getQueryState(computeKeys.targets('reanchor.run'))?.status).toBe('success'));
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 }).catch(() => within(editor).getAllByRole('button').find((el) => el.getAttribute('data-object-id') === '1')!);
+    fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    await userEvent.click(screen.getByRole('button', { name: /Re-annotate from this frame/ }));
+    await waitFor(() => expect(s.reanchors).toHaveLength(1));
+    // The saved machine is gone and none is paired: the re-anchor goes to the cloud.
+    expect(s.reanchors[0]!.target).toEqual({ type: 'cloud' });
   });
 
   it('a keyboard move of a box enables Re-annotate, just like a drag', async () => {

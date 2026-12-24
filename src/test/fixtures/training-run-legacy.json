@@ -1,0 +1,132 @@
+{
+  "epochs": [
+    {
+      "epoch": 1,
+      "boxLoss": 1.61,
+      "map5095": 0.15
+    },
+    {
+      "epoch": 2,
+      "boxLoss": 1.4951,
+      "map5095": 0.1863
+    },
+    {
+      "epoch": 3,
+      "boxLoss": 1.3917,
+      "map5095": 0.2199
+    },
+    {
+      "epoch": 4,
+      "boxLoss": 1.2986,
+      "map5095": 0.251
+    },
+    {
+      "epoch": 5,
+      "boxLoss": 1.2148,
+      "map5095": 0.2798
+    },
+    {
+      "epoch": 6,
+      "boxLoss": 1.1394,
+      "map5095": 0.3065
+    },
+    {
+      "epoch": 7,
+      "boxLoss": 1.0715,
+      "map5095": 0.3311
+    },
+    {
+      "epoch": 8,
+      "boxLoss": 1.0104,
+      "map5095": 0.354
+    },
+    {
+      "epoch": 9,
+      "boxLoss": 0.9554,
+      "map5095": 0.3752
+    },
+    {
+      "epoch": 10,
+      "boxLoss": 0.9059,
+      "map5095": 0.3948
+    },
+    {
+      "epoch": 11,
+      "boxLoss": 0.8614,
+      "map5095": 0.4129
+    },
+    {
+      "epoch": 12,
+      "boxLoss": 0.8213,
+      "map5095": 0.4298
+    },
+    {
+      "epoch": 13,
+      "boxLoss": 0.7852,
+      "map5095": 0.4453
+    },
+    {
+      "epoch": 14,
+      "boxLoss": 0.7527,
+      "map5095": 0.4597
+    },
+    {
+      "epoch": 15,
+      "boxLoss": 0.7234,
+      "map5095": 0.4731
+    },
+    {
+      "epoch": 16,
+      "boxLoss": 0.6971,
+      "map5095": 0.4854
+    },
+    {
+      "epoch": 17,
+      "boxLoss": 0.6734,
+      "map5095": 0.4969
+    },
+    {
+      "epoch": 18,
+      "boxLoss": 0.6521,
+      "map5095": 0.5075
+    },
+    {
+      "epoch": 19,
+      "boxLoss": 0.6329,
+      "map5095": 0.5173
+    },
+    {
+      "epoch": 20,
+      "boxLoss": 0.6156,
+      "map5095": 0.5264
+    },
+    {
+      "epoch": 21,
+      "boxLoss": 0.6001,
+      "map5095": 0.5348
+    },
+    {
+      "epoch": 22,
+      "boxLoss": 0.5861,
+      "map5095": 0.5426
+    },
+    {
+      "epoch": 23,
+      "boxLoss": 0.5735,
+      "map5095": 0.5498
+    },
+    {
+      "epoch": 24,
+      "boxLoss": 0.5622,
+      "map5095": 0.5565
+    },
+    {
+      "epoch": 25,
+      "boxLoss": 0.5519,
+      "map5095": 0.5627
+    }
+  ],
+  "finalMetrics": null,
+  "family": "ultralytics.detect",
+  "bestEpoch": null
+}

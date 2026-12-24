@@ -51,7 +51,7 @@ export interface EditorState {
 }
 
 /**
- * One editor store per job (plan 11 section 3.6). It is created when the job is opened and
+ * One editor store per job. It is created when the job is opened and
  * dropped when the route goes away, so one job's boxes, undo history or selection can never
  * show up in another.
  */

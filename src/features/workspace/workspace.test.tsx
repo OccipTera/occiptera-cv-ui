@@ -1,10 +1,12 @@
-import { screen, within } from '@testing-library/react';
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderApp, workspace } from '@/test/renderApp.tsx';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { useToasts } from '@/shared/ui/toast.ts';
 import { jobKeys } from '@/features/jobs/queries.ts';
+import { JobBar } from './JobBar.tsx';
 import { furthestUnlocked, isUnlocked, parseWorkflow } from './workflow.ts';
 
 afterEach(() => useToasts.setState({ toasts: [] }));
@@ -88,6 +90,46 @@ describe('the job workspace', () => {
     await userEvent.click(within(nav).getByRole('button', { name: /Track/ }));
     expect(router.state.location.pathname).toBe('/jobs/1001/track');
     expect(within(nav).getByRole('button', { name: /Track/ })).toHaveAttribute('aria-current', 'step');
+  });
+
+  it('says why a locked step is locked: the reason is its accessible description and a tooltip on hover and focus', async () => {
+    await renderApp('/jobs/1001/annotate', withWorkspace(workspace()));
+    const nav = await strip();
+    const review = within(nav).getByRole('button', { name: /Review/ });
+    expect(review).toHaveAttribute('aria-disabled', 'true');
+    expect(review).toHaveAccessibleDescription('Track the objects first.');
+    // The description lives in a visually hidden span next to the button, out of the bar's flow.
+    expect(screen.getByText('Track the objects first.')).toHaveClass('visually-hidden');
+    // An open step keeps its title and gets no description of its own (no aria-describedby).
+    const track = within(nav).getByRole('button', { name: /Track/ });
+    expect(track).not.toHaveAttribute('aria-disabled');
+    expect(track).toHaveAttribute('title', 'Track');
+    expect(track).not.toHaveAttribute('aria-describedby');
+    // Hovering a locked step shows the reason as a tooltip.
+    await userEvent.hover(review);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Track the objects first.');
+  });
+
+  it('names the server reason for a step the server locks, even with unsaved edits', async () => {
+    const noBoxes = { steps: { annotate: 'done', track: 'locked', review: 'locked', publish: 'locked' }, unlockedUpTo: 'annotate' };
+    await renderApp('/jobs/1001/annotate', withWorkspace(workspace({ workflow: noBoxes })));
+    const nav = await strip();
+    expect(within(nav).getByRole('button', { name: /Track/ })).toHaveAccessibleDescription('Box at least one object first.');
+    expect(within(nav).getByRole('button', { name: /Review/ })).toHaveAccessibleDescription('Track the objects first.');
+  });
+
+  it('blames unsaved edits on the later steps when the annotate page has changes to save', async () => {
+    // The unsaved prop comes from the editor store, which an app test can only dirty by drawing a box,
+    // so the bar is rendered on its own here (the way the registry test renders its links).
+    const workflow = parseWorkflow({ steps: { annotate: 'done', track: 'available', review: 'locked', publish: 'locked' }, unlockedUpTo: 'track' });
+    const root = createRootRoute({ component: () => <JobBar jobId="1001" workflow={workflow} place="annotate" unsaved /> });
+    const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/jobs/1001/annotate'] }) });
+    await router.load();
+    render(<RouterProvider router={router} />);
+    const nav = await strip();
+    expect(within(nav).getByRole('button', { name: /Track/ })).toHaveAccessibleDescription('Saving your changes first.');
+    expect(within(nav).getByRole('button', { name: /Review/ })).toHaveAccessibleDescription('Track the objects first.');
+    expect(within(nav).getByRole('button', { name: /Annotate/ })).not.toHaveAttribute('aria-describedby');
   });
 
   it('marks a finished step with a check and keeps Review lit on the Fix page too', async () => {

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { z } from 'zod';
 
 /**
- * Terminal lines per job (plan 04 section 4.5 and plan 11 section 3.9). Each job has its own
+ * Terminal lines per job. Each job has its own
  * buffer, so the terminal in view shows only that job, and coming back to a job shows what it had
  * plus what it missed. Only the most recent jobs are kept, and each buffer is capped.
  */

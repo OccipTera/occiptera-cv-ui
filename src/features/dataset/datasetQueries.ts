@@ -12,7 +12,7 @@ const summarySchema = z.object({
   totalBytes: z.number().catch(0),
   entries: z.array(z.string()).catch([]),
 });
-export type DatasetSummary = z.infer<typeof summarySchema>;
+type DatasetSummary = z.infer<typeof summarySchema>;
 
 /** What the job's dataset holds; `null` when tracking has not produced one yet (the API answers 404). */
 export function datasetSummaryOptions(api: Api, jobId: string) {

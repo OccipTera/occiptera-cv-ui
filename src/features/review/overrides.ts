@@ -1,13 +1,13 @@
 import type { Box } from '@/features/annotate/editorModel.ts';
 
 /**
- * The reviewer's edits (plan 11 section 3.8). The server stores them per frame and object as
+ * The reviewer's edits. The server stores them per frame and object as
  * `[x, y, w, h]` boxes in video pixels; while editing they are held here, unsaved, and sent
  * together in one request. `null` means "drop my edit; use the box found by tracking".
  */
 
 /** `box` is what I drew; `base` is what the server shows now (so an edit back to it is no change). `null`: use the tracked box. */
-export type Edit = { box: Box; base: Box } | null;
+type Edit = { box: Box; base: Box } | null;
 /** frame -> object id -> edit */
 export type Edits = Readonly<Record<number, Readonly<Record<number, Edit>>>>;
 

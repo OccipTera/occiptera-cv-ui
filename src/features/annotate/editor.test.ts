@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import {
-  addAnchor,
   addObject,
   anchorsAtFrame,
   fingerprint,
-  fitBox,
   nextObjectId,
   normalizeBox,
   parseClasses,
@@ -15,7 +13,6 @@ import {
   setAnchorBox,
   setObjectsClass,
   toServerObjects,
-  translateAnchors,
   type Objects,
 } from './editorModel.ts';
 import { createEditorStore, UNDO_LIMIT } from './editorStore.ts';
@@ -77,24 +74,18 @@ describe('editing commands', () => {
   });
 
   it('moves a box on its frame only', () => {
-    let objects = addAnchor(sample(), 1, 20, box(0, 0, 5, 5));
+    let objects: Objects = {
+      1: { objectId: 1, classId: 0, anchors: [{ frame: 5, box: box(10, 10, 50, 50) }, { frame: 20, box: box(0, 0, 5, 5) }] },
+    };
     objects = setAnchorBox(objects, 1, 20, box(1, 1, 9, 9));
     expect(objects[1]!.anchors.map((a) => a.box)).toEqual([box(10, 10, 50, 50), box(1, 1, 9, 9)]);
     expect(setAnchorBox(objects, 1, 99, box(0, 0, 1, 1))).toBe(objects); // no such anchor: unchanged
   });
 
-  it('a re-anchor must come after the seed; adding on the same frame replaces it', () => {
-    const objects = sample();
-    expect(addAnchor(objects, 1, 5, box(0, 0, 9, 9))).toBe(objects);
-    expect(addAnchor(objects, 1, 3, box(0, 0, 9, 9))).toBe(objects);
-    const once = addAnchor(objects, 1, 9, box(1, 1, 5, 5));
-    const twice = addAnchor(once, 1, 9, box(2, 2, 6, 6));
-    expect(twice[1]!.anchors).toHaveLength(2);
-    expect(twice[1]!.anchors[1]!.box).toEqual(box(2, 2, 6, 6));
-  });
-
   it('removing the seed removes the object; removing a re-anchor keeps it', () => {
-    const withAnchor = addAnchor(sample(), 1, 9, box(1, 1, 5, 5));
+    const withAnchor: Objects = {
+      1: { objectId: 1, classId: 0, anchors: [{ frame: 5, box: box(10, 10, 50, 50) }, { frame: 9, box: box(1, 1, 5, 5) }] },
+    };
     expect(removeAnchor(withAnchor, 1, 9)[1]!.anchors).toHaveLength(1);
     expect(removeAnchor(withAnchor, 1, 5)[1]).toBeUndefined();
   });
@@ -106,25 +97,18 @@ describe('editing commands', () => {
     expect(setObjectsClass(changed, [1, 2], 7)).toBe(changed);
   });
 
-  it('moves a group together and keeps every box inside the video', () => {
-    const moved = translateAnchors(sample(), [1, 2], 5, 500, 500, 200, 120);
-    expect(moved[1]!.anchors[0]!.box).toEqual(box(160, 80, 200, 120));
-    expect(moved[2]!.anchors[0]!.box).toEqual(box(160, 80, 200, 120));
-    const left = translateAnchors(sample(), [1], 5, -999, 0, 200, 120);
-    expect(left[1]!.anchors[0]!.box).toEqual(box(0, 10, 40, 50));
-  });
-
   it('lists what is on a frame: seeds and re-anchors, in object order', () => {
-    const objects = addAnchor(sample(), 1, 9, box(1, 1, 5, 5));
+    const objects: Objects = {
+      1: { objectId: 1, classId: 0, anchors: [{ frame: 5, box: box(10, 10, 50, 50) }, { frame: 9, box: box(1, 1, 5, 5) }] },
+      2: { objectId: 2, classId: 1, anchors: [{ frame: 5, box: box(60, 60, 100, 100) }] },
+    };
     expect(anchorsAtFrame(objects, 5).map((e) => [e.object.objectId, e.isSeed])).toEqual([[1, true], [2, true]]);
     expect(anchorsAtFrame(objects, 9).map((e) => [e.object.objectId, e.isSeed])).toEqual([[1, false]]);
     expect(anchorsAtFrame(objects, 6)).toEqual([]);
   });
 
-  it('keeps drawn boxes sane: ordered corners, inside the video, never smaller than two pixels', () => {
+  it('keeps drawn boxes sane: ordered corners', () => {
     expect(normalizeBox(box(9, 9, 1, 1))).toEqual(box(1, 1, 9, 9));
-    expect(fitBox(box(-5, -5, 500, 500), 100, 80)).toEqual(box(0, 0, 100, 80));
-    expect(fitBox(box(10, 10, 10, 10), 100, 80)).toEqual(box(10, 10, 12, 12));
   });
 
   it('removes objects', () => {
@@ -148,12 +132,12 @@ describe('the editor store', () => {
     expect(store.getState().isDirty()).toBe(false);
   });
 
-  it('every field counts as a change: class, position, an added re-anchor', () => {
+  it('every field counts as a change: class, position, box size', () => {
     const store = createEditorStore(sample());
     for (const change of [
       (o: Objects) => setObjectsClass(o, [1], 9),
       (o: Objects) => setAnchorBox(o, 1, 5, box(11, 10, 50, 50)),
-      (o: Objects) => addAnchor(o, 1, 8, box(1, 1, 4, 4)),
+      (o: Objects) => setAnchorBox(o, 1, 5, box(10, 10, 60, 55)),
     ]) {
       store.getState().load(sample());
       store.getState().apply(change);
@@ -182,7 +166,7 @@ describe('the editor store', () => {
     const store = createEditorStore(sample());
     const s = store.getState();
     s.beginGesture();
-    for (let dx = 1; dx <= 30; dx += 1) store.getState().updateGesture((o) => translateAnchors(o, [1], 5, 1, 0, 400, 300));
+    for (let dx = 1; dx <= 30; dx += 1) store.getState().updateGesture((o) => setAnchorBox(o, 1, 5, box(10 + dx, 10, 50 + dx, 50)));
     store.getState().endGesture();
     expect(store.getState().past).toHaveLength(1);
     expect(store.getState().objects[1]!.anchors[0]!.box.x1).toBe(40);
@@ -191,8 +175,8 @@ describe('the editor store', () => {
 
     const quiet = createEditorStore(sample());
     quiet.getState().beginGesture();
-    quiet.getState().updateGesture((o) => translateAnchors(o, [1], 5, 5, 0, 400, 300));
-    quiet.getState().updateGesture((o) => translateAnchors(o, [1], 5, -5, 0, 400, 300));
+    quiet.getState().updateGesture((o) => setAnchorBox(o, 1, 5, box(15, 10, 55, 50)));
+    quiet.getState().updateGesture((o) => setAnchorBox(o, 1, 5, box(10, 10, 50, 50)));
     quiet.getState().endGesture();
     expect(quiet.getState().past).toHaveLength(0);
     expect(quiet.getState().isDirty()).toBe(false);

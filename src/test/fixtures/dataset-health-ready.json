@@ -1,0 +1,1056 @@
+{
+ "state": "ready",
+ "percent": 100,
+ "error": null,
+ "startedAt": "2026-12-22T07:58:00+00:00",
+ "finishedAt": "2026-12-22T08:00:00+00:00",
+ "report": {
+  "schema": "dataset-health",
+  "version": 1,
+  "jobId": "1001",
+  "versionId": "dsv_3",
+  "createdAt": "2026-12-22T08:00:00+00:00",
+  "coreVersion": "0.14.0",
+  "frame": {
+   "width": 1280,
+   "height": 720
+  },
+  "inputs": {
+   "labels": true,
+   "masks": true,
+   "split": true,
+   "tracks": true,
+   "frames": true
+  },
+  "summary": {
+   "frames": 1240,
+   "train": 992,
+   "val": 248,
+   "instances": 2615,
+   "objects": 14,
+   "classes": 3,
+   "warnings": 4,
+   "notes": 3,
+   "flaggedFrames": 298
+  },
+  "checks": [
+   {
+    "id": "near-duplicates-within",
+    "title": "Near copies within a split",
+    "needs": [
+     "frames"
+    ],
+    "status": "note",
+    "reason": "1,240 frames form 182 groups of near-identical frames: about 182 distinct views.",
+    "nextStep": "",
+    "count": 182,
+    "total": 0
+   },
+   {
+    "id": "split-neighbours",
+    "title": "Validation next to training",
+    "needs": [
+     "split"
+    ],
+    "status": "warning",
+    "reason": "246 of 248 validation frames have a training frame within 3 frames.",
+    "nextStep": "",
+    "count": 246,
+    "total": 248
+   },
+   {
+    "id": "class-balance",
+    "title": "Class balance",
+    "needs": [
+     "labels",
+     "split"
+    ],
+    "status": "passed",
+    "reason": "Every class has validation boxes.",
+    "nextStep": "",
+    "count": 0,
+    "total": 0
+   },
+   {
+    "id": "split-tracks",
+    "title": "Tracks in both splits",
+    "needs": [
+     "split",
+     "tracks"
+    ],
+    "status": "warning",
+    "reason": "All 14 objects have frames in training and in validation.",
+    "nextStep": "",
+    "count": 14,
+    "total": 14
+   },
+   {
+    "id": "near-duplicates-across",
+    "title": "Near copies across splits",
+    "needs": [
+     "split",
+     "frames"
+    ],
+    "status": "warning",
+    "reason": "231 validation frames are within 6 bits of a training frame.",
+    "nextStep": "",
+    "count": 231,
+    "total": 248
+   },
+   {
+    "id": "masks",
+    "title": "Masks",
+    "needs": [
+     "masks",
+     "labels"
+    ],
+    "status": "warning",
+    "reason": "3 masks are empty and 12 are under 16 px; 2 frames have more boxes than masks.",
+    "nextStep": "",
+    "count": 17,
+    "total": 0
+   },
+   {
+    "id": "tiny-boxes",
+    "title": "Tiny boxes",
+    "needs": [
+     "labels"
+    ],
+    "status": "note",
+    "reason": "37 boxes in 21 frames are under 8 px on their short side.",
+    "nextStep": "",
+    "count": 37,
+    "total": 0
+   },
+   {
+    "id": "empty-frames",
+    "title": "Frames without boxes",
+    "needs": [
+     "labels"
+    ],
+    "status": "note",
+    "reason": "40 frames have no boxes.",
+    "nextStep": "",
+    "count": 40,
+    "total": 0
+   },
+   {
+    "id": "box-sanity",
+    "title": "Box sanity",
+    "needs": [
+     "labels"
+    ],
+    "status": "passed",
+    "reason": "Every box is inside the frame and has a size.",
+    "nextStep": "",
+    "count": 0,
+    "total": 0
+   }
+  ],
+  "classes": [
+   {
+    "id": 0,
+    "name": "forklift",
+    "trainInstances": 1504,
+    "valInstances": 376,
+    "trainFrames": 800,
+    "valFrames": 200
+   },
+   {
+    "id": 1,
+    "name": "person",
+    "trainInstances": 512,
+    "valInstances": 128,
+    "trainFrames": 400,
+    "valFrames": 100
+   },
+   {
+    "id": 2,
+    "name": "pallet",
+    "trainInstances": 76,
+    "valInstances": 19,
+    "trainFrames": 60,
+    "valFrames": 15
+   }
+  ],
+  "histograms": {
+   "boxArea": {
+    "edges": [
+     0.0001,
+     0.000215443,
+     0.000464159,
+     0.001,
+     0.00215443,
+     0.00464159,
+     0.01,
+     0.0215443,
+     0.0464159,
+     0.1,
+     0.215443,
+     0.464159,
+     1.0
+    ],
+    "train": [
+     14,
+     72,
+     225,
+     330,
+     249,
+     96,
+     15,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "val": [
+     4,
+     18,
+     56,
+     82,
+     62,
+     24,
+     3,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "objectsPerFrame": {
+    "edges": [
+     0.0,
+     1.0,
+     2.0,
+     3.0,
+     4.0,
+     5.0,
+     6.0,
+     7.0,
+     8.0,
+     9.0,
+     10.0,
+     11.0,
+     12.0,
+     13.0,
+     14.0,
+     15.0,
+     16.0,
+     17.0,
+     18.0,
+     19.0,
+     20.0,
+     21.0
+    ],
+    "train": [
+     32,
+     210,
+     300,
+     230,
+     130,
+     90,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "val": [
+     8,
+     52,
+     75,
+     58,
+     33,
+     22,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "timeline": {
+    "edges": [
+     0.0,
+     20.667,
+     41.333,
+     62.0,
+     82.667,
+     103.333,
+     124.0,
+     144.667,
+     165.333,
+     186.0,
+     206.667,
+     227.333,
+     248.0,
+     268.667,
+     289.333,
+     310.0,
+     330.667,
+     351.333,
+     372.0,
+     392.667,
+     413.333,
+     434.0,
+     454.667,
+     475.333,
+     496.0,
+     516.667,
+     537.333,
+     558.0,
+     578.667,
+     599.333,
+     620.0,
+     640.667,
+     661.333,
+     682.0,
+     702.667,
+     723.333,
+     744.0,
+     764.667,
+     785.333,
+     806.0,
+     826.667,
+     847.333,
+     868.0,
+     888.667,
+     909.333,
+     930.0,
+     950.667,
+     971.333,
+     992.0,
+     1012.667,
+     1033.333,
+     1054.0,
+     1074.667,
+     1095.333,
+     1116.0,
+     1136.667,
+     1157.333,
+     1178.0,
+     1198.667,
+     1219.333,
+     1240.0
+    ],
+    "train": [
+     16,
+     17,
+     18,
+     19,
+     19,
+     19,
+     19,
+     19,
+     19,
+     19,
+     18,
+     18,
+     17,
+     16,
+     15,
+     15,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     15,
+     16,
+     16,
+     17,
+     18,
+     18,
+     19,
+     19,
+     19,
+     19,
+     19,
+     19,
+     18,
+     18,
+     17,
+     16,
+     16,
+     15,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     14,
+     15,
+     16,
+     16,
+     17,
+     18,
+     18,
+     19,
+     19,
+     19,
+     19,
+     19,
+     19
+    ],
+    "val": [
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4,
+     5,
+     4,
+     4
+    ]
+   }
+  },
+  "headline": {
+   "title": "Validation frames are near copies of training frames",
+   "text": "Validation frames sit between training frames from the same video: 246 of 248 have a training frame within 3 frames, all 14 tracked objects appear in both splits, and 231 validation frames look nearly identical to a training frame. Scores measured on this validation set will look better than the model does on new footage.",
+   "nextStep": "Treat validation scores from this version as optimistic. To measure honestly, validate on a different video."
+  },
+  "leakage": {
+   "neighbourGap": 3,
+   "valWithTrainNeighbour": 246,
+   "tracks": 14,
+   "tracksInBothSplits": 14,
+   "hashDistance": 6,
+   "valNearTrain": 231
+  },
+  "duplicates": {
+   "groups": [],
+   "distinctTrain": 0,
+   "distinctVal": 0
+  },
+  "flagged": [
+   {
+    "frame": 41,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000040 (2 bits)"
+   },
+   {
+    "frame": 44,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000043 (0 bits)"
+   },
+   {
+    "frame": 112,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000110 (4 bits)"
+   },
+   {
+    "frame": 188,
+    "split": "val",
+    "reasons": [
+     "Near copy",
+     "Tiny box"
+    ],
+    "detail": "Like training frame 000187 (1 bit); 2 boxes under 8 px"
+   },
+   {
+    "frame": 240,
+    "split": "train",
+    "reasons": [
+     "No boxes"
+    ],
+    "detail": "No boxes in this frame"
+   },
+   {
+    "frame": 377,
+    "split": "val",
+    "reasons": [
+     "Tiny box"
+    ],
+    "detail": "1 box under 8 px (person, 5 px)"
+   },
+   {
+    "frame": 512,
+    "split": "train",
+    "reasons": [
+     "Empty mask"
+    ],
+    "detail": "Object 7 has an empty mask"
+   },
+   {
+    "frame": 530,
+    "split": "train",
+    "reasons": [
+     "Mask mismatch"
+    ],
+    "detail": "3 boxes, 2 masks"
+   },
+   {
+    "frame": 600,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000599 (0 bits)"
+   },
+   {
+    "frame": 601,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000600 (1 bits)"
+   },
+   {
+    "frame": 602,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000601 (2 bits)"
+   },
+   {
+    "frame": 603,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000602 (3 bits)"
+   },
+   {
+    "frame": 604,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000603 (4 bits)"
+   },
+   {
+    "frame": 605,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000604 (5 bits)"
+   },
+   {
+    "frame": 606,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000605 (6 bits)"
+   },
+   {
+    "frame": 607,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000606 (0 bits)"
+   },
+   {
+    "frame": 608,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000607 (1 bits)"
+   },
+   {
+    "frame": 609,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000608 (2 bits)"
+   },
+   {
+    "frame": 610,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000609 (3 bits)"
+   },
+   {
+    "frame": 611,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000610 (4 bits)"
+   },
+   {
+    "frame": 612,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000611 (5 bits)"
+   },
+   {
+    "frame": 613,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000612 (6 bits)"
+   },
+   {
+    "frame": 614,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000613 (0 bits)"
+   },
+   {
+    "frame": 615,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000614 (1 bits)"
+   },
+   {
+    "frame": 616,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000615 (2 bits)"
+   },
+   {
+    "frame": 617,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000616 (3 bits)"
+   },
+   {
+    "frame": 618,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000617 (4 bits)"
+   },
+   {
+    "frame": 619,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000618 (5 bits)"
+   },
+   {
+    "frame": 620,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000619 (6 bits)"
+   },
+   {
+    "frame": 621,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000620 (0 bits)"
+   },
+   {
+    "frame": 622,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000621 (1 bits)"
+   },
+   {
+    "frame": 623,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000622 (2 bits)"
+   },
+   {
+    "frame": 624,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000623 (3 bits)"
+   },
+   {
+    "frame": 625,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000624 (4 bits)"
+   },
+   {
+    "frame": 626,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000625 (5 bits)"
+   },
+   {
+    "frame": 627,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000626 (6 bits)"
+   },
+   {
+    "frame": 628,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000627 (0 bits)"
+   },
+   {
+    "frame": 629,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000628 (1 bits)"
+   },
+   {
+    "frame": 630,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000629 (2 bits)"
+   },
+   {
+    "frame": 631,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000630 (3 bits)"
+   },
+   {
+    "frame": 632,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000631 (4 bits)"
+   },
+   {
+    "frame": 633,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000632 (5 bits)"
+   },
+   {
+    "frame": 634,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000633 (6 bits)"
+   },
+   {
+    "frame": 635,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000634 (0 bits)"
+   },
+   {
+    "frame": 636,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000635 (1 bits)"
+   },
+   {
+    "frame": 637,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000636 (2 bits)"
+   },
+   {
+    "frame": 638,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000637 (3 bits)"
+   },
+   {
+    "frame": 639,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000638 (4 bits)"
+   },
+   {
+    "frame": 640,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000639 (5 bits)"
+   },
+   {
+    "frame": 641,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000640 (6 bits)"
+   },
+   {
+    "frame": 642,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000641 (0 bits)"
+   },
+   {
+    "frame": 643,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000642 (1 bits)"
+   },
+   {
+    "frame": 644,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000643 (2 bits)"
+   },
+   {
+    "frame": 645,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000644 (3 bits)"
+   },
+   {
+    "frame": 646,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000645 (4 bits)"
+   },
+   {
+    "frame": 647,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000646 (5 bits)"
+   },
+   {
+    "frame": 648,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000647 (6 bits)"
+   },
+   {
+    "frame": 649,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000648 (0 bits)"
+   },
+   {
+    "frame": 650,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000649 (1 bits)"
+   },
+   {
+    "frame": 651,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000650 (2 bits)"
+   },
+   {
+    "frame": 652,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000651 (3 bits)"
+   },
+   {
+    "frame": 653,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000652 (4 bits)"
+   },
+   {
+    "frame": 654,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000653 (5 bits)"
+   },
+   {
+    "frame": 655,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000654 (6 bits)"
+   },
+   {
+    "frame": 656,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000655 (0 bits)"
+   },
+   {
+    "frame": 657,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000656 (1 bits)"
+   },
+   {
+    "frame": 658,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000657 (2 bits)"
+   },
+   {
+    "frame": 659,
+    "split": "val",
+    "reasons": [
+     "Near copy"
+    ],
+    "detail": "Like training frame 000658 (3 bits)"
+   }
+  ],
+  "frameHashes": [],
+  "truncated": {
+   "flagged": 0,
+   "groups": 0,
+   "frameHashes": 0
+  }
+ }
+}

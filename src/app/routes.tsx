@@ -18,9 +18,12 @@ import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { AnnotatePage } from '@/features/annotate/AnnotatePage.tsx';
 import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
+import { MyMachinesPage } from '@/features/compute/MyMachinesPage.tsx';
 import { ReviewPage } from '@/features/review/ReviewStep.tsx';
 import { markJobOpening } from '@/features/workspace/jobLoading.ts';
 import { DatasetPage } from '@/features/published/DatasetPage.tsx';
+import { frameParam } from '@/features/review/frameParam.ts';
+import { HealthPage } from '@/features/published/health/HealthPage.tsx';
 import { ModelPage } from '@/features/published/models/ModelPage.tsx';
 import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
 import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
@@ -72,7 +75,7 @@ const jobsRoute = createRoute({
 /**
  * The job layout owns the job: its loader fetches the single workspace aggregate, and every
  * child reads that cache entry. Navigating to another job changes the route param, so the
- * previous job's data and editors cannot leak into the next (plan 11 section 3.3).
+ * previous job's data and editors cannot leak into the next.
  */
 const jobRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -160,8 +163,10 @@ const reviewRoute = createRoute({
   getParentRoute: () => jobRoute,
   path: 'review',
   beforeLoad: unlockGuard('review', STEP_LABELS.review),
-  validateSearch: (search: Record<string, unknown>): { filter?: 'flagged' | 'all'; publish?: boolean } => ({
+  validateSearch: (search: Record<string, unknown>): { filter?: 'flagged' | 'all'; frame?: number; publish?: boolean } => ({
     ...(search.filter === 'flagged' || search.filter === 'all' ? { filter: search.filter } : {}),
+    // The frame to open on (a link from the health report): a whole number, 0 or more; anything else is dropped.
+    ...(frameParam(search.frame) !== undefined ? { frame: frameParam(search.frame) } : {}),
     ...(search.publish === true || search.publish === 'true' ? { publish: true } : {}),
   }),
   component: ReviewPage,
@@ -234,6 +239,13 @@ const datasetRoute = createRoute({
   component: () => <ViewSlot><DatasetPage /></ViewSlot>,
 });
 
+/** The health report of one version. Declared before the option route, which would take `health` for an option name. */
+const healthRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'datasets/$datasetId/$versionId/health',
+  component: () => <ViewSlot><HealthPage /></ViewSlot>,
+});
+
 /** The options are on the dataset page now; this old address opens it on that version. */
 const useRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -243,12 +255,16 @@ const useRoute = createRoute({
   },
 });
 
-/** One option on a version (Train, Export, or the preview of one that is not built yet). ?from=<output id> repeats an earlier run's settings. */
+/** One option on a version (Train, Export, or the preview of one that is not built yet). ?from=<output id> repeats an earlier run's settings; ?run=<output id> shows that training session. */
 const optionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'datasets/$datasetId/$versionId/$optionId',
-  validateSearch: (search: Record<string, unknown>): { from?: string } =>
-    typeof search.from === 'string' && search.from ? { from: search.from } : {},
+  validateSearch: (search: Record<string, unknown>): { from?: string; run?: string } => {
+    const out: { from?: string; run?: string } = {};
+    if (typeof search.from === 'string' && search.from) out.from = search.from;
+    if (typeof search.run === 'string' && search.run) out.run = search.run;
+    return out;
+  },
   component: OptionRoutePage,
 });
 
@@ -282,6 +298,17 @@ const settingsRoute = createRoute({
   component: SettingsRoute,
 });
 
+/** The paired machines (local compute): their own page under Settings. */
+const machinesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'settings/machines',
+  component: () => (
+    <ViewSlot>
+      <MyMachinesPage />
+    </ViewSlot>
+  ),
+});
+
 /** A page of every shared control, only in the dev build. The dynamic import keeps it out of production bundles. */
 const UiGallery = lazy(() => import('@/dev/UiGallery.tsx').then((m) => ({ default: m.UiGallery })));
 const devUiRoute = createRoute({
@@ -303,10 +330,12 @@ const routeTree = rootRoute.addChildren([
   datasetsRoute,
   datasetRoute,
   useRoute,
+  healthRoute,
   optionRoute,
   modelsRoute,
   modelRoute,
   settingsRoute,
+  machinesRoute,
   callbackRoute,
   ...(import.meta.env.DEV ? [devUiRoute] : []),
 ]);

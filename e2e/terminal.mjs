@@ -1,4 +1,4 @@
-// Real-browser check of the per-job terminal (plan 04): only the job in view, missed lines on return, restore after a
+// Real-browser check of the per-job terminal: only the job in view, missed lines on return, restore after a
 // refresh, and a heavy stream (50k lines) that keeps the DOM small and the scroll smooth.
 import { launch } from './browser.mjs';
 import fs from 'node:fs';

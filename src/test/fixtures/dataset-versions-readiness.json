@@ -1,0 +1,47 @@
+{
+  "items": [
+    {
+      "classCounts": {
+        "0": 3
+      },
+      "classNames": {
+        "0": "car"
+      },
+      "createdAt": "2026-11-14T00:00:00+00:00",
+      "datasetId": "dst_fixture",
+      "datasetName": null,
+      "error": null,
+      "frameCount": 3,
+      "jobId": "job-pub",
+      "name": "Readiness",
+      "notes": "",
+      "number": 1,
+      "readiness": [
+        {
+          "classIds": [],
+          "code": "few_frames",
+          "nextStep": "Track more of the video, or add another video, and publish again. Aim for at least 200 frames.",
+          "reason": "Only 3 frames are labelled. A model trained on so few usually misses objects in new footage.",
+          "severity": "warn"
+        },
+        {
+          "classIds": [],
+          "code": "single_class",
+          "nextStep": "That is fine if this is all you need. To tell things apart, label a second class in the job and publish again.",
+          "reason": "Only one class is labelled (car). The model will find it but cannot tell it apart from other objects.",
+          "severity": "info"
+        }
+      ],
+      "sizeBytes": null,
+      "source": "draft",
+      "split": {
+        "seed": 42,
+        "train": 2,
+        "val": 1,
+        "valShare": 0.2
+      },
+      "state": "ready",
+      "versionId": "dsv_fixture"
+    }
+  ]
+}

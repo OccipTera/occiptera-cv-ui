@@ -7,7 +7,7 @@ import { MIN_BOX_SIZE, type Box } from './editorModel.ts';
  * by whole pixels, so the results are always integers.
  */
 
-export interface FrameSize {
+interface FrameSize {
   width: number;
   height: number;
 }

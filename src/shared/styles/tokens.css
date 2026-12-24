@@ -1,55 +1,83 @@
-/* Design tokens (design contract: docs/design/ui-redesign). The palette comes from the OccipTera mark: violet, teal and amber on navy.
-   Theme with [data-theme]. The old names at the end of each block are aliases that go in the clean-up step. */
+/* The OccipLab palette (#232), revision 3: the owner's colour scheme, with the owner's blue as the one accent in both themes.
+   This file is the single source of the app's colours: main.tsx loads it, then global.css, then app.css, and app.css declares no
+   colour custom property of its own (one source). The connector's Themes/Light.xaml and Dark.xaml mirror the semantic tokens one brush per
+   token, and the site uses the same values (site-palette.css).
+
+   Rules (README, "Palette"):
+   - The brand colour is the owner's blue swatch #3480F3 (sampled from the swatch the owner attached on 2026-12-21); the withdrawn accent
+     hues have no role left in the app and the connector.
+   - Buttons are the same blue in both themes. White text on the swatch itself is 3.80:1 (below 4.5:1), so the button blue is the closest
+     slightly darker blue of the same hue that passes: #2E73DB (white 4.57:1; hover #2563C8, 5.68:1). Link and accent text is #2A68CF on
+     light (5.28 on white, 4.77 on paper) and #5A97F4 on dark (6.44 on night, 5.95 on the surface).
+   - Text #14152B / #F3F3F8, backgrounds #FFFFFF / #0B1023, amber #FFD84D, orange #FF6A00 and the amber gradient are the scheme's.
+   - Roles the scheme does not cover (surface steps, borders, secondary text, soft backgrounds) are TINTS: a scheme colour mixed into the
+     scheme background at the percentage in the comment.
+   - Success, warning and danger are not in the scheme. They keep the app's current values; only their soft backgrounds are tints. */
+
+:root,
+[data-theme='light'],
+[data-theme='dark'] {
+  /* Brand primitives, the same in both themes. */
+  --brand-blue: #3480f3;        /* the owner's swatch (centre); graphics, the gradient band */
+  --brand-blue-button: #2e73db; /* the swatch's hue, slightly darker, so white text passes 4.5:1 (4.57); button fill, both themes */
+  --brand-amber: #ffd84d;       /* the logo square's amber; "Lab" / "Tera" on dark */
+  --brand-orange: #ff6a00;
+  --brand-gradient: linear-gradient(63deg, #3673fa, #3480f3, #328dee);   /* the swatch as sampled: start, centre, end */
+  --brand-accent-gradient: linear-gradient(135deg, #ffd84d, #ff6a00);    /* the logo square */
+  /* Name text and backgrounds. */
+  --brand-ink: #14152b;         /* "Occip", light */
+  --brand-paper: #f3f3f8;       /* "Occip", dark */
+  --brand-night: #0b1023;       /* dark background */
+  --brand-white: #ffffff;       /* light background */
+}
+
 :root,
 [data-theme='light'] {
-  /* Side panel: the logo's purple, with a lighter purple for the active item and an amber marker. */
-  --rail-bg: #5f38dc;
-  --rail-border: #5f38dc;
-  --rail-icon: #d6cbff;
-  --rail-hover: rgba(255, 255, 255, 0.12);
-  --rail-active-bg: #7b4ff8;
-  --rail-active-text: #ffffff;
-  --rail-mark: #ffaa2b;
-  --rail-focus: #ffffff;
   color-scheme: light;
-  --bg: #f6f7f9;
+  --rail-bg: #14152b;                 /* ink: the logos' own pairing of ink and amber */
+  --rail-border: #14152b;
+  --rail-icon: #f3f3f8;               /* paper */
+  --rail-hover: rgba(255, 255, 255, 0.08);
+  --rail-active-bg: #2c2c40;          /* white 10% into ink */
+  --rail-active-text: #ffffff;
+  --rail-mark: #ffd84d;               /* amber */
+  --rail-focus: #ffffff;
+
+  --bg: #ffffff;                      /* light background */
   --surface: #ffffff;
-  --sunken: #eceef1;
-  --hover: #f3f4f6;
-  --border: #e5e7eb;
-  --border-strong: #d1d5db;
-  --text: #111827;
-  --muted: #5b6472;
-  --faint: #8b93a1;
-  --accent: #4f5df0;
-  --accent-hover: #4350d6;
-  --accent-soft: #eef0fe;
-  --accent-text: #3f4bd0;
+  --sunken: #f3f3f8;                  /* paper */
+  --hover: #f6f6f7;                   /* ink 4% into white */
+  --border: #e3e3e6;                  /* ink 12% */
+  --border-strong: #c7c7cc;           /* ink 24% */
+  --text: #14152b;                    /* ink */
+  --muted: #565766;                   /* ink 72% */
+  --faint: #696977;                   /* ink 64% */
+  --accent: #2e73db;                  /* button blue: buttons, checked controls, focus ring (white 4.57) */
+  --accent-hover: #2563c8;            /* button blue 12% darker (white 5.68) */
+  --accent-soft: #eff5fe;             /* swatch 8% into white */
+  --accent-text: #2a68cf;             /* links and accent text: 5.28 on white, 4.77 on paper */
   --on-accent: #ffffff;
-  --teal: #0f9fa8;
-  --teal-soft: #e3f6f6;
-  --amber: #f5a524;
-  --success: #15803d;
-  --success-soft: #e7f5ec;
-  --warn: #b45309;
-  --warn-soft: #fdf1e1;
-  --danger: #c62828;
-  --danger-soft: #fdecec;
-  --canvas: #1d1c2b;
-  --overlay: 0 12px 32px rgba(17, 24, 39, 0.16), 0 2px 6px rgba(17, 24, 39, 0.08);
-  --terminal-bg: #12111d;
-  --terminal-text: #d7d6e4;
+  --amber: #ffd84d;                   /* brand amber: graphics, or behind ink text */
+  --blue: #3480f3;                    /* the owner's swatch: graphics only */
+  --success: #15803d;                 /* today's value */
+  --success-soft: #f1f7f3;            /* success 6% */
+  --warn: #b45309;                    /* today's value */
+  --warn-soft: #faf5f0;               /* warn 6% */
+  --danger: #c62828;                  /* today's value */
+  --danger-soft: #fcf2f2;             /* danger 6% */
+  --canvas: #14152b;                  /* ink */
+  --overlay: 0 12px 32px rgba(20, 21, 43, 0.16), 0 2px 6px rgba(20, 21, 43, 0.08);
+  --terminal-bg: #0b1023;             /* night */
+  --terminal-text: #f3f3f8;           /* paper */
 
-  /* The navigation is navy in both themes: it carries the brand. */
-  --nav-bg: #16152b;
-  --nav-surface: #201f3a;
-  --nav-border: #2c2b48;
-  --nav-text: #b9b7d6;
-  --nav-text-strong: #ffffff;
-  --nav-active: rgba(155, 125, 255, 0.16);
+  /* Old names (aliases) that app.css and some pages still read. */
+  --accent-bg: rgba(52, 128, 243, 0.1);
+  --bg-elevated: var(--surface);
+  --bg-sunken: var(--sunken);
+  --text-muted: var(--muted);
+  --shadow: var(--overlay);
 
-  --sans: 'Inter Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
+  /* Typography, space and shape. app.css keeps --radius, --sans and --mono (it loads last and wins). */
   --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
@@ -69,62 +97,52 @@
   --control-h: 30px;
   --control-h-sm: 26px;
   --page-pad: 20px;
-
-  /* Old names, kept until the clean-up step. */
-  --accent-bg: rgba(79, 93, 240, 0.1);
-  --bg-elevated: var(--surface);
-  --bg-sunken: var(--sunken);
-  --text-muted: var(--muted);
-  --shadow: var(--overlay);
-  --radius: 8px;
   --card-surface: var(--surface);
   --card-glow: 0 0 0 1px var(--border);
   --card-glow-hover: 0 0 0 1px var(--border-strong);
 }
 
 [data-theme='dark'] {
-  /* Side panel: the logo's purple, with a lighter purple for the active item and an amber marker. */
-  --rail-bg: #1f1450;
-  --rail-border: #2a2540;
-  --rail-icon: #a99be0;
-  --rail-hover: rgba(255, 255, 255, 0.12);
-  --rail-active-bg: #4a2fb0;
-  --rail-active-text: #ffffff;
-  --rail-mark: #ffaa2b;
-  --rail-focus: #ffffff;
   color-scheme: dark;
-  --bg: #14161c;
-  --surface: #1c1f27;
-  --sunken: #10121a;
-  --hover: #232733;
-  --border: #2c3140;
-  --border-strong: #3b4154;
-  --text: #e7e9ee;
-  --muted: #9aa2b1;
-  --faint: #6f7787;
-  --accent: #7c88f5;
-  --accent-hover: #8f99f7;
-  --accent-soft: #23264a;
-  --accent-text: #a5aef9;
-  --on-accent: #0f1220;
-  --teal: #2dd4cc;
-  --teal-soft: #0f2a2c;
-  --amber: #ffc448;
-  --success: #4ade80;
-  --success-soft: #11261a;
-  --warn: #f6b14f;
-  --warn-soft: #2b2113;
-  --danger: #f87171;
-  --danger-soft: #2e1717;
-  --canvas: #0a0c11;
+  --rail-bg: #14192c;                 /* paper 4% into night (the raised surface) */
+  --rail-border: #272b3d;             /* paper 12% */
+  --rail-icon: #a9aab4;               /* paper 68% */
+  --rail-hover: rgba(243, 243, 248, 0.07);
+  --rail-active-bg: #182544;          /* swatch 12% into the surface */
+  --rail-active-text: #5a97f4;        /* accent text */
+  --rail-mark: #ffd84d;               /* amber */
+  --rail-focus: #f3f3f8;
+
+  --bg: #0b1023;                      /* dark background */
+  --surface: #14192c;                 /* paper 4% */
+  --sunken: #0b1023;                  /* night */
+  --hover: #1b2032;                   /* paper 7% */
+  --border: #272b3d;                  /* paper 12% */
+  --border-strong: #434656;           /* paper 24% */
+  --text: #f3f3f8;                    /* paper */
+  --muted: #a9aab4;                   /* paper 68% */
+  --faint: #8b8d98;                   /* paper 55% */
+  --accent: #2e73db;                  /* the same button blue as light */
+  --accent-hover: #2563c8;
+  --accent-soft: #101d3c;             /* swatch 12% into night */
+  --accent-text: #5a97f4;             /* paper 20% into the swatch: 6.44 on night, 5.95 on the surface */
+  --on-accent: #ffffff;
+  --amber: #ffd84d;
+  --blue: #3480f3;                    /* the owner's swatch: graphics only */
+  --success: #4ade80;                 /* today's value */
+  --success-soft: #13292e;            /* success 12% */
+  --warn: #f6b14f;                    /* today's value */
+  --warn-soft: #272328;               /* warn 12% */
+  --danger: #f87171;                  /* today's value */
+  --danger-soft: #271c2c;             /* danger 12% */
+  --canvas: #0b1023;                  /* night */
   --overlay: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
-  --terminal-bg: #09090f;
-  --terminal-text: #d7d6e4;
-  --nav-bg: #0a0a12;
-  --nav-surface: #15152a;
-  --nav-border: #1f1f33;
-  --nav-text: #a8a6c8;
-  --nav-text-strong: #ffffff;
-  --nav-active: rgba(154, 124, 255, 0.18);
-  --accent-bg: rgba(124, 136, 245, 0.16);
+  --terminal-bg: #0b1023;
+  --terminal-text: #f3f3f8;
+
+  --accent-bg: rgba(52, 128, 243, 0.16);
+  --bg-elevated: var(--surface);
+  --bg-sunken: var(--sunken);
+  --text-muted: var(--muted);
+  --shadow: var(--overlay);
 }

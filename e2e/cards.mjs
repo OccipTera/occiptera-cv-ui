@@ -1,4 +1,4 @@
-// Real-browser check of live job cards (plan 04): a running job's card moves on All jobs without a refresh. (Home shows running work from Activity, not cards.)
+// Real-browser check of live job cards: a running job's card moves on All jobs without a refresh. (Home shows running work from Activity, not cards.)
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
 

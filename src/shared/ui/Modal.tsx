@@ -51,10 +51,18 @@ export function Modal({ title, onClose, dismissible = true, children, footer, si
     }
   }
 
+  // A drag stays inside the dialog too. A file let go where nothing takes it is refused, so the browser does not open it.
+  function keepDrag(event: React.DragEvent) {
+    event.stopPropagation();
+    if (event.defaultPrevented || !Array.from(event.dataTransfer.types).includes('Files')) return;
+    event.preventDefault();
+    if (event.type === 'dragover') event.dataTransfer.dropEffect = 'none';
+  }
+
   // Clicks stay inside the dialog: React lets events from a portal bubble to whatever rendered it (such as a clickable card).
   return createPortal(
-    <div className="modal-root" onClick={(event) => event.stopPropagation()}>
-      <div className="modal-backdrop" onMouseDown={() => dismissible && onClose?.()} />
+    <div className="modal-root" onClick={(event) => event.stopPropagation()} onDragOver={keepDrag} onDrop={keepDrag}>
+      <div className="modal-backdrop" onMouseDown={(event) => { event.preventDefault(); if (dismissible) onClose?.(); }} />
       <div
         ref={panel}
         className={`modal-panel${size ? ` modal-${size}` : ''}`}
@@ -78,7 +86,7 @@ export function Modal({ title, onClose, dismissible = true, children, footer, si
         </div>
         {loading ? (
           <div className="modal-loading" role="status" aria-label="Working">
-            <img className="modal-loading-logo" src="/occiptera_loader.svg" alt="" draggable={false} />
+            <img className="modal-loading-logo" src="/occiplab-loader.svg" alt="" draggable={false} />
           </div>
         ) : null}
       </div>

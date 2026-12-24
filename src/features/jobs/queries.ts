@@ -10,7 +10,7 @@ export interface JobFilters {
 export const DEFAULT_FILTERS: JobFilters = { status: 'all', search: '' };
 const PAGE_SIZE = 20;
 
-/** Query keys per feature (plan 11 section 3.4): one place, so invalidation cannot miss a spelling. */
+/** Query keys per feature: one place, so invalidation cannot miss a spelling. */
 export const jobKeys = {
   all: ['jobs'] as const,
   lists: () => [...jobKeys.all, 'list'] as const,
@@ -40,7 +40,7 @@ export function jobsListOptions(api: Api, filters: JobFilters, limit: number = P
   });
 }
 
-/** The job and everything the workspace shows, in one request (plan 05). */
+/** The job and everything the workspace shows, in one request. */
 export function workspaceOptions(api: Api, jobId: string) {
   return queryOptions({
     queryKey: jobKeys.workspace(jobId),

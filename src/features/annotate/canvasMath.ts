@@ -77,18 +77,6 @@ export function translateBox(box: Box, dx: number, dy: number, bounds: Bounds): 
   return { x1, y1, x2: x1 + w, y2: y1 + h };
 }
 
-export function pointInBox(point: Point, box: Box): boolean {
-  return point.x >= box.x1 && point.x <= box.x2 && point.y >= box.y1 && point.y <= box.y2;
-}
-
-/** The topmost (last) box under `point`, or null. Later entries are drawn on top. */
-export function hitBox<T extends { box: Box }>(entries: readonly T[], point: Point): T | null {
-  for (let i = entries.length - 1; i >= 0; i -= 1) {
-    if (pointInBox(point, entries[i]!.box)) return entries[i]!;
-  }
-  return null;
-}
-
 /** Convert a pointer position on the on-screen overlay to source-video pixels. */
 export function toSourcePoint(
   client: Point,

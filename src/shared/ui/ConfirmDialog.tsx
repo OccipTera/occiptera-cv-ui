@@ -6,6 +6,8 @@ interface Props {
   title: string;
   children: ReactNode;
   confirmLabel: string;
+  /** The cancel button's text; defaults to "Cancel". */
+  cancelLabel?: string;
   danger?: boolean;
   busy?: boolean;
   onConfirm: () => void;
@@ -13,7 +15,7 @@ interface Props {
 }
 
 /** The in-app replacement for window.confirm(): a real dialog, keyboard reachable, with a clear verb on the button. */
-export function ConfirmDialog({ title, children, confirmLabel, danger = false, busy = false, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ title, children, confirmLabel, cancelLabel = 'Cancel', danger = false, busy = false, onConfirm, onCancel }: Props) {
   return (
     <Modal
       title={title}
@@ -22,7 +24,7 @@ export function ConfirmDialog({ title, children, confirmLabel, danger = false, b
       footer={
         <>
           <Button onClick={onCancel} disabled={busy}>
-            Cancel
+            {cancelLabel}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} busy={busy} onClick={onConfirm}>
             {confirmLabel}

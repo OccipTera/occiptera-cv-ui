@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "cancellable": true,
+      "currentFrame": null,
+      "ended": false,
+      "error": null,
+      "etaSeconds": null,
+      "finishedAt": null,
+      "jobId": "1004",
+      "kind": "tracking",
+      "percent": 0.0,
+      "queuePosition": 1,
+      "queuedAt": "2026-11-26T12:00:00+00:00",
+      "runId": "01J0000000000000000000FIXED",
+      "stage": null,
+      "startedAt": null,
+      "state": "QUEUED",
+      "totalFrames": null
+    }
+  ]
+}

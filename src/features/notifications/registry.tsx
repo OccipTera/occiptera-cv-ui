@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Bell, BrainCircuit, Download, ListChecks, Package, Route, type LucideIcon } from 'lucide-react';
+import { Bell, BrainCircuit, Download, ListChecks, Package, Route, Upload, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Notification } from './queries.ts';
 
@@ -21,13 +21,20 @@ interface Kind {
 }
 
 const toJob =
-  (to: '/jobs/$jobId/track' | '/jobs/$jobId/review'): Open =>
+  (to: '/jobs/$jobId/track' | '/jobs/$jobId/review' | '/jobs/$jobId/annotate'): Open =>
   (s, children, onClick) =>
     s.jobId ? (
       <Link to={to} params={{ jobId: s.jobId }} onClick={onClick} className="notification-main">
         {children}
       </Link>
     ) : null;
+
+/** The jobs list itself: no ids needed, so the link is there whenever the notification is. */
+const toJobsList: Open = (_source, children, onClick) => (
+  <Link to="/jobs" onClick={onClick} className="notification-main">
+    {children}
+  </Link>
+);
 
 const toFlagged: Open = (s, children, onClick) =>
   s.jobId ? (
@@ -61,7 +68,7 @@ const toTool =
   (optionId: 'train' | 'export'): Open =>
   (s, children, onClick) =>
     s.datasetId && s.versionId ? (
-      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: s.datasetId, versionId: s.versionId, optionId }} onClick={onClick} className="notification-main">
+      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: s.datasetId, versionId: s.versionId, optionId }} {...(optionId === 'train' && s.runId ? { search: { run: s.runId } } : {})} onClick={onClick} className="notification-main">
         {children}
       </Link>
     ) : null;
@@ -77,8 +84,12 @@ const KINDS: Record<string, Kind> = {
   'quality.failed': { icon: ListChecks, open: toJob('/jobs/$jobId/review') },
   'training.completed': { icon: BrainCircuit, open: toModel },
   'training.failed': { icon: BrainCircuit, open: toTool('train') },
+  'model-export.completed': { icon: Download, open: toModel },
+  'model-export.failed': { icon: Download, open: toModel },
   'export.completed': { icon: Download, open: toTool('export') },
   'export.failed': { icon: Download, open: toTool('export') },
+  'upload.completed': { icon: Upload, open: toJob('/jobs/$jobId/annotate') },
+  'upload.failed': { icon: Upload, open: toJobsList },
 };
 
 /** The icon of a notification's kind (the bell for a kind this registry does not know). */
@@ -91,6 +102,3 @@ export function KindIcon({ type }: { type: string }) {
 export function openLink(notification: Pick<Notification, 'type' | 'source'>, children: ReactNode, onClick: () => void): ReactNode | null {
   return KINDS[notification.type]?.open?.(notification.source ?? {}, children, onClick) ?? null;
 }
-
-/** The kinds this registry knows (for tests). */
-export const KNOWN_TYPES = Object.keys(KINDS);

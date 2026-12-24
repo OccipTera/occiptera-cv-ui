@@ -47,7 +47,7 @@
 .job-step.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .job-step.active .job-step-number { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .job-step.done .job-step-number { border-color: var(--success); background: var(--success); color: #fff; }
-.job-step.attention .job-step-number { border-color: var(--amber); background: var(--amber); color: #1a1205; }
+.job-step.attention .job-step-number { border-color: var(--amber); background: var(--amber); color: var(--brand-ink); }
 .job-step.attention em { color: var(--warn); }
 .job-step.locked { opacity: 0.5; cursor: not-allowed; }
 .job-step em { font-style: normal; font-size: var(--text-xs); font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -56,7 +56,6 @@
 .job-step-connector { width: 28px; height: 2px; margin: 0 2px; border-radius: 1px; background: var(--border); flex: none; }
 
 .job-bar-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; justify-self: end; }
-.job-bar-save { color: var(--faint); font-size: var(--text-xs); white-space: nowrap; }
 
 @media (max-width: 1100px) {
   .job-step em { display: none; }

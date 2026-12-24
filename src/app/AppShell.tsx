@@ -2,7 +2,7 @@ import { Outlet, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { SessionExpiredDialog } from '@/features/auth/SessionExpiredDialog.tsx';
 import { ThemeApplier } from '@/features/settings/ThemeApplier.tsx';
-import { Onboarding, shouldShowOnboarding } from '@/features/settings/Onboarding.tsx';
+import { Onboarding } from '@/features/settings/Onboarding.tsx';
 import { TooltipProvider } from '@/shared/ui/Tooltip.tsx';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary.tsx';
 import { ToastViewport } from '@/shared/ui/ToastViewport.tsx';
@@ -13,7 +13,7 @@ import { Topbar } from './Topbar.tsx';
 
 /** The frame around every page: the top bar (logo, connection, Activity, account), and under it the icon rail and the page. Ctrl K opens search. */
 export function AppShell() {
-  const [tour, setTour] = useState(shouldShowOnboarding);
+  const [tour, setTour] = useState(false);
   const navigate = useNavigate();
   const openSettings = () => void navigate({ to: '/settings' });
   const [search, setSearch] = useState(false);

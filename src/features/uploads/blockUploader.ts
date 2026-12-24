@@ -1,5 +1,5 @@
 /**
- * Resumable block upload through the API (plan 07, Q26).
+ * Resumable block upload through the API.
  *
  * The file is cut into blocks that go to the API in parallel, so a 20 GB video
  * uploads at the user's line speed, a dropped connection costs only the blocks
@@ -25,11 +25,31 @@ export interface UploadStatus {
   reason?: string | null;
 }
 
+export interface UploadHttpErrorInfo {
+  code?: string;
+  traceId?: string;
+  retryAfterMs?: number;
+}
+
 export class UploadHttpError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code?: string;
+  traceId?: string;
+  retryAfterMs?: number;
+  constructor(status: number, message: string, info: UploadHttpErrorInfo = {}) {
     super(message);
     this.status = status;
+    this.code = info.code;
+    this.traceId = info.traceId;
+    this.retryAfterMs = info.retryAfterMs;
+  }
+}
+
+/** The request got no answer at all (a network error or a timeout). */
+export class UploadNetworkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UploadNetworkError';
   }
 }
 
@@ -72,6 +92,8 @@ interface UploadOptions {
   verifyTimeoutMs?: number;
   /** Lower bound for the progress callback interval. */
   progressIntervalMs?: number;
+  /** Called once, right after the server accepted the upload (the create step succeeded) and before any byte is sent. */
+  onStarted?: (ticket: UploadTicket) => void;
 }
 
 interface UploadResult {
@@ -115,6 +137,7 @@ export async function uploadInBlocks(
   try {
     let ticket = await deps.createUpload({ name: file.name, size: file.size });
     startedId = ticket.uploadId;
+    options.onStarted?.(ticket);
     const total = file.size;
     const blockSize = ticket.blockSizeBytes;
     const blockCount = Math.max(1, Math.ceil(total / blockSize));
@@ -158,6 +181,7 @@ export async function uploadInBlocks(
     const sendBlock = async (index: number): Promise<void> => {
       const body = file.slice(index * blockSize, index * blockSize + sizeOf(index));
       let attempt = 0;
+      let rateWaits = 0;
       for (;;) {
         throwIfCancelled(signal);
         try {
@@ -173,6 +197,15 @@ export async function uploadInBlocks(
           inFlight.delete(index);
           throwIfCancelled(signal);
           const kind = classify(error);
+          if (kind === 'throttled' && error instanceof UploadHttpError && error.status === 429 && error.retryAfterMs !== undefined) {
+            // The server said how long to wait: honour it as-is instead of spending a retry on it.
+            rateWaits += 1;
+            if (rateWaits > 30) throw error;
+            concurrency = Math.max(1, Math.floor(concurrency / 2));
+            calm = 0;
+            await deps.sleep(Math.min(Math.max(error.retryAfterMs, 1000), 120_000), signal);
+            continue;
+          }
           attempt += 1;
           if (kind === 'fatal' || attempt >= maxAttempts) throw error;
           if (kind === 'expired') {
@@ -243,6 +276,8 @@ async function waitForVerdict(
       throw new UploadRejected(current.reasonCode ?? 'upload.rejected', current.reason ?? 'The video was rejected.');
     }
     if (deps.now() > deadline) throw new Error('The video check is taking too long. Check the job in a moment.');
+    // A cancel that landed while a request was in flight: the sleep below only hears a later one.
+    throwIfCancelled(signal);
     await deps.sleep(delay, signal);
     delay = Math.min(delay * 1.4, 3000);
     current = await deps.status(uploadId);

@@ -55,7 +55,7 @@ describe('keeping lines in order', () => {
   });
 
   it('reads an event from the server and ignores junk', () => {
-    expect(parseEvent(logsFixture.items[0])).toMatchObject({ id: '1700000000000-0', message: 'Worker process starting', scope: 'tracking' });
+    expect(parseEvent(logsFixture.items[0])).toMatchObject({ id: '1700000000000-0', message: 'Tracking started.', scope: 'tracking' });
     expect(parseEvent({ nope: true })).toBeNull();
   });
 });
@@ -80,15 +80,9 @@ describe('what the terminal shows', () => {
     expect(visibleLines(withMarkers, 'info', '').map((l) => l.message)).toEqual(['hello world', 'careful', 'boom']);
   });
 
-  it('shows only one kind of output when asked', () => {
-    expect(visibleLines(lines, 'info', '', 'training').map((l) => l.message)).toEqual(['boom']);
-    expect(visibleLines(lines, 'info', '', 'quality')).toEqual([]);
-    expect(visibleLines(lines, 'info', '', null)).toHaveLength(3);
-  });
-
-  it('searches the message and the scope', () => {
+  it('searches the message only: where a line came from is not part of it', () => {
     expect(visibleLines(lines, 'debug', 'WORLD').map((l) => l.message)).toEqual(['hello world']);
-    expect(visibleLines(lines, 'info', 'training').map((l) => l.message)).toEqual(['boom']);
+    expect(visibleLines(lines, 'info', 'training')).toEqual([]);
   });
 });
 
@@ -131,22 +125,15 @@ describe('the terminal', () => {
     expect(screen.queryByText('loud')).toBeNull();
   });
 
-  it('offers a choice of output kind only when the job has more than one, and filters by it', async () => {
+  it('labels no line with where it came from and offers no choice of output kind', () => {
     useLogStore.getState().touch('A');
     useLogStore.getState().add('A', [ev('1-0', { message: 'from tracking' }), ev('2-0', { message: 'from the check', scope: 'quality' })]);
     mountTerminal('A');
-    await userEvent.selectOptions(screen.getByLabelText('Show'), 'quality');
-    expect(screen.getByText('from the check')).toBeInTheDocument();
-    expect(screen.queryByText('from tracking')).toBeNull();
-    await userEvent.selectOptions(screen.getByLabelText('Show'), '');
     expect(screen.getByText('from tracking')).toBeInTheDocument();
-  });
-
-  it('does not offer the choice when there is only one kind', () => {
-    useLogStore.getState().touch('A');
-    useLogStore.getState().add('A', [ev('1-0', { message: 'only tracking' })]);
-    mountTerminal('A');
+    expect(screen.getByText('from the check')).toBeInTheDocument();
     expect(screen.queryByLabelText('Show')).toBeNull();
+    expect(screen.queryByText('[tracking]')).toBeNull();
+    expect(screen.queryByText('[quality]')).toBeNull();
   });
 
   it('renders thousands of lines as a screenful of elements', () => {
@@ -173,6 +160,11 @@ describe('the terminal', () => {
     expect(await screen.findByText('the beginning')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Load older' })).toBeNull();
     expect(mock.callsTo('/api/v1/jobs/A/logs')[0]!.url.searchParams.get('before')).toBe('5-0');
+  });
+
+  it('falls back to the job id in the toolbar when no name is known', () => {
+    mountTerminal('A');
+    expect(screen.getByText('Job #A')).toBeInTheDocument();
   });
 
   it('says what it is waiting for', () => {
@@ -241,21 +233,21 @@ describe('following a job', () => {
     const f = follower({ stream: () => sseResponse([]) });
     await f.run();
     const log = useLogStore.getState().jobs['1005']!;
-    expect(log.entries.map((e) => e.message)).toEqual(['Worker process starting', 'Progress: 30/300 frames (10%).', 'Frame 40: object 1 empty']);
+    expect(log.entries.map((e) => e.message)).toEqual(['Tracking started.', 'Tracking: 10% (30 of 300 frames).']);
     expect(f.historyCalls[0]!.get('minLevel')).toBe('debug');
-    expect(f.requests[0]).toMatchObject({ url: 'http://api.test/api/v1/jobs/1005/events', lastEventId: '1700000000002-0', auth: 'Bearer tok' });
+    expect(f.requests[0]).toMatchObject({ url: 'http://api.test/api/v1/jobs/1005/events', lastEventId: '1700000000001-0', auth: 'Bearer tok' });
   });
 
   it('adds live lines as they come, in one update per batch', async () => {
-    const f = follower({ stream: (n) => sseResponse(n === 1 ? (framesFixture as string[]).slice(0, 3) : []), history: { items: [], hasOlder: false } });
+    const f = follower({ stream: (n) => sseResponse(n === 1 ? (framesFixture as string[]).slice(0, 2) : []), history: { items: [], hasOlder: false } });
     let updates = 0;
     const stop = useLogStore.subscribe(() => (updates += 1));
     const batches: Array<() => void> = [];
     await f.run({ schedule: (flush) => batches.push(flush) });
     batches.forEach((flush) => flush());
     stop();
-    expect(useLogStore.getState().jobs['1005']!.entries).toHaveLength(3);
-    expect(useLogStore.getState().jobs['1005']!.entries.map((e) => e.type)).toEqual(['log', 'progress', 'log']);
+    expect(useLogStore.getState().jobs['1005']!.entries).toHaveLength(2);
+    expect(useLogStore.getState().jobs['1005']!.entries.map((e) => e.type)).toEqual(['log', 'progress']);
     expect(updates).toBeGreaterThan(0);
   });
 
@@ -281,7 +273,7 @@ describe('following a job', () => {
       stream: (n) => sseResponse(n === 1 ? ['event: gap\ndata: {"fromId":"1-0","toId":"9-0"}\n\n'] : []),
     });
     await f.run();
-    await waitFor(() => expect(f.historyCalls.some((q) => q.get('after') === '1700000000002-0')).toBe(true));
+    await waitFor(() => expect(f.historyCalls.some((q) => q.get('after') === '1700000000001-0')).toBe(true));
   });
 
   it('notes when live updates are switched off and does not keep retrying', async () => {
@@ -308,6 +300,14 @@ describe('following a job', () => {
     await expect(fetchHistory(api, '1005')).rejects.toMatchObject({ status: 503 });
   });
 
+  it('does not open the stream when it is closed while the history is loading', async () => {
+    const f = follower({ stream: () => sseResponse([]) });
+    const running = f.run();
+    f.controller.abort();
+    await running;
+    expect(f.requests).toHaveLength(0);
+  });
+
   it('returning to a job resumes from what its buffer holds, not from scratch', async () => {
     const first = follower({ stream: () => sseResponse([(framesFixture as string[])[0]!]), history: { items: [], hasOlder: false } });
     await first.run();
@@ -319,6 +319,19 @@ describe('following a job', () => {
 });
 
 describe('the dock in a job', () => {
+  it('names the job in the toolbar when the job has a name', async () => {
+    window.localStorage.removeItem('cvf.terminalCollapsed');
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs/:id', () => ({
+      ...annotated,
+      workflow: { steps: { annotate: 'available' }, unlockedUpTo: 'annotate' },
+      video: { fileName: 'c.mp4', width: 1280, height: 720, fps: 30 },
+    }));
+    await renderApp('/jobs/1001/annotate', mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Expand backend output' }));
+    expect(await screen.findByText('Job: clip-1001')).toBeInTheDocument();
+  });
+
   it('starts collapsed, can be expanded and collapsed, and remembers it', async () => {
     window.localStorage.removeItem('cvf.terminalCollapsed');
     const mock = mockApi();

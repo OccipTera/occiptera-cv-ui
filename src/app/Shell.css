@@ -1,5 +1,5 @@
 /* The frame: the icon rail on the left; the top bar and the page beside it. */
-.app-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; background: var(--bg); }
+.app-shell { --topbar-height: 64px; display: flex; flex-direction: column; height: 100vh; overflow: hidden; background: var(--bg); }
 .app-body { flex: 1; display: flex; min-height: 0; }
 .app-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .view-slot { padding: var(--page-pad); }
@@ -37,14 +37,14 @@
 .rail-item.active::before { content: ''; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rail-mark); }
 .rail-item:focus-visible { outline: 2px solid var(--rail-focus); outline-offset: 1px; }
 
-/* ---------- Top bar: the logo, the connection, Activity, the account ---------- */
+/* ---------- Top bar: the logo, Activity, the account ---------- */
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  height: 64px;
-  min-height: 64px;
+  height: var(--topbar-height);
+  min-height: var(--topbar-height);
   padding: 0 20px 0 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -78,11 +78,8 @@ button.topbar-pill:focus-visible { outline: 2px solid var(--accent); outline-off
 .connection-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
 .connection-dot.online { background: var(--success); }
 .connection-dot.offline { background: var(--danger); }
-.account-pill { padding: 0 8px 0 4px; }
+.account-pill { width: 32px; padding: 0; justify-content: center; }
 .account-pill .avatar { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 700; }
-.account-pill .account-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.account-pill svg { width: 12px; height: 12px; }
-@media (max-width: 700px) { .backend-pill-label, .account-name { display: none; } }
 
 /* ---------- Command palette ---------- */
 .palette-overlay { position: fixed; inset: 0; z-index: 900; background: rgba(10, 10, 20, 0.45); }

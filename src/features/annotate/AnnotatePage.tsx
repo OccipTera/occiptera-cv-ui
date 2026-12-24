@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useParams } from '@tanstack/react-router';
-import { Ellipsis, Save as SaveIcon, Hand, Maximize, Plus, Trash2, MousePointer2, Pause, Play, Redo2, SquareDashed, StepBack, StepForward, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Ellipsis, Info, Save as SaveIcon, Hand, Maximize, Plus, Trash2, MousePointer2, Pause, Play, Redo2, SquareDashed, StepBack, StepForward, TriangleAlert, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useApi } from '@/app/services.tsx';
+import { useServices } from '@/app/services.tsx';
 import { onBeforeSignIn } from '@/features/auth/msalAuth.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { usePreferences } from '@/features/settings/preferences.ts';
@@ -23,13 +23,21 @@ import { addObject, anchorsAtFrame, removeAnchor, removeObjects, setAnchorBox, t
 import { ObjectList } from './ObjectList.tsx';
 import { ScrubTimeline } from './ScrubTimeline.tsx';
 import { useAutosave, useSaveAnnotations } from './useSaveAnnotations.ts';
+import { PlaybackChip } from './PlaybackChip.tsx';
+import { readFullResolution, writeFullResolution } from './fullResolution.ts';
+import { useFrameTable } from './useFrameTable.ts';
+import { useSourceDetail } from './useSourceDetail.ts';
 import { useVideoFrame } from './useVideoFrame.ts';
-import { useVideoLink } from './useVideoLink.ts';
+import { dropSourceLink, sourceLink, useVideoLink } from './useVideoLink.ts';
 import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
 import styles from './AnnotatePage.module.css';
 
 const FRAME_STEP_BIG = 10;
 const RATES = [0.5, 1, 1.5, 2] as const;
+/** How often the workspace is read again while the server is still indexing the video. */
+const PENDING_POLL_MS = 3000;
+/** The same while the smooth copy is being made, which takes long: there is no hurry to hear that it is ready. */
+const COPY_POLL_MS = 15_000;
 
 /** 83.2 -> "1:23". */
 function clock(seconds: number): string {
@@ -56,8 +64,14 @@ function videoFacts(video: unknown): VideoFacts | null {
  */
 export function AnnotatePage() {
   const { jobId } = useParams({ strict: false }) as { jobId: string };
-  const api = useApi();
-  const { data: workspace } = useQuery(workspaceOptions(api, jobId));
+  const { api, config } = useServices();
+  const { data: workspace } = useQuery({
+    ...workspaceOptions(api, jobId),
+    refetchInterval: (query) => {
+      const media = query.state.data?.media;
+      return media?.frameTableState === 'pending' ? PENDING_POLL_MS : media?.playback?.state === 'pending' ? COPY_POLL_MS : false;
+    },
+  });
   const store = useEditorApi();
   const frame = useEditor((s) => s.frame);
   const tool = useEditor((s) => s.tool);
@@ -70,12 +84,27 @@ export function AnnotatePage() {
   const canRedo = useEditor((s) => s.canRedo());
 
   const facts = videoFacts(workspace?.video);
-  const videoUrl = (workspace?.media as { videoUrl?: string } | null | undefined)?.videoUrl;
-  const scrubUrl = (workspace?.media as { scrubUrl?: string } | null | undefined)?.scrubUrl;
+  const media = workspace?.media;
+  const videoUrl = media?.videoUrl;
+  const scrubUrl = media?.scrubUrl ?? undefined;
+  // Boxes are in the pixels of the picture as it is displayed (rotation applied).
+  const width = media?.displayWidth ?? facts?.width ?? 0;
+  const height = media?.displayHeight ?? facts?.height ?? 0;
+  const frameTable = useFrameTable(jobId, media);
 
   const region = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
-  const videoSrc = useVideoLink(video, jobId, videoUrl);
+  const detail = useRef<HTMLVideoElement>(null);
+  // The smooth copy plays once it is ready, the original until then. A copy the server will not give (or that will not load) is given up.
+  const playbackState = media?.playback?.state;
+  const [refusedJob, setRefusedJob] = useState<string | null>(null);
+  const copyRefused = refusedJob === jobId;
+  const wanted = playbackState === 'ready' && !copyRefused ? 'playback' : 'source';
+  const { src: videoSrc, rendition, broken, retry: retryVideo, refused, switchReady, applySwitch } = useVideoLink(video, jobId, videoUrl, wanted);
+  if (refused === 'playback' && !copyRefused) setRefusedJob(jobId);
+  const [fullResolution, setFullResolution] = useState(readFullResolution);
+  const [dismissedJob, setDismissedJob] = useState<string | null>(null);
+  const noteDismissed = dismissedJob === jobId;
   const [activeClass, setActiveClass] = useState<number | null>(null);
   const [newLabel, setNewLabel] = useState('');
   const [addingLabel, setAddingLabel] = useState(false);
@@ -84,15 +113,51 @@ export function AnnotatePage() {
   const panStart = useRef<{ x: number; y: number } | null>(null);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const navigate = useNavigate();
-  const onFrame = useCallback((f: number) => store.getState().setFrame(f), [store]);
-  const player = useVideoFrame(video, facts?.fps ?? 0, onFrame);
+  const onFrame = useCallback(
+    (f: number) => {
+      // The full-resolution picture belongs to one frame: it goes in the same breath as the frame changes.
+      if (f !== store.getState().frame) detail.current?.setAttribute('data-shown', 'false');
+      store.getState().setFrame(f);
+    },
+    [store],
+  );
+  const player = useVideoFrame(video, { fps: facts?.fps ?? 0, mode: frameTable.mode, table: frameTable.table, src: videoSrc, source: rendition, onFrame });
+  // The copy takes over at the next pause, on the frame that is on screen. A copy that cannot be had is left at once.
+  useEffect(() => {
+    if (!switchReady) return;
+    if (refused === 'playback' || (!player.playing && !player.seeking && player.mode === 'exact' && !broken)) applySwitch();
+  }, [switchReady, refused, applySwitch, player.playing, player.seeking, player.mode, broken]);
+  const detailStatus = useSourceDetail({
+    video,
+    detail,
+    enabled: fullResolution && rendition === 'playback' && player.mode === 'exact' && !player.recalibrating,
+    idle: !player.playing && !player.seeking && !broken,
+    frame,
+    table: frameTable.table,
+    knownOrigin: () => player.originOf('source'),
+    link: () => sourceLink(api, config.apiBaseUrl, jobId, videoUrl ?? ''),
+    dropLink: () => dropSourceLink(jobId, videoUrl ?? ''),
+  });
+  // Until the frame in view is known for certain, nothing may be drawn, changed or stepped on it.
+  // The same while the video has stopped loading: the picture is black.
+  const indexing = player.mode === 'indexing' || broken;
+  // Lining the new file up after a switch is not the server still preparing positions.
+  const preparingPositions = player.mode === 'indexing' && !player.recalibrating;
+  const [dragging, setDragging] = useState(false);
+  // The timeline's preview sprite waits for the video's first picture, so it takes no bandwidth from it.
+  const [shownJob, setShownJob] = useState<string | null>(null);
+  /** Where the timeline was put, held until the picture gets there. */
+  const [scrubTarget, setScrubTarget] = useState<number | null>(null);
+  if (scrubTarget !== null && !dragging && !player.seeking) setScrubTarget(null);
+  // A slider disabled while a key is held gets no key-up: the drag ends with it.
+  if (dragging && broken) setDragging(false);
   // The logo shows until the video has told its length. If it never does (a broken file), stop waiting after a while.
   const [gaveUp, setGaveUp] = useState(false);
   useEffect(() => {
     const id = window.setTimeout(() => setGaveUp(true), 20_000);
     return () => window.clearTimeout(id);
   }, []);
-  const loadingVideo = Boolean(videoUrl) && player.duration === 0 && !gaveUp;
+  const loadingVideo = Boolean(videoUrl) && player.duration === 0 && !gaveUp && !broken;
   const saver = useSaveAnnotations(jobId);
 
   useAutosave(() => saver.save({}), saver.saving, saver.conflict);
@@ -142,7 +207,7 @@ export function AnnotatePage() {
 
   const stageBoxes: StageBox[] = useMemo(
     () =>
-      anchorsAtFrame(objects, frame).map(({ object, anchor }) => {
+      (indexing ? [] : anchorsAtFrame(objects, frame)).map(({ object, anchor }) => {
         const klass = classes.find((c) => Number(c.id) === object.classId);
         return {
           key: `${object.objectId}:${anchor.frame}`,
@@ -154,7 +219,7 @@ export function AnnotatePage() {
           selected: selection.includes(object.objectId),
         };
       }),
-    [objects, classes, frame, selection],
+    [objects, classes, frame, selection, indexing],
   );
 
   const onKey = useCallback(
@@ -174,6 +239,7 @@ export function AnnotatePage() {
         return true;
       }
       if (event.ctrl && event.key.toLowerCase() === 'a') {
+        if (indexing) return true;
         s.select(anchorsAtFrame(s.objects, s.frame).map((e) => e.object.objectId), false);
         return true;
       }
@@ -182,25 +248,25 @@ export function AnnotatePage() {
         case 'Delete':
         case 'Backspace': {
           const ids = s.selection;
-          if (ids.length === 0) return false;
+          if (indexing || player.correcting || ids.length === 0) return false;
           s.apply((o) => ids.reduce((acc, id) => removeAnchor(acc, id, s.frame), o));
           return true;
         }
         case ' ':
-          player.toggle();
+          if (!broken) player.toggle();
           return true;
         case 'ArrowLeft':
-          player.seekToFrame(s.frame - (event.shift ? FRAME_STEP_BIG : 1));
+          if (!indexing) player.step(s.frame, event.shift ? -FRAME_STEP_BIG : -1, event.repeat);
           return true;
         case 'ArrowRight':
-          player.seekToFrame(s.frame + (event.shift ? FRAME_STEP_BIG : 1));
+          if (!indexing) player.step(s.frame, event.shift ? FRAME_STEP_BIG : 1, event.repeat);
           return true;
         case 'v':
           s.setTool('select');
           return true;
         case 'b':
         case 'd':
-          s.setTool('draw');
+          if (!indexing) s.setTool('draw');
           return true;
         case 'Escape':
           s.select([], false);
@@ -213,12 +279,12 @@ export function AnnotatePage() {
         }
       }
     },
-    [store, player, saver, classes],
+    [store, player, saver, classes, indexing, broken],
   );
   useHotkeys(region, onKey);
 
   function draw(box: Box) {
-    if (drawClass === null) return;
+    if (drawClass === null || indexing || player.correcting) return;
     const f = store.getState().frame;
     store.getState().apply((o) => addObject(o, { classId: drawClass, frame: f, box }));
     const created = Math.max(...Object.keys(store.getState().objects).map(Number));
@@ -253,8 +319,12 @@ export function AnnotatePage() {
     if (typeof item.object_id === 'number' && item.track_state) trackStates[item.object_id] = item.track_state;
   }
   const hasObjects = Object.keys(objects).length > 0;
-  const seconds = facts ? frame / facts.fps : 0;
-  const mode: 'draw' | 'select' | 'pan' = pan ? 'pan' : tool;
+  const seconds = indexing ? player.time : player.table ? player.table.timeOf(frame) : facts ? frame / facts.fps : 0;
+  // Some files report a length that stops at the last frame's start; the timeline must still reach inside that frame.
+  const lastFrameAt = player.table ? Math.ceil(player.table.seekTimeFor(player.table.count - 1) * 100) / 100 : 0;
+  const length = Math.max(player.duration || 0, lastFrameAt);
+  const stageTool = indexing ? 'select' : tool;
+  const mode: 'draw' | 'select' | 'pan' = pan ? 'pan' : stageTool;
 
   function chooseMode(next: 'draw' | 'select' | 'pan') {
     setPan(next === 'pan');
@@ -271,7 +341,13 @@ export function AnnotatePage() {
 
   function setRate(next: number) {
     setPlaybackRate(next);
-    if (video.current) video.current.playbackRate = next;
+    const element = video.current;
+    if (element) {
+      // The browser's load algorithm puts the default rate back as the playback rate on every load (a reload, Q19),
+      // so the chosen speed must be the default too; the temporary run-up rate never is.
+      element.defaultPlaybackRate = next;
+      element.playbackRate = next;
+    }
   }
 
   return (
@@ -285,7 +361,7 @@ export function AnnotatePage() {
           <div className="panel annotate-canvas-card">
             <div className="canvas-toolbar annotate-canvas-toolbar" role="toolbar" aria-label="Tools">
               <div className="btn-group annotate-mode-group">
-                <IconButton label="Draw box" shortcut="B" pressed={mode === 'draw'} disabled={drawClass === null || !facts} onClick={() => chooseMode('draw')}>
+                <IconButton label="Draw box" shortcut="B" pressed={mode === 'draw'} disabled={drawClass === null || !facts || indexing} onClick={() => chooseMode('draw')}>
                   <SquareDashed />
                 </IconButton>
                 <IconButton label="Select" shortcut="V" pressed={mode === 'select'} onClick={() => chooseMode('select')}>
@@ -342,7 +418,7 @@ export function AnnotatePage() {
                 onPointerUp={() => (panStart.current = null)}
               >
                 {!workspace?.video ? (
-                  <ContinueUpload jobId={jobId} />
+                  <ContinueUpload jobId={jobId} {...(typeof workspace?.job?.name === 'string' ? { jobName: workspace.job.name } : {})} />
                 ) : !facts ? (
                   <p className="empty-hint" role="status">
                     The video details are not ready yet. Check back in a moment.
@@ -351,19 +427,20 @@ export function AnnotatePage() {
                   <div
                     className={styles.frame}
                     style={{
-                      aspectRatio: `${facts.width} / ${facts.height}`,
-                      width: `min(100cqw, calc(100cqh * ${facts.width / facts.height}))`,
+                      aspectRatio: `${width} / ${height}`,
+                      width: `min(100cqw, calc(100cqh * ${width / height}))`,
                       transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
                       transformOrigin: 'center',
                     }}
                   >
-                    <video ref={video} src={videoSrc} preload="auto" playsInline muted aria-label="Video" />
-                    <div style={pan ? { pointerEvents: 'none' } : undefined} className={styles.overlay}>
+                    <video ref={video} src={videoSrc} preload="metadata" playsInline muted aria-label="Video" onLoadedData={() => setShownJob(jobId)} />
+                    <video ref={detail} className={styles.detail} data-shown="false" preload="none" playsInline muted aria-hidden="true" tabIndex={-1} />
+                    <div style={pan || player.correcting ? { pointerEvents: 'none' } : undefined} className={styles.overlay}>
                       <AnnotationStage
-                        width={facts.width}
-                        height={facts.height}
+                        width={width}
+                        height={height}
                         boxes={stageBoxes}
-                        tool={tool}
+                        tool={stageTool}
                         onDraw={draw}
                         onSelect={(ids, additive) => store.getState().select(ids, additive)}
                         onGestureStart={() => store.getState().beginGesture()}
@@ -371,37 +448,104 @@ export function AnnotatePage() {
                         onGestureEnd={() => store.getState().endGesture()}
                       />
                     </div>
+                    {dragging ? <div className="player-seeking" role="progressbar" aria-label="Seeking" /> : null}
                   </div>
                 )}
               </div>
             </div>
           </div>
 
+          {broken ? (
+            <div className="player-note warn" role="alert">
+              <TriangleAlert aria-hidden="true" />
+              <span>The video stopped loading. Trying again…</span>
+              <Button size="sm" onClick={retryVideo}>
+                Try again
+              </Button>
+            </div>
+          ) : null}
+
+          {player.mode === 'approximate' && media?.frameTableState && facts ? (
+            <div className="player-note warn" role="status">
+              <TriangleAlert aria-hidden="true" />
+              <span>Frame positions are approximate for this video; check boxes on the Review step</span>
+            </div>
+          ) : null}
+
+          {frameTable.failed ? (
+            <div className="player-note warn" role="alert">
+              <TriangleAlert aria-hidden="true" />
+              <span>Frame positions could not be loaded</span>
+              <Button size="sm" busy={frameTable.retrying} onClick={frameTable.retry}>
+                Try again
+              </Button>
+            </div>
+          ) : null}
+
+          {playbackState === 'pending' && rendition === 'source' && !noteDismissed ? (
+            <div className="player-note" role="status">
+              <span className="mini-spin" aria-hidden="true" />
+              <span>Showing the original video. A smoother copy for this {height >= 2000 ? '4K ' : ''}video is being prepared</span>
+              <IconButton label="Dismiss" size="sm" onClick={() => setDismissedJob(jobId)}>
+                <X />
+              </IconButton>
+            </div>
+          ) : null}
+
+          {(playbackState === 'failed' || copyRefused) && rendition === 'source' ? (
+            <div className="player-note muted" role="status">
+              <Info aria-hidden="true" />
+              <span>{playbackState === 'failed' ? 'Showing the original video; the smoother copy could not be made.' : 'Showing the original video; the smoother copy could not be loaded.'}</span>
+            </div>
+          ) : null}
+
           <div className={`video-controls${player.playing ? ' playing' : ''}`}>
-            <IconButton label="Previous frame" shortcut="," disabled={!facts} onClick={() => player.seekToFrame(frame - 1)}>
+            <IconButton label="Previous frame" shortcut="," disabled={!facts || indexing} onClick={() => player.step(frame, -1)}>
               <StepBack />
             </IconButton>
-            <IconButton label={player.playing ? 'Pause' : 'Play'} shortcut="Space" disabled={!facts} onClick={player.toggle}>
+            <IconButton label={player.playing ? 'Pause' : 'Play'} shortcut="Space" disabled={!facts || broken} onClick={player.toggle}>
               {player.playing ? <Pause /> : <Play />}
             </IconButton>
-            <IconButton label="Next frame" shortcut="." disabled={!facts} onClick={() => player.seekToFrame(frame + 1)}>
+            <IconButton label="Next frame" shortcut="." disabled={!facts || indexing} onClick={() => player.step(frame, 1)}>
               <StepForward />
             </IconButton>
             <ScrubTimeline
               video={workspace?.video}
-              scrubUrl={scrubUrl}
-              max={player.duration || 0}
-              value={Math.min(seconds, player.duration || 0)}
-              disabled={!facts}
+              scrubUrl={shownJob === jobId ? scrubUrl : undefined}
+              max={length}
+              value={Math.min(scrubTarget ?? seconds, length)}
+              disabled={!facts || broken}
               clock={clock}
-              onChange={(event) => facts && player.seekToFrame(Math.round(Number(event.target.value) * facts.fps))}
+              onDragChange={(held) => {
+                // The thumb was let go: the point it was left at is asked for now.
+                if (!held) player.flushSeek();
+                setDragging(held);
+              }}
+              onChange={(event) => {
+                const to = Number(event.target.value);
+                setScrubTarget(to);
+                player.seekToTime(to, dragging);
+              }}
             />
             <span className="video-time">
               {clock(seconds)} / {clock(player.duration)}
             </span>
             <span className="video-time" aria-live="polite">
-              Frame {frame}
+              Frame {indexing ? '—' : frame}
             </span>
+            {rendition === 'playback' ? (
+              <PlaybackChip
+                copyHeight={media?.playback?.height ?? null}
+                status={fullResolution ? detailStatus : 'off'}
+                width={width}
+                height={height}
+                fullResolution={fullResolution}
+                onFullResolution={(on) => {
+                  setFullResolution(on);
+                  writeFullResolution(on);
+                }}
+              />
+            ) : null}
             <div className="video-rates">
               <Select
                 aria-label="Playback speed"
@@ -421,6 +565,12 @@ export function AnnotatePage() {
                 <Plus />
               </IconButton>
             </div>
+            {preparingPositions && facts && !frameTable.failed ? (
+              <p className="draw-wait" role="status">
+                <span className="mini-spin" aria-hidden="true" />
+                Preparing frame-exact positions…
+              </p>
+            ) : null}
             <LabelListbox classes={classes} selected={drawClass} selectedOption={selectedOption} onSelect={(id) => setActiveClass(id)} />
             {addingLabel ? (
               <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>

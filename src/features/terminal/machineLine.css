@@ -1,0 +1,4 @@
+/* The one line that names the machine while a run of the job runs on one. */
+.log-machine { color: var(--accent-text); }
+[data-theme='dark'] .log-machine { color: var(--accent); }
+.log-machine .log-badge { color: inherit; }

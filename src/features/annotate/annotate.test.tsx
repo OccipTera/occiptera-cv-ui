@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import problemStale from '@/test/fixtures/problem-stale.json';
 import saved from '@/test/fixtures/annotations-saved.json';
+import { UploadHttpError } from '@/features/uploads/blockUploader.ts';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { runBeforeSignIn } from '@/features/auth/msalAuth.ts';
 import { renderApp } from '@/test/renderApp.tsx';
@@ -419,6 +420,19 @@ describe('the save state in the toolbar', () => {
     expect(screen.queryByText(/Unsaved changes\. Click Save to keep them\./)).toBeNull();
   });
 
+  it('shows the save state once on the page: the job bar adds none', async () => {
+    const s = server();
+    await open(s);
+    const saveTexts = () => screen.queryAllByText(/^(Saved|Saving…|Unsaved changes)$/).filter((el) => !el.closest('.visually-hidden'));
+    expect(saveTexts()).toHaveLength(1);
+    expect(saveTexts()[0]).toHaveClass('annotate-save-state');
+    expect(pageStatus()).toHaveTextContent('All changes saved');
+    await userEvent.click(screen.getByRole('button', { name: 'Draw box' }));
+    drag(sizeStage(), [100, 50], [300, 200]);
+    expect(saveTexts()).toHaveLength(1);
+    expect(pageStatus()).toHaveTextContent('Unsaved changes');
+  });
+
   it('goes back to Saved once the changes are saved', async () => {
     const s = server();
     await open(s);
@@ -549,7 +563,52 @@ describe('a job whose video never arrived', () => {
     await renderApp('/jobs/1001/annotate', s.mock);
     await screen.findByText('This job has no video yet');
     await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
-    expect(await screen.findByText(/too large/i)).toBeInTheDocument();
+    expect(await screen.findByText(/This file is 4 bytes\. The most we accept is 20 GB\. Split or trim the recording, then upload the parts as separate jobs\./)).toBeInTheDocument();
+    // A refused file cannot be sent again: the panel asks for a different one.
+    expect(screen.getByRole('heading', { name: 'The upload stopped' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose a different file' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('says the upload failed because of a server error, quoting the trace id', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id', () => workspace({ video: null, media: null }));
+    s.mock.on('POST', '/api/v1/jobs/:id/video-uploads', () =>
+      json({ code: 'server.error', detail: 'Something broke on the server.', traceId: 'trace-abc' }, 500));
+    await renderApp('/jobs/1001/annotate', s.mock);
+    await screen.findByText('This job has no video yet');
+    await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
+    expect(await screen.findByText('The upload failed because of a server error. Try again. (ref trace-abc)')).toBeInTheDocument();
+  });
+
+  it('says it could not reach the server when the upload gets no answer', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id', () => workspace({ video: null, media: null }));
+    s.mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await renderApp('/jobs/1001/annotate', s.mock);
+    await screen.findByText('This job has no video yet');
+    await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
+    expect(await screen.findByText('Could not reach the server. Check your connection and try again.')).toBeInTheDocument();
+  });
+
+  it('shows the server\'s reason when a block is refused for good', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id', () => workspace({ video: null, media: null }));
+    s.mock.on('POST', '/api/v1/jobs/:id/video-uploads', () => json(ticket, 201));
+    await renderApp('/jobs/1001/annotate', s.mock, {
+      uploads: {
+        putBlock: async () => {
+          throw new UploadHttpError(413, 'That block is too large.');
+        },
+      },
+    });
+    await screen.findByText('This job has no video yet');
+    await userEvent.upload(screen.getByTestId('continue-picker'), new File(['1234'], 'clip.mp4', { type: 'video/mp4' }));
+    // On the panel, and once more as the toast for a person who has moved on.
+    expect((await screen.findAllByText('That block is too large.')).length).toBeGreaterThan(0);
+    expect(within(screen.getByLabelText('Continue the upload')).getByRole('alert')).toHaveTextContent('That block is too large.');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });

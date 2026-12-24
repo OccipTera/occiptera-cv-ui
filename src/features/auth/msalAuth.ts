@@ -46,7 +46,7 @@ export async function runBeforeSignIn(): Promise<void> {
 }
 
 /**
- * Bearer tokens from MSAL (plan 08): an access token for the API's scope, renewed
+ * Bearer tokens from MSAL: an access token for the API's scope, renewed
  * silently. The page never redirects on its own in the middle of work: when silent
  * renewal is impossible the provider reports the session as expired, and the user
  * chooses when to sign in again (after their work was saved).

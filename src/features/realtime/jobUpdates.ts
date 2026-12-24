@@ -72,6 +72,11 @@ export function parseKind(data: string): OtherEvent | null {
 class StopStream extends Error {}
 class Reconnect extends Error {}
 
+/** Where the stream got to. It outlives one connection, so a stream closed on purpose continues where it stopped. */
+export interface ResumePoint {
+  lastEventId: string | null;
+}
+
 interface JobUpdatesOptions {
   baseUrl: string;
   auth: AuthProvider;
@@ -79,6 +84,7 @@ interface JobUpdatesOptions {
   signal: AbortSignal;
   fetch?: typeof fetch;
   reconnectMs?: number;
+  resume?: ResumePoint;
 }
 
 /**
@@ -86,7 +92,8 @@ interface JobUpdatesOptions {
  *
  * - The token travels in a header (never in the URL); a fresh one is read for every
  *   (re)connect, so a renewed session just works.
- * - `Last-Event-ID` is sent by the library after a drop, so nothing is missed.
+ * - `Last-Event-ID` is sent by the library after a drop, so nothing is missed. The
+ *   library forgets it when the call ends; `resume` carries it to the next call.
  * - `gap` (the server could not replay) and a 401 refetch the lists, which are the
  *   truth. `reauth` ends the stream at token expiry; it reconnects with a new token.
  * - A 503 means live updates are off on this server: stop, the lists still work
@@ -99,6 +106,7 @@ export async function followJobUpdates({
   signal,
   fetch: fetchFn = fetch,
   reconnectMs = 1500,
+  resume,
 }: JobUpdatesOptions): Promise<void> {
   // Jobs seen in the stream that no cached list showed; each is fetched once, not once per tick.
   const unseen = new Set<string>();
@@ -106,7 +114,9 @@ export async function followJobUpdates({
   try {
     await fetchEventSource(`${baseUrl}/api/v1/me/job-updates`, {
       signal,
-      openWhenHidden: true,
+      openWhenHidden: true, // the library would close on every hide; `idleAway.ts` decides when to close
+      // Lower case: the key the library itself overwrites as new ids arrive.
+      ...(resume?.lastEventId ? { headers: { 'last-event-id': resume.lastEventId } } : {}),
       fetch: async (input, init) => {
         const token = await auth.getToken();
         const headers = new Headers(init?.headers);
@@ -129,6 +139,7 @@ export async function followJobUpdates({
         throw new Reconnect(String(response.status));
       },
       onmessage(event) {
+        if (resume && event.id) resume.lastEventId = event.id;
         if (event.event === 'gap') {
           // The server could not replay everything: what the lists, the running work and the notifications say is the truth.
           void queryClient.invalidateQueries({ queryKey: jobKeys.lists() });

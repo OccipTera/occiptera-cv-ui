@@ -6,6 +6,8 @@ export interface KeyEvent {
   shift: boolean;
   alt: boolean;
   target: EventTarget | null;
+  /** True when the key is being held down and repeats. */
+  repeat?: boolean;
 }
 
 /** Return true when the key was used (the browser's default is then prevented). */
@@ -20,7 +22,7 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * Keyboard shortcuts for one region of the page (plan 11 section 3.6). They fire only while focus
+ * Keyboard shortcuts for one region of the page. They fire only while focus
  * is inside `ref`, never from a text field, and are removed when the region unmounts. The old
  * client listened on the whole document, so Delete or the arrow keys acted on whichever view
  * was open behind the one in use.
@@ -37,6 +39,7 @@ export function useHotkeys(ref: RefObject<HTMLElement | null>, handler: KeyHandl
         shift: event.shiftKey,
         alt: event.altKey,
         target: event.target,
+        repeat: event.repeat,
       });
       if (used) event.preventDefault();
     };

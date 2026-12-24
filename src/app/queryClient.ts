@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { isApiError } from '@/shared/api/problem.ts';
+import { isAway } from '@/shared/lib/idleAway.ts';
 import { toast } from '@/shared/ui/toast.ts';
 
 /**
@@ -31,11 +32,24 @@ export function createQueryClient(): QueryClient {
         if (query.state.data === undefined) report(error);
       },
     }),
-    mutationCache: new MutationCache({ onError: (error) => report(error) }),
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _onMutateResult, mutation) => {
+        // A mutation that shows its error inline (the device refusals under the picker) must not
+        // also show the generic toast: the mutation's `meta.inlineCodes` names the codes it shows.
+        const inlineCodes = mutation.options.meta?.inlineCodes;
+        if (isApiError(error) && Array.isArray(inlineCodes) && inlineCodes.includes(error.code)) return;
+        // The same for a mutation that shows every refusal with these statuses (a 409 or 429 under its button).
+        const inlineStatuses = mutation.options.meta?.inlineStatuses;
+        if (isApiError(error) && Array.isArray(inlineStatuses) && inlineStatuses.includes(error.status)) return;
+        report(error);
+      },
+    }),
     defaultOptions: {
       queries: {
         staleTime: 15_000,
         refetchOnWindowFocus: true,
+        // A hidden, idle tab asks for nothing, also when the network comes back; showing it refetches anyway.
+        refetchOnReconnect: () => !isAway(),
         // Retry only what is safe to repeat: network failures and server errors, not 4xx.
         retry: (count, error) => count < 2 && (!isApiError(error) || error.status >= 500),
       },

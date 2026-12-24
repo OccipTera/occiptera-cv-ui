@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 /** The button to the next step, shown in the job bar. Each step page says what it is and whether it can be used yet. */
-export interface NextAction {
+interface NextAction {
   label: string;
   onClick: () => void;
   disabled?: boolean;

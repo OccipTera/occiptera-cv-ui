@@ -14,7 +14,7 @@ import './NotificationCenter.css';
 const LEVEL_ICON: Record<string, LucideIcon> = { success: CircleCheck, info: Info, warning: TriangleAlert, error: CircleAlert };
 
 /** Today's notifications and the earlier ones, in the order they come (newest first). */
-export function groupByDay(items: readonly Notification[], now: Date = new Date()): { today: Notification[]; earlier: Notification[] } {
+function groupByDay(items: readonly Notification[], now: Date = new Date()): { today: Notification[]; earlier: Notification[] } {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const today: Notification[] = [];
   const earlier: Notification[] = [];
@@ -108,7 +108,6 @@ export function NotificationCenter() {
     <div className="notification-center" ref={root}>
       <button type="button" className="topbar-pill notification-trigger" aria-label="Notifications" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         <Bell aria-hidden="true" />
-        <span>Notifications</span>
         {list.unreadCount > 0 ? <span className="notification-count" aria-hidden="true">{list.unreadCount > 99 ? '99+' : list.unreadCount}</span> : null}
         {list.unreadCount > 0 ? <span className="visually-hidden">{list.unreadCount} unread</span> : null}
       </button>

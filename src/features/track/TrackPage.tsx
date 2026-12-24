@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { useEditor } from '@/features/annotate/EditorProvider.tsx';
@@ -23,7 +23,12 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
-import { isActive, trackingModelsOptions, trackingRunFrom } from './runs.ts';
+import { ComputeTargetPicker } from '@/features/compute/ComputeTargetPicker.tsx';
+import { RunPlacementStatus } from '@/features/compute/RunPlacementStatus.tsx';
+import { computeKeys, savedTargetsOptions, targetsOptions } from '@/features/compute/queries.ts';
+import { DEVICE_REFUSAL_CODES, deviceRefusalLine } from '@/features/compute/deviceRefusal.ts';
+import { parseTargetValue, shownTargetFor } from '@/features/compute/types.ts';
+import { isActive, trackingModelsOptions, trackingRunDetailOptions, trackingRunFrom } from './runs.ts';
 
 /** Rough frames per second for one object on a mid-range GPU, by model size; replaced by real numbers once a run reports them. */
 const MODEL_BASE_FRAMES_PER_SEC: Array<[string, number]> = [
@@ -121,6 +126,27 @@ export function TrackPage() {
   // Radio pattern: one tab stop on the checked card; the arrows move the checked state.
   const modelList = models.data ?? [];
 
+  // Where to run: the saved choice for tracking, else the server's default. The picker is hidden
+  // entirely when the user has no machines (a link under the run button leads to Linked Resources).
+  const targets = useQuery(targetsOptions(api, 'tracking.run'));
+  const saved = useQuery(savedTargetsOptions(api));
+  const savedTargets = saved.data ?? {};
+  const [targetChoice, setTargetChoice] = useState<string | null>(null);
+  // The refusal the server sent for the pinned GPU, shown under the picker; it goes as soon as
+  // the person picks anything, because the new choice is the answer to it.
+  const [startError, setStartError] = useState<string | null>(null);
+  const pickTarget = (next: string) => {
+    setStartError(null);
+    setTargetChoice(next);
+  };
+  const hasMachines = (targets.data?.targets ?? []).some((t) => t.type === 'machine');
+  // Loading means the first try: a later try after a failure puts the query back to pending, and that must not change the buttons.
+  const placeLoading = (targets.isPending && targets.errorUpdateCount === 0) || (saved.isPending && saved.errorUpdateCount === 0);
+  // Without the targets list the picker is not shown, so only a saved cloud (or nothing saved) may be sent.
+  const placeUnknown = !targets.data && (!saved.data || (savedTargets['tracking.run'] ?? 'cloud') !== 'cloud');
+  // The value that is shown and sent: the remembered one while it is valid, else a valid fallback.
+  const targetValueNow = shownTargetFor(targets.data, targetChoice ?? savedTargets['tracking.run'] ?? targets.data?.default ?? 'cloud');
+
   // One key per attempt: retrying a request that may or may not have arrived cannot start a second run.
   const attemptKey = useRef<string | null>(null);
 
@@ -131,12 +157,26 @@ export function TrackPage() {
       return (
         await api.POST('/api/v1/jobs/{job_id}/tracking-runs', {
           params: { path: { job_id: jobId }, header: { 'Idempotency-Key': attemptKey.current } },
-          body: { modelId: chosen, scope },
+          body: { modelId: chosen, scope, target: parseTargetValue(targetValueNow) },
         })
       ).data!;
     },
+    // A refusal for the pinned GPU is shown under the picker, not as the generic toast.
+    meta: { inlineCodes: DEVICE_REFUSAL_CODES },
+    onMutate: () => setStartError(null),
+    onError: (error) => {
+      const line = deviceRefusalLine(error, targets.data, targetValueNow);
+      if (line) {
+        setStartError(line);
+        // The refusal is final for that choice: the next try (another GPU) is a new attempt, so a new key.
+        attemptKey.current = null;
+        // The list may show the GPU's new state (busy, turned off, gone) once it is read again.
+        void queryClient.invalidateQueries({ queryKey: computeKeys.targets('tracking.run') });
+      }
+    },
     onSuccess: () => {
       attemptKey.current = null;
+      setStartError(null);
       // The old results belong to the old tracking; they are not shown while the new run replaces them.
       void queryClient.invalidateQueries({ queryKey: jobKeys.workspace(jobId) });
       refreshRuns(queryClient, jobId);
@@ -184,8 +224,19 @@ export function TrackPage() {
         ? 'A run is already in progress.'
         : null;
 
+  // When everything is tracked and nothing blocks, the primary button offers to track again instead of a disabled "Track 0 objects".
+  const retrack = toTrack === 0 && objects.length > 0 && !blocker;
+
   const estimateBase = MODEL_BASE_FRAMES_PER_SEC.find(([key]) => chosen.includes(key))?.[1];
   const estimate = estimateBase && frames && objects.length ? `Est. ~${formatEta((frames / (estimateBase / objects.length)))} — ${frames} frames, ${objects.length} object${objects.length === 1 ? '' : 's'} (${chosen})` : '';
+
+  // The run's own view carries the placement and waiting fields the run list does not.
+  const detail = useQuery(trackingRunDetailOptions(api, jobId, trackingRun?.runId ?? '', trackingActive));
+  const placementMachine = detail.data?.placement?.type === 'machine' ? (detail.data?.placement?.machineName ?? null) : null;
+  // The estimate line names the place the run goes to: the running run's placement, else the picker's choice.
+  // The cloud time is not shown for a machine (it would be wrong for an unknown GPU).
+  const goesToMachine = placementMachine !== null || (targetValueNow !== 'cloud' && hasMachines);
+  const estimateLine = goesToMachine ? `Runs on ${placementMachine ?? 'your machine'}` : estimate;
   const reviewOpen = isUnlocked(workflow, 'review');
   useNextAction({
     label: 'Continue to Review',
@@ -296,12 +347,19 @@ export function TrackPage() {
                 options={modelList.map((model) => ({ value: model.id, label: model.name, ...(model.description ? { description: model.description } : {}) }))}
               />
             </Field>
+            {hasMachines ? (
+              <ComputeTargetPicker kind="tracking.run" value={targetValueNow} onChange={pickTarget} disabled={sessionActive} startError={startError} />
+            ) : targets.isSuccess ? (
+              <Link to="/settings/machines" className="compute-run-own-gpu">
+                Run on your own GPU
+              </Link>
+            ) : null}
             <div className="track-divider" />
             {session ? (
               <RunProgress run={session} variant="full" title="Tracking" />
             ) : (
               <div className="trackfix-run-estimate" role="status">
-                {estimate}
+                {estimateLine}
               </div>
             )}
             {trackingRun?.error && state === 'FAILED' ? (
@@ -309,16 +367,31 @@ export function TrackPage() {
                 {trackingRun.error}
               </p>
             ) : null}
+            {trackingRun ? (
+              <RunPlacementStatus
+                jobId={jobId}
+                run={{
+                  runId: trackingRun.runId,
+                  state: trackingRun.state,
+                  placement: detail.data?.placement ?? null,
+                  waiting: detail.data?.waiting ?? null,
+                  queuePosition: trackingRun.queuePosition,
+                }}
+                title="Tracking"
+                onCancel={(runId) => cancel.mutate(runId)}
+                cancelling={cancel.isPending}
+              />
+            ) : null}
             <div className="trackfix-run-estimate" role="status">
-              {sessionActive ? waitingHint({ waiting, since: trackingRun?.queuedAt, nowMs: waitingNow, place: trackingRun?.queuePosition }) ?? '' : ''}
+              {sessionActive && placementMachine === null ? waitingHint({ waiting, since: trackingRun?.queuedAt, nowMs: waitingNow, place: trackingRun?.queuePosition }) ?? '' : ''}
             </div>
             <div className="trackfix-run-actions">
-              <Button variant="primary" busy={start.isPending} disabled={Boolean(blocker) || toTrack === 0} title={blocker ?? (toTrack === 0 ? 'Nothing to track' : undefined)} onClick={() => start.mutate({ scope: 'changed' })}>
-                Track {toTrack} object{toTrack === 1 ? '' : 's'}
+              <Button variant="primary" busy={start.isPending} disabled={retrack ? placeLoading || placeUnknown : Boolean(blocker) || toTrack === 0 || placeLoading || placeUnknown} title={retrack ? undefined : blocker ?? (toTrack === 0 ? 'Nothing to track' : undefined)} onClick={() => (retrack ? setConfirmRetrack(true) : start.mutate({ scope: 'changed' }))}>
+                {retrack ? 'Re-track' : `Track ${toTrack} object${toTrack === 1 ? '' : 's'}`}
               </Button>
               <Menu
                 trigger={
-                  <IconButton label="More ways to track" bordered disabled={Boolean(blocker) || objects.length === 0}>
+                  <IconButton label="More ways to track" bordered disabled={Boolean(blocker) || objects.length === 0 || placeLoading || placeUnknown}>
                     <Ellipsis />
                   </IconButton>
                 }
@@ -333,6 +406,11 @@ export function TrackPage() {
                 Stop
               </Button>
               {blocker && !sessionActive ? <span className="muted" style={{ alignSelf: 'center', fontSize: 13 }}>{blocker}</span> : null}
+              {placeUnknown && !placeLoading && !blocker ? (
+                <span className="muted" role="status" style={{ alignSelf: 'center', fontSize: 13 }}>
+                  Could not check where to run. Trying again.
+                </span>
+              ) : null}
             </div>
           </div>
         </div>

@@ -7,7 +7,7 @@ import { BrainCircuit, FileCode, FlaskConical, Gauge, Package, RefreshCcwDot, ty
  */
 export type OptionId = 'train' | 'export' | 'custom-script' | 'experiment' | 'reinforcement-learning' | 'evaluate-model';
 
-export interface DatasetOption {
+interface DatasetOption {
   id: OptionId;
   title: string;
   description: string;
@@ -30,7 +30,7 @@ export const OPTION_GROUPS: readonly { id: DatasetOption['group']; title: string
 ];
 
 export const OPTIONS: readonly DatasetOption[] = [
-  { id: 'train', title: 'Train a model', description: 'Fine-tune a YOLO model on this version.', status: 'live', needs: ['A base model', 'Epochs, batch and image size'], outputKind: 'training', group: 'work', icon: BrainCircuit },
+  { id: 'train', title: 'Train a model', description: 'Fine-tune a detection or segmentation model on this version.', status: 'live', needs: ['A base model', 'Epochs, batch and image size'], outputKind: 'training', group: 'work', icon: BrainCircuit },
   { id: 'export', title: 'Export', description: 'YOLO, COCO JSON, Pascal VOC or mask PNGs.', status: 'live', needs: ['A format'], outputKind: 'export', group: 'work', icon: Package },
   { id: 'custom-script', title: 'Run a custom script', description: 'Run your own Python against the version and keep what it makes.', status: 'soon', needs: ['A script', 'A Python environment'], group: 'try', icon: FileCode },
   { id: 'experiment', title: 'Experiment', description: 'Try a recipe on the data and compare the results side by side.', status: 'soon', needs: ['A recipe', 'One or more settings to vary'], group: 'try', icon: FlaskConical },

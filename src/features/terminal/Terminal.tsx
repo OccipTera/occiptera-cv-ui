@@ -7,7 +7,9 @@ import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { LEVELS, useLogStore, type Level, type LogEvent } from './logStore.ts';
 import { loadOlder } from './useJobLogs.ts';
+import { useMachineLine } from './useMachineLine.ts';
 import type { Connection } from './logStore.ts';
+import './machineLine.css';
 
 const ROW_HEIGHT = 22;
 const NEAR_BOTTOM = 40;
@@ -24,16 +26,15 @@ const STATUS: Record<Connection, string> = {
 const LEVEL_RANK: Record<string, number> = { debug: 0, info: 1, warning: 2, error: 3 };
 
 /** The lines the terminal shows: progress ticks belong to progress bars, and an event with no text (a run-ended marker) is not a line. */
-export function visibleLines(entries: readonly LogEvent[], minLevel: Level, search: string, scope: string | null = null): LogEvent[] {
+export function visibleLines(entries: readonly LogEvent[], minLevel: Level, search: string): LogEvent[] {
   const floor = LEVEL_RANK[minLevel] ?? 1;
   const needle = search.trim().toLowerCase();
   return entries.filter(
     (e) =>
       e.type !== 'progress' &&
       e.message.trim() !== '' &&
-      (!scope || e.scope === scope) &&
       (LEVEL_RANK[e.level] ?? 1) >= floor &&
-      (!needle || e.message.toLowerCase().includes(needle) || e.scope.toLowerCase().includes(needle)),
+      (!needle || e.message.toLowerCase().includes(needle)),
   );
 }
 
@@ -49,35 +50,36 @@ function clock(iso: string): string {
  */
 export function Terminal({
   jobId,
+  jobName,
   collapsed = false,
   onToggle,
   connection = 'idle',
 }: {
   jobId: string;
+  /** The job's name when it is known; the toolbar then names the job instead of its id. */
+  jobName?: string | null;
   collapsed?: boolean;
   onToggle?: () => void;
   connection?: Connection;
 }) {
   const api = useApi();
+  // The one line that names the machine while a run of the job runs on one (cloud runs show none).
+  const machineLine = useMachineLine(jobId);
   const log = useLogStore((s) => s.jobs[jobId]);
   const [minLevel, setMinLevel] = useState<Level>('info');
   const [search, setSearch] = useState('');
-  const [scope, setScope] = useState('');
   const [clearedAt, setClearedAt] = useState<string | null>(null);
   const [older, setOlder] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const [follow, setFollow] = useState(true);
 
-  // Only the kinds of output this job has produced are offered (tracking, quality, training, ...).
-  const scopes = useMemo(() => [...new Set((log?.entries ?? []).filter((e) => e.type !== 'progress').map((e) => e.scope))].sort(), [log?.entries]);
-  const activeScope = scopes.includes(scope) ? scope : '';
   // "Clear" hides what is there now; lines that arrive afterwards still show.
   const shown = useMemo(() => {
     const entries = log?.entries ?? [];
     const cut = clearedAt ? entries.findIndex((e) => e.id === clearedAt) : -1;
     return cut >= 0 ? entries.slice(cut + 1) : entries;
   }, [log?.entries, clearedAt]);
-  const lines = useMemo(() => visibleLines(shown, minLevel, search, activeScope || null), [shown, minLevel, search, activeScope]);
+  const lines = useMemo(() => visibleLines(shown, minLevel, search), [shown, minLevel, search]);
 
   const virtual = useVirtualizer({
     count: lines.length,
@@ -143,7 +145,7 @@ export function Terminal({
     <section className="terminal" aria-label="Backend output">
       <div className="terminal-toolbar">
         <span className="terminal-title">Backend Output</span>
-        <span className="terminal-job muted">Job #{jobId}</span>
+        <span className="terminal-job muted">{jobName?.trim() ? `Job: ${jobName}` : `Job #${jobId}`}</span>
         <span className="muted" style={{ fontSize: 12 }}>
           {STATUS[connection]}
         </span>
@@ -157,19 +159,6 @@ export function Terminal({
             ))}
           </select>
         </label>
-        {scopes.length > 1 ? (
-          <label className="muted">
-            Show{' '}
-            <select className="terminal-filter" style={{ marginLeft: 0 }} value={activeScope} onChange={(event) => setScope(event.target.value)}>
-              <option value="">all output</option>
-              {scopes.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
         <input
           type="search"
           className="terminal-filter"
@@ -198,6 +187,12 @@ export function Terminal({
       </div>
 
       <div ref={scroller} className="terminal-log" onScroll={onScroll} role="log" aria-live="off" tabIndex={0}>
+        {machineLine ? (
+          <div className="log-line log-machine" role="status">
+            <span className="log-time" aria-hidden="true"> </span>
+            <span className="log-message">{machineLine}</span>
+          </div>
+        ) : null}
         {lines.length === 0 ? (
           log?.loaded ? (
             <p className="muted" style={{ margin: 0 }}>
@@ -219,7 +214,6 @@ export function Terminal({
                 >
                   <span className="log-time">{clock(line.ts)}</span>
                   <span className="log-badge">{line.level.toUpperCase()}</span>
-                  <span className="log-source">[{line.scope}]</span>
                   <span className="log-message">{line.message}</span>
                 </div>
               );

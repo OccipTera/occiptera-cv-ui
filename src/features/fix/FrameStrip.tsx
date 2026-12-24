@@ -1,6 +1,8 @@
-import { useEffect, useRef, type MouseEvent, type WheelEvent } from 'react';
-import { datasetImagePath } from '@/features/dataset/datasetImage.ts';
-import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type MouseEvent, type WheelEvent } from 'react';
+import { useApi } from '@/app/services.tsx';
+import { BLANK, useThumbnail } from '@/features/review/pictureCache.ts';
+import { reviewFixFrameOptions } from '@/features/review/queries.ts';
 import { frameNumber, type Issue } from './issues.ts';
 
 interface Props {
@@ -105,6 +107,29 @@ function Thumb({ jobId, issue, selected, active, onClick }: { jobId: string; iss
   const number = frameNumber(issue.frameId);
   const statusLabel = STATUS_LABELS[issue.status];
   const name = statusLabel ? `Frame ${number}, ${statusLabel}` : `Frame ${number}`;
+  // A small copy of the frame's picture (the versioned link the editor uses too), made only while the thumbnail is near
+  // the viewport: the ref is watched by an effect (never read during render), and the blank pixel keeps the layout.
+  const ref = useRef<HTMLImageElement>(null);
+  const [near, setNear] = useState(typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const element = ref.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // The last entry is where the thumbnail is now.
+        const latest = entries.at(-1);
+        if (latest) setNear(latest.isIntersecting);
+      },
+      { rootMargin: '300px' },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const api = useApi();
+  const data = useQuery({ ...reviewFixFrameOptions(api, jobId, number), enabled: near });
+  const source = data.data?.imageUrl || undefined;
+  const picture = useThumbnail(near ? source : null);
   return (
     <button
       type="button"
@@ -114,7 +139,7 @@ function Thumb({ jobId, issue, selected, active, onClick }: { jobId: string; iss
       title={`${issue.fileName} — ${count} issue${count === 1 ? '' : 's'}`}
       onClick={(event) => onClick(event, issue.frameId)}
     >
-      <span className="issue-thumb-media"><AuthedImage className="issue-thumb-img" src={datasetImagePath(jobId, `previews/${issue.frameId}.jpg`)} alt="" decoding="async" /></span>
+      <span className="issue-thumb-media"><img ref={ref} className="issue-thumb-img" src={picture ?? BLANK} data-source={source} alt="" decoding="async" /></span>
       <span className="issue-thumb-name">{issue.fileName}</span>
       <span className="issue-thumb-count">{count}</span>
       {issue.status === 'ignored' ? (

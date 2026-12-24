@@ -40,6 +40,22 @@ describe('statusOf', () => {
     expect(statusOf({ status: 'QUEUED' })).toEqual({ key: 'queued', label: 'Queued' });
   });
 
+  it('maps a QUEUED draft to draft', () => {
+    expect(statusOf({ status: 'QUEUED', draft: true })).toEqual({ key: 'draft', label: 'Draft' });
+  });
+
+  it('maps a QUEUED job that is not a draft to queued', () => {
+    expect(statusOf({ status: 'QUEUED', draft: false })).toEqual({ key: 'queued', label: 'Queued' });
+  });
+
+  it('maps a queued stage to queued even while the status is TRACKING', () => {
+    expect(statusOf({ status: 'TRACKING', stage: 'queued' })).toEqual({ key: 'queued', label: 'Queued' });
+  });
+
+  it('keeps a running draft showing its progress', () => {
+    expect(statusOf({ status: 'TRACKING', draft: true, percent: 42 })).toEqual({ key: 'running', label: 'Tracking 42%' });
+  });
+
   it('maps TRACKING at 42% to running "Tracking 42%"', () => {
     expect(statusOf({ status: 'TRACKING', percent: 42 })).toEqual({ key: 'running', label: 'Tracking 42%' });
   });

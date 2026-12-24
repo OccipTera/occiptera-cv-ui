@@ -2,6 +2,7 @@ import { EventStreamContentType, fetchEventSource } from '@microsoft/fetch-event
 import { useEffect } from 'react';
 import { useServices } from '@/app/services.tsx';
 import type { Api } from '@/shared/api/client.ts';
+import { useAway } from '@/shared/lib/idleAway.ts';
 import { parseEvent, useLogStore, type LogEvent } from './logStore.ts';
 
 const HISTORY_PAGE = 200;
@@ -97,6 +98,8 @@ export async function followJobLogs({
     // The history is a convenience; the live stream below still works without it.
     console.warn('Could not load the job history', error);
   }
+  // Closed while the history loaded: the library would not notice an already aborted signal and would open the stream anyway.
+  if (signal.aborted) return;
 
   try {
     await fetchEventSource(`${baseUrl}/api/v1/jobs/${encodeURIComponent(jobId)}/events`, {
@@ -168,11 +171,14 @@ export async function followJobLogs({
 
 /**
  * Follow one job's logs while the component is mounted. Leaving the job (or the page) closes the
- * stream; the buffer stays, and coming back resumes from its newest id.
+ * stream; the buffer stays, and coming back resumes from its newest id. The same happens while the
+ * tab is hidden with nothing running (see `idleAway.ts`).
  */
 export function useJobLogs(jobId: string, onEvent?: (event: LogEvent) => void): void {
   const { api, config, auth, streamFetch } = useServices();
+  const away = useAway();
   useEffect(() => {
+    if (away) return;
     const controller = new AbortController();
     void followJobLogs({
       api,
@@ -184,5 +190,5 @@ export function useJobLogs(jobId: string, onEvent?: (event: LogEvent) => void): 
       ...(onEvent ? { onEvent } : {}),
     }).catch((error: unknown) => console.error('Live logs stopped', error));
     return () => controller.abort();
-  }, [api, config.apiBaseUrl, auth, streamFetch, jobId, onEvent]);
+  }, [api, config.apiBaseUrl, auth, streamFetch, jobId, onEvent, away]);
 }

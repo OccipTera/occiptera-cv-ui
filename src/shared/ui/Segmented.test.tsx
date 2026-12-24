@@ -50,4 +50,15 @@ describe('Segmented', () => {
     await user.click(screen.getByRole('radio', { name: 'All 120' }));
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('locks every segment when the group is disabled', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Segmented value="all" onChange={onChange} segments={segments} label="Frames" disabled />);
+    for (const name of ['All 120', 'Flagged 4', 'Clean']) {
+      expect(screen.getByRole('radio', { name })).toBeDisabled();
+    }
+    await user.click(screen.getByRole('radio', { name: 'Flagged 4' }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

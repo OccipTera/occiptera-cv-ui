@@ -23,6 +23,10 @@
     "video_file": "clip-1001.mp4"
   },
   "media": {
+    "frameTableState": "failed",
+    "playback": {
+      "state": "none"
+    },
     "videoUrl": "/api/v1/jobs/1001/video"
   },
   "objects": [],

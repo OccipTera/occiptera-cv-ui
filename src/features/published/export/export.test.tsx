@@ -100,5 +100,14 @@ describe('the Export tool page', () => {
     const items = [exportOutput('exp_fail', { state: 'FAILED', error: 'The export worker crashed.', endedAt: null, result: { downloadPath: null } })];
     await renderApp('/datasets/ds_1/dsv_2/export', server({ outputs: { dsv_2: items } }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The export worker crashed.');
+    expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled();
+  });
+
+  it('says it is waiting to retry after a failed attempt', async () => {
+    const items = [exportOutput('exp_retry', { state: 'QUEUED', percent: 0, error: 'The job failed unexpectedly.', endedAt: null, result: { downloadPath: null } })];
+    await renderApp('/datasets/ds_1/dsv_2/export', server({ outputs: { dsv_2: items } }));
+    expect(await screen.findByText('Waiting to retry')).toBeInTheDocument();
+    expect(screen.getByText('The last attempt failed: The job failed unexpectedly. It is tried again by itself in a few minutes.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
   });
 });
