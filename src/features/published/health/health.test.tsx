@@ -145,6 +145,26 @@ describe('the health report', () => {
     expect(screen.getByText(/^Checked .* - 1,240 frames - 992 train \/ 248 validation$/)).toBeInTheDocument();
   });
 
+  it('shows a visible Review heading on the flagged table\'s last column', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => ready));
+    await screen.findAllByRole('table');
+    const header = screen.getByRole('columnheader', { name: 'Open in Review' });
+    expect(header).toHaveAttribute('title', 'Open in Review');
+    expect(header.textContent).toBe('Review');
+  });
+
+  it('shows the unit of each check count, falling back to "checked" for an unknown id', async () => {
+    const extra = withReport({
+      checks: [...ready.report.checks, { id: 'brand-new', title: 'Brand new check', needs: [], status: 'note', reason: 'A check the UI does not know.', nextStep: '', count: 5, total: 10 }],
+    });
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => extra));
+    await screen.findAllByRole('table');
+    const checks = screen.getByRole('region', { name: 'Checks' });
+    const rowOf = (title: string) => within(checks).getByText(title).closest('tr')!;
+    expect(rowOf('Masks').textContent).toContain('17 masks checked');
+    expect(rowOf('Brand new check').textContent).toContain('5 / 10 checked');
+  });
+
   it('shows a skipped check with its reason, last', async () => {
     const skipped = withReport({ checks: [{ ...ready.report.checks[0]!, status: 'skipped', reason: 'This version has no masks.', count: 0, total: 0, title: 'Masks' }, ...ready.report.checks.slice(1)] });
     await renderApp('/datasets/ds_1/dsv_3/health', server(() => skipped));
