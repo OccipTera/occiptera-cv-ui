@@ -59,3 +59,11 @@
 .hr-note { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 14px 12px; font-size: var(--text-xs); color: var(--muted); }
 .hr-note svg { width: 13px; height: 13px; flex: none; }
 .hr-tipwrap { display: inline-block; }
+
+/* The Health box lists every warning check compactly (#580). */
+.hb-warnings { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.hb-warning { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: var(--text-sm); line-height: 1.45; }
+.hb-warning svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--warn); }
+.hb-warning-title { font-weight: 500; }
+.hb-warning-reason { color: var(--muted); }
+.hb-advice { margin: 0; font-size: var(--text-xs); color: var(--muted); }

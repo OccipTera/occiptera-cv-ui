@@ -119,6 +119,50 @@ describe('the Health box on the dataset page', () => {
     expect(screen.queryByRole('region', { name: 'Health of the version' })).not.toBeInTheDocument();
     expect(mock.callsTo(HEALTH)).toHaveLength(0);
   });
+
+  it('lists one warning with its title and reason, and says warnings are advice', async () => {
+    const one = withReport({ checks: [ready.report.checks[1]!] }, { warnings: 1, notes: 0 });
+    await renderApp('/datasets/ds_1', server(() => one));
+    const box = await screen.findByRole('region', { name: 'Health of the version' });
+    expect(await within(box).findByText('1 warning')).toBeInTheDocument();
+    expect(within(box).getByText('Validation next to training')).toBeInTheDocument();
+    expect(within(box).getByText('246 of 248 validation frames have a training frame within 3 frames.')).toBeInTheDocument();
+    expect(within(box).getByText('Warnings are advice and do not block training.')).toBeInTheDocument();
+  });
+
+  it('shows every warning title in the report order, and notes only in the count', async () => {
+    const four = withReport({ checks: ready.report.checks.filter((c) => c.status === 'warning') }, { warnings: 4, notes: 1 });
+    await renderApp('/datasets/ds_1', server(() => four));
+    const box = await screen.findByRole('region', { name: 'Health of the version' });
+    expect(await within(box).findByText('4 warnings, 1 note')).toBeInTheDocument();
+    const titles = within(box).getAllByRole('listitem').map((li) => li.querySelector('.hb-warning-title')?.textContent);
+    expect(titles).toEqual(['Validation next to training', 'Tracks in both splits', 'Near copies across splits', 'Masks']);
+    expect(within(box).queryByText('Near copies within a split')).not.toBeInTheDocument();
+    expect(within(box).queryByText('Tiny boxes')).not.toBeInTheDocument();
+    expect(within(box).queryByText('Frames without boxes')).not.toBeInTheDocument();
+  });
+
+  it('shows no list and no advice line when the report is clean', async () => {
+    const clean = withReport({ headline: null, checks: ready.report.checks.filter((c) => c.status === 'passed') }, { warnings: 0, notes: 0 });
+    await renderApp('/datasets/ds_1', server(() => clean));
+    const box = await screen.findByRole('region', { name: 'Health of the version' });
+    expect(await within(box).findByText('No problems found')).toBeInTheDocument();
+    expect(within(box).queryByText('Warnings are advice and do not block training.')).not.toBeInTheDocument();
+    expect(box.querySelector('.hb-warnings')).toBeNull();
+  });
+
+  it('caps the list at five warnings and says how many are left for the report', async () => {
+    const extra = (id: string, title: string) => ({ ...ready.report.checks[1]!, id, title });
+    const seven = withReport({ checks: [...ready.report.checks.filter((c) => c.status === 'warning'), extra('extra-1', 'Extra one'), extra('extra-2', 'Extra two'), extra('extra-3', 'Extra three')] }, { warnings: 7, notes: 0 });
+    await renderApp('/datasets/ds_1', server(() => seven));
+    const box = await screen.findByRole('region', { name: 'Health of the version' });
+    expect(await within(box).findByText('7 warnings')).toBeInTheDocument();
+    const titles = within(box).getAllByRole('listitem').map((li) => li.querySelector('.hb-warning-title')?.textContent);
+    expect(titles.slice(0, 5)).toEqual(['Validation next to training', 'Tracks in both splits', 'Near copies across splits', 'Masks', 'Extra one']);
+    expect(within(box).getByText('and 2 more in the report')).toBeInTheDocument();
+    expect(within(box).queryByText('Extra two')).not.toBeInTheDocument();
+    expect(within(box).queryByText('Extra three')).not.toBeInTheDocument();
+  });
 });
 
 describe('the health report', () => {

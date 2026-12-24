@@ -28,7 +28,7 @@ function Items({ items, id }: { items: ReadinessItem[]; id?: string }) {
 }
 
 type Props = { items: ReadinessItem[] | null | undefined } & (
-  | { variant: 'panel'; jobId?: string | null }
+  | { variant: 'panel'; jobId?: string | null; healthWarnings?: number }
   | { variant: 'line'; datasetId: string; versionId: string }
 );
 
@@ -44,10 +44,12 @@ export function Readiness(props: Props) {
 
   if (props.variant === 'panel') {
     if (items.length === 0) {
+      const warnings = props.healthWarnings ?? 0;
       return (
         <p className="readiness-ok" role="status">
           <CircleCheck aria-hidden="true" />
           Looks ready to train. Checked: frames, validation split and classes.
+          {warnings > 0 ? (warnings === 1 ? ' Health found 1 warning; it does not block training.' : ` Health found ${warnings} warnings; they do not block training.`) : null}
         </p>
       );
     }
