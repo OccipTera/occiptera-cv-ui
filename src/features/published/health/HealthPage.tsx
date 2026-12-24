@@ -99,6 +99,19 @@ function countText(check: HealthReport['checks'][number]): string {
   return check.count > 0 ? check.count.toLocaleString('en-US') : '';
 }
 
+/** The unit of each check's count, so the number reads as what it counts; an id the map does not know falls back to "checked". */
+const CHECK_UNITS: Record<string, string> = {
+  masks: 'masks checked',
+  'class-balance': 'classes',
+  'split-tracks': 'tracked objects',
+  'split-neighbours': 'validation frames',
+  'near-duplicates-across': 'validation frames',
+  'near-duplicates-within': 'frames compared',
+  'box-sanity': 'boxes flagged',
+  'tiny-boxes': 'boxes',
+  'empty-frames': 'frames',
+};
+
 function ChecksBox({ report }: { report: HealthReport }) {
   const checks = useMemo(() => [...report.checks].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status)), [report.checks]);
   return (
@@ -116,7 +129,7 @@ function ChecksBox({ report }: { report: HealthReport }) {
               <th>Status</th>
               <th>Check</th>
               <th>Finding</th>
-              <th className="num">Count</th>
+              <th className="num" title="Flagged / checked">Count</th>
             </tr>
           </thead>
           <tbody>
@@ -129,7 +142,15 @@ function ChecksBox({ report }: { report: HealthReport }) {
                   <span className="dt-strong">{check.title}</span>
                 </td>
                 <td className="finding">{check.reason}</td>
-                <td className="num">{countText(check) || <span className="muted">-</span>}</td>
+                <td className="num">
+                  {countText(check) ? (
+                    <>
+                      {countText(check)} <span className="hr-unit">{CHECK_UNITS[check.id] ?? 'checked'}</span>
+                    </>
+                  ) : (
+                    <span className="muted">-</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -211,9 +232,7 @@ function FlaggedBox({ report, jobId }: { report: HealthReport; jobId: string | n
                   <th>Split</th>
                   <th>Reasons</th>
                   <th>Detail</th>
-                  <th className="actions">
-                    <span className="visually-hidden">Open in Review</span>
-                  </th>
+                  <th className="actions" title="Open in Review" aria-label="Open in Review">Review</th>
                 </tr>
               </thead>
               <tbody>
