@@ -112,6 +112,15 @@
         "formatLabel": "PyTorch weights (Ultralytics)",
         "weightsFile": "best.pt"
       },
+      "exports": [
+        {
+          "exporter": "ultralytics",
+          "extension": ".onnx",
+          "format": "onnx",
+          "help": "FP32, fixed input size, raw outputs (no NMS). Opens in ONNX Runtime, OpenCV DNN and most inference servers.",
+          "label": "ONNX"
+        }
+      ],
       "help": "Finds and boxes objects of the classes you labelled, in every frame.",
       "id": "ultralytics.detect",
       "label": "Object detection (YOLO)",
@@ -146,6 +155,15 @@
         "weightsFile": "best.pt"
       },
       "best": "maskMap5095",
+      "exports": [
+        {
+          "exporter": "ultralytics",
+          "extension": ".onnx",
+          "format": "onnx",
+          "help": "FP32, fixed input size, raw outputs (no NMS). Opens in ONNX Runtime, OpenCV DNN and most inference servers.",
+          "label": "ONNX"
+        }
+      ],
       "help": "Finds each object of the classes you labelled and outlines its exact shape, in every frame.",
       "id": "ultralytics.segment",
       "label": "Instance segmentation (YOLO)",
@@ -189,6 +207,7 @@
         "formatLabel": "PyTorch checkpoint (RF-DETR)",
         "weightsFile": "best.pth"
       },
+      "exports": [],
       "help": "A transformer detector that finds and boxes the objects you labelled; often more accurate than YOLO, a little slower.",
       "id": "rfdetr.detect",
       "label": "Object detection (RF-DETR)",
