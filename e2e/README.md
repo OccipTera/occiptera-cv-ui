@@ -54,6 +54,10 @@ What each script covers:
   (grid, larger view, boxes and labels off, unreadable document, three frames, narrow, phone)
   (`e2e/out/seg-<state>.png`, `e2e/out/seg-<state>-dark.png`), for comparing with
   `docs/design/235-common-training-mechanism/mocks/`.
+- `obb.mjs`: the oriented-box screens (#459) in both themes — the third picker group, the family hint, the licence line with the AGPL
+  warning and "No run yet", and an OBB run's results (four tiles, Loss with Box position / Box angle / Class name, no mask chart,
+  confusion matrix, sample predictions) (`e2e/out/obb-<state>.png`, `-dark.png`), for comparing with
+  `docs/design/239-ultralytics-segment-obb/mocks/`.
 - `model-licence-options.mjs`: the licence line under each option of the Train page's Base model list (workspace#447): every option
   shows its licence code as a quiet second line, and "Licence not recorded" when no licence is recorded — the phase1 and
   not-recorded states in both themes at 1440x1330 (`e2e/out/model-licence-*.png`), for comparing with

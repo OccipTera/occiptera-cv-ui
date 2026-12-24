@@ -216,6 +216,78 @@
     "tier": "free"
   },
   {
+    "family": "ultralytics.obb",
+    "id": "yolo26n-obb",
+    "licence": {
+      "checkedOn": "2026-12-21",
+      "code": "AGPL-3.0-only",
+      "commercialHostedUse": "needs-agreement",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "share-source-over-network",
+        "same-licence",
+        "state-changes"
+      ],
+      "source": "https://www.ultralytics.com/licensing",
+      "texts": [
+        "AGPL-3.0-only"
+      ],
+      "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics.",
+      "weights": "AGPL-3.0-only"
+    },
+    "name": "yolo26n-obb",
+    "tier": "free"
+  },
+  {
+    "family": "ultralytics.obb",
+    "id": "yolo26s-obb",
+    "licence": {
+      "checkedOn": "2026-12-21",
+      "code": "AGPL-3.0-only",
+      "commercialHostedUse": "needs-agreement",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "share-source-over-network",
+        "same-licence",
+        "state-changes"
+      ],
+      "source": "https://www.ultralytics.com/licensing",
+      "texts": [
+        "AGPL-3.0-only"
+      ],
+      "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics.",
+      "weights": "AGPL-3.0-only"
+    },
+    "name": "yolo26s-obb",
+    "tier": "free"
+  },
+  {
+    "family": "ultralytics.obb",
+    "id": "yolo26m-obb",
+    "licence": {
+      "checkedOn": "2026-12-21",
+      "code": "AGPL-3.0-only",
+      "commercialHostedUse": "needs-agreement",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "share-source-over-network",
+        "same-licence",
+        "state-changes"
+      ],
+      "source": "https://www.ultralytics.com/licensing",
+      "texts": [
+        "AGPL-3.0-only"
+      ],
+      "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics.",
+      "weights": "AGPL-3.0-only"
+    },
+    "name": "yolo26m-obb",
+    "tier": "free"
+  },
+  {
     "family": "rfdetr.detect",
     "id": "rfdetr-nano",
     "licence": {
