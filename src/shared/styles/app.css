@@ -877,6 +877,13 @@ input[type='color'] {
   font-variant-numeric: tabular-nums;
 }
 
+.review-frame-id {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .review-frame-input {
   width: 64px;
   padding: 4px 6px;
