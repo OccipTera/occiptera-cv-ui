@@ -100,6 +100,9 @@ export const licenceSchema = z
   .catch(null);
 export type ContractLicence = z.infer<typeof licenceSchema>;
 
+/** The licence code without its trailing "-only" or "-or-later": "AGPL-3.0-only" reads as "AGPL-3.0". */
+export const shortCode = (code: string): string => code.replace(/-(?:only|or-later)$/, '');
+
 /**
  * The tier a family or a model belongs to. A tier that is present but not `free` or `licensed` reads as
  * `licensed` (fail-closed); an absent tier stays absent, and the page treats it as free (#242).

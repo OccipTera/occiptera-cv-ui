@@ -24,7 +24,7 @@ import { toast } from '@/shared/ui/toast.ts';
 import { effectiveTier, useTierAllowed } from './entitlement.ts';
 import { ModelLicence } from './ModelLicence.tsx';
 import { LazyTrainingResults as TrainingResults } from './results/LazyTrainingResults.tsx';
-import { defaultPreset, parametersForFamily, presetById, relativeTimeLine, trainingContractOptions, type ContractParameter, type ContractPreset } from './contract.ts';
+import { defaultPreset, parametersForFamily, presetById, relativeTimeLine, shortCode, trainingContractOptions, type ContractLicence, type ContractParameter, type ContractPreset } from './contract.ts';
 import { ParameterField } from './ParameterField.tsx';
 import { PresetCards } from './PresetCards.tsx';
 import { earlierValue, isActiveRun, trainingKeys, trainingModelsOptions, trainingRunOptions, trainingRunFrom, validateForm } from './runs.ts';
@@ -112,6 +112,14 @@ export function TrainPage() {
     const family = contract?.families.find((f) => f.id === m.family);
     return family != null && tierAllowed(effectiveTier(m.tier, family.tier));
   });
+  type Model = (typeof modelList)[number];
+  // The licence a model shows: the model's own when the catalogue overrides it, else its family's, else none.
+  const effectiveLicence = (model: Model | undefined): ContractLicence | null => model?.licence ?? contract?.families.find((family) => family.id === model?.family)?.licence ?? null;
+  // One option of the Base model list: the model's name, and its licence as a quiet second line.
+  const modelOption = (model: Model) => {
+    const licence = effectiveLicence(model);
+    return { value: model.id, label: model.name, description: licence ? shortCode(licence.code) : 'Licence not recorded' };
+  };
   // A model that is now hidden falls back to the first allowed one, so the earlier run's choice and the default are looked up in the filtered list.
   const earlierModel = modelList.find((m) => m.id === earlierSettings.modelId)?.id;
   const chosen = modelId ?? earlierModel ?? modelList[0]?.id ?? '';
@@ -120,15 +128,14 @@ export function TrainPage() {
   const taskGroups = (contract?.tasks ?? [])
     .map((task) => ({
       label: task.label,
-      options: modelList.filter((m) => contract?.families.find((f) => f.id === m.family)?.task === task.id).map((m) => ({ value: m.id, label: m.name })),
+      options: modelList.filter((m) => contract?.families.find((f) => f.id === m.family)?.task === task.id).map(modelOption),
     }))
     .filter((group) => group.options.length > 0);
   // The grouped list is used only when it would show every model in two or more groups; otherwise the plain list.
   const grouped = taskGroups.length > 1 && taskGroups.reduce((count, group) => count + group.options.length, 0) === modelList.length;
   // The field hint is the chosen model's family help, falling back to the plain text when the family has none.
   const chosenFamily = contract?.families.find((f) => f.id === chosenModel?.family);
-  // The licence of the chosen model: the model's own when the catalogue overrides it, else its family's, else none.
-  const chosenLicence = chosenModel?.licence ?? chosenFamily?.licence ?? null;
+  const chosenLicence = effectiveLicence(chosenModel);
   // The first task's family keeps today's plain hint (detection looks as it always did); every other family says what it does.
   const familyHint = chosenFamily && chosenFamily.task !== contract?.tasks[0]?.id ? chosenFamily.help : undefined;
   // With no run yet, a family other than the first task's shows one empty state, not the first family's placeholder tiles and charts; detection looks as it always did.
@@ -400,7 +407,7 @@ export function TrainPage() {
                 value={chosen}
                 disabled={active || modelList.length === 0}
                 onChange={setModelId}
-                options={modelList.map((m) => ({ value: m.id, label: m.name }))}
+                options={modelList.map(modelOption)}
                 groups={grouped ? taskGroups : undefined}
               />
             </Field>
