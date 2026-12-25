@@ -123,6 +123,7 @@ export function DatasetPage() {
   const [outputPage, setOutputPage] = useState(0);
   const paged = outputs.length > OUTPUTS_PAGE_SIZE;
   const filtered = outputs.filter((o) => {
+    if (!paged) return true; // the filters are shown only above one page, so none apply below it
     if (kindFilter !== 'all' && o.tool !== kindFilter) return false;
     const state = o.state.toUpperCase();
     if (statusFilter === 'running') return !(state in STATE_STATUS);
@@ -133,7 +134,7 @@ export function DatasetPage() {
   const outputPages = Math.max(1, Math.ceil(filtered.length / OUTPUTS_PAGE_SIZE));
   const pageAt = Math.min(outputPage, outputPages - 1);
   const pageRows = filtered.slice(pageAt * OUTPUTS_PAGE_SIZE, (pageAt + 1) * OUTPUTS_PAGE_SIZE);
-  const filtering = kindFilter !== 'all' || statusFilter !== 'all';
+  const filtering = paged && (kindFilter !== 'all' || statusFilter !== 'all');
 
   const [renaming, setRenaming] = useState<string | null>(null);
   const rename = useMutation({
@@ -327,7 +328,7 @@ export function DatasetPage() {
                 <Skeleton shape="lines" count={2} label="Loading outputs" />
               </div>
             ) : outputs.length === 0 ? (
-              <p className="box-empty">Nothing has been made from this dataset yet. Use Train a model or Export below.</p>
+              <p className="box-empty">Nothing has been made from this dataset yet. Use Train a model or Export above.</p>
             ) : filtered.length === 0 ? (
               <p className="box-empty">
                 Nothing matches these filters.{' '}
