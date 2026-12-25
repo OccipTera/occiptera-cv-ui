@@ -301,5 +301,65 @@ describe('the readiness advice on the dataset page', () => {
     await renderApp('/datasets/ds_1', none);
     expect(await screen.findByText('Looks ready to train. Checked: frames, validation split and classes.')).toBeInTheDocument();
   });
+  describe('the Made from card with many outputs', () => {
+    function many(n: number) {
+      return Array.from({ length: n }, (_, i) =>
+        output(`run-${i + 1}`, {
+          tool: i % 3 === 0 ? 'export' : 'train',
+          kind: i % 3 === 0 ? 'export' : 'training',
+          settings: i % 3 === 0 ? { format: 'yolo', includeFrames: false } : { modelId: 'yolov8n', epochs: 50, imageSize: 640 },
+          state: i % 4 === 0 ? 'FAILED' : 'COMPLETED',
+          createdAt: `2026-11-19T10:${String(59 - i).padStart(2, '0')}:00+00:00`,
+        }),
+      );
+    }
+
+    it('shows one page of 10 with a pager and the filters, and the feature cards come before it', async () => {
+      await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: many(25) } }));
+      const card = await screen.findByRole('region', { name: 'Made from Street' });
+      expect(within(within(card).getByRole('table')).getAllByRole('row').slice(1)).toHaveLength(10);
+      expect(within(card).getByText('1-10 of 25')).toBeInTheDocument();
+      expect(within(card).getByRole('radiogroup', { name: 'Filter by kind' })).toBeInTheDocument();
+      expect(within(card).getByRole('button', { name: 'Previous page' })).toBeDisabled();
+      const use = screen.getByRole('region', { name: 'Use v2' });
+      expect(use.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      await userEvent.click(within(card).getByRole('button', { name: 'Next page' }));
+      expect(within(card).getByText('11-20 of 25')).toBeInTheDocument();
+      await userEvent.click(within(card).getByRole('button', { name: 'Next page' }));
+      expect(within(card).getByText('21-25 of 25')).toBeInTheDocument();
+      expect(within(card).getByRole('button', { name: 'Next page' })).toBeDisabled();
+    });
+
+    it('narrows by kind and status and goes back to the first page', async () => {
+      await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: many(25) } }));
+      const card = await screen.findByRole('region', { name: 'Made from Street' });
+      await userEvent.click(within(card).getByRole('button', { name: 'Next page' }));
+      await userEvent.click(within(within(card).getByRole('radiogroup', { name: 'Filter by kind' })).getByRole('radio', { name: 'Export' }));
+      // Indexes 0, 3, 6, ... 24 are exports: 9 of them, so one page.
+      expect(within(card).getByText('1-9 of 9')).toBeInTheDocument();
+      expect(within(card).getByText('9 of 25')).toBeInTheDocument();
+      await userEvent.click(within(within(card).getByRole('radiogroup', { name: 'Filter by status' })).getByRole('radio', { name: 'Done' }));
+      // Of those, 0, 12 and 24 fail (multiples of 4): 6 are done.
+      expect(within(card).getByText('1-6 of 6')).toBeInTheDocument();
+    });
+
+    it('says nothing matches and clears the filters', async () => {
+      await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: many(12).map((o) => ({ ...o, state: 'COMPLETED' })) } }));
+      const card = await screen.findByRole('region', { name: 'Made from Street' });
+      await userEvent.click(within(within(card).getByRole('radiogroup', { name: 'Filter by status' })).getByRole('radio', { name: 'Failed' }));
+      expect(within(card).getByText(/Nothing matches these filters/)).toBeInTheDocument();
+      await userEvent.click(within(card).getByRole('button', { name: 'Clear filters' }));
+      expect(within(card).getByText('1-10 of 12')).toBeInTheDocument();
+    });
+
+    it('has no filters or pager for one page of outputs', async () => {
+      await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: many(10) } }));
+      const card = await screen.findByRole('region', { name: 'Made from Street' });
+      expect(within(card).getAllByRole('row')).toHaveLength(11);
+      expect(within(card).queryByRole('radiogroup', { name: 'Filter by kind' })).toBeNull();
+      expect(within(card).queryByRole('button', { name: 'Next page' })).toBeNull();
+    });
+  });
 });
 
