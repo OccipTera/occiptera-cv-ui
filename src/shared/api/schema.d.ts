@@ -289,6 +289,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The evaluations of a version, newest first
+         * @description Without their documents: open one to read its scores.
+         */
+        get: operations["datasets_evaluations"];
+        put?: never;
+        /**
+         * Evaluate a model on a version
+         * @description Starts an evaluation of one of your models on a version's frames (validation by default in the page). The model runs on the
+         *     machine it was trained on: a model trained in the cloud, or whose origin is unknown, is a 409 for now. With an
+         *     ``Idempotency-Key`` a retry returns the evaluation it started.
+         */
+        post: operations["datasets_startEvaluation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/evaluations/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The models you can evaluate on a version, with their class overlap
+         * @description Your trained models, each with where it was trained, how its classes meet this version's and why it cannot be
+         *     evaluated (when it cannot). Nothing is hashed here; the splits carry the version's frame counts.
+         */
+        get: operations["datasets_evaluationCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/evaluations/{evaluation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One evaluation and, once it is completed, its result
+         * @description While it is active this costs one small read. A completed evaluation's stored document is read with a bound and parsed
+         *     against what the API recorded; one that does not match reads as FAILED with a fixed text.
+         */
+        get: operations["datasets_evaluation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/evaluations/{evaluation_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop an evaluation */
+        post: operations["datasets_cancelEvaluation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/evaluations/{evaluation_id}/frames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Links to the worst frames of a completed evaluation
+         * @description Short-lived JPEG links, only for the frames the stored document lists and only for pictures that passed a size and type
+         *     check. The links are inline JPEGs; the answer is never cached.
+         */
+        get: operations["datasets_evaluationFrames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/evaluations/{evaluation_id}/review-opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Note that a worst frame was opened in Review
+         * @description Writes one audit line and nothing else.
+         */
+        post: operations["datasets_evaluationReviewOpened"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/datasets/{dataset_id}/versions/{version_id}/exports": {
         parameters: {
             query?: never;
@@ -2098,6 +2224,212 @@ export interface components {
             /** Groups */
             groups: components["schemas"]["DuplicateGroup"][];
         };
+        /**
+         * Evaluation
+         * @description One evaluation. Everything here is mapped by the API or parsed by core from the stored document, never a worker's text.
+         */
+        Evaluation: {
+            /**
+             * Classes
+             * @description The document's class order: every model class, then the version-only classes
+             */
+            classes: string[];
+            /** Createdat */
+            createdAt: string;
+            /** Datasetid */
+            datasetId: string;
+            /**
+             * Document
+             * @description The validated result (type evaluation, version 1), only when COMPLETED and readable
+             */
+            document?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Error
+             * @description One of a fixed set of reasons, for a failed or stopped evaluation
+             */
+            error?: string | null;
+            /** Evaluationid */
+            evaluationId: string;
+            /** Finishedat */
+            finishedAt?: string | null;
+            model: components["schemas"]["EvaluationModel"];
+            /** Percent */
+            percent: number;
+            /**
+             * Placement
+             * @description machine: where it runs, the machine the model was trained on
+             */
+            placement: string;
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "val" | "train" | "all";
+            /**
+             * Stage
+             * @description preparing, downloading, staging, cutting, predicting, scoring or uploading
+             */
+            stage?: string | null;
+            /**
+             * State
+             * @description QUEUED, RUNNING, COMPLETED, FAILED or CANCELLED
+             */
+            state: string;
+            /** Versionid */
+            versionId: string;
+        };
+        /** EvaluationCandidate */
+        EvaluationCandidate: {
+            /** Basemodel */
+            baseModel?: string | null;
+            classes?: components["schemas"]["EvaluationClassOverlap"] | null;
+            /** Disabledmessage */
+            disabledMessage?: string | null;
+            /**
+             * Disabledreason
+             * @description family, not-yet, no-machine, no-class-in-common or classes-unreadable
+             */
+            disabledReason?: string | null;
+            /** Evaluable */
+            evaluable: boolean;
+            /** Family */
+            family?: string | null;
+            /** Finalmetrics */
+            finalMetrics?: {
+                [key: string]: unknown;
+            } | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /**
+             * Placement
+             * @description machine, cloud or unknown: where the model was trained (only machine can be evaluated yet)
+             */
+            placement: string;
+            /** Runid */
+            runId: string;
+            /**
+             * Sameversion
+             * @description The model was trained on this very version
+             */
+            sameVersion: boolean;
+            /**
+             * Samevideo
+             * @description The model was trained on another version of the same video
+             */
+            sameVideo: boolean;
+            /** Task */
+            task?: string | null;
+            trainedOn: components["schemas"]["EvaluationTrainedOn"];
+        };
+        /** EvaluationCandidates */
+        EvaluationCandidates: {
+            /** Models */
+            models: components["schemas"]["EvaluationCandidate"][];
+            /** Splits */
+            splits: components["schemas"]["EvaluationSplitOption"][];
+        };
+        /** EvaluationClassOverlap */
+        EvaluationClassOverlap: {
+            /**
+             * Model
+             * @description Classes the model knows
+             */
+            model: number;
+            /**
+             * Modelonly
+             * @description Model classes this version does not have
+             */
+            modelOnly: string[];
+            /**
+             * Shared
+             * @description Classes the model and this version name the same
+             */
+            shared: number;
+            /**
+             * Versiononly
+             * @description Version classes the model does not have
+             */
+            versionOnly: string[];
+        };
+        /** EvaluationFrame */
+        EvaluationFrame: {
+            /**
+             * Frame
+             * @description The frame number in the source video
+             */
+            frame: number;
+            /**
+             * Index
+             * @description 1 to 24: the document's worst-frame index
+             */
+            index: number;
+            /**
+             * Url
+             * @description Short-lived read link to the clean JPEG
+             */
+            url: string;
+        };
+        /** EvaluationFrames */
+        EvaluationFrames: {
+            /** Frames */
+            frames: components["schemas"]["EvaluationFrame"][];
+        };
+        /** EvaluationList */
+        EvaluationList: {
+            /** Items */
+            items: components["schemas"]["Evaluation"][];
+        };
+        /** EvaluationModel */
+        EvaluationModel: {
+            /** Basemodel */
+            baseModel: string;
+            /**
+             * Deleted
+             * @description The model's training run was deleted; the evaluation stays
+             */
+            deleted: boolean;
+            /** Family */
+            family: string;
+            /** Runid */
+            runId: string;
+            /** Task */
+            task: string;
+            /** Trainedondataset */
+            trainedOnDataset: string;
+            /** Trainedonversion */
+            trainedOnVersion: string;
+            /** Weightssha256 */
+            weightsSha256: string;
+        };
+        /** EvaluationSplitOption */
+        EvaluationSplitOption: {
+            /**
+             * Frames
+             * @description Frames of this version in the split (0: nothing to evaluate)
+             */
+            frames: number;
+            /** Help */
+            help: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** EvaluationTrainedOn */
+        EvaluationTrainedOn: {
+            /** Datasetid */
+            datasetId: string;
+            /** Datasetname */
+            datasetName: string;
+            /** Versionid */
+            versionId: string;
+            /** Versionname */
+            versionName: string;
+            /** Versionnumber */
+            versionNumber: number;
+        };
         /** ExportFile */
         ExportFile: {
             /**
@@ -2704,6 +3036,8 @@ export interface components {
         NotificationSource: {
             /** Datasetid */
             datasetId?: string | null;
+            /** Evaluationid */
+            evaluationId?: string | null;
             /** Jobid */
             jobId?: string | null;
             /** Runid */
@@ -3049,6 +3383,19 @@ export interface components {
              * @default 0.2
              */
             val: number;
+        };
+        /**
+         * StartEvaluation
+         * @description The two things the caller chooses. Where it runs, the weights, the classes and every key come from the server.
+         */
+        StartEvaluation: {
+            /** Modelrunid */
+            modelRunId: string;
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "val" | "train" | "all";
         };
         /** StartExport */
         StartExport: {
@@ -3941,6 +4288,269 @@ export interface operations {
             };
             /** @description A model or export uses this version. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_evaluations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_startEvaluation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartEvaluation"];
+            };
+        };
+        responses: {
+            /** @description A completed evaluation of these weights, this version and split already exists; nothing was queued. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Evaluation"];
+                };
+            };
+            /** @description The model cannot be evaluated yet, the weights changed, no class is in common, or an evaluation is already running. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many evaluations started in a minute. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The weights could not be checked; try again. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasets_evaluationCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationCandidates"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_evaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Evaluation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_cancelEvaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Evaluation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_evaluationFrames: {
+        parameters: {
+            query?: {
+                /** @description Only this worst-frame index */
+                index?: number | null;
+            };
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationFrames"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    datasets_evaluationReviewOpened: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
