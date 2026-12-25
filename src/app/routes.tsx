@@ -261,8 +261,10 @@ const optionRoute = createRoute({
   path: 'datasets/$datasetId/$versionId/$optionId',
   validateSearch: (search: Record<string, unknown>): { from?: string; run?: string } => {
     const out: { from?: string; run?: string } = {};
-    if (typeof search.from === 'string' && search.from) out.from = search.from;
-    if (typeof search.run === 'string' && search.run) out.run = search.run;
+    // The router parses an all-digit value as a number; ids are text, so it is turned back into one.
+    const text = (value: unknown) => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
+    if (text(search.from)) out.from = text(search.from);
+    if (text(search.run)) out.run = text(search.run);
     return out;
   },
   component: OptionRoutePage,

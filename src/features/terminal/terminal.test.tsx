@@ -420,15 +420,15 @@ describe('clearing the output', () => {
 });
 
 describe('the dock on a training page', () => {
-  async function openTrain(search: string) {
+  async function openTrain(search: string, outputIds: string[] = ['A', 'B']) {
     window.localStorage.setItem('cvf.terminalCollapsed', '0');
     const mock = mockApi();
     mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false }));
-    mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({ items: [] }));
+    mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({ items: outputIds.map((id) => ({ outputId: id, tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', settings: {}, state: 'COMPLETED', percent: 100, createdAt: null, endedAt: null, error: null, result: {} })) }));
     mock.on('GET', '/api/v1/jobs/:id/logs', () => ({
       items: [
-        ev('1-0', { jobId: '1001', message: 'line of run A', attemptId: 'A' }),
-        ev('2-0', { jobId: '1001', message: 'line of run B', attemptId: 'B' }),
+        ev('1-0', { jobId: '1001', message: 'line of run A', attemptId: outputIds[0] }),
+        ev('2-0', { jobId: '1001', message: 'line of run B', attemptId: outputIds[1] }),
         ev('3-0', { jobId: '1001', message: 'line of the job', attemptId: '' }),
       ],
       hasMore: false,
@@ -447,5 +447,17 @@ describe('the dock on a training page', () => {
     await openTrain('');
     expect(screen.getByText('line of run A')).toBeInTheDocument();
     expect(screen.getByText('line of run B')).toBeInTheDocument();
+  });
+
+  it('shows the whole log when ?run= names a run this version does not have', async () => {
+    await openTrain('?run=gone');
+    expect(screen.getByText('line of run A')).toBeInTheDocument();
+    expect(screen.getByText('line of run B')).toBeInTheDocument();
+  });
+
+  it('scopes to a run whose id is all digits, which the router parses as a number', async () => {
+    await openTrain('?run=12345', ['12345', 'B']);
+    expect(screen.getByText('line of run A')).toBeInTheDocument();
+    expect(screen.queryByText('line of run B')).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams, useSearch } from '@tanstack/react-router';
 import { useApi } from '@/app/services.tsx';
 import { TerminalDock } from '@/features/terminal/TerminalDock.tsx';
-import { datasetOptions } from './queries.ts';
+import { datasetOptions, datasetOutputsOptions } from './queries.ts';
 import { lazy, Suspense, type ComponentType } from 'react';
 import { Breadcrumb } from './Breadcrumb.tsx';
 import { ExportToolPage } from './export/ExportToolPage.tsx';
@@ -24,13 +24,17 @@ export function OptionRoutePage() {
   const search = useSearch({ strict: false }) as { run?: unknown };
   const api = useApi();
   const dataset = useQuery(datasetOptions(api, datasetId)).data;
+  const outputs = useQuery({ ...datasetOutputsOptions(api, datasetId, versionId), enabled: optionId === 'train' }).data?.items;
   const option = findOption(optionId);
   if (!option) return <p className="empty-hint">There is nothing called &ldquo;{optionId}&rdquo; to do with a dataset.</p>;
   const Live = option.status === 'live' ? LIVE_PAGES[option.id] : undefined;
   // Training writes its output to the stream of the dataset's first source job; the dock sits under the page as it does under a job's steps.
   const logJobId = optionId === 'train' ? (dataset?.sourceJobIds?.[0] ?? null) : null;
-  // On a run's page the dock shows that run's lines only; the fresh page shows the whole log.
-  const runId = optionId === 'train' && typeof search.run === 'string' && search.run ? search.run : undefined;
+  // On a run's page the dock shows that run's lines only; the fresh page, and a `run` that is not a train output of this version
+  // (stale or unknown, as TrainPage also treats it), show the whole log. The router may parse an all-digit id as a number, so it is compared as text.
+  const named = optionId === 'train' && (typeof search.run === 'string' || typeof search.run === 'number') ? String(search.run) : '';
+  // Until the outputs arrive a named run is kept, so a valid run page does not flash the whole log first.
+  const runId = named && (!outputs || outputs.some((o) => o.tool === 'train' && o.outputId === named)) ? named : undefined;
   return (
     <div className="job-frame">
       <div className="view-slot">
