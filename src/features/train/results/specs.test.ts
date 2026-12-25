@@ -69,6 +69,12 @@ describe('the confusion matrix spec', () => {
     expect(spec.cells.find((c) => c.row === 4 && c.column === 4)!.label).toBe('–');
   });
 
+  it('marks every cell of a class with no validation pictures as empty, not 0%', () => {
+    const empty = heatmapSpecFor({ type: 'confusion-matrix', version: 1, classes: ['a', 'b'], matrix: [[5, 1], [0, 0]] }, 'Confusion matrix', '')!;
+    expect(empty.cells.filter((c) => c.row === 1).every((c) => c.empty && c.label === '–')).toBe(true);
+    expect(empty.cells.filter((c) => c.row === 0).some((c) => c.empty)).toBe(false);
+  });
+
   it('refuses a grid above 20 classes and lists the ten most-confused pairs instead', () => {
     const classes = Array.from({ length: 21 }, (_, i) => `c${i}`);
     const matrix = classes.map((_, row) => classes.map((_, column) => (row === column ? 10 : row < column ? 1 : 2)));

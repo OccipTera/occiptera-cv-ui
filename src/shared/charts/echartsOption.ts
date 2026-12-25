@@ -13,7 +13,7 @@ export interface ChartTheme {
   tokens: Record<string, string>;
 }
 
-export const BASE_TOKENS = ['--text', '--muted', '--faint', '--border', '--surface', '--on-accent', '--accent', '--accent-soft'];
+export const BASE_TOKENS = ['--text', '--muted', '--faint', '--border', '--border-strong', '--surface', '--on-accent', '--accent', '--accent-soft'];
 const FALLBACK = '#888888';
 
 const POINT_DOTS_MAX = 100;
@@ -170,10 +170,18 @@ function heatmapOption(spec: HeatmapChartSpec, theme: ChartTheme): EChartsCoreOp
     series: [
       {
         type: 'heatmap',
-        data: spec.cells.map((c) => ({
-          value: [c.column, c.row, c.value],
-          label: { show: true, formatter: c.label, color: (c.value - min) / (max - min) > 0.55 ? light : dark },
-        })),
+        data: spec.cells.map((c) =>
+          c.empty
+            ? {
+                value: [c.column, c.row, c.value],
+                label: { show: true, formatter: c.label, color: tok(theme, '--muted') },
+                itemStyle: { color: 'transparent', borderColor: tok(theme, '--border-strong'), borderType: 'dashed', borderWidth: 1 },
+              }
+            : {
+                value: [c.column, c.row, c.value],
+                label: { show: true, formatter: c.label, color: (c.value - min) / (max - min) > 0.55 ? light : dark },
+              },
+        ),
         itemStyle: { borderColor: tok(theme, '--surface'), borderWidth: 2 },
         emphasis: { itemStyle: { borderColor: tok(theme, '--text'), borderWidth: 2 } },
       },

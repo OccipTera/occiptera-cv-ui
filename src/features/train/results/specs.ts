@@ -65,6 +65,11 @@ export function heatmapSpecFor(doc: ConfusionMatrixDocument, title: string, help
   doc.classes.forEach((_, row) => {
     const total = doc.matrix[row]!.reduce((sum, count) => sum + count, 0);
     doc.classes.forEach((_, column) => {
+      // A class with no validation pictures has nothing to measure: dashed empty cells, not 0%.
+      if (total === 0) {
+        cells.push({ row, column, value: 0, label: '\u2013', empty: true });
+        return;
+      }
       const count = doc.matrix[row]![column]!;
       const share = total ? (count / total) * 100 : 0;
       // Background against background is not a result: the cell is empty, not "0%".

@@ -17,6 +17,8 @@ export interface HeatmapCell {
   value: number;
   /** The text drawn in the cell, for example "90%". */
   label: string;
+  /** Nothing to measure here (a row with no validation pictures): drawn as a dashed empty cell, not as 0%. */
+  empty?: boolean;
 }
 
 interface ChartBase {

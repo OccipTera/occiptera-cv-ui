@@ -379,6 +379,15 @@ describe('the classification results (#241)', () => {
     expect(within(tiles).getByText('0.98')).toBeInTheDocument();
   });
 
+  it('draws no Top-5 line with five classes or fewer and says why, and draws it above that', () => {
+    const { unmount } = clsPanel(clsCompleteFixture);
+    expect(screen.getByText(/Top-5 is not drawn: it is always 100% with five classes or fewer\./)).toBeInTheDocument();
+    expect(screen.queryByText('Top-5 accuracy', { selector: '.chart-legend *' })).not.toBeInTheDocument();
+    unmount();
+    clsPanel(clsManyFixture);
+    expect(screen.queryByText(/Top-5 is not drawn/)).not.toBeInTheDocument();
+  });
+
   it('renders a class name that looks like markup as text, never as HTML', () => {
     const crop = clsCompleteFixture.documents['crop-summary'] as Record<string, unknown>;
     const markup = {

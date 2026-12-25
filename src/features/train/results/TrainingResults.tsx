@@ -15,6 +15,8 @@ const NOT_RECORDED = 'Not recorded for this run. Runs trained from now on record
 const APPEARS_WHEN_FINISHED = 'Appears when the run finishes';
 const APPEARS_WHEN_FINISHED_HINT = "It is made from the best epoch's final check on the validation frames.";
 const TOP5_FEW_CLASSES = 'Not recorded: always 100% with five classes or fewer.';
+const TOP5_FEW_CLASSES_CHART = 'How often the right class is the first guess, after each epoch. Higher is better. Top-5 is not drawn: it is always 100% with five classes or fewer.';
+const TOP5_ID = 'top5Accuracy';
 
 /** One renderer per document type the contract can produce; a type with no renderer here is skipped. */
 type DocumentRenderer = (doc: ConfusionMatrixDocument | CropSummaryDocument, title: string, help: string) => ReactNode;
@@ -294,9 +296,13 @@ export function TrainingResults({
             .filter((view) => view.metrics.length > 0);
           const viewId = viewByChart[chart.id] ?? views[0]?.id;
           const view = views.find((v) => v.id === viewId);
-          const metricIds = view ? view.metrics : (chart.metrics ?? []).filter(inFamily);
+          const allIds = view ? view.metrics : (chart.metrics ?? []).filter(inFamily);
+          // Top-5 is always 100% with five classes or fewer: its line is not drawn and the sentence says why.
+          const dropTop5 = classCount != null && classCount <= 5 && allIds.includes(TOP5_ID);
+          const metricIds = dropTop5 ? allIds.filter((id) => id !== TOP5_ID) : allIds;
           if (metricIds.length === 0) return null;
-          const spec = lineSpecFor(chart, metricIds, metricById, shown, { xDomain });
+          const baseSpec = lineSpecFor(chart, metricIds, metricById, shown, { xDomain });
+          const spec = dropTop5 ? { ...baseSpec, description: TOP5_FEW_CLASSES_CHART } : baseSpec;
           const drawn = seriesWithData(spec);
           // The overfitting check pairs the training and validation series of one quantity.
           let warn: string | undefined;
