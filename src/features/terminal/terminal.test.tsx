@@ -80,19 +80,30 @@ describe('what the terminal shows', () => {
     expect(visibleLines(withMarkers, 'info', '').map((l) => l.message)).toEqual(['hello world', 'careful', 'boom']);
   });
 
+  it('with a run id keeps that run\'s lines and the job-level ones; without it keeps every line', () => {
+    const mixed = [
+      ev('1-0', { message: 'of A', attemptId: 'A' }),
+      ev('2-0', { message: 'of B', attemptId: 'B' }),
+      ev('3-0', { message: 'of the job', attemptId: '' }),
+    ];
+    expect(visibleLines(mixed, 'info', '', 'A').map((l) => l.message)).toEqual(['of A', 'of the job']);
+    expect(visibleLines(mixed, 'info', '', 'B').map((l) => l.message)).toEqual(['of B', 'of the job']);
+    expect(visibleLines(mixed, 'info', '').map((l) => l.message)).toEqual(['of A', 'of B', 'of the job']);
+  });
+
   it('searches the message only: where a line came from is not part of it', () => {
     expect(visibleLines(lines, 'debug', 'WORLD').map((l) => l.message)).toEqual(['hello world']);
     expect(visibleLines(lines, 'info', 'training')).toEqual([]);
   });
 });
 
-function mountTerminal(jobId: string, mock: MockApi = mockApi()) {
+function mountTerminal(jobId: string, mock: MockApi = mockApi(), runId?: string) {
   const api = createApi({ baseUrl: 'http://api.test', fetch: mock.fetch as typeof fetch });
   const services: Services = { api, config: { apiBaseUrl: 'http://api.test' }, auth: noAuth, session: null };
   return render(
     <ServicesProvider services={services}>
       <QueryClientProvider client={createQueryClient()}>
-        <Terminal jobId={jobId} />
+        <Terminal jobId={jobId} runId={runId} />
       </QueryClientProvider>
     </ServicesProvider>,
   );
@@ -107,6 +118,19 @@ describe('the terminal', () => {
     mountTerminal('A');
     expect(screen.getByText('line of A')).toBeInTheDocument();
     expect(screen.queryByText('line of B')).toBeNull();
+  });
+
+  it('given a run id, shows that run\'s lines and the job-level ones, not another run\'s', () => {
+    useLogStore.getState().touch('A');
+    useLogStore.getState().add('A', [
+      ev('1-0', { message: 'line of run one', attemptId: 'run-1' }),
+      ev('2-0', { message: 'line of run two', attemptId: 'run-2' }),
+      ev('3-0', { message: 'line of the job', attemptId: '' }),
+    ]);
+    mountTerminal('A', mockApi(), 'run-1');
+    expect(screen.getByText('line of run one')).toBeInTheDocument();
+    expect(screen.getByText('line of the job')).toBeInTheDocument();
+    expect(screen.queryByText('line of run two')).toBeNull();
   });
 
   it('filters by level and by search text', async () => {
@@ -392,5 +416,36 @@ describe('clearing the output', () => {
     expect(screen.queryByText('old line')).toBeNull();
     act(() => useLogStore.getState().add('A', [ev('2-0', { message: 'new line' })]));
     expect(screen.getByText('new line')).toBeInTheDocument();
+  });
+});
+
+describe('the dock on a training page', () => {
+  async function openTrain(search: string) {
+    window.localStorage.setItem('cvf.terminalCollapsed', '0');
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false }));
+    mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({ items: [] }));
+    mock.on('GET', '/api/v1/jobs/:id/logs', () => ({
+      items: [
+        ev('1-0', { jobId: '1001', message: 'line of run A', attemptId: 'A' }),
+        ev('2-0', { jobId: '1001', message: 'line of run B', attemptId: 'B' }),
+        ev('3-0', { jobId: '1001', message: 'line of the job', attemptId: '' }),
+      ],
+      hasMore: false,
+    }));
+    await renderApp(`/datasets/ds_1/dsv_2/train${search}`, mock);
+    await screen.findByText('line of the job');
+  }
+
+  it('shows only the named run\'s lines (and the job-level ones) when the page names a run', async () => {
+    await openTrain('?run=A');
+    expect(screen.getByText('line of run A')).toBeInTheDocument();
+    expect(screen.queryByText('line of run B')).toBeNull();
+  });
+
+  it('shows the whole log on the fresh page', async () => {
+    await openTrain('');
+    expect(screen.getByText('line of run A')).toBeInTheDocument();
+    expect(screen.getByText('line of run B')).toBeInTheDocument();
   });
 });
