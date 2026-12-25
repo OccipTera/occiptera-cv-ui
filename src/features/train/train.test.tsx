@@ -921,6 +921,8 @@ describe('the licence line under each option of the base model list', () => {
       'Apache-2.0', 'Apache-2.0', 'Apache-2.0', 'Apache-2.0',
       'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0',
       'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0',
+      'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0',
+      'Apache-2.0', 'Apache-2.0', 'Apache-2.0',
     ]);
   });
 
@@ -938,7 +940,7 @@ describe('the licence line under each option of the base model list', () => {
     withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => ({ ...family, licence: null })) });
     await open(s);
     await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
-    expect(rows().map((row) => row.licence)).toEqual(Array(16).fill('Licence not recorded'));
+    expect(rows().map((row) => row.licence)).toEqual(Array(22).fill('Licence not recorded'));
   });
 
   it('shows a code that looks like markup as literal text', async () => {

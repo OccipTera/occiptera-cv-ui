@@ -504,6 +504,7 @@ export function TrainPage() {
               totalEpochs={totalEpochs}
               family={metrics.data?.family}
               samplePredictions={metrics.data?.samplePredictions}
+              cropSummary={metrics.data?.cropSummary}
               sampleMasks={metrics.data?.sampleMasks}
               sampleMasksListed={metrics.data?.sampleMasksListed}
               runId={shown?.runId ?? ''}

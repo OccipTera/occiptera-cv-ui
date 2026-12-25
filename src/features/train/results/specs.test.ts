@@ -91,8 +91,8 @@ describe('the training contract parser', () => {
 
   it('reads the tasks, the family fields and the tile union', async () => {
     const contract = await parsed(contractFixture);
-    expect(contract.tasks.map((task) => task.id)).toEqual(['detect', 'segment', 'obb']);
-    expect(contract.tasks.map((task) => task.label)).toEqual(['Object detection', 'Instance segmentation', 'Oriented object detection']);
+    expect(contract.tasks.map((task) => task.id)).toEqual(['detect', 'segment', 'obb', 'classify']);
+    expect(contract.tasks.map((task) => task.label)).toEqual(['Object detection', 'Instance segmentation', 'Oriented object detection', 'Image classification']);
     const detect = contract.families.find((family) => family.id === 'ultralytics.detect')!;
     expect(detect.task).toBe('detect');
     expect(detect.layout).toBe('yolo-boxes');
