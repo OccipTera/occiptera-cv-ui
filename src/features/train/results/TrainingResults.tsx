@@ -4,8 +4,8 @@ import { Chart } from '@/shared/charts/Chart.tsx';
 import { useHiddenSeries } from '@/shared/charts/ChartLegend.tsx';
 import { seriesWithData, type LineChartSpec } from '@/shared/charts/spec.ts';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
-import { tileMetric, type ContractMetric, type TrainingContract } from '../contract.ts';
-import type { ConfusionMatrixDocument, EpochPoint, SampleMasksDocument, SamplePredictionsDocument } from '../runs.ts';
+import { tileMetric, type ContractDocument, type ContractMetric, type TrainingContract } from '../contract.ts';
+import type { ConfusionMatrixDocument, CropSummaryDocument, EpochPoint, SampleMasksDocument, SamplePredictionsDocument } from '../runs.ts';
 import { confusedPairs, heatmapSpecFor, lineSpecFor, windowSeries } from './specs.ts';
 import { overfittingRange, overfittingSentence } from './overfitting.ts';
 import { SamplePredictions } from './SamplePredictions.tsx';
@@ -14,12 +14,80 @@ import './TrainingResults.css';
 const NOT_RECORDED = 'Not recorded for this run. Runs trained from now on record it.';
 const APPEARS_WHEN_FINISHED = 'Appears when the run finishes';
 const APPEARS_WHEN_FINISHED_HINT = "It is made from the best epoch's final check on the validation frames.";
+const TOP5_FEW_CLASSES = 'Not recorded: always 100% with five classes or fewer.';
 
 /** One renderer per document type the contract can produce; a type with no renderer here is skipped. */
-type DocumentRenderer = (doc: ConfusionMatrixDocument, title: string, help: string) => ReactNode;
+type DocumentRenderer = (doc: ConfusionMatrixDocument | CropSummaryDocument, title: string, help: string) => ReactNode;
+
+/** A share as a percentage in the words the mock uses: 0.1 reads as "10%", 0.125 as "12.5%". */
+const percent = (value: number): string => `${Number((value * 100).toFixed(4))}%`;
+
+/** The "Object pictures" card (#241): the cutting rule, one row per class, the skipped and thinned counts and the warning rows. */
+function ObjectPictures({ doc, title }: { doc: CropSummaryDocument; title: string }) {
+  // The skipped and thinned sentences, one per count that is not zero: a clean run says nothing.
+  const facts: Array<{ count: number; sentence: string }> = [];
+  if (doc.skipped.tooSmall > 0) facts.push({ count: doc.skipped.tooSmall, sentence: `boxes were under ${doc.minSide} px and skipped.` });
+  if (doc.skipped.degenerate > 0) facts.push({ count: doc.skipped.degenerate, sentence: 'boxes were degenerate and skipped.' });
+  if (doc.skipped.noObject > 0) facts.push({ count: doc.skipped.noObject, sentence: 'boxes had no object and were skipped.' });
+  if (doc.thinned > 0) facts.push({ count: doc.thinned, sentence: `pictures were thinned out (more than ${doc.maxPerObject} of one object).` });
+  return (
+    <>
+      <div className="res-card-head">
+        <h3 className="res-card-title">{title}</h3>
+      </div>
+      <p className="res-sentence">
+        Cut as a square around each box with {percent(doc.padding)} padding; boxes under {doc.minSide} px skipped; at most {doc.maxPerObject} pictures per object.
+      </p>
+      <div className="dt-wrap res-crops-table">
+        <table className="dt">
+          <thead>
+            <tr>
+              <th scope="col">Class</th>
+              <th scope="col" className="num">Training pictures</th>
+              <th scope="col" className="num">Validation pictures</th>
+              <th scope="col" className="num">Training objects</th>
+              <th scope="col" className="num">Validation objects</th>
+            </tr>
+          </thead>
+          <tbody>
+            {doc.perClass.map((row) => (
+              <tr key={row.classId}>
+                <td>
+                  <b className="dt-strong">{doc.classes[row.classId]}</b>
+                </td>
+                <td className="num">{row.trainPictures.toLocaleString('en-US')}</td>
+                <td className="num">{row.valPictures.toLocaleString('en-US')}</td>
+                <td className="num">{row.trainObjects.toLocaleString('en-US')}</td>
+                <td className="num">{row.valObjects.toLocaleString('en-US')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {facts.length > 0 ? (
+        <ul className="res-facts">
+          {facts.map((fact) => (
+            <li key={fact.sentence}>
+              <b>{fact.count.toLocaleString('en-US')}</b> {fact.sentence}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {doc.classesWithoutValidation.map((id) => (
+        <p className="res-warn" role="status" key={id}>
+          <TriangleAlert aria-hidden="true" />
+          <span>
+            <b>{doc.classes[id]}</b> has no validation pictures: it has only one labelled object, so its accuracy is not measured. Label another {doc.classes[id]} to check it.
+          </span>
+        </p>
+      ))}
+    </>
+  );
+}
 
 const documentRenderers: Record<string, DocumentRenderer> = {
   'confusion-matrix': (doc, title, help) => {
+    if (!('matrix' in doc)) return null;
     const spec = heatmapSpecFor(doc, title, help);
     if (!spec) {
       // Above 20 classes a grid would be unreadable: the ten most-confused pairs as a list.
@@ -45,12 +113,18 @@ const documentRenderers: Record<string, DocumentRenderer> = {
     // The chart carries the title and the sentence itself (figcaption and description).
     return <Chart spec={spec} />;
   },
+  'crop-summary': (doc, title) => {
+    if (!('perClass' in doc)) return null;
+    return <ObjectPictures doc={doc} title={title} />;
+  },
 };
 
 /** The band word and its icon for a tile value, from the metric's bands and how it is judged. */
 function bandWord(metric: ContractMetric | undefined, value: number | null): { word: string; icon: ReactNode; className: string } {
   if (value == null) return { word: 'Not recorded', icon: null, className: 'none' };
+  // A metric the contract gives no bands has no word: the tile shows the score and nothing else (the mock's Validation loss tile).
   const bands = metric?.bands;
+  if (bands == null) return { word: '', icon: null, className: 'none' };
   if (metric?.better === 'lower') {
     if (bands?.good != null && value <= bands.good) return { word: 'Good', icon: <CircleCheck aria-hidden="true" />, className: 'good' };
     if (bands?.fair != null && value <= bands.fair) return { word: 'Fair', icon: <CircleAlert aria-hidden="true" />, className: 'fair' };
@@ -67,10 +141,12 @@ function Tile({ label, help, value, metric }: { label: string; help: string; val
     <div className="res-tile" role="listitem">
       <div className="res-tile-top">
         <span className="res-tile-label">{label}</span>
-        <span className={`res-word ${band.className}`}>
-          {band.icon}
-          {band.word}
-        </span>
+        {band.word ? (
+          <span className={`res-word ${band.className}`}>
+            {band.icon}
+            {band.word}
+          </span>
+        ) : null}
       </div>
       <span className={`res-tile-value${value == null ? ' none' : ''}`}>{value == null ? '–' : value.toFixed(2)}</span>
       <p className="res-tile-text">{help}</p>
@@ -105,6 +181,7 @@ export function TrainingResults({
   epochs,
   bestEpoch,
   documents,
+  cropSummary,
   running,
   totalEpochs,
   family,
@@ -117,6 +194,8 @@ export function TrainingResults({
   epochs: EpochPoint[];
   bestEpoch: number | null | undefined;
   documents: Record<string, ConfusionMatrixDocument> | undefined;
+  /** The run's crop-summary document: the Object pictures card shows only when the run left one. */
+  cropSummary?: CropSummaryDocument;
   running: boolean;
   totalEpochs: number;
   /** The run's family: only the metrics that list it are shown (a legacy run has none). */
@@ -141,6 +220,13 @@ export function TrainingResults({
   // The run family's entry: its tiles replace the contract's global ones when it lists them.
   const familyEntry = contract?.families.find((entry) => entry.id === effectiveFamily);
   const tiles = familyEntry?.tiles ?? contract?.tiles ?? [];
+  // The run's class count: its confusion matrix's, else its crop summary's (a running run has the latter from the start).
+  const classCount = documents?.['confusion-matrix']?.classes.length ?? cropSummary?.classes.length;
+  // The document's sentence for the run's family: the first helpFor entry that lists it, else the document's own help.
+  const documentHelp = (doc: ContractDocument): string => {
+    const entry = doc.helpFor?.find((entry) => effectiveFamily != null && entry.families.includes(effectiveFamily));
+    return entry?.help ?? doc.help;
+  };
   const shown = windowSeries(epochs, zoom);
   // While a run trains the x axis is fixed to 1..total epochs, so the line grows towards the end.
   const xDomain: [number, number] | undefined = running && zoom == null && totalEpochs > 0 ? [1, totalEpochs] : undefined;
@@ -179,12 +265,14 @@ export function TrainingResults({
         </span>
       </div>
 
-      <div className={`res-tiles${tiles.length === 5 ? ' res-tiles-5' : ''}`} role="list" aria-label="Scores">
+      <div className={`res-tiles${tiles.length === 5 ? ' res-tiles-5' : tiles.length === 3 ? ' res-tiles-3' : ''}`} role="list" aria-label="Scores">
         {tiles.map((tile) => {
           const { metric: metricId, label } = tileMetric(tile);
           if (!inFamily(metricId)) return null;
           const metric = metricById.get(metricId);
-          return <Tile key={metricId} label={label ?? metric?.label ?? metricId} help={metric?.help ?? ''} value={tilePoint?.values[metricId] ?? null} metric={metric} />;
+          // Top-5 accuracy is always 100% with five classes or fewer: the tile says so instead of a score.
+          const fewClasses = metricId === 'top5Accuracy' && classCount != null && classCount <= 5;
+          return <Tile key={metricId} label={label ?? metric?.label ?? metricId} help={fewClasses ? TOP5_FEW_CLASSES : metric?.help ?? ''} value={fewClasses ? null : tilePoint?.values[metricId] ?? null} metric={metric} />;
         })}
       </div>
 
@@ -249,8 +337,12 @@ export function TrainingResults({
         {(contract?.documents ?? []).map((doc) => {
           const renderer = documentRenderers[doc.id];
           if (!renderer) return null;
-          const data = documents?.[doc.id];
+          // The crop summary arrives on its own prop: the documents record holds the matrices only.
+          const data = doc.id === 'crop-summary' ? cropSummary : documents?.[doc.id];
+          // The Object pictures card shows only when the run left a crop summary: a detection or segmentation
+          // run has none, and must not grow an empty card for it.
           if (!data) {
+            if (doc.id === 'crop-summary') return null;
             return (
               <section className="res-card" key={doc.id}>
                 <div className="res-card-head">
@@ -266,13 +358,13 @@ export function TrainingResults({
                     <span>{NOT_RECORDED}</span>
                   )}
                 </div>
-                {running ? <p className="res-sentence">{doc.help}</p> : null}
+                {running ? <p className="res-sentence">{documentHelp(doc)}</p> : null}
               </section>
             );
           }
           return (
             <section className="res-card" key={doc.id}>
-              {renderer(data, doc.title, doc.help)}
+              {renderer(data, doc.title, documentHelp(doc))}
             </section>
           );
         })}

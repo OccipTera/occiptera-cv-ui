@@ -1,0 +1,66 @@
+{
+  "epochs": [
+    { "epoch": 1, "trainLoss": 1.12, "valLoss": 1.26, "top1Accuracy": 0.42, "top5Accuracy": 1 },
+    { "epoch": 2, "trainLoss": 0.86, "valLoss": 0.94, "top1Accuracy": 0.55, "top5Accuracy": 1 },
+    { "epoch": 3, "trainLoss": 0.62, "valLoss": 0.71, "top1Accuracy": 0.66, "top5Accuracy": 1 },
+    { "epoch": 4, "trainLoss": 0.45, "valLoss": 0.55, "top1Accuracy": 0.74, "top5Accuracy": 1 },
+    { "epoch": 5, "trainLoss": 0.33, "valLoss": 0.44, "top1Accuracy": 0.79, "top5Accuracy": 1 },
+    { "epoch": 6, "trainLoss": 0.25, "valLoss": 0.38, "top1Accuracy": 0.83, "top5Accuracy": 1 },
+    { "epoch": 7, "trainLoss": 0.19, "valLoss": 0.34, "top1Accuracy": 0.86, "top5Accuracy": 1 },
+    { "epoch": 8, "trainLoss": 0.16, "valLoss": 0.32, "top1Accuracy": 0.88, "top5Accuracy": 1 },
+    { "epoch": 9, "trainLoss": 0.14, "valLoss": 0.31, "top1Accuracy": 0.9, "top5Accuracy": 1 },
+    { "epoch": 10, "trainLoss": 0.13, "valLoss": 0.31, "top1Accuracy": 0.91, "top5Accuracy": 1 },
+    { "epoch": 11, "trainLoss": 0.12, "valLoss": 0.31, "top1Accuracy": 0.92, "top5Accuracy": 1 },
+    { "epoch": 12, "trainLoss": 0.12, "valLoss": 0.31, "top1Accuracy": 0.92, "top5Accuracy": 1 }
+  ],
+  "finalMetrics": {
+    "top1Accuracy": 0.92,
+    "top5Accuracy": 1,
+    "valLoss": 0.31
+  },
+  "family": "timm.classify",
+  "bestEpoch": 12,
+  "documents": {
+    "confusion-matrix": {
+      "type": "confusion-matrix",
+      "version": 1,
+      "classes": ["car", "bus", "truck"],
+      "matrix": [
+        [262, 14, 14],
+        [19, 375, 16],
+        [0, 0, 0]
+      ]
+    },
+    "crop-summary": {
+      "type": "crop-summary",
+      "version": 1,
+      "classes": ["car", "bus", "truck"],
+      "padding": 0.1,
+      "shape": "square",
+      "minSide": 16,
+      "maxPerObject": 300,
+      "splitBy": "object",
+      "perClass": [
+        { "classId": 0, "trainPictures": 1180, "valPictures": 290, "trainObjects": 4, "valObjects": 1 },
+        { "classId": 1, "trainPictures": 1500, "valPictures": 410, "trainObjects": 6, "valObjects": 2 },
+        { "classId": 2, "trainPictures": 600, "valPictures": 0, "trainObjects": 1, "valObjects": 0 }
+      ],
+      "skipped": { "tooSmall": 37, "degenerate": 0, "noObject": 0 },
+      "thinned": 1460,
+      "classesWithoutValidation": [2]
+    },
+    "sample-classes": {
+      "type": "sample-classes",
+      "version": 1,
+      "classes": ["car", "bus", "truck"],
+      "items": [
+        { "index": 1, "trueClassId": 0, "top": [{ "classId": 0, "confidence": 0.94 }, { "classId": 1, "confidence": 0.04 }, { "classId": 2, "confidence": 0.02 }] },
+        { "index": 2, "trueClassId": 1, "top": [{ "classId": 1, "confidence": 0.97 }, { "classId": 0, "confidence": 0.02 }, { "classId": 2, "confidence": 0.01 }] },
+        { "index": 3, "trueClassId": 0, "top": [{ "classId": 0, "confidence": 0.89 }, { "classId": 1, "confidence": 0.07 }, { "classId": 2, "confidence": 0.04 }] },
+        { "index": 4, "trueClassId": 1, "top": [{ "classId": 1, "confidence": 0.52 }, { "classId": 0, "confidence": 0.44 }, { "classId": 2, "confidence": 0.04 }] },
+        { "index": 5, "trueClassId": 1, "top": [{ "classId": 1, "confidence": 0.88 }, { "classId": 2, "confidence": 0.08 }, { "classId": 0, "confidence": 0.04 }] },
+        { "index": 6, "trueClassId": 0, "top": [{ "classId": 0, "confidence": 0.96 }, { "classId": 2, "confidence": 0.03 }, { "classId": 1, "confidence": 0.01 }] }
+      ]
+    }
+  }
+}
