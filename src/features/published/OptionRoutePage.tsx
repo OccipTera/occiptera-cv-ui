@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useParams } from '@tanstack/react-router';
+import { useParams, useSearch } from '@tanstack/react-router';
 import { useApi } from '@/app/services.tsx';
 import { TerminalDock } from '@/features/terminal/TerminalDock.tsx';
 import { datasetOptions } from './queries.ts';
@@ -21,6 +21,7 @@ const LIVE_PAGES: Partial<Record<OptionId, ComponentType>> = {
 /** What `/datasets/$datasetId/$versionId/$optionId` shows: the option's page under a breadcrumb, or a message for a name that is not an option. */
 export function OptionRoutePage() {
   const { datasetId, versionId, optionId } = useParams({ strict: false }) as { datasetId: string; versionId: string; optionId: string };
+  const search = useSearch({ strict: false }) as { run?: unknown };
   const api = useApi();
   const dataset = useQuery(datasetOptions(api, datasetId)).data;
   const option = findOption(optionId);
@@ -28,6 +29,8 @@ export function OptionRoutePage() {
   const Live = option.status === 'live' ? LIVE_PAGES[option.id] : undefined;
   // Training writes its output to the stream of the dataset's first source job; the dock sits under the page as it does under a job's steps.
   const logJobId = optionId === 'train' ? (dataset?.sourceJobIds?.[0] ?? null) : null;
+  // On a run's page the dock shows that run's lines only; the fresh page shows the whole log.
+  const runId = optionId === 'train' && typeof search.run === 'string' && search.run ? search.run : undefined;
   return (
     <div className="job-frame">
       <div className="view-slot">
@@ -40,7 +43,7 @@ export function OptionRoutePage() {
           <OptionPreviewPage optionId={option.id} />
         )}
       </div>
-      {logJobId ? <TerminalDock key={logJobId} jobId={logJobId} /> : null}
+      {logJobId ? <TerminalDock key={logJobId} jobId={logJobId} runId={runId} /> : null}
     </div>
   );
 }
