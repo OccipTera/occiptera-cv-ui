@@ -406,7 +406,7 @@ export interface paths {
         put?: never;
         /**
          * Note that a worst frame was opened in Review
-         * @description Writes one audit line and nothing else.
+         * @description Writes one audit line (once per evaluation and person in a few minutes) and nothing else; a flood of them is a 429.
          */
         post: operations["datasets_evaluationReviewOpened"];
         delete?: never;
@@ -2289,7 +2289,7 @@ export interface components {
             disabledMessage?: string | null;
             /**
              * Disabledreason
-             * @description family, not-yet, no-machine, no-class-in-common or classes-unreadable
+             * @description version-not-ready, no-frames, family, not-yet, no-machine, no-class-in-common or classes-unreadable
              */
             disabledReason?: string | null;
             /** Evaluable */
@@ -2762,6 +2762,11 @@ export interface components {
             sizeBytes?: number | null;
             /** Startedat */
             startedAt?: string | null;
+            /**
+             * Tools
+             * @description Tools this model can be used with: evaluate (trained on a machine, in a family that can be scored)
+             */
+            tools?: string[];
             /** Versionid */
             versionId: string;
             /** Versionname */
@@ -3076,6 +3081,8 @@ export interface components {
         OutputResult: {
             /** Downloadpath */
             downloadPath?: string | null;
+            /** Evaluationid */
+            evaluationId?: string | null;
             /** Modelrunid */
             modelRunId?: string | null;
         };
@@ -4564,6 +4571,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Too many notes in a minute. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

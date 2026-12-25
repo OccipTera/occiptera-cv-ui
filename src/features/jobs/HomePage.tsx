@@ -44,6 +44,12 @@ function OpenEntry({ entry }: { entry: ActivityEntry }) {
         <ExternalLink />
       </Link>
     );
+  } else if (entry.kind === 'evaluation' && entry.datasetId && entry.versionId) {
+    link = (
+      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: entry.datasetId, versionId: entry.versionId, optionId: 'evaluate-model' }} {...(entry.runId ? { search: { evaluation: entry.runId } } : {})} {...common}>
+        <ExternalLink />
+      </Link>
+    );
   } else if (entry.kind === 'quality' || entry.kind === 'reanchor') {
     link = (
       <Link to="/jobs/$jobId/review" params={{ jobId: entry.jobId }} {...common}>

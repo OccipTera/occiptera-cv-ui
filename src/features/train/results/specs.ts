@@ -59,7 +59,12 @@ function shareLabel(count: number, total: number): string {
  * cell the share of its row with the count under it. Null above 20 classes, where the pairs list is
  * used instead of a grid. The title and the sentence come from the contract's document entry.
  */
-export function heatmapSpecFor(doc: ConfusionMatrixDocument, title: string, help: string): HeatmapChartSpec | null {
+export function heatmapSpecFor(
+  doc: ConfusionMatrixDocument,
+  title: string,
+  help: string,
+  axes: { row: string; column: string } = { row: 'True class', column: 'Predicted class' },
+): HeatmapChartSpec | null {
   if (doc.classes.length > 20) return null;
   const cells: HeatmapCell[] = [];
   doc.classes.forEach((_, row) => {
@@ -87,8 +92,8 @@ export function heatmapSpecFor(doc: ConfusionMatrixDocument, title: string, help
     rows: doc.classes,
     columns: doc.classes,
     cells,
-    rowLabel: 'True class',
-    columnLabel: 'Predicted class',
+    rowLabel: axes.row,
+    columnLabel: axes.column,
   };
 }
 

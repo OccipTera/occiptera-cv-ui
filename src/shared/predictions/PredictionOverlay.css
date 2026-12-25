@@ -1,0 +1,14 @@
+/* The outcome style of a scored box (#264): the colour says how it ended, the line style says whose box it is, so colour is
+   never the only cue. The plain overlay rules (.res-overlay, .res-box, .res-label) live in features/train/results/TrainingResults.css. */
+.res-box[data-outcome] { stroke-width: 2; }
+.res-box-truth { stroke-dasharray: 5 3; }
+.res-box[data-outcome='found'], .res-label[data-outcome='found'] { --c: var(--success); }
+.res-box[data-outcome='missed'], .res-label[data-outcome='missed'] { --c: var(--warn); }
+.res-box[data-outcome='false-alarm'], .res-label[data-outcome='false-alarm'] { --c: var(--danger); }
+.res-box[data-outcome='wrong-class'], .res-label[data-outcome='wrong-class'] { --c: var(--outcome-wrong-class); }
+.res-box[data-outcome] { stroke: var(--c); }
+.res-label[data-outcome] { --ct: #fff; font-size: 9px; line-height: 12px; font-weight: 700; padding: 0 3px; border-radius: 2px; }
+.res-label[data-outcome='missed'] { --ct: #1a1206; }
+.res-label[data-outcome='found'] { --ct: #fff; }
+/* On dark the outcome fills are light, so their labels take the night ink (white would not reach 4.5:1 on them). */
+[data-theme='dark'] .res-label[data-outcome] { --ct: #0b1023; }

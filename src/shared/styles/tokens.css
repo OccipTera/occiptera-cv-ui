@@ -65,6 +65,7 @@
   --warn-soft: #faf5f0;               /* warn 6% */
   --danger: #c62828;                  /* today's value */
   --danger-soft: #fcf2f2;             /* danger 6% */
+  --outcome-wrong-class: #7c3aed;       /* a box found with the wrong class (evaluation); the fourth outcome beside success, warn and danger */
   --canvas: #14152b;                  /* ink */
   --overlay: 0 12px 32px rgba(20, 21, 43, 0.16), 0 2px 6px rgba(20, 21, 43, 0.08);
   --terminal-bg: #0b1023;             /* night */
@@ -135,6 +136,7 @@
   --warn-soft: #272328;               /* warn 12% */
   --danger: #f87171;                  /* today's value */
   --danger-soft: #271c2c;             /* danger 12% */
+  --outcome-wrong-class: #b794f6;       /* the same, on dark */
   --canvas: #0b1023;                  /* night */
   --overlay: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
   --terminal-bg: #0b1023;

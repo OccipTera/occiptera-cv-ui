@@ -19,16 +19,17 @@ describe('the options on the dataset page', () => {
     await renderApp('/datasets/ds_1', server());
     expect(await screen.findByRole('link', { name: 'Train a model on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
     expect(screen.getByRole('link', { name: 'Export on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export');
+    expect(screen.getByRole('link', { name: 'Evaluate a model on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/evaluate-model');
   });
 
-  it('lists the live tools and the four previews as cards, the previews disabled with Coming soon', async () => {
+  it('lists the live tools and the three previews as cards, the previews disabled with Coming soon', async () => {
     await renderApp('/datasets/ds_1', server());
     const use = await screen.findByRole('region', { name: 'Use v2' });
     const work = within(use).getByRole('list', { name: 'Put this version to work' });
-    expect(within(work).getAllByRole('link').map((link) => link.textContent)).toEqual(['Start', 'Export']);
+    expect(within(work).getAllByRole('link').map((link) => link.textContent)).toEqual(['Start', 'Export', 'Start']);
     const tryList = within(use).getByRole('list', { name: 'Try and measure' });
     const previews = within(tryList).getAllByRole('listitem');
-    expect(previews.map((card) => card.querySelector('.opt-card-title')?.textContent)).toEqual(['Run a custom script', 'Experiment', 'Reinforcement learning', 'Evaluate a model']);
+    expect(previews.map((card) => card.querySelector('.opt-card-title')?.textContent)).toEqual(['Run a custom script', 'Experiment', 'Reinforcement learning']);
     for (const card of previews) {
       expect(within(card).getByText('Coming soon')).toBeInTheDocument();
       const start = within(card).getByText('Start');
@@ -87,8 +88,8 @@ describe('the options on the dataset page', () => {
 });
 
 describe('the options registry', () => {
-  it('has unique ids, and train and export are the live ones', () => {
+  it('has unique ids, and train, export and evaluate-model are the live ones', () => {
     expect(new Set(OPTIONS.map((option) => option.id)).size).toBe(OPTIONS.length);
-    expect(OPTIONS.filter((option) => option.status === 'live').map((option) => option.id)).toEqual(['train', 'export']);
+    expect(OPTIONS.filter((option) => option.status === 'live').map((option) => option.id)).toEqual(['train', 'export', 'evaluate-model']);
   });
 });

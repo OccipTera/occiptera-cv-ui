@@ -41,6 +41,10 @@ const STAGES: Record<string, string> = {
   finalizing: 'Finishing',
   converting: 'Converting',
   verifying: 'Checking predictions',
+  cutting: 'Preparing frames',
+  predicting: 'Predicting',
+  scoring: 'Scoring',
+  uploading: 'Saving',
 };
 
 const ORDINALS = ['1st', '2nd', '3rd'];

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Bell, BrainCircuit, Download, ListChecks, Package, Route, Upload, type LucideIcon } from 'lucide-react';
+import { Bell, BrainCircuit, Download, Gauge, ListChecks, Package, Route, Upload, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Notification } from './queries.ts';
 
@@ -73,6 +73,20 @@ const toTool =
       </Link>
     ) : null;
 
+/** An evaluation opens its result on the Evaluate page; one with no evaluation id opens the page's start part. */
+const toEvaluation: Open = (s, children, onClick) =>
+  s.datasetId && s.versionId ? (
+    <Link
+      to="/datasets/$datasetId/$versionId/$optionId"
+      params={{ datasetId: s.datasetId, versionId: s.versionId, optionId: 'evaluate-model' }}
+      {...(s.evaluationId ? { search: { evaluation: s.evaluationId } } : {})}
+      onClick={onClick}
+      className="notification-main"
+    >
+      {children}
+    </Link>
+  ) : null;
+
 const KINDS: Record<string, Kind> = {
   'publish.completed': { icon: Package, open: toDataset },
   'publish.failed': { icon: Package, open: toPublishDialog },
@@ -86,6 +100,8 @@ const KINDS: Record<string, Kind> = {
   'training.failed': { icon: BrainCircuit, open: toTool('train') },
   'model-export.completed': { icon: Download, open: toModel },
   'model-export.failed': { icon: Download, open: toModel },
+  'model-evaluation.completed': { icon: Gauge, open: toEvaluation },
+  'model-evaluation.failed': { icon: Gauge, open: toEvaluation },
   'export.completed': { icon: Download, open: toTool('export') },
   'export.failed': { icon: Download, open: toTool('export') },
   'upload.completed': { icon: Upload, open: toJob('/jobs/$jobId/annotate') },
