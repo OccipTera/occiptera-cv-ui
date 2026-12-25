@@ -44,6 +44,18 @@
             "trainClsLoss",
             "valClsLoss"
           ]
+        },
+        {
+          "families": [
+            "ultralytics.classify",
+            "timm.classify"
+          ],
+          "id": "class",
+          "label": "Class",
+          "metrics": [
+            "trainLoss",
+            "valLoss"
+          ]
         }
       ],
       "y": "auto"
@@ -92,6 +104,24 @@
         0,
         1
       ]
+    },
+    {
+      "families": [
+        "ultralytics.classify",
+        "timm.classify"
+      ],
+      "help": "How often the right class is the first guess (top-1) or among the five best (top-5), after each epoch. Higher is better.",
+      "id": "classAccuracy",
+      "metrics": [
+        "top1Accuracy",
+        "top5Accuracy"
+      ],
+      "overfitting": false,
+      "title": "Accuracy",
+      "y": [
+        0,
+        1
+      ]
     }
   ],
   "documents": [
@@ -102,6 +132,15 @@
     },
     {
       "help": "For each real class, how often the model called it each class. Rows are the true class, columns what the model said; \"background\" holds missed objects and false alarms. It counts every guess the model made, even very unsure ones (down to 0.1% confidence), so it shows many more false alarms than the Precision score, which is measured where the model does best.",
+      "helpFor": [
+        {
+          "families": [
+            "ultralytics.classify",
+            "timm.classify"
+          ],
+          "help": "For each real class, how often the model called it each class. Rows are the true class, columns what the model said, on the validation pictures."
+        }
+      ],
       "id": "confusion-matrix",
       "title": "Confusion matrix"
     },
@@ -113,6 +152,16 @@
     {
       "help": "Frames the model did not train on, with the outlines it is at least 25% sure of.",
       "id": "sample-masks",
+      "title": "Sample predictions"
+    },
+    {
+      "help": "How the pictures of each object were cut and split, and what was left out. A tracker that swapped two objects' identities can put one physical object in both splits.",
+      "id": "crop-summary",
+      "title": "Object pictures"
+    },
+    {
+      "help": "Object pictures the model did not train on, with its three best guesses.",
+      "id": "sample-classes",
       "title": "Sample predictions"
     }
   ],
@@ -276,6 +325,85 @@
       "runner": "rfdetr",
       "task": "detect",
       "tier": "free",
+      "weights": "catalog"
+    },
+    {
+      "artifact": {
+        "format": "ultralytics-pt",
+        "formatLabel": "PyTorch weights (Ultralytics)",
+        "weightsFile": "best.pt"
+      },
+      "best": "top1Accuracy",
+      "exports": [],
+      "help": "Names the kind of each object you labelled, from a picture cut around it.",
+      "id": "ultralytics.classify",
+      "label": "Image classification (YOLO)",
+      "layout": "classification-folders",
+      "licence": {
+        "checkedOn": "2026-12-21",
+        "code": "AGPL-3.0-only",
+        "commercialHostedUse": "needs-agreement",
+        "obligations": [
+          "include-licence-text",
+          "keep-notices",
+          "share-source-over-network",
+          "same-licence",
+          "state-changes"
+        ],
+        "source": "https://www.ultralytics.com/licensing",
+        "texts": [
+          "AGPL-3.0-only"
+        ],
+        "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics.",
+        "weights": "AGPL-3.0-only"
+      },
+      "runner": "ultralytics",
+      "task": "classify",
+      "tier": "free",
+      "tiles": [
+        "top1Accuracy",
+        "top5Accuracy",
+        "valLoss"
+      ],
+      "weights": "framework"
+    },
+    {
+      "artifact": {
+        "format": "timm-pth",
+        "formatLabel": "PyTorch weights (timm)",
+        "weightsFile": "best.pth"
+      },
+      "best": "top1Accuracy",
+      "exports": [],
+      "help": "Names the kind of each object you labelled, from a picture cut around it, with a pretrained backbone from the timm library.",
+      "id": "timm.classify",
+      "label": "Image classification (timm)",
+      "layout": "classification-folders",
+      "licence": {
+        "checkedOn": "2026-12-24",
+        "code": "Apache-2.0",
+        "commercialHostedUse": "unknown",
+        "obligations": [
+          "include-licence-text",
+          "keep-notices",
+          "state-changes"
+        ],
+        "source": "https://github.com/huggingface/pytorch-image-models#licenses",
+        "texts": [
+          "Apache-2.0"
+        ],
+        "warning": "The pretrained weights were trained on ImageNet, which was released for non-commercial research only. The timm author advises legal advice before using them in a commercial product.",
+        "weights": "Apache-2.0"
+      },
+      "maxRunMinutes": 360,
+      "runner": "timm",
+      "task": "classify",
+      "tier": "free",
+      "tiles": [
+        "top1Accuracy",
+        "top5Accuracy",
+        "valLoss"
+      ],
       "weights": "catalog"
     }
   ],
@@ -529,6 +657,62 @@
       "quantity": "angle",
       "split": "val",
       "unit": "loss"
+    },
+    {
+      "better": "lower",
+      "families": [
+        "ultralytics.classify",
+        "timm.classify"
+      ],
+      "help": "How wrong the model still is on the training pictures.",
+      "id": "trainLoss",
+      "label": "Training",
+      "quantity": "class",
+      "split": "train",
+      "unit": "loss"
+    },
+    {
+      "better": "lower",
+      "families": [
+        "ultralytics.classify",
+        "timm.classify"
+      ],
+      "help": "How wrong the model is on pictures it did not train on. Lower is better.",
+      "id": "valLoss",
+      "label": "Validation",
+      "quantity": "class",
+      "split": "val",
+      "unit": "loss"
+    },
+    {
+      "bands": {
+        "fair": 0.75,
+        "good": 0.9
+      },
+      "better": "higher",
+      "families": [
+        "ultralytics.classify",
+        "timm.classify"
+      ],
+      "help": "Of the object pictures it did not train on, how many it names correctly.",
+      "id": "top1Accuracy",
+      "label": "Top-1 accuracy",
+      "unit": "ratio"
+    },
+    {
+      "bands": {
+        "fair": 0.9,
+        "good": 0.97
+      },
+      "better": "higher",
+      "families": [
+        "ultralytics.classify",
+        "timm.classify"
+      ],
+      "help": "How often the right class is among its five best guesses. Not recorded with five classes or fewer, where it is always 100%.",
+      "id": "top5Accuracy",
+      "label": "Top-5 accuracy",
+      "unit": "ratio"
     }
   ],
   "obligations": [
@@ -576,7 +760,9 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "ultralytics.classify",
+        "timm.classify"
       ],
       "help": "How many times the model studies every training frame. More can help, but takes longer.",
       "id": "epochs",
@@ -594,7 +780,9 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "ultralytics.classify",
+        "timm.classify"
       ],
       "help": "How many frames it studies at once. Lower it if training runs out of GPU memory.",
       "id": "batchSize",
@@ -612,7 +800,9 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "ultralytics.classify",
+        "timm.classify"
       ],
       "help": "Frames are resized to this width before training. Larger finds small objects better but is slower.",
       "id": "imageSize",
@@ -630,7 +820,9 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "ultralytics.classify",
+        "timm.classify"
       ],
       "help": "How big each learning step is. Automatic picks a good value for your dataset.",
       "id": "learningRate",
@@ -663,7 +855,9 @@
       "families": [
         "ultralytics.detect",
         "ultralytics.segment",
-        "ultralytics.obb"
+        "ultralytics.obb",
+        "ultralytics.classify",
+        "timm.classify"
       ],
       "help": "Small random changes to frames (colour, flips, zoom) so the model copes with new footage.",
       "id": "augmentation",
@@ -677,7 +871,9 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "ultralytics.classify",
+        "timm.classify"
       ],
       "help": "Stops when accuracy has not improved for this many epochs, so a run does not waste time. 0 turns it off.",
       "id": "patience",
@@ -697,6 +893,14 @@
       "overrides": {
         "rfdetr.detect": {
           "batchSize": 4
+        },
+        "timm.classify": {
+          "batchSize": 64,
+          "imageSize": 224
+        },
+        "ultralytics.classify": {
+          "batchSize": 64,
+          "imageSize": 224
         },
         "ultralytics.segment": {
           "batchSize": 8
@@ -721,6 +925,14 @@
         "rfdetr.detect": {
           "batchSize": 4
         },
+        "timm.classify": {
+          "batchSize": 64,
+          "imageSize": 224
+        },
+        "ultralytics.classify": {
+          "batchSize": 64,
+          "imageSize": 224
+        },
         "ultralytics.segment": {
           "batchSize": 8
         }
@@ -743,6 +955,14 @@
       "overrides": {
         "rfdetr.detect": {
           "batchSize": 4
+        },
+        "timm.classify": {
+          "batchSize": 64,
+          "imageSize": 224
+        },
+        "ultralytics.classify": {
+          "batchSize": 64,
+          "imageSize": 224
         },
         "ultralytics.segment": {
           "batchSize": 8
@@ -774,6 +994,11 @@
       "help": "Finds the objects you labelled and fits a rotated box around each, so long or tilted objects are boxed tightly.",
       "id": "obb",
       "label": "Oriented object detection"
+    },
+    {
+      "help": "Names the kind of each object you labelled, from a picture cut around it.",
+      "id": "classify",
+      "label": "Image classification"
     }
   ],
   "tiles": [

@@ -112,6 +112,74 @@ export const sampleMasksDocumentSchema = z
   .refine((doc) => doc.items.every((item) => item.detections.every((detection) => detection.classId >= 0 && detection.classId < doc.classes.length)), 'a classId must index into the classes');
 export type SampleMasksDocument = z.infer<typeof sampleMasksDocumentSchema>;
 
+/**
+ * A crop-summary document: how the object pictures of a classification run were cut and split. The limits
+ * are the core's (`cvf_core/domain/training_results.py`): 1 to 100 class names, a padding of 0 to 0.5,
+ * shape "square", split by "object", one row per class at most, class ids within the classes.
+ */
+export const cropSummaryDocumentSchema = z
+  .object({
+    type: z.literal('crop-summary'),
+    version: z.number().optional(),
+    classes: z.array(z.string()).min(1).max(100),
+    padding: z.number().min(0).max(0.5),
+    shape: z.literal('square'),
+    minSide: z.number().int().min(1).max(4096),
+    maxPerObject: z.number().int().min(1).max(100000),
+    splitBy: z.literal('object'),
+    perClass: z
+      .array(
+        z.object({
+          classId: z.number().int(),
+          trainPictures: z.number().int().min(0),
+          valPictures: z.number().int().min(0),
+          trainObjects: z.number().int().min(0),
+          valObjects: z.number().int().min(0),
+        }),
+      )
+      .max(100),
+    skipped: z.object({
+      tooSmall: z.number().int().min(0),
+      degenerate: z.number().int().min(0),
+      noObject: z.number().int().min(0),
+    }),
+    thinned: z.number().int().min(0),
+    classesWithoutValidation: z.array(z.number().int()),
+  })
+  .refine(
+    (doc) => doc.perClass.length <= doc.classes.length && new Set(doc.perClass.map((row) => row.classId)).size === doc.perClass.length && doc.perClass.every((row) => row.classId >= 0 && row.classId < doc.classes.length),
+    'a classId must index into the classes, at most one row per class',
+  )
+  .refine(
+    (doc) => doc.classesWithoutValidation.length <= doc.classes.length && new Set(doc.classesWithoutValidation).size === doc.classesWithoutValidation.length && doc.classesWithoutValidation.every((id) => id >= 0 && id < doc.classes.length),
+    'a class id must index into the classes, once each',
+  );
+export type CropSummaryDocument = z.infer<typeof cropSummaryDocumentSchema>;
+
+/** A sample-classes document: the class names and, per sample picture, the true class and its best guesses. */
+export const sampleClassesDocumentSchema = z
+  .object({
+    type: z.literal('sample-classes'),
+    version: z.number().optional(),
+    classes: z.array(z.string()).min(1).max(100),
+    items: z
+      .array(
+        z.object({
+          index: z.number().int().min(1).max(6),
+          trueClassId: z.number().int(),
+          top: z.array(z.object({ classId: z.number().int(), confidence: z.number().min(0).max(1) })).min(1).max(3),
+        }),
+      )
+      .min(1)
+      .max(6),
+  })
+  .refine((doc) => new Set(doc.items.map((item) => item.index)).size === doc.items.length, 'the sample indexes must be unique')
+  .refine(
+    (doc) => doc.items.every((item) => item.trueClassId >= 0 && item.trueClassId < doc.classes.length && item.top.every((guess) => guess.classId >= 0 && guess.classId < doc.classes.length)),
+    'a classId must index into the classes',
+  );
+export type SampleClassesDocument = z.infer<typeof sampleClassesDocumentSchema>;
+
 const metricsSchema = z.object({
   epochs: z.array(z.unknown()).catch([]),
   finalMetrics: z.record(z.string(), z.unknown()).nullish().catch(null),
@@ -132,6 +200,12 @@ export interface RunMetrics {
   sampleMasks: SampleMasksDocument | undefined;
   /** The raw documents record has a `sample-masks` key at all, readable or not. */
   sampleMasksListed: boolean;
+  /** The run's crop-summary document, when the `crop-summary` entry reads back. */
+  cropSummary: CropSummaryDocument | undefined;
+  /** The run's sample-classes document, when the `sample-classes` entry reads back. */
+  sampleClasses: SampleClassesDocument | undefined;
+  /** The raw documents record has a `sample-classes` key at all, readable or not. */
+  sampleClassesListed: boolean;
 }
 
 /** The documents a run left: only the ones that read back as a square matrix (anything else is refused here). */
@@ -161,6 +235,22 @@ function parseSampleMasks(raw: Record<string, unknown> | undefined): SampleMasks
   return parsed.success ? parsed.data : undefined;
 }
 
+/** The run's crop-summary document: the `crop-summary` entry of the documents record, when it reads back. */
+function parseCropSummary(raw: Record<string, unknown> | undefined): CropSummaryDocument | undefined {
+  const doc = raw?.['crop-summary'];
+  if (doc == null) return undefined;
+  const parsed = cropSummaryDocumentSchema.safeParse(doc);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** The run's sample-classes document: the `sample-classes` entry of the documents record, when it reads back. */
+function parseSampleClasses(raw: Record<string, unknown> | undefined): SampleClassesDocument | undefined {
+  const doc = raw?.['sample-classes'];
+  if (doc == null) return undefined;
+  const parsed = sampleClassesDocumentSchema.safeParse(doc);
+  return parsed.success ? parsed.data : undefined;
+}
+
 export function parseMetrics(raw: unknown): RunMetrics {
   const parsed = metricsSchema.safeParse(raw ?? {});
   const data = parsed.success ? parsed.data : { epochs: [], finalMetrics: null, family: undefined, bestEpoch: undefined, documents: undefined };
@@ -181,6 +271,9 @@ export function parseMetrics(raw: unknown): RunMetrics {
     samplePredictions: parseSamplePredictions(data.documents),
     sampleMasks: parseSampleMasks(data.documents),
     sampleMasksListed: data.documents != null && 'sample-masks' in data.documents,
+    cropSummary: parseCropSummary(data.documents),
+    sampleClasses: parseSampleClasses(data.documents),
+    sampleClassesListed: data.documents != null && 'sample-classes' in data.documents,
   };
 }
 

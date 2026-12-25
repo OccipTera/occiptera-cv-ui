@@ -24,6 +24,14 @@ const STATE_LABEL: Record<string, string> = { COMPLETED: 'Done', FAILED: 'Failed
  * One trained model: its settings in a strip, the explained results panel, what it was trained on, and the weights. What you will
  * be able to do with it next (not built yet) is in the menu beside Download.
  */
+/** The base model as a person reads it: the timm backbones by their published names, any other id as it is. */
+const TIMM_NAMES: Record<string, string> = { 'timm-efficientnet-b0': 'EfficientNet-B0', 'timm-convnext-tiny': 'ConvNeXt-Tiny', 'timm-vit-small': 'ViT-Small' };
+function baseModelName(id: string | null | undefined): string {
+  if (!id) return '–';
+  const name = TIMM_NAMES[id];
+  return name ? `${name} (timm)` : id;
+}
+
 export function ModelPage() {
   const { runId } = useParams({ strict: false }) as { runId: string };
   const api = useApi();
@@ -58,9 +66,12 @@ export function ModelPage() {
   // The first task is detection, whose page keeps its original look, so it gets no Task row.
   const taskLabel = familyEntry?.task !== contract?.tasks[0]?.id ? contract?.tasks.find((task) => task.id === familyEntry?.task)?.label : undefined;
   const scorePoint = epochs.find((p) => p.epoch === run.data?.bestEpoch) ?? epochs[epochs.length - 1];
+  // Top-5 is always 100% with five classes or fewer: the Results card says so, so the header leaves it out too.
+  const classCount = run.data?.documents?.['confusion-matrix']?.classes.length ?? run.data?.cropSummary?.classes.length;
   const headlineScores = (familyEntry?.tiles ?? contract?.tiles ?? [])
     .map((tile) => contract?.metrics.find((metric) => metric.id === tileMetric(tile).metric))
     .filter((metric) => metric != null && family != null && metric.families.includes(family))
+    .filter((metric) => !(metric!.id === 'top5Accuracy' && classCount != null && classCount <= 5))
     .slice(0, 2)
     .map((metric) => {
       const value = scorePoint?.values[metric!.id];
@@ -145,8 +156,11 @@ export function ModelPage() {
               totalEpochs={settings.epochs ?? epochs.length}
               family={run.data?.family}
               samplePredictions={run.data?.samplePredictions}
+              cropSummary={run.data?.cropSummary}
               sampleMasks={run.data?.sampleMasks}
               sampleMasksListed={run.data?.sampleMasksListed}
+              sampleClasses={run.data?.sampleClasses}
+              sampleClassesListed={run.data?.sampleClassesListed}
               runId={runId}
             />
           </div>
@@ -176,7 +190,7 @@ export function ModelPage() {
             </div>
             <dl className="model-facts">
               <dt>Base model</dt>
-              <dd>{settings.modelId ?? m.modelId ?? '–'}</dd>
+              <dd>{baseModelName(settings.modelId ?? m.modelId)}</dd>
               {taskLabel != null ? (
                 <>
                   <dt>Task</dt>

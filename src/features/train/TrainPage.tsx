@@ -141,6 +141,13 @@ export function TrainPage() {
   // With no run yet, a family other than the first task's shows one empty state, not the first family's placeholder tiles and charts; detection looks as it always did.
   const emptyOtherFamily = !shown && familyHint != null;
   const familyParams = parametersForFamily(contract, chosenModel?.family);
+  // The chosen preset with the values the contract overrides for the chosen model's family (the classifiers use image size 224 and batch 64).
+  // Only the classifiers take their overrides for now: the segmentation and RF-DETR batch sizes in the contract are not applied yet, so those forms stay as they were.
+  const familyOverrides = chosenFamily?.task === 'classify' ? selectedPreset?.overrides[chosenModel?.family ?? ''] : undefined;
+  const effectivePreset: ContractPreset | undefined =
+    selectedPreset && familyOverrides != null && typeof familyOverrides === 'object'
+      ? { ...selectedPreset, values: { ...selectedPreset.values, ...(familyOverrides as ContractPreset['values']) } }
+      : selectedPreset;
   const plainParams = familyParams.filter((parameter) => !parameter.advanced);
   const advancedParams = familyParams.filter((parameter) => parameter.advanced);
   const values: Record<string, string> = {};
@@ -148,16 +155,16 @@ export function TrainPage() {
     values[parameter.id] =
       typed[parameter.id] ??
       (explicitPreset ? undefined : asText(earlierValue(earlierSettings, parameter))) ??
-      asText(selectedPreset?.values[parameter.id]) ??
+      asText(effectivePreset?.values[parameter.id]) ??
       asText(parameter.default) ??
       '';
   }
   const errors = validateForm(values, familyParams);
   // A value that differs from the chosen preset's makes the form "Custom (from …)".
   const isCustom =
-    selectedPreset != null &&
+    effectivePreset != null &&
     familyParams.some((parameter) => {
-      const presetValue = asText(selectedPreset.values[parameter.id]);
+      const presetValue = asText(effectivePreset.values[parameter.id]);
       return presetValue != null && values[parameter.id] !== presetValue;
     });
 
@@ -289,7 +296,7 @@ export function TrainPage() {
       key={parameter.id}
       parameter={parameter}
       value={values[parameter.id] ?? ''}
-      recommended={recommendedText(parameter, selectedPreset)}
+      recommended={recommendedText(parameter, effectivePreset)}
       error={errors[parameter.id]}
       disabled={active}
       onChange={(next) => setTyped((prev) => ({ ...prev, [parameter.id]: next }))}
@@ -504,8 +511,11 @@ export function TrainPage() {
               totalEpochs={totalEpochs}
               family={metrics.data?.family}
               samplePredictions={metrics.data?.samplePredictions}
+              cropSummary={metrics.data?.cropSummary}
               sampleMasks={metrics.data?.sampleMasks}
               sampleMasksListed={metrics.data?.sampleMasksListed}
+              sampleClasses={metrics.data?.sampleClasses}
+              sampleClassesListed={metrics.data?.sampleClassesListed}
               runId={shown?.runId ?? ''}
               />
             )}

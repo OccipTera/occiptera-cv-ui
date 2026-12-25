@@ -64,8 +64,17 @@ const chartSchema = z.object({
   families: z.array(z.string()).optional().catch(undefined),
 });
 
+/** One per-family sentence of a document: the families it speaks to and the sentence it gives them. */
+const documentHelpSchema = z.object({ families: z.array(z.string()).catch([]), help: z.string().catch('') });
+
 /** One result document type the contract declares: its id, title and sentence. */
-const documentSchema = z.object({ id: z.string(), title: z.string(), help: z.string() });
+const documentSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  help: z.string(),
+  /** The sentence per family, when the document's sentence differs between families; absent means every family reads `help`. */
+  helpFor: z.array(documentHelpSchema).optional().catch(undefined),
+});
 
 /** One task the contract declares: the base-model picker groups the models by it. */
 const taskSchema = z.object({

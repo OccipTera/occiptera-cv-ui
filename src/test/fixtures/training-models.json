@@ -288,6 +288,78 @@
     "tier": "free"
   },
   {
+    "family": "ultralytics.classify",
+    "id": "yolo26n-cls",
+    "licence": {
+      "checkedOn": "2026-12-21",
+      "code": "AGPL-3.0-only",
+      "commercialHostedUse": "needs-agreement",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "share-source-over-network",
+        "same-licence",
+        "state-changes"
+      ],
+      "source": "https://www.ultralytics.com/licensing",
+      "texts": [
+        "AGPL-3.0-only"
+      ],
+      "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics.",
+      "weights": "AGPL-3.0-only"
+    },
+    "name": "yolo26n-cls",
+    "tier": "free"
+  },
+  {
+    "family": "ultralytics.classify",
+    "id": "yolo26s-cls",
+    "licence": {
+      "checkedOn": "2026-12-21",
+      "code": "AGPL-3.0-only",
+      "commercialHostedUse": "needs-agreement",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "share-source-over-network",
+        "same-licence",
+        "state-changes"
+      ],
+      "source": "https://www.ultralytics.com/licensing",
+      "texts": [
+        "AGPL-3.0-only"
+      ],
+      "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics.",
+      "weights": "AGPL-3.0-only"
+    },
+    "name": "yolo26s-cls",
+    "tier": "free"
+  },
+  {
+    "family": "ultralytics.classify",
+    "id": "yolo26m-cls",
+    "licence": {
+      "checkedOn": "2026-12-21",
+      "code": "AGPL-3.0-only",
+      "commercialHostedUse": "needs-agreement",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "share-source-over-network",
+        "same-licence",
+        "state-changes"
+      ],
+      "source": "https://www.ultralytics.com/licensing",
+      "texts": [
+        "AGPL-3.0-only"
+      ],
+      "warning": "A model trained with this family is covered by AGPL-3.0. If you offer it to others, including through an app or an API, you must share the complete source code of that service under AGPL-3.0, or hold an Enterprise Licence from Ultralytics.",
+      "weights": "AGPL-3.0-only"
+    },
+    "name": "yolo26m-cls",
+    "tier": "free"
+  },
+  {
     "family": "rfdetr.detect",
     "id": "rfdetr-nano",
     "licence": {
@@ -369,6 +441,72 @@
       "weights": "Apache-2.0"
     },
     "name": "rfdetr-large",
+    "tier": "free"
+  },
+  {
+    "family": "timm.classify",
+    "id": "timm-efficientnet-b0",
+    "licence": {
+      "checkedOn": "2026-12-24",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "unknown",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://huggingface.co/timm/efficientnet_b0.ra_in1k",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "warning": "The pretrained weights were trained on ImageNet, which was released for non-commercial research only. The timm author advises legal advice before using them in a commercial product.",
+      "weights": "Apache-2.0"
+    },
+    "name": "timm-efficientnet-b0",
+    "tier": "free"
+  },
+  {
+    "family": "timm.classify",
+    "id": "timm-convnext-tiny",
+    "licence": {
+      "checkedOn": "2026-12-24",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "unknown",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://huggingface.co/timm/convnext_tiny.fb_in22k_ft_in1k",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "warning": "The pretrained weights were trained on ImageNet, which was released for non-commercial research only. The timm author advises legal advice before using them in a commercial product.",
+      "weights": "Apache-2.0"
+    },
+    "name": "timm-convnext-tiny",
+    "tier": "free"
+  },
+  {
+    "family": "timm.classify",
+    "id": "timm-vit-small",
+    "licence": {
+      "checkedOn": "2026-12-24",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "unknown",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://huggingface.co/timm/vit_small_patch16_224.augreg_in21k_ft_in1k",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "warning": "The pretrained weights were trained on ImageNet, which was released for non-commercial research only. The timm author advises legal advice before using them in a commercial product.",
+      "weights": "Apache-2.0"
+    },
+    "name": "timm-vit-small",
     "tier": "free"
   }
 ]
