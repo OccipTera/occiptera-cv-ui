@@ -35,7 +35,11 @@ const STATE_LABEL: Record<string, string> = {
 
 /** Rows of the "Made from" card on one page. The filters and the pager show only when there are more outputs than this. */
 const OUTPUTS_PAGE_SIZE = 10;
-type KindFilter = 'all' | 'train' | 'export';
+type KindFilter = 'all' | 'train' | 'export' | 'evaluate';
+
+/** The option an output's tool belongs to: the tool is the option's id, except for evaluations (tool `evaluate`, option `evaluate-model`). */
+const optionIdOf = (tool: string) => (tool === 'evaluate' ? 'evaluate-model' : tool);
+const SPLIT_NAME: Record<string, string> = { val: 'Validation', train: 'Training', all: 'All frames' };
 type StatusFilter = 'all' | 'running' | 'completed' | 'failed';
 
 /** A short line about the settings an output used, for its row. */
@@ -53,6 +57,9 @@ function settingsLine(tool: string, settings: Record<string, unknown>): string {
         masks: 'Mask PNGs',
       }[String(settings.format)] ?? String(settings.format ?? '');
     return settings.includeFrames ? `${format}, with frames` : format;
+  }
+  if (tool === 'evaluate') {
+    return [settings.baseModel, SPLIT_NAME[String(settings.split)]].filter((part) => typeof part === 'string' && part).join(', ');
   }
   return '';
 }
@@ -184,7 +191,7 @@ export function DatasetPage() {
   const versionOutputs = outputs.filter((o) => o.versionId === selected?.versionId);
   const classCount = Object.keys(selected?.classCounts ?? {}).length;
   // Whether Train or Export was already used on this version (a run that did not fail or get stopped).
-  const used = (tool: string) => versionOutputs.some((o) => o.tool === tool && !['FAILED', 'CANCELLED'].includes(o.state.toUpperCase()));
+  const used = (optionId: string) => versionOutputs.some((o) => optionIdOf(o.tool) === optionId && !['FAILED', 'CANCELLED'].includes(o.state.toUpperCase()));
   const usedOptions = new Set(OPTIONS.filter((option) => used(option.id)).map((option) => option.id));
   const split = (selected?.split ?? {}) as Record<string, unknown>;
   const rareIds = new Set((selected?.readiness ?? []).filter((item) => item.code === 'class_rare').flatMap((item) => item.classIds ?? []));
@@ -304,6 +311,7 @@ export function DatasetPage() {
                       { value: 'all', label: 'All' },
                       { value: 'train', label: 'Train' },
                       { value: 'export', label: 'Export' },
+                      { value: 'evaluate', label: 'Evaluate' },
                     ]}
                   />
                   <Segmented
@@ -363,7 +371,7 @@ export function DatasetPage() {
                   <tbody>
                     {pageRows.map((output) => {
                       const state = output.state.toUpperCase();
-                      const option = findOption(output.tool);
+                      const option = findOption(optionIdOf(output.tool));
                       const active = !(state in STATE_STATUS);
                       return (
                         <tr key={output.outputId}>
@@ -394,6 +402,19 @@ export function DatasetPage() {
                                   params={{ datasetId, versionId: output.versionId, optionId: 'train' }}
                                   search={{ run: output.outputId }}
                                   aria-label="Open the run"
+                                  className="icon-btn icon-btn-sm"
+                                >
+                                  <Eye />
+                                </Link>
+                              </Tooltip>
+                            ) : null}
+                            {output.tool === 'evaluate' ? (
+                              <Tooltip content="Open the evaluation">
+                                <Link
+                                  to="/datasets/$datasetId/$versionId/$optionId"
+                                  params={{ datasetId, versionId: output.versionId, optionId: 'evaluate-model' }}
+                                  search={{ evaluation: (output.result as { evaluationId?: string } | undefined)?.evaluationId ?? output.outputId }}
+                                  aria-label="Open the evaluation"
                                   className="icon-btn icon-btn-sm"
                                 >
                                   <Eye />

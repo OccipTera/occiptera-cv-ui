@@ -135,7 +135,7 @@ function bandWord(metric: ContractMetric | undefined, value: number | null): { w
   return { word: 'Needs work', icon: <TriangleAlert aria-hidden="true" />, className: 'bad' };
 }
 
-function Tile({ label, help, value, metric }: { label: string; help: string; value: number | null; metric: ContractMetric | undefined }) {
+export function Tile({ label, help, value, metric }: { label: string; help: string; value: number | null; metric: ContractMetric | undefined }) {
   const band = bandWord(metric, value);
   return (
     <div className="res-tile" role="listitem">

@@ -11,11 +11,14 @@ import { findOption, type OptionId } from './options/registry.ts';
 
 // The training page and its form load when the option is opened, so they stay out of the entry chunk.
 const TrainPage = lazy(() => import('@/features/train/TrainPage.tsx').then((module) => ({ default: module.TrainPage })));
+// Likewise the Evaluate page, which pulls in the chart and the picture overlay.
+const EvaluatePage = lazy(() => import('./evaluate/EvaluatePage.tsx').then((module) => ({ default: module.EvaluatePage })));
 
 /** The page of each live option. A mocked option shows its preview instead. */
 const LIVE_PAGES: Partial<Record<OptionId, ComponentType>> = {
   train: TrainPage,
   export: ExportToolPage,
+  'evaluate-model': EvaluatePage,
 };
 
 /** What `/datasets/$datasetId/$versionId/$optionId` shows: the option's page under a breadcrumb, or a message for a name that is not an option. */

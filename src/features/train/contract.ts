@@ -137,7 +137,21 @@ const familySchema = z.object({
   best: z.string().optional().catch(undefined),
   /** The score tiles this family shows; the contract's global `tiles` when absent. */
   tiles: z.array(tileSchema).optional().catch(undefined),
+  /** Present when a model of this family can be scored on a dataset version (#264): the metrics its evaluation reports. */
+  evaluation: z.object({ metrics: z.array(z.string()).catch([]) }).optional().catch(undefined),
 });
+
+/** The texts of the Evaluate page (#264), as the contract's top-level `evaluation` block gives them. */
+const evaluationTextSchema = z.object({
+  title: z.string().catch('Evaluate a model'),
+  help: z.string().catch(''),
+  splits: z.array(z.object({ id: z.string(), label: z.string().catch(''), help: z.string().catch('') })).catch([]),
+  overlapNotes: z.object({ sameVersion: z.string().catch(''), sameVideo: z.string().catch('') }).catch({ sameVersion: '', sameVideo: '' }),
+  confusion: z.string().catch(''),
+  worstFramesHelp: z.string().catch(''),
+  classNotice: z.string().catch(''),
+});
+export type ContractEvaluationText = z.infer<typeof evaluationTextSchema>;
 
 const contractSchema = z.object({
   version: z.number().optional().catch(0),
@@ -154,6 +168,8 @@ const contractSchema = z.object({
   tiles: z.array(tileSchema).catch([]),
   best: z.string().optional().catch(undefined),
   documents: z.array(documentSchema).catch([]),
+  /** The texts of the Evaluate page; absent from an older API. */
+  evaluation: evaluationTextSchema.optional().catch(undefined),
 });
 
 export type TrainingContract = z.infer<typeof contractSchema>;

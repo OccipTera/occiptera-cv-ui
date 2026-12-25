@@ -255,16 +255,17 @@ const useRoute = createRoute({
   },
 });
 
-/** One option on a version (Train, Export, or the preview of one that is not built yet). ?from=<output id> repeats an earlier run's settings; ?run=<output id> shows that training session. */
+/** One option on a version (Train, Export, or the preview of one that is not built yet). ?from=<output id> repeats an earlier run's settings; ?run=<output id> shows that training session; ?evaluation=<evaluation id> shows that evaluation. */
 const optionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'datasets/$datasetId/$versionId/$optionId',
-  validateSearch: (search: Record<string, unknown>): { from?: string; run?: string } => {
-    const out: { from?: string; run?: string } = {};
+  validateSearch: (search: Record<string, unknown>): { from?: string; run?: string; evaluation?: string } => {
+    const out: { from?: string; run?: string; evaluation?: string } = {};
     // The router parses an all-digit value as a number; ids are text, so it is turned back into one.
     const text = (value: unknown) => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
     if (text(search.from)) out.from = text(search.from);
     if (text(search.run)) out.run = text(search.run);
+    if (text(search.evaluation)) out.evaluation = text(search.evaluation);
     return out;
   },
   component: OptionRoutePage,

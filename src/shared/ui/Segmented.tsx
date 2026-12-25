@@ -6,7 +6,7 @@ interface Segment<T extends string> {
   value: T;
   label: string;
   icon?: ReactNode;
-  count?: number;
+  count?: number | string;
   /** Not choosable (it would show nothing). */
   disabled?: boolean;
 }

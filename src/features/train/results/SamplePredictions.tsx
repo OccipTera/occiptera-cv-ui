@@ -2,7 +2,8 @@ import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } fr
 import { useQuery } from '@tanstack/react-query';
 import { CircleX, Hexagon, Info, Square, Tag } from 'lucide-react';
 import { useApi } from '@/app/services.tsx';
-import { DEFAULT_PALETTE, contrastText } from '@/shared/lib/color.ts';
+import { DEFAULT_PALETTE } from '@/shared/lib/color.ts';
+import { PredictionOverlay } from '@/shared/predictions/PredictionOverlay.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
 import { trainingRunPredictionsOptions, type PredictionLink, type SampleClassesDocument, type SampleMasksDocument } from '../runs.ts';
 
@@ -15,14 +16,6 @@ const TOGGLES: Array<{ key: Toggle; label: string; icon: typeof Hexagon }> = [
 ];
 
 const colourOf = (classId: number) => DEFAULT_PALETTE[classId % DEFAULT_PALETTE.length]!;
-const four = (n: number) => n.toFixed(4);
-
-/** The overlay's points from numbers only: one non-finite coordinate would take the whole polygon down. */
-const pointsOf = (polygon: readonly (readonly [number, number])[]) =>
-  polygon
-    .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y))
-    .map(([x, y]) => `${four(x)},${four(y)}`)
-    .join(' ');
 
 /**
  * The run's sample-prediction pictures: one wide card under the confusion matrix, shown only once the
@@ -121,44 +114,15 @@ export function SamplePredictions({
 
   /** The overlay and the labels of one item: the svg in normalised 0..1 coordinates, the labels in percent of the frame. */
   const overlayOf = (item: SampleMasksDocument['items'][number], labels: boolean) => (
-    <>
-      <svg className="res-overlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        {item.detections.map((detection, k) => {
-          const colour = colourOf(detection.classId);
-          const points = pointsOf(detection.polygon);
-          return (
-            <Fragment key={k}>
-              {points ? <polygon className="res-mask" points={points} fill={colour} stroke={colour} vectorEffect="non-scaling-stroke" /> : null}
-              <rect
-                className="res-box"
-                x={four(detection.box[0])}
-                y={four(detection.box[1])}
-                width={four(detection.box[2] - detection.box[0])}
-                height={four(detection.box[3] - detection.box[1])}
-                stroke={colour}
-                vectorEffect="non-scaling-stroke"
-              />
-            </Fragment>
-          );
-        })}
-      </svg>
-      {labels
-        ? item.detections.map((detection, k) => {
-            const colour = colourOf(detection.classId);
-            return (
-              <span
-                key={k}
-                className="res-label"
-                data-inside={detection.box[1] < 0.05 ? '' : undefined}
-                aria-hidden="true"
-                style={{ left: `${(detection.box[0] * 100).toFixed(2)}%`, top: `${(detection.box[1] * 100).toFixed(2)}%`, '--c': colour, '--ct': contrastText(colour) } as CSSProperties}
-              >
-                {maskClasses[detection.classId]} {detection.confidence.toFixed(2)}
-              </span>
-            );
-          })
-        : null}
-    </>
+    <PredictionOverlay
+      labels={labels}
+      items={item.detections.map((detection) => ({
+        box: detection.box,
+        polygon: detection.polygon,
+        colour: colourOf(detection.classId),
+        label: `${maskClasses[detection.classId]} ${detection.confidence.toFixed(2)}`,
+      }))}
+    />
   );
 
   /** One frame: the picture alone, or the picture with its overlay when the run left outlines to draw. */
