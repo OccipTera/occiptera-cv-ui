@@ -57,7 +57,7 @@
         { "index": 1, "trueClassId": 0, "top": [{ "classId": 0, "confidence": 0.94 }, { "classId": 1, "confidence": 0.04 }, { "classId": 2, "confidence": 0.02 }] },
         { "index": 2, "trueClassId": 1, "top": [{ "classId": 1, "confidence": 0.97 }, { "classId": 0, "confidence": 0.02 }, { "classId": 2, "confidence": 0.01 }] },
         { "index": 3, "trueClassId": 0, "top": [{ "classId": 0, "confidence": 0.89 }, { "classId": 1, "confidence": 0.07 }, { "classId": 2, "confidence": 0.04 }] },
-        { "index": 4, "trueClassId": 1, "top": [{ "classId": 1, "confidence": 0.52 }, { "classId": 0, "confidence": 0.44 }, { "classId": 2, "confidence": 0.04 }] },
+        { "index": 4, "trueClassId": 1, "top": [{ "classId": 0, "confidence": 0.52 }, { "classId": 1, "confidence": 0.44 }, { "classId": 2, "confidence": 0.04 }] },
         { "index": 5, "trueClassId": 1, "top": [{ "classId": 1, "confidence": 0.88 }, { "classId": 2, "confidence": 0.08 }, { "classId": 0, "confidence": 0.04 }] },
         { "index": 6, "trueClassId": 0, "top": [{ "classId": 0, "confidence": 0.96 }, { "classId": 2, "confidence": 0.03 }, { "classId": 1, "confidence": 0.01 }] }
       ]

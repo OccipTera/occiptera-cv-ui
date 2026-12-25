@@ -5,7 +5,7 @@ import { useHiddenSeries } from '@/shared/charts/ChartLegend.tsx';
 import { seriesWithData, type LineChartSpec } from '@/shared/charts/spec.ts';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { tileMetric, type ContractDocument, type ContractMetric, type TrainingContract } from '../contract.ts';
-import type { ConfusionMatrixDocument, CropSummaryDocument, EpochPoint, SampleMasksDocument, SamplePredictionsDocument } from '../runs.ts';
+import type { ConfusionMatrixDocument, CropSummaryDocument, EpochPoint, SampleClassesDocument, SampleMasksDocument, SamplePredictionsDocument } from '../runs.ts';
 import { confusedPairs, heatmapSpecFor, lineSpecFor, windowSeries } from './specs.ts';
 import { overfittingRange, overfittingSentence } from './overfitting.ts';
 import { SamplePredictions } from './SamplePredictions.tsx';
@@ -32,9 +32,7 @@ function ObjectPictures({ doc, title }: { doc: CropSummaryDocument; title: strin
   if (doc.thinned > 0) facts.push({ count: doc.thinned, sentence: `pictures were thinned out (more than ${doc.maxPerObject} of one object).` });
   return (
     <>
-      <div className="res-card-head">
-        <h3 className="res-card-title">{title}</h3>
-      </div>
+      <h3 className="chart-title">{title}</h3>
       <p className="res-sentence">
         Cut as a square around each box with {percent(doc.padding)} padding; boxes under {doc.minSide} px skipped; at most {doc.maxPerObject} pictures per object.
       </p>
@@ -188,6 +186,8 @@ export function TrainingResults({
   samplePredictions,
   sampleMasks,
   sampleMasksListed,
+  sampleClasses,
+  sampleClassesListed,
   runId,
 }: {
   contract: TrainingContract | undefined;
@@ -206,6 +206,10 @@ export function TrainingResults({
   sampleMasks?: SampleMasksDocument;
   /** The run's documents record has a `sample-masks` key at all, readable or not. */
   sampleMasksListed?: boolean;
+  /** The run's sample-classes document: the true class and the best guesses captioned under each picture. */
+  sampleClasses?: SampleClassesDocument;
+  /** The run's documents record has a `sample-classes` key at all, readable or not. */
+  sampleClassesListed?: boolean;
   /** The run whose sample predictions the card shows (its links are asked for only when the card is shown). */
   runId: string;
 }) {
@@ -233,9 +237,12 @@ export function TrainingResults({
   // The sample-predictions card: only when the contract lists that document and the run has it (a running run shows nothing).
   const samplesDoc = contract?.documents?.find((doc) => doc.id === 'sample-predictions');
   const masksDoc = contract?.documents?.find((doc) => doc.id === 'sample-masks');
-  const showSamples = samplesDoc != null && !running && samplePredictions != null;
-  // The card's title and help come from the sample-masks contract entry when the run has one, else from sample-predictions.
-  const samplesTitle = sampleMasksListed && masksDoc ? masksDoc : samplesDoc;
+  const classesDoc = contract?.documents?.find((doc) => doc.id === 'sample-classes');
+  // A classification run leaves a sample-classes document instead of a sample-predictions one: either shows the card.
+  const showSamples = (samplesDoc != null || classesDoc != null) && !running && (samplePredictions != null || sampleClasses != null);
+  // The card's title and help come from the sample-classes contract entry when the run left one, else from
+  // sample-masks, else from sample-predictions.
+  const samplesTitle = sampleClassesListed && classesDoc ? classesDoc : sampleMasksListed && masksDoc ? masksDoc : samplesDoc;
 
   const note = running
     ? `Epoch ${epochs.length} of ${totalEpochs}. The scores are the latest values and change every epoch.`
@@ -369,7 +376,16 @@ export function TrainingResults({
           );
         })}
 
-        {showSamples && samplesTitle ? <SamplePredictions runId={runId} title={samplesTitle.title} help={samplesTitle.help} masks={sampleMasks} masksListed={sampleMasksListed} /> : null}
+        {running && familyEntry?.task === 'classify' && classesDoc ? (
+          <section className="res-card res-card-wide">
+            <h3 className="chart-title">{classesDoc.title}</h3>
+            <div className="res-empty" role="status">
+              <strong>{APPEARS_WHEN_FINISHED}</strong>
+              <span>{documentHelp(classesDoc)}</span>
+            </div>
+          </section>
+        ) : null}
+        {showSamples && samplesTitle ? <SamplePredictions runId={runId} title={samplesTitle.title} help={samplesTitle.help} masks={sampleMasks} masksListed={sampleMasksListed} classes={sampleClasses} classesListed={sampleClassesListed} /> : null}
       </div>
     </div>
   );

@@ -365,7 +365,7 @@ describe('the classification results (#241)', () => {
   it('shows the Object pictures card while the run trains, and the matrix only when it finishes', () => {
     clsPanel(clsRunningFixture, true, 50);
     expect(screen.getByRole('heading', { name: 'Object pictures' })).toBeInTheDocument();
-    expect(screen.getByText('Appears when the run finishes')).toBeInTheDocument();
+    expect(screen.getAllByText('Appears when the run finishes')).toHaveLength(2);
     expect(screen.queryByRole('img', { name: /^Confusion matrix/ })).not.toBeInTheDocument();
   });
 
@@ -389,5 +389,50 @@ describe('the classification results (#241)', () => {
     expect(screen.getByText('<b>x</b>')).toBeInTheDocument();
     // Had the name been set as HTML, an element holding the text "x" would exist instead.
     expect(screen.queryByText('x')).not.toBeInTheDocument();
+  });
+});
+
+describe('the classification sample card (#241)', () => {
+  function clsCardPanel(fixture: unknown) {
+    const metrics = parseMetrics(fixture);
+    const mock = linksMock();
+    const api = createApi({ baseUrl: API_BASE, fetch: mock.fetch as typeof fetch });
+    const queryClient = createQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
+    return render(
+      <ServicesProvider services={{ api, config: { apiBaseUrl: API_BASE }, auth: noAuth, session: null }}>
+        <QueryClientProvider client={queryClient}>
+          <TrainingResults
+            contract={contract}
+            epochs={metrics.epochs}
+            bestEpoch={metrics.bestEpoch}
+            documents={metrics.documents}
+            running={false}
+            totalEpochs={25}
+            family={metrics.family}
+            samplePredictions={metrics.samplePredictions}
+            cropSummary={metrics.cropSummary}
+            sampleClasses={metrics.sampleClasses}
+            sampleClassesListed={metrics.sampleClassesListed}
+            runId="run-1"
+          />
+        </QueryClientProvider>
+      </ServicesProvider>,
+    );
+  }
+
+  it('shows the captioned sample card with the sample-classes sentence for a classification run', async () => {
+    const { unmount } = clsCardPanel(clsCompleteFixture);
+    const card = await screen.findByRole('region', { name: 'Sample predictions' });
+    expect(within(card).getByText('Object pictures the model did not train on, with its three best guesses.')).toBeInTheDocument();
+    expect(card.querySelectorAll('.res-cap')).toHaveLength(6);
+    unmount();
+  });
+
+  it('shows no sample card and no captions for a detection run without the document', async () => {
+    const { unmount } = clsCardPanel(completeFixture);
+    expect(await screen.findByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Sample predictions' })).not.toBeInTheDocument();
+    unmount();
   });
 });

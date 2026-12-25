@@ -91,7 +91,7 @@ describe('the per-epoch metrics', () => {
   });
 
   it('answers empty for an answer it cannot read', () => {
-    const empty = { epochs: [], finalMetrics: null, family: undefined, bestEpoch: null, documents: {}, sampleMasksListed: false };
+    const empty = { epochs: [], finalMetrics: null, family: undefined, bestEpoch: null, documents: {}, sampleMasksListed: false, sampleClassesListed: false };
     expect(parseMetrics(null)).toEqual(empty);
     expect(parseMetrics('nope')).toEqual(empty);
     expect(parseMetrics({ epochs: 'nope' })).toEqual(empty);

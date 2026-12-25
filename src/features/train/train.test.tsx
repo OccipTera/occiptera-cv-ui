@@ -518,6 +518,18 @@ describe('the setup form, rendered from the contract', () => {
     });
   });
 
+  it('fills image size 224 and batch 64 for a classifier and starts the run with them', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: /timm-convnext-tiny/ }));
+    expect(screen.getByRole('spinbutton', { name: 'Image size' })).toHaveValue(224);
+    expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(64);
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toMatchObject({ modelId: 'timm-convnext-tiny', parameters: { imageSize: 224, batchSize: 64 } });
+  });
+
   it('choosing a preset fills the values, and a changed one shows "Custom (from …)" with a reset', async () => {
     await open(server());
     await userEvent.click(await screen.findByRole('radio', { name: /Fast/ }));

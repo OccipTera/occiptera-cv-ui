@@ -148,6 +148,8 @@ export function ModelPage() {
               cropSummary={run.data?.cropSummary}
               sampleMasks={run.data?.sampleMasks}
               sampleMasksListed={run.data?.sampleMasksListed}
+              sampleClasses={run.data?.sampleClasses}
+              sampleClassesListed={run.data?.sampleClassesListed}
               runId={runId}
             />
           </div>

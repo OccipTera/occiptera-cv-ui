@@ -204,6 +204,8 @@ export interface RunMetrics {
   cropSummary: CropSummaryDocument | undefined;
   /** The run's sample-classes document, when the `sample-classes` entry reads back. */
   sampleClasses: SampleClassesDocument | undefined;
+  /** The raw documents record has a `sample-classes` key at all, readable or not. */
+  sampleClassesListed: boolean;
 }
 
 /** The documents a run left: only the ones that read back as a square matrix (anything else is refused here). */
@@ -271,6 +273,7 @@ export function parseMetrics(raw: unknown): RunMetrics {
     sampleMasksListed: data.documents != null && 'sample-masks' in data.documents,
     cropSummary: parseCropSummary(data.documents),
     sampleClasses: parseSampleClasses(data.documents),
+    sampleClassesListed: data.documents != null && 'sample-classes' in data.documents,
   };
 }
 
