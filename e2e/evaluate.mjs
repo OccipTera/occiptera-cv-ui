@@ -44,7 +44,7 @@ function frameFor(i, hostile) {
   if (hostile && i === 0) truths.push({ classId: 0, box: [0.7, 0.6, 0.85, 0.9], outcome: 'missed' });
   return { index: i + 1, frame: [1204, 87, 2210, 645, 2873, 1530, 391, 1977, 2402, 58, 3011, 1122][i % 12] + Math.floor(i / 12) * 5, width: 1920, height: 1080, misses: 1, falseAlarms: 1, truths, predictions };
 }
-function doc({ names = NAMES, mismatch = false, hostile = false } = {}) {
+function doc({ names = NAMES, mismatch = false, hostile = false, weak = false } = {}) {
   const ns = hostile ? [HOSTILE, ...names.slice(1)] : names;
   const shared = mismatch ? ['car', 'person'] : ns;
   const classes = mismatch
@@ -58,7 +58,7 @@ function doc({ names = NAMES, mismatch = false, hostile = false } = {}) {
     type: 'evaluation', version: 1, scorerVersion: 1, evaluationId: 'ev_0123456789abcdef', split: 'val', classes,
     frames: { evaluated: 640, inSplit: 640, sampled: false },
     settings: { confidence: mismatch ? 0.38 : 0.42, iou: 0.7, collectConfidence: 0.001, maxDetections: 100, imageSize: 640 },
-    metrics: mismatch ? { precision: 0.81, recall: 0.72, map50: 0.76, map5095: 0.51 } : { precision: 0.86, recall: 0.79, map50: 0.83, map5095: 0.58 },
+    metrics: weak ? { precision: 0.12, recall: 0.09, map50: 0.08, map5095: 0.04 } : mismatch ? { precision: 0.81, recall: 0.72, map50: 0.76, map5095: 0.51 } : { precision: 0.86, recall: 0.79, map50: 0.83, map5095: 0.58 },
     perClass: scores.map(([classId, objects, frames, precision, recall, map50, map5095]) => ({ classId, objects, frames, precision, recall, map50, map5095 })),
     unmatched: mismatch ? { modelOnly: [{ classId: 2, predicted: 37 }], versionOnly: [{ classId: 3, objects: 388 }, { classId: 4, objects: 120 }] } : { modelOnly: [], versionOnly: [] },
     confusion: { confidence: mismatch ? 0.38 : 0.42, iou: 0.5, classes: [...shared, 'background'], matrix },
@@ -80,6 +80,7 @@ const RESULT = {
   'result-failed': ev({ state: 'FAILED', error: 'The model could not be evaluated.', document: null }),
   'result-cancelled': ev({ state: 'CANCELLED', document: null }),
   'result-complete': ev(),
+  'result-weak': ev({ document: doc({ weak: true }) }),
   'result-mismatch': ev({ placement: 'machine', model: { ...ev().model, baseModel: 'yolo26n', runId: 'train-b' }, classes: ['car', 'person', 'bus', 'truck', 'bike'], document: doc({ mismatch: true }) }),
 };
 const WANT = {
@@ -239,6 +240,23 @@ await page.screenshot({ path: 'e2e/out/evaluate-result-complete-narrow.png' });
 await theme('dark');
 check((await slotOverflow()) === 0, `narrow result (dark): .view-slot does not scroll sideways (${await slotOverflow()} px)`);
 await page.screenshot({ path: 'e2e/out/evaluate-result-complete-narrow-dark.png' });
+await theme('light');
+
+// Every score in the longest band word, 'Needs work' (#648): at 390 px and at 1366 px no tile child may reach past its tile, in both themes.
+const tileOverflow = () => page.evaluate(() => [...document.querySelectorAll('.res-tile')].flatMap((t) => { const r = t.getBoundingClientRect(); return [...t.querySelectorAll('*')].filter((c) => { const b = c.getBoundingClientRect(); return b.width > 0 && (b.right > r.right + 0.5 || b.left < r.left - 0.5); }).map((c) => c.className || c.tagName); }));
+current = 'result-weak';
+for (const [w, h] of [[390, 4200], [1366, 2200]]) {
+  await page.setViewportSize({ width: w, height: h });
+  await page.goto(url('result-complete'));
+  await page.getByRole('region', { name: 'Frames with the most errors' }).waitFor({ timeout: 15000 });
+  for (const t of ['dark', 'light']) {
+    await theme(t);
+    const words = await page.locator('.res-tile .res-word.bad').count();
+    const over = await tileOverflow();
+    check(words === 4 && over.length === 0, `weak scores at ${w} px (${t}): four 'Needs work' pills, nothing reaches past its tile (${words} pills, ${JSON.stringify(over)})`);
+    await page.screenshot({ path: `e2e/out/evaluate-result-weak-${w}-${t}.png` });
+  }
+}
 await theme('light');
 
 // The model list at 390 px (#636): the cards fit the width and the page does not scroll sideways. The app scrolls inside .view-slot,
