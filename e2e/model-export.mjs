@@ -32,7 +32,7 @@ const json = (route, body, status = 200) => route.fulfill({ status, contentType:
 const pack = (checksum = 'verified') => ({
   manifest: { family: 'ultralytics.detect' }, source: 'package', tier: 'free',
   weights: { file: 'weights/best.pt', format: 'ultralytics-pt', formatLabel: 'PyTorch weights (Ultralytics)', size: 5662310, sha256: SUM, recordedSha256: SUM, checksum },
-  licence: { code: 'AGPL-3.0-only', weights: 'AGPL-3.0-only', commercialHostedUse: 'needs-agreement', obligations: [], texts: [], source: '', checkedOn: '2026-12-01', warning: 'AGPL' },
+  licence: { code: 'AGPL-3.0-only', weights: 'AGPL-3.0-only', commercialHostedUse: 'needs-agreement', obligations: [], texts: [], source: '', checkedOn: '2026-12-01', warning: 'Converted from AGPL-3.0-only weights: the same licence applies to this file.' },
   files: [{ name: 'model.json', size: 900 }, { name: 'licence/AGPL-3.0-only.txt', size: 34000 }],
 });
 
