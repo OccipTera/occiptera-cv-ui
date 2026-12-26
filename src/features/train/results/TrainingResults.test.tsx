@@ -165,6 +165,22 @@ describe('the results panel, rendered from the contract', () => {
     expect(within(screen.getByRole('radiogroup', { name: 'Loss measured on' })).getAllByRole('radio')).toHaveLength(2);
   });
 
+  it('shows the RF-DETR segmentation family\'s mask chart, mask view and tiles, and no mask precision or recall', async () => {
+    const segFixture = {
+      ...completeFixture,
+      family: 'rfdetr.segment',
+      epochs: completeFixture.epochs.map((p) => ({ ...p, maskMap50: 0.9 - p.epoch / 100, maskMap5095: 0.6 - p.epoch / 100, trainSegLoss: 1.5 - p.epoch / 50, valSegLoss: 1.6 - p.epoch / 50 })),
+    };
+    panel({ fixture: segFixture });
+    expect(await screen.findByRole('img', { name: /^Mask accuracy \(mAP\)\./ })).toBeInTheDocument();
+    const switcher = screen.getByRole('radiogroup', { name: 'Loss measured on' });
+    expect(within(switcher).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Box position', 'Mask shape', 'Class name']);
+    const tiles = screen.getAllByRole('list', { name: 'Scores' })[0]!;
+    expect(within(tiles).getAllByRole('listitem')).toHaveLength(5);
+    for (const label of ['Mask mAP50-95', 'Mask mAP50', 'Box mAP50-95', 'Precision', 'Recall']) expect(within(tiles).getByText(label)).toBeInTheDocument();
+    expect(within(tiles).queryByText(/Mask precision|Mask recall/)).toBeNull();
+  });
+
   it('reads a "lower is better" tile with the bands flipped, and a higher one as now', () => {
     const lower = { ...contract, metrics: contract.metrics.map((m) => (m.id === 'map50' ? { ...m, better: 'lower', bands: { good: 0.2, fair: 0.5 } } : m)) };
     const point = (map50: number) => ({ ...completeFixture, bestEpoch: 1, epochs: [{ epoch: 1, map50 }] });
