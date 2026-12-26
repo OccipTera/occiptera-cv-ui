@@ -28,7 +28,8 @@
         },
         {
           "families": [
-            "ultralytics.segment"
+            "ultralytics.segment",
+            "rfdetr.segment"
           ],
           "id": "mask",
           "label": "Mask shape",
@@ -90,7 +91,8 @@
     },
     {
       "families": [
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.segment"
       ],
       "help": "Overall accuracy of the outlines after each epoch. Higher is better, and mask mAP50-95 is always the lower, stricter line.",
       "id": "maskAccuracy",
@@ -339,7 +341,7 @@
         "weightsFile": "best.pth"
       },
       "exports": [],
-      "help": "A transformer detector that finds and boxes the objects you labelled; often more accurate than YOLO, a little slower.",
+      "help": "A transformer detector that finds and boxes the objects you labelled.",
       "id": "rfdetr.detect",
       "label": "Object detection (RF-DETR)",
       "layout": "coco-boxes",
@@ -362,6 +364,49 @@
       "runner": "rfdetr",
       "task": "detect",
       "tier": "free",
+      "weights": "catalog"
+    },
+    {
+      "artifact": {
+        "format": "rfdetr-pth",
+        "formatLabel": "PyTorch checkpoint (RF-DETR)",
+        "weightsFile": "best.pth"
+      },
+      "best": "maskMap5095",
+      "exports": [],
+      "help": "A transformer model that finds each object you labelled and outlines its exact shape.",
+      "id": "rfdetr.segment",
+      "label": "Instance segmentation (RF-DETR)",
+      "layout": "coco-segmentation",
+      "licence": {
+        "checkedOn": "2026-12-22",
+        "code": "Apache-2.0",
+        "commercialHostedUse": "yes",
+        "obligations": [
+          "include-licence-text",
+          "keep-notices",
+          "state-changes"
+        ],
+        "source": "https://github.com/roboflow/rf-detr#license",
+        "texts": [
+          "Apache-2.0"
+        ],
+        "weights": "Apache-2.0"
+      },
+      "maxRunMinutes": 720,
+      "runner": "rfdetr",
+      "task": "segment",
+      "tier": "free",
+      "tiles": [
+        "maskMap5095",
+        "maskMap50",
+        {
+          "label": "Box mAP50-95",
+          "metric": "map5095"
+        },
+        "precision",
+        "recall"
+      ],
       "weights": "catalog"
     },
     {
@@ -469,7 +514,8 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "rfdetr.segment"
       ],
       "help": "How wrong the box positions still are on the training frames. Lower is better.",
       "id": "trainBoxLoss",
@@ -484,7 +530,8 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "rfdetr.segment"
       ],
       "help": "How wrong the box positions are on frames the model does not train on. Lower is better.",
       "id": "valBoxLoss",
@@ -499,7 +546,8 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "rfdetr.segment"
       ],
       "help": "How often the class name is still wrong on the training frames. Lower is better.",
       "id": "trainClsLoss",
@@ -514,7 +562,8 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "rfdetr.segment"
       ],
       "help": "How often the class name is wrong on frames the model does not train on. Lower is better.",
       "id": "valClsLoss",
@@ -533,7 +582,8 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "rfdetr.segment"
       ],
       "help": "Of the objects it reports, how many are real.",
       "id": "precision",
@@ -550,7 +600,8 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "rfdetr.segment"
       ],
       "help": "Of the real objects, how many it finds.",
       "id": "recall",
@@ -567,7 +618,8 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "rfdetr.segment"
       ],
       "help": "Overall accuracy when a box only roughly needs to match.",
       "id": "map50",
@@ -584,7 +636,8 @@
         "ultralytics.detect",
         "ultralytics.segment",
         "ultralytics.obb",
-        "rfdetr.detect"
+        "rfdetr.detect",
+        "rfdetr.segment"
       ],
       "help": "Overall accuracy when boxes must match tightly; the strictest score.",
       "id": "map5095",
@@ -626,7 +679,8 @@
       },
       "better": "higher",
       "families": [
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.segment"
       ],
       "help": "Overall accuracy when an outline only roughly needs to match.",
       "id": "maskMap50",
@@ -640,7 +694,8 @@
       },
       "better": "higher",
       "families": [
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.segment"
       ],
       "help": "Overall accuracy when outlines must match tightly; the strictest score.",
       "id": "maskMap5095",
@@ -650,7 +705,8 @@
     {
       "better": "lower",
       "families": [
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.segment"
       ],
       "help": "How wrong the outline shapes still are on the training frames. Lower is better.",
       "id": "trainSegLoss",
@@ -662,7 +718,8 @@
     {
       "better": "lower",
       "families": [
-        "ultralytics.segment"
+        "ultralytics.segment",
+        "rfdetr.segment"
       ],
       "help": "How wrong the outline shapes are on frames the model does not train on. Lower is better.",
       "id": "valSegLoss",
@@ -798,6 +855,7 @@
         "ultralytics.segment",
         "ultralytics.obb",
         "rfdetr.detect",
+        "rfdetr.segment",
         "ultralytics.classify",
         "timm.classify"
       ],
@@ -818,6 +876,7 @@
         "ultralytics.segment",
         "ultralytics.obb",
         "rfdetr.detect",
+        "rfdetr.segment",
         "ultralytics.classify",
         "timm.classify"
       ],
@@ -858,6 +917,7 @@
         "ultralytics.segment",
         "ultralytics.obb",
         "rfdetr.detect",
+        "rfdetr.segment",
         "ultralytics.classify",
         "timm.classify"
       ],
@@ -909,6 +969,7 @@
         "ultralytics.segment",
         "ultralytics.obb",
         "rfdetr.detect",
+        "rfdetr.segment",
         "ultralytics.classify",
         "timm.classify"
       ],
@@ -929,6 +990,9 @@
       "label": "Fast",
       "overrides": {
         "rfdetr.detect": {
+          "batchSize": 4
+        },
+        "rfdetr.segment": {
           "batchSize": 4
         },
         "timm.classify": {
@@ -962,6 +1026,9 @@
         "rfdetr.detect": {
           "batchSize": 4
         },
+        "rfdetr.segment": {
+          "batchSize": 4
+        },
         "timm.classify": {
           "batchSize": 64,
           "imageSize": 224
@@ -991,6 +1058,9 @@
       "label": "Best",
       "overrides": {
         "rfdetr.detect": {
+          "batchSize": 4
+        },
+        "rfdetr.segment": {
           "batchSize": 4
         },
         "timm.classify": {
