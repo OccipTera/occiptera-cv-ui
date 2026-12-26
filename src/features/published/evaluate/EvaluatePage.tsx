@@ -232,6 +232,8 @@ function StartPart({ datasetId, versionId }: { datasetId: string; versionId: str
           >
             You have no trained model yet.
           </EmptyState>
+        ) : evaluable.length === 0 ? (
+          <p className="ev-sub">None of your models can be evaluated on this version.</p>
         ) : (
           <div className="ev-models" role="radiogroup" aria-label="Model to evaluate" onKeyDown={onKeyDown}>
             {evaluable.map((model, index) => (
