@@ -225,9 +225,13 @@ await page.setViewportSize({ width: 390, height: 4200 });
 await page.goto(url('result-complete'));
 await page.getByRole('region', { name: 'Frames with the most errors' }).waitFor({ timeout: 15000 });
 await page.waitForTimeout(800);
+// The app scrolls inside .view-slot, so that is what is measured (the page itself never scrolls), in both themes (#642).
+const slotOverflow = () => page.evaluate(() => { const slot = document.querySelector('.view-slot'); return slot ? slot.scrollWidth - slot.clientWidth : -1; });
 check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'narrow: no horizontal scroll');
+check((await slotOverflow()) === 0, `narrow result (light): .view-slot does not scroll sideways (${await slotOverflow()} px)`);
 await page.screenshot({ path: 'e2e/out/evaluate-result-complete-narrow.png' });
 await theme('dark');
+check((await slotOverflow()) === 0, `narrow result (dark): .view-slot does not scroll sideways (${await slotOverflow()} px)`);
 await page.screenshot({ path: 'e2e/out/evaluate-result-complete-narrow-dark.png' });
 await theme('light');
 
