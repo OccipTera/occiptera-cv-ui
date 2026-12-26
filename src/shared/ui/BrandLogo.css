@@ -1,0 +1,3 @@
+/* The light-theme wordmark is dark; the dark-theme one is light. Show exactly one, by the theme set on <html>. */
+:root[data-theme='dark'] .brand-logo-on-light { display: none; }
+:root:not([data-theme='dark']) .brand-logo-on-dark { display: none; }
