@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
-import { ChartLine, Database, Download, Ellipsis, FlaskConical, Info, ScanSearch, Tags } from 'lucide-react';
+import { ChartLine, Database, Download, Ellipsis, Info, ScanSearch, Tags } from 'lucide-react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -109,7 +109,6 @@ export function ModelPage() {
             }
             items={[
               { heading: 'Coming soon' },
-              { label: 'Evaluate on another dataset', icon: <FlaskConical />, disabled: true, onSelect: () => undefined },
               { label: 'Test on a video', icon: <ScanSearch />, disabled: true, onSelect: () => undefined },
               { label: 'Auto-label new videos', icon: <Tags />, disabled: true, onSelect: () => undefined },
             ]}
