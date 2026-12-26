@@ -96,7 +96,7 @@ describe('the model page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'More things to do with this model' }));
     const menu = await screen.findByRole('menu');
     expect(within(menu).getByText('Coming soon')).toBeInTheDocument();
-    for (const name of ['Evaluate on another dataset', 'Test on a video', 'Auto-label new videos']) {
+    for (const name of ['Test on a video', 'Auto-label new videos']) {
       expect(within(menu).getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true');
     }
   });
