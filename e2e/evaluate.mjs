@@ -230,6 +230,26 @@ await page.screenshot({ path: 'e2e/out/evaluate-result-complete-narrow.png' });
 await theme('dark');
 await page.screenshot({ path: 'e2e/out/evaluate-result-complete-narrow-dark.png' });
 await theme('light');
+
+// The model list at 390 px (#636): the cards fit the width and the page does not scroll sideways. The app scrolls inside .view-slot,
+// so the page itself never shows it; the cards, the frame choice and that container are measured.
+current = 'start-list';
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(url('start-list'));
+await page.getByRole('radiogroup', { name: 'Model to evaluate' }).waitFor({ timeout: 15000 });
+await page.waitForTimeout(500);
+for (const t of ['light', 'dark']) {
+  await theme(t);
+  const over = await page.evaluate(() => {
+    const slot = document.querySelector('.view-slot');
+    const edge = window.innerWidth;
+    const wide = [...document.querySelectorAll('.ev-models, .ev-model, .ev-detail, .ev-chips, .ev-split-row, .segmented')].filter((e) => e.getBoundingClientRect().right > edge + 1).map((e) => e.className);
+    return { slotScroll: slot ? slot.scrollWidth - slot.clientWidth : 0, wide };
+  });
+  check(over.slotScroll <= 1 && over.wide.length === 0, `narrow start-list (${t}): the cards fit 390 px, no sideways scroll (${JSON.stringify(over)})`);
+  await page.screenshot({ path: `e2e/out/evaluate-start-list-narrow${t === 'dark' ? '-dark' : ''}.png` });
+}
+await theme('light');
 await page.setViewportSize({ width: 1440, height: 900 });
 
 // A larger view, the switches, and the pager.
