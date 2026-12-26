@@ -18,5 +18,10 @@
     "kind": "model.export",
     "name": "Model export",
     "needs": "a Windows machine with the connector"
+  },
+  {
+    "kind": "model.evaluate",
+    "name": "Model evaluation",
+    "needs": "a Windows machine with the connector and an NVIDIA GPU with 2 GB (compute 7.5 or newer)"
   }
 ]
