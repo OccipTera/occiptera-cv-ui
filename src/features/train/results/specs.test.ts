@@ -130,9 +130,9 @@ describe('the training contract parser', () => {
       { metric: 'recall' },
     ]);
     // The mask chart and the mask view belong to the segmentation family; the rest belong to every family.
-    expect(contract.charts.find((chart) => chart.id === 'maskAccuracy')?.families).toEqual(['ultralytics.segment']);
+    expect(contract.charts.find((chart) => chart.id === 'maskAccuracy')?.families).toEqual(['ultralytics.segment', 'rfdetr.segment']);
     expect(contract.charts.find((chart) => chart.id === 'loss')?.families).toBeUndefined();
-    expect(contract.charts.find((chart) => chart.id === 'loss')?.views.find((view) => view.id === 'mask')?.families).toEqual(['ultralytics.segment']);
+    expect(contract.charts.find((chart) => chart.id === 'loss')?.views.find((view) => view.id === 'mask')?.families).toEqual(['ultralytics.segment', 'rfdetr.segment']);
     expect(contract.charts.find((chart) => chart.id === 'loss')?.views.find((view) => view.id === 'box')?.families).toBeUndefined();
     expect(contract.tiles.map(tileMetric)).toEqual([{ metric: 'map50' }, { metric: 'map5095' }, { metric: 'precision' }, { metric: 'recall' }]);
   });

@@ -444,6 +444,132 @@
     "tier": "free"
   },
   {
+    "family": "rfdetr.segment",
+    "id": "rfdetr-seg-nano",
+    "licence": {
+      "checkedOn": "2026-12-22",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "yes",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://github.com/roboflow/rf-detr#license",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "weights": "Apache-2.0"
+    },
+    "name": "rfdetr-seg-nano",
+    "tier": "free"
+  },
+  {
+    "family": "rfdetr.segment",
+    "id": "rfdetr-seg-small",
+    "licence": {
+      "checkedOn": "2026-12-22",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "yes",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://github.com/roboflow/rf-detr#license",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "weights": "Apache-2.0"
+    },
+    "name": "rfdetr-seg-small",
+    "tier": "free"
+  },
+  {
+    "family": "rfdetr.segment",
+    "id": "rfdetr-seg-medium",
+    "licence": {
+      "checkedOn": "2026-12-22",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "yes",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://github.com/roboflow/rf-detr#license",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "weights": "Apache-2.0"
+    },
+    "name": "rfdetr-seg-medium",
+    "tier": "free"
+  },
+  {
+    "family": "rfdetr.segment",
+    "id": "rfdetr-seg-large",
+    "licence": {
+      "checkedOn": "2026-12-22",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "yes",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://github.com/roboflow/rf-detr#license",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "weights": "Apache-2.0"
+    },
+    "name": "rfdetr-seg-large",
+    "tier": "free"
+  },
+  {
+    "family": "rfdetr.segment",
+    "id": "rfdetr-seg-xlarge",
+    "licence": {
+      "checkedOn": "2026-12-22",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "yes",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://github.com/roboflow/rf-detr#license",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "weights": "Apache-2.0"
+    },
+    "name": "rfdetr-seg-xlarge",
+    "tier": "free"
+  },
+  {
+    "family": "rfdetr.segment",
+    "id": "rfdetr-seg-2xlarge",
+    "licence": {
+      "checkedOn": "2026-12-22",
+      "code": "Apache-2.0",
+      "commercialHostedUse": "yes",
+      "obligations": [
+        "include-licence-text",
+        "keep-notices",
+        "state-changes"
+      ],
+      "source": "https://github.com/roboflow/rf-detr#license",
+      "texts": [
+        "Apache-2.0"
+      ],
+      "weights": "Apache-2.0"
+    },
+    "name": "rfdetr-seg-2xlarge",
+    "tier": "free"
+  },
+  {
     "family": "timm.classify",
     "id": "timm-efficientnet-b0",
     "licence": {
