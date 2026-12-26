@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { usePreferences } from './preferences.ts';
-import { useThemeState } from './themeState.ts';
 
 const KEY = 'cvf.theme';
 
@@ -30,7 +29,6 @@ export function ThemeApplier() {
     const apply = () => {
       const resolved = resolveTheme(effective, query?.matches ?? false);
       document.documentElement.dataset.theme = resolved;
-      useThemeState.setState({ effective: resolved });
     };
     apply();
     if (choice) {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@/shared/ui/Button.tsx';
+import { BrandLogo } from '@/shared/ui/BrandLogo.tsx';
 
 /** The theme to paint before the app (and its preferences) have loaded: this browser's last choice, else the device's. */
 export function startingTheme(): 'light' | 'dark' {
@@ -17,7 +18,6 @@ export function startingTheme(): 'light' | 'dark' {
  * Google and Facebook go through the same Entra sign-in (the provider is chosen on its page).
  */
 export function SignInPage({ onSignIn }: { onSignIn: () => Promise<void> }) {
-  const theme = startingTheme();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -36,7 +36,7 @@ export function SignInPage({ onSignIn }: { onSignIn: () => Promise<void> }) {
     <div className="auth-view">
       <div className="auth-card">
         <h1 className="auth-title">
-          <img className="auth-logo" src={theme === 'dark' ? '/occiplab-logo-dark-bg.svg' : '/occiplab-logo-light-bg.svg'} alt="OccipLab" />
+          <BrandLogo className="auth-logo" alt="OccipLab" />
         </h1>
         <p className="auth-subtitle">Turn sparse object prompts into dense, reviewable video datasets.</p>
         {error ? (
