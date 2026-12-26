@@ -218,6 +218,17 @@ describe('the sample-masks overlay', () => {
     expect(within(screen.getByRole('region', { name: 'Sample predictions' })).getAllByRole('img')).toHaveLength(6);
   });
 
+  it('draws the outlines of an RF-DETR segmentation run, with numbers-only points and markup in a class name as text', async () => {
+    const fixture = { ...withMasks(masksDocument({ classes: ['<b>x</b>', 'forklift', 'pallet'] })), family: 'rfdetr.segment' };
+    panel({ fixture, mock: linksMock() });
+    const region = await screen.findByRole('region', { name: 'Sample predictions' });
+    const polygons = region.querySelectorAll('svg.res-overlay polygon.res-mask');
+    expect(polygons).toHaveLength(12);
+    for (const polygon of polygons) expect(polygon.getAttribute('points')).toMatch(/^[0-9.,\s]+$/);
+    expect(within(region).getAllByText('<b>x</b> 0.88')).toHaveLength(6);
+    expect(region.querySelector('b')).toBeNull();
+  });
+
   it('refetches the links when a picture fails, as today', async () => {
     const mock = linksMock();
     panel({ fixture: withMasks(masksDocument()), mock });

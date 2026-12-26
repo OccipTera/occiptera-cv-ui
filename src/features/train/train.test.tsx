@@ -731,6 +731,18 @@ describe('the base model licence line', () => {
     expect(screen.getByText(/A model trained with this family is covered by AGPL-3\.0\./)).toBeInTheDocument();
   });
 
+  it('shows the family hint and the Apache-2.0 licence for an RF-DETR segmentation model, with no Image size and no Augmentation', async () => {
+    await open(server());
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'rfdetr-seg-small' }));
+    await screen.findByText('rfdetr-seg-small');
+    expect(screen.getByText('A transformer model that finds each object you labelled and outlines its exact shape.')).toBeInTheDocument();
+    expect(await screen.findByText(/Apache-2\.0 · Commercial hosted use is allowed/)).toBeInTheDocument();
+    for (const name of ['Epochs', 'Batch size', 'Learning rate', 'Early stopping']) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Image size')).toBeNull();
+    expect(screen.queryByText('Augmentation')).toBeNull();
+  });
+
   it('says "Licence not recorded yet" and offers no Details when neither the model nor the family has a licence', async () => {
     const s = server();
     withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => ({ ...family, licence: null })) });
