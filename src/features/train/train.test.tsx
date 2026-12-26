@@ -469,8 +469,8 @@ describe('the setup form, rendered from the contract', () => {
       'yolo26nAGPL-3.0', 'yolo26sAGPL-3.0', 'yolo26mAGPL-3.0', 'yolov8nAGPL-3.0', 'yolov8sAGPL-3.0', 'yolov8mAGPL-3.0', 'rfdetr-nanoApache-2.0', 'rfdetr-smallApache-2.0', 'rfdetr-mediumApache-2.0', 'rfdetr-largeApache-2.0',
     ]);
     expect(within(segmentation).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'yolo26n-segAGPL-3.0', 'yolo26s-segAGPL-3.0', 'yolo26m-segAGPL-3.0', 'rfdetr-seg-nanoApache-2.0', 'rfdetr-seg-smallApache-2.0', 'rfdetr-seg-mediumApache-2.0',
-      'rfdetr-seg-largeApache-2.0', 'rfdetr-seg-xlargeApache-2.0', 'rfdetr-seg-2xlargeApache-2.0',
+      'yolo26n-segAGPL-3.0', 'yolo26s-segAGPL-3.0', 'yolo26m-segAGPL-3.0',
+      'rfdetr-seg-nanoApache-2.0', 'rfdetr-seg-smallApache-2.0', 'rfdetr-seg-mediumApache-2.0', 'rfdetr-seg-largeApache-2.0', 'rfdetr-seg-xlargeApache-2.0', 'rfdetr-seg-2xlargeApache-2.0',
     ]);
     expect(within(oriented).getAllByRole('option').map((option) => option.textContent)).toEqual(['yolo26n-obbAGPL-3.0', 'yolo26s-obbAGPL-3.0', 'yolo26m-obbAGPL-3.0']);
   });
