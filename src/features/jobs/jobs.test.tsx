@@ -485,6 +485,17 @@ describe('the overview page', () => {
     expect(within(models).getByText('0.62')).toBeInTheDocument();
   });
 
+  it('shows a classifier\'s top-1 accuracy as its score', async () => {
+    const mock = homeServer();
+    mock.on('GET', '/api/v1/models', () => [
+      { runId: 'train-k', jobId: '2', datasetId: 'ds_1', datasetName: 'Street', versionId: 'dsv_1', versionName: 'v1', versionNumber: 1, modelId: 'resnet18', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { val_top1_accuracy: 0.92 } },
+    ]);
+    await renderApp('/', mock);
+    const models = await screen.findByRole('region', { name: 'Latest models' });
+    expect(within(models).getByText('0.92')).toBeInTheDocument();
+    expect(within(models).getByRole('cell', { name: 'Top-1 accuracy 0.92' })).toBeInTheDocument();
+  });
+
   it('opens the job from a card in Recent jobs', async () => {
     const { router } = await renderApp('/', homeServer());
     const recent = await screen.findByRole('region', { name: 'Recent jobs' });

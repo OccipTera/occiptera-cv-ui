@@ -169,8 +169,8 @@ describe('the Models library', () => {
     await renderApp('/models', mock);
     const table = await screen.findByRole('table');
     const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent);
-    // The Size column sits right after mAP50.
-    expect(headers[headers.indexOf('Size') - 1]).toBe('mAP50');
+    // The Size column sits right after Score.
+    expect(headers[headers.indexOf('Size') - 1]).toBe('Score');
     // The cell is found by the position of the Size header, so a dash of another column cannot satisfy the test.
     const size = headers.indexOf('Size');
     const rows = within(table).getAllByRole('row').slice(1);
@@ -188,6 +188,18 @@ describe('the Models library', () => {
     await renderApp('/models', mock);
     const row = (await screen.findAllByRole('row'))[1]!;
     expect(within(row).getByText('0.62')).toBeInTheDocument();
+  });
+
+  it('shows top-1 accuracy for a classifier and mAP50 for a detector, each named', async () => {
+    const mock = server();
+    mock.on('GET', '/api/v1/models', () => [
+      { runId: 'train-a', jobId: '1001', datasetId: 'ds_1', datasetName: 'street', versionId: 'dsv_2', versionName: 'v2', versionNumber: 2, modelId: 'yolov8n', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { map50: 0.712 } },
+      { runId: 'train-k', jobId: '1002', datasetId: 'ds_1', datasetName: 'street', versionId: 'dsv_2', versionName: 'v2', versionNumber: 2, modelId: 'resnet18', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { val_top1_accuracy: 0.92 } },
+    ]);
+    await renderApp('/models', mock);
+    const rows = (await screen.findAllByRole('row')).slice(1);
+    expect(within(rows[0]!).getByRole('cell', { name: /mAP50 0\.71/ })).toHaveTextContent('0.71');
+    expect(within(rows[1]!).getByRole('cell', { name: /Top-1 accuracy 0\.92/ })).toHaveTextContent('0.92');
   });
 
   it('downloads the weights through a short link, asked for without a redirect', async () => {
