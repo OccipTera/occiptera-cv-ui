@@ -322,7 +322,7 @@ describe('the Evaluate a model page: one evaluation', () => {
     expect(rows.map((row) => within(row).getAllByRole('cell')[0]!.textContent)).toEqual(['bike', 'truck', 'person', 'car']);
     expect(within(rows[0]!).getAllByRole('cell')[1]).toHaveTextContent('1,812');
     // The matrix carries the contract's sentence with the confidence.
-    expect(await screen.findByText('Counted at 42% confidence; a box counts as found when it overlaps a labelled box by at least 50%.')).toBeInTheDocument();
+    expect(await screen.findByText(/^Counted at 42% confidence; a box counts as found when it overlaps a labelled box by at least 50%\. "Background" means no box: its row counts boxes the model drew where nothing was labelled \(false alarms\), its column counts labelled boxes the model did not find \(misses\)\.$/)).toBeInTheDocument();
     expect(screen.getAllByText('What the model got right and wrong').length).toBeGreaterThan(0);
   });
 
