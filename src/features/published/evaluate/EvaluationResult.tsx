@@ -49,6 +49,9 @@ function classNotice(doc: EvaluationDocument): string | null {
   return `Scored on ${plural(shared.length, 'shared class', 'shared classes')} (${shared.join(', ')}). Not scored: ${notScored.join(', ')}.`;
 }
 
+/** What the "background" row and column count; shown only with the matrix, which is the only view that has them. */
+const BACKGROUND_NOTE = '"Background" means no box: its row counts boxes the model drew where nothing was labelled (false alarms), its column counts labelled boxes the model did not find (misses).';
+
 /** The confusion card: the heatmap with its sentence, or, above 20 classes (or when the document keeps only pairs), the most-confused pairs. */
 function Confusion({ doc, sentence }: { doc: EvaluationDocument; sentence: string }) {
   const title = 'What the model got right and wrong';
@@ -56,7 +59,7 @@ function Confusion({ doc, sentence }: { doc: EvaluationDocument; sentence: strin
     doc.confusion.classes && doc.confusion.matrix && doc.confusion.matrix.length === doc.confusion.classes.length && doc.confusion.matrix.every((row) => row.length === doc.confusion.classes!.length)
       ? { type: 'confusion-matrix', classes: doc.confusion.classes, matrix: doc.confusion.matrix }
       : null;
-  const spec = matrix ? heatmapSpecFor(matrix, title, sentence, { row: 'Labelled', column: 'Predicted' }) : null;
+  const spec = matrix ? heatmapSpecFor(matrix, title, `${sentence} ${BACKGROUND_NOTE}`, { row: 'Labelled', column: 'Predicted' }) : null;
   if (spec) return <Chart spec={spec} />;
   const pairs = matrix
     ? confusedPairs(matrix)
