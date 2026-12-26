@@ -12,6 +12,7 @@ import '@/shared/ui/Table.css';
 import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
+import { modelScore } from './modelScore.ts';
 import { libraryModelsOptions } from './queries.ts';
 
 function openLink(url: string) {
@@ -22,12 +23,6 @@ function openLink(url: string) {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-}
-
-/** The main number of a finished run, if it reported one. */
-function metricText(metrics: Record<string, unknown> | null | undefined): string {
-  const value = metrics?.map50 ?? metrics?.val_mAP50 ?? metrics?.map5095 ?? metrics?.['metrics/mAP50(B)'] ?? metrics?.['metrics/mAP50-95(B)'];
-  return typeof value === 'number' ? value.toFixed(2) : '–';
 }
 
 /** The Models library: every trained model on your datasets, each opening its own page. */
@@ -74,7 +69,7 @@ export function ModelsPage() {
               <tr>
                 <th scope="col">Model</th>
                 <th scope="col">Trained on</th>
-                <th scope="col">mAP50</th>
+                <th scope="col">Score</th>
                 <th scope="col" className="num">Size</th>
                 <th scope="col" className="num">Finished</th>
                 <th scope="col">
@@ -83,7 +78,9 @@ export function ModelsPage() {
               </tr>
             </thead>
             <tbody>
-              {items.map((m) => (
+              {items.map((m) => {
+                const score = modelScore(m.finalMetrics);
+                return (
                 <tr key={m.runId}>
                   <th scope="row">
                     <Link to="/models/$runId" params={{ runId: m.runId }}>
@@ -95,12 +92,12 @@ export function ModelsPage() {
                       {m.datasetName} {m.versionName}
                     </Link>
                   </td>
-                  <td style={{ width: 180 }}>
+                  <td style={{ width: 180 }} title={score ? `${score.label} ${score.value.toFixed(2)}` : undefined} aria-label={score ? `${score.label} ${score.value.toFixed(2)}` : undefined}>
                     <div className="dt-bar">
                       <span className="dt-bar-track">
-                        <i style={{ width: `${(Number(metricText(m.finalMetrics)) || 0) * 100}%` }} />
+                        <i style={{ width: `${(score?.value ?? 0) * 100}%` }} />
                       </span>
-                      <span className="mono">{metricText(m.finalMetrics)}</span>
+                      <span className="mono">{score ? score.value.toFixed(2) : '–'}</span>
                     </div>
                   </td>
                   <td className="num">{typeof m.sizeBytes === 'number' ? formatBytes(m.sizeBytes) : '—'}</td>
@@ -116,7 +113,8 @@ export function ModelsPage() {
                     </IconButton>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div></div>
