@@ -152,20 +152,23 @@ describe('the Evaluate a model page: starting', () => {
     await renderApp('/datasets/ds_1/dsv_3/evaluate-model', server({ evaluations: [evaluation(), evaluation({ evaluationId: 'ev_aaaaaaaaaaaaaaaa', state: 'FAILED', model: { ...evaluation().model, baseModel: 'yolo26n' }, split: 'all' })] }));
     const group = await screen.findByRole('radiogroup', { name: 'Model to evaluate' });
     const rows = within(group).getAllByRole('radio');
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(2);
     expect(rows[0]).toBeChecked();
     expect(rows[0]).toHaveTextContent('yolo26s');
-    expect(rows[0]).toHaveTextContent('trained on Parking lot cams v3, 18 Dec, training mAP50-95 0.61');
+    expect(rows[0]).toHaveTextContent(/trained on Parking lot cams v3, 18 Dec, \d\d:\d\d, training mAP50-95 0\.61, run train-a/);
     expect(rows[0]).toHaveTextContent('Your machine');
     expect(rows[0]).toHaveTextContent('4 of 4 classes match');
     expect(rows[1]).toHaveTextContent('2 of 4 classes match. Not in this version: bus. Only in this version: truck, bike.');
-    expect(rows[2]).toHaveAttribute('aria-disabled', 'true');
-    expect(rows[2]).toHaveTextContent('Cloud GPU');
-    expect(rows[2]).toHaveTextContent('This model was trained in the cloud and cannot be evaluated yet.');
-    expect(rows[3]).toHaveTextContent('This kind of model cannot be evaluated yet.');
+    // The models that cannot be evaluated sit behind one button, outside the radiogroup, with the API reason.
+    await userEvent.click(screen.getByRole('button', { name: 'Show 2 models that cannot be evaluated' }));
+    const blocked = within(screen.getByRole('list', { name: 'Models that cannot be evaluated' })).getAllByRole('listitem');
+    expect(blocked).toHaveLength(2);
+    expect(blocked[0]).toHaveAttribute('aria-disabled', 'true');
+    expect(blocked[0]).toHaveTextContent('Cloud GPU');
+    expect(blocked[0]).toHaveTextContent('This model was trained in the cloud and cannot be evaluated yet.');
+    expect(blocked[1]).toHaveTextContent('This kind of model cannot be evaluated yet.');
     // A disabled row cannot be picked.
-    await userEvent.click(rows[2]!);
-    expect(rows[2]).not.toBeChecked();
+    await userEvent.click(blocked[0]!);
     expect(rows[0]).toBeChecked();
     // The split control carries the counts; Evaluate is the one primary button.
     const split = screen.getByRole('radiogroup', { name: 'Frames to score' });
@@ -186,6 +189,50 @@ describe('the Evaluate a model page: starting', () => {
     expect(rows[1]).toBeChecked();
     await userEvent.keyboard('{ArrowDown}');
     expect(rows[0]).toBeChecked();
+    expect(rows).toHaveLength(2);
+  });
+
+  it('keeps the models that cannot be evaluated out of the radiogroup behind a counted disclosure', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/evaluate-model', server());
+    const group = await screen.findByRole('radiogroup', { name: 'Model to evaluate' });
+    expect(within(group).queryByText('rfdetr-base')).not.toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: 'Show 2 models that cannot be evaluated' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('list', { name: 'Models that cannot be evaluated' })).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    const hide = screen.getByRole('button', { name: 'Hide the 2 models that cannot be evaluated' });
+    expect(hide).toHaveAttribute('aria-expanded', 'true');
+    expect(within(screen.getByRole('list', { name: 'Models that cannot be evaluated' })).getByText('rfdetr-base')).toBeInTheDocument();
+    await userEvent.click(hide);
+    expect(screen.queryByRole('list', { name: 'Models that cannot be evaluated' })).not.toBeInTheDocument();
+  });
+
+  it('says "1 model" for a single model that cannot be evaluated and shows no disclosure when there is none', async () => {
+    const one = server({ candidates: { models: [candidate('train-a'), CANDIDATES.models[2]], splits: SPLITS } });
+    await renderApp('/datasets/ds_1/dsv_3/evaluate-model', one);
+    expect(await screen.findByRole('button', { name: 'Show 1 model that cannot be evaluated' })).toBeInTheDocument();
+  });
+
+  it('shows no disclosure when every model can be evaluated', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/evaluate-model', server({ candidates: { models: [candidate('train-a')], splits: SPLITS } }));
+    await screen.findByRole('radiogroup', { name: 'Model to evaluate' });
+    expect(screen.queryByRole('button', { name: /cannot be evaluated/ })).not.toBeInTheDocument();
+  });
+
+  it('starts the list of models that cannot be evaluated open when none can be evaluated', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/evaluate-model', server({ candidates: { models: [CANDIDATES.models[2], CANDIDATES.models[3]], splits: SPLITS } }));
+    const hide = await screen.findByRole('button', { name: 'Hide the 2 models that cannot be evaluated' });
+    expect(hide).toHaveAttribute('aria-expanded', 'true');
+    expect(within(screen.getByRole('list', { name: 'Models that cannot be evaluated' })).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('tells two otherwise identical models apart by the end of their run id', async () => {
+    const twins = server({ candidates: { models: [candidate('run_20261224_1e6a9c2f'), candidate('run_20261224_77b0d4e1')], splits: SPLITS } });
+    await renderApp('/datasets/ds_1/dsv_3/evaluate-model', twins);
+    const rows = within(await screen.findByRole('radiogroup', { name: 'Model to evaluate' })).getAllByRole('radio');
+    expect(rows[0]).toHaveTextContent('run 1e6a9c2f');
+    expect(rows[1]).toHaveTextContent('run 77b0d4e1');
+    expect(rows[0]).not.toHaveTextContent('run_20261224');
   });
 
   it('warns when the model trained on the frames being scored, and when the version shares the video', async () => {

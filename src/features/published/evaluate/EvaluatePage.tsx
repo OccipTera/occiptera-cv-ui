@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { Boxes, Info, TriangleAlert } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
 import { isApiError } from '@/shared/api/problem.ts';
@@ -12,7 +12,7 @@ import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { datasetOptions, datasetVersionOptions } from '../queries.ts';
 import { EvaluationResult } from './EvaluationResult.tsx';
-import { count, dateTime, shortDate, SPLIT_LABEL } from './format.ts';
+import { count, dateTime, SPLIT_LABEL } from './format.ts';
 import { PlacementChip, useEvaluationText } from './parts.tsx';
 import { candidatesOptions, evaluationsOptions, type Candidate, type Evaluation } from './queries.ts';
 import { useStartEvaluation } from './useStartEvaluation.ts';
@@ -56,24 +56,14 @@ function ModelRow({ model, selected, tabStop, setRef, onPick }: { model: Candida
   const score = trainingScore(model);
   const trained = [
     model.trainedOn.datasetName ? `trained on ${[model.trainedOn.datasetName, model.trainedOn.versionName].filter(Boolean).join(' ')}` : 'trained',
-    shortDate(model.finishedAt),
+    dateTime(model.finishedAt),
     score ? `training mAP50-95 ${score}` : '',
+    `run ${model.runId.length > 8 ? model.runId.slice(-8) : model.runId}`,
   ]
     .filter(Boolean)
     .join(', ');
-  return (
-    <button
-      ref={setRef}
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      aria-disabled={disabled}
-      tabIndex={tabStop && !disabled ? 0 : -1}
-      className="ev-model"
-      onClick={() => {
-        if (!disabled) onPick();
-      }}
-    >
+  const inner = (
+    <>
       <span className="ev-dot" aria-hidden="true" />
       <span className="ev-name">
         {model.baseModel || model.runId}
@@ -84,6 +74,19 @@ function ModelRow({ model, selected, tabStop, setRef, onPick }: { model: Candida
         <PlacementChip placement={model.placement} />
       </span>
       <span className="ev-detail">{disabled ? <span className="no">{disabledText(model)}</span> : overlap ? <span className={overlap.tone}>{overlap.text}</span> : null}</span>
+    </>
+  );
+  // A model that cannot be evaluated is not a choice: it is a muted list item outside the radiogroup.
+  if (disabled) {
+    return (
+      <div role="listitem" aria-disabled="true" className="ev-model">
+        {inner}
+      </div>
+    );
+  }
+  return (
+    <button ref={setRef} type="button" role="radio" aria-checked={selected} tabIndex={tabStop ? 0 : -1} className="ev-model" onClick={onPick}>
+      {inner}
     </button>
   );
 }
@@ -174,14 +177,17 @@ function StartPart({ datasetId, versionId }: { datasetId: string; versionId: str
   const splitLabel = (id: string) => text.splits.find((entry) => entry.id === id)?.label ?? splits.find((entry) => entry.id === id)?.label ?? id;
 
   // Radio pattern: one tab stop on the picked model; the arrows move the pick over the models that can be evaluated.
-  const selectedIndex = Math.max(0, models.findIndex((model) => model.runId === selected?.runId));
+  const blocked = models.filter((model) => !model.evaluable);
+  const [shownBlocked, setShownBlocked] = useState<boolean | null>(null);
+  const blockedOpen = shownBlocked ?? evaluable.length === 0;
+  const blockedId = useId();
+  const selectedIndex = Math.max(0, evaluable.findIndex((model) => model.runId === selected?.runId));
   const { setItemRef, onKeyDown } = useRovingFocus({
     direction: 'vertical',
-    count: models.length,
+    count: evaluable.length,
     activeIndex: selectedIndex,
     onMove: () => undefined,
-    onSelect: (index) => setPickedRun(models[index]!.runId),
-    disabled: models.flatMap((model, index) => (model.evaluable ? [] : [index])),
+    onSelect: (index) => setPickedRun(evaluable[index]!.runId),
   });
 
   const note = !selected
@@ -226,9 +232,11 @@ function StartPart({ datasetId, versionId }: { datasetId: string; versionId: str
           >
             You have no trained model yet.
           </EmptyState>
+        ) : evaluable.length === 0 ? (
+          <p className="ev-sub">None of your models can be evaluated on this version.</p>
         ) : (
           <div className="ev-models" role="radiogroup" aria-label="Model to evaluate" onKeyDown={onKeyDown}>
-            {models.map((model, index) => (
+            {evaluable.map((model, index) => (
               <ModelRow
                 key={model.runId}
                 model={model}
@@ -240,6 +248,20 @@ function StartPart({ datasetId, versionId }: { datasetId: string; versionId: str
             ))}
           </div>
         )}
+        {!loading && blocked.length > 0 ? (
+          <>
+            <button type="button" className="ev-more" aria-expanded={blockedOpen} aria-controls={blockedId} onClick={() => setShownBlocked(!blockedOpen)}>
+              {blockedOpen
+                ? `Hide the ${blocked.length} ${blocked.length === 1 ? 'model' : 'models'} that cannot be evaluated`
+                : `Show ${blocked.length} ${blocked.length === 1 ? 'model' : 'models'} that cannot be evaluated`}
+            </button>
+            <div id={blockedId} className="ev-models" role="list" aria-label="Models that cannot be evaluated" hidden={!blockedOpen}>
+              {blocked.map((model) => (
+                <ModelRow key={model.runId} model={model} selected={false} tabStop={false} setRef={() => undefined} onPick={() => undefined} />
+              ))}
+            </div>
+          </>
+        ) : null}
         {loading ? (
           <div className="ev-split">
             <div className="train-card-title ev-split-title">Frames to score</div>

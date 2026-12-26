@@ -156,7 +156,7 @@ for (const state of Object.keys(WANT)) {
     await page.getByRole('status', { name: 'Loading your models' }).waitFor({ timeout: 8000 });
   } else if (state === 'start-limit') {
     await page.getByRole('radiogroup', { name: 'Model to evaluate' }).waitFor({ timeout: 15000 });
-    await page.getByRole('button', { name: 'Evaluate' }).click();
+    await page.getByRole('button', { name: 'Evaluate', exact: true }).click();
     await page.getByRole('alert').first().waitFor({ timeout: 8000 });
   } else if (state.startsWith('start-')) {
     await page.getByRole('heading', { level: 1 }).waitFor({ timeout: 15000 });
@@ -169,6 +169,12 @@ for (const state of Object.keys(WANT)) {
       await page.waitForFunction(() => document.querySelectorAll('.ev-picture img').length >= 12 && [...document.querySelectorAll('.ev-picture img')].every((i) => i.complete), null, { timeout: 8000 });
       await page.getByRole('figure').first().waitFor({ timeout: 8000 });
     }
+  }
+  if (state === 'start-list') {
+    // The models that cannot be evaluated are collapsed (#640): the row text is only there once the disclosure is open.
+    check(await page.getByRole('radiogroup', { name: 'Model to evaluate' }).getByRole('radio').count() === 2, 'start-list: only the evaluable models are radios');
+    check(!(await page.getByText('Evaluating segmentation models comes later.').isVisible()), 'start-list: blocked rows are collapsed');
+    await page.getByRole('button', { name: /^Show 3 models that cannot be evaluated$/ }).click();
   }
   const text = await page.locator('main, .view-slot').first().innerText();
   for (const w of WANT[state]) check(text.includes(w), `${state}: shows "${w}"`);
@@ -200,7 +206,7 @@ current = 'start-list';
 posts.length = 0;
 await page.goto(url('start-list'));
 await page.getByRole('radiogroup', { name: 'Model to evaluate' }).waitFor({ timeout: 15000 });
-await page.getByRole('button', { name: 'Evaluate' }).click();
+await page.getByRole('button', { name: 'Evaluate', exact: true }).click();
 await page.getByText('Waiting for a GPU worker').first().waitFor({ timeout: 8000 });
 check(posts.length === 1 && /^[0-9a-f-]{36}$/.test(posts[0].key ?? '') && posts[0].body.modelRunId === 'train-a' && posts[0].body.split === 'val', 'start: one POST with the model, the split and an Idempotency-Key');
 check(page.url().includes('evaluation=ev_0123456789abcdef'), 'start: opens ?evaluation=');
