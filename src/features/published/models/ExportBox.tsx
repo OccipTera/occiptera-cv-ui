@@ -114,7 +114,7 @@ export function ExportBox({ runId, enabled }: { runId: string; enabled: boolean 
     <p className="ex-agpl">
       <TriangleAlert aria-hidden="true" />
       <span>
-        Converted from {licence.code} weights: the same licence applies to this file.{' '}
+        {licence.warning}{' '}
         {licenceFile ? (
           <button type="button" className="mf-link" disabled={saveLicence.isPending} onClick={() => saveLicence.mutate(licenceFile.name)}>
             Licence text

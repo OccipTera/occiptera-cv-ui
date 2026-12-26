@@ -153,6 +153,20 @@ describe('the model file box', () => {
     expect(within(box).getByRole('button', { name: 'model.json' })).toBeInTheDocument();
   });
 
+  it('shows the licence warning on the Model file card', async () => {
+    const warning = 'Pretrained on ImageNet: non-commercial research terms apply to the starting weights.';
+    await open(pack({ licence: { code: 'Apache-2.0', weights: 'Apache-2.0', commercialHostedUse: 'allowed', obligations: [], texts: [], source: '', checkedOn: '2026-12-01', warning } }));
+    const box = await screen.findByRole('region', { name: 'Model file' });
+    expect(await within(box).findByText(warning)).toBeInTheDocument();
+  });
+
+  it('shows no licence note on the Model file card when the licence has no warning', async () => {
+    await open(pack());
+    const box = await screen.findByRole('region', { name: 'Model file' });
+    await within(box).findByText('AGPL-3.0-only');
+    expect(box.querySelector('.ex-agpl')).toBeNull();
+  });
+
   it('says so for an older run', async () => {
     await open(pack({}, { checksum: 'computed', recordedSha256: null }));
     expect(await screen.findByText(/trained before checksums were recorded/)).toBeInTheDocument();
