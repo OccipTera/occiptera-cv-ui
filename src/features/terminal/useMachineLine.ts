@@ -29,7 +29,8 @@ export function useMachineLine(jobId: string): string | null {
   const api = useApi();
   const machines = useQuery(machinesOptions(api));
   const machine = machineRunningJob(machines.data?.items, jobId);
-  const kind = machine?.currentRun?.kind ?? '';
+  // The machine list names the work kind ("training.run"); the run list names the run kind ("training").
+  const kind = (machine?.currentRun?.kind ?? '').replace(/\.run$/, '');
   const run = useJobRuns(jobId).activeOf(kind);
   const placed = useQuery({
     queryKey: ['machine-line-placement', jobId, run?.runId ?? ''],
