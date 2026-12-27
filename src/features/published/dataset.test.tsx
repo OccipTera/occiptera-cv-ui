@@ -344,6 +344,23 @@ describe('the readiness advice on the dataset page', () => {
       expect(within(card).getByText('1-6 of 6')).toBeInTheDocument();
     });
 
+    it('narrows to stopped runs', async () => {
+      // Indexes 1, 6, 11 and 21 are stopped (16 is a failed index, so it stays failed).
+      const outputs = many(25).map((o, i) => (i % 5 === 1 && i % 4 !== 0 ? { ...o, state: 'CANCELLED' } : o));
+      await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: outputs } }));
+      const card = await screen.findByRole('region', { name: 'Made from Street' });
+      const group = within(card).getByRole('radiogroup', { name: 'Filter by status' });
+      await userEvent.click(within(group).getByRole('radio', { name: 'Stopped' }));
+      expect(within(card).getByText('1-4 of 4')).toBeInTheDocument();
+      const rows = within(within(card).getByRole('table')).getAllByRole('row').slice(1);
+      expect(rows).toHaveLength(4);
+      rows.forEach((r) => expect(r).toHaveTextContent('Stopped'));
+      await userEvent.click(within(group).getByRole('radio', { name: 'Failed' }));
+      expect(within(card).getByText('1-7 of 7')).toBeInTheDocument();
+      await userEvent.click(within(group).getByRole('radio', { name: 'Running' }));
+      expect(within(card).getByText(/Nothing matches these filters/)).toBeInTheDocument();
+    });
+
     it('says nothing matches and clears the filters', async () => {
       await renderApp('/datasets/ds_1', server({ outputs: { dsv_2: many(12).map((o) => ({ ...o, state: 'COMPLETED' })) } }));
       const card = await screen.findByRole('region', { name: 'Made from Street' });
