@@ -40,7 +40,7 @@ type KindFilter = 'all' | 'train' | 'export' | 'evaluate';
 /** The option an output's tool belongs to: the tool is the option's id, except for evaluations (tool `evaluate`, option `evaluate-model`). */
 const optionIdOf = (tool: string) => (tool === 'evaluate' ? 'evaluate-model' : tool);
 const SPLIT_NAME: Record<string, string> = { val: 'Validation', train: 'Training', all: 'All frames' };
-type StatusFilter = 'all' | 'running' | 'completed' | 'failed';
+type StatusFilter = 'all' | 'running' | 'completed' | 'failed' | 'stopped';
 
 /** A short line about the settings an output used, for its row. */
 function settingsLine(tool: string, settings: Record<string, unknown>): string {
@@ -136,6 +136,7 @@ export function DatasetPage() {
     if (statusFilter === 'running') return !(state in STATE_STATUS);
     if (statusFilter === 'completed') return state === 'COMPLETED';
     if (statusFilter === 'failed') return state === 'FAILED';
+    if (statusFilter === 'stopped') return state === 'CANCELLED';
     return true;
   });
   const outputPages = Math.max(1, Math.ceil(filtered.length / OUTPUTS_PAGE_SIZE));
@@ -326,6 +327,7 @@ export function DatasetPage() {
                       { value: 'running', label: 'Running' },
                       { value: 'completed', label: 'Done' },
                       { value: 'failed', label: 'Failed' },
+                      { value: 'stopped', label: 'Stopped' },
                     ]}
                   />
                 </div>
