@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import contractFixture from '@/test/fixtures/training-contract.json';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 
@@ -178,6 +179,26 @@ describe('the Models library', () => {
     expect(sizeCell(rows[0]!)).toHaveTextContent('1.5 MB');
     expect(sizeCell(rows[1]!)).toHaveTextContent('—');
     expect(sizeCell(rows[2]!)).toHaveTextContent('—');
+  });
+
+  it('shows each model\'s family by its contract label, a dash when unknown, and finds it by search', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
+    mock.on('GET', '/api/v1/models', () => [
+      { ...MODELS[0]!, family: 'ultralytics.detect' },
+      { ...MODELS[1]!, family: null },
+      { ...MODELS[0]!, runId: 'train-x', modelId: 'resnet18', family: 'timm.classify' },
+      { ...MODELS[0]!, runId: 'train-y', modelId: 'other', family: 'gone.family' },
+    ]);
+    await renderApp('/models', mock);
+    const table = await screen.findByRole('table');
+    const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent);
+    const family = headers.indexOf('Family');
+    expect(family).toBeGreaterThan(-1);
+    const cells = () => within(table).getAllByRole('row').slice(1).map((row) => row.children[family]!.textContent);
+    await vi.waitFor(() => expect(cells()).toEqual(['Object detection (YOLO)', '—', 'Image classification (timm)', 'gone.family']));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search models' }), 'timm');
+    expect(cells()).toEqual(['Image classification (timm)']);
   });
 
   it('reads the training worker\'s mAP50 key for a model score', async () => {

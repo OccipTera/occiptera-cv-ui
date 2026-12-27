@@ -2770,6 +2770,11 @@ export interface components {
             datasetId: string;
             /** Datasetname */
             datasetName: string;
+            /**
+             * Family
+             * @description The training family of the run's model (its settings, else the base model's); null when it cannot be read
+             */
+            family?: string | null;
             /** Finalmetrics */
             finalMetrics?: {
                 [key: string]: unknown;
