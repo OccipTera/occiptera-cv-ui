@@ -249,7 +249,8 @@ export function TrainPage() {
       ]);
       toast.success('Model published.', `published-${runId}`);
     },
-    onError: () => toast.error('The model could not be published.', 'publish-failed'),
+    // The generic error toast comes from the query client; the run is read again so the banner shows what the server holds now.
+    onError: (_error, runId) => void queryClient.invalidateQueries({ queryKey: trainingKeys.run(runId) }),
   });
 
   const download = useMutation({
