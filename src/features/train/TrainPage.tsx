@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { ChartLine, ChevronRight, CircleAlert, CircleCheck, CircleStop, Download, Info, Play, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import { ChartLine, ChevronRight, CircleAlert, CircleCheck, CircleStop, Download, Info, Play, SlidersHorizontal, TriangleAlert, Upload } from 'lucide-react';
 import { Field } from '@/shared/ui/Field.tsx';
 import { Select } from '@/shared/ui/Select.tsx';
 import '@/shared/ui/Table.css';
@@ -238,6 +238,21 @@ export function TrainPage() {
     onSuccess: () => void refresh(),
   });
 
+  // A finished model stays out of the Models list until it is published; publishing is one way.
+  const publish = useMutation({
+    mutationFn: async (runId: string) => (await api.POST('/api/v1/training-runs/{run_id}/publish', { params: { path: { run_id: runId } } })).data,
+    onSuccess: async (_data, runId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: trainingKeys.run(runId) }),
+        queryClient.invalidateQueries({ queryKey: libraryKeys.models }),
+        queryClient.invalidateQueries({ queryKey: trainingKeys.models }),
+      ]);
+      toast.success('Model published.', `published-${runId}`);
+    },
+    // The generic error toast comes from the query client; the run is read again so the banner shows what the server holds now.
+    onError: (_error, runId) => void queryClient.invalidateQueries({ queryKey: trainingKeys.run(runId) }),
+  });
+
   const download = useMutation({
     mutationFn: async (runId: string) => {
       const { data } = await api.GET('/api/v1/training-runs/{run_id}/artifacts/model', {
@@ -349,9 +364,15 @@ export function TrainPage() {
             <Button size="sm" icon={<Download />} disabled={!metrics.data?.modelPath} busy={download.isPending} onClick={() => download.mutate(shown.runId)}>
               Download model
             </Button>
-            <Link to="/models/$runId" params={{ runId: shown.runId }} className="btn btn-primary btn-sm">
-              Open the model
-            </Link>
+            {metrics.data?.published === false ? (
+              <Button variant="primary" size="sm" icon={<Upload />} busy={publish.isPending} onClick={() => publish.mutate(shown.runId)}>
+                Publish
+              </Button>
+            ) : (
+              <Link to="/models/$runId" params={{ runId: shown.runId }} className="btn btn-primary btn-sm">
+                Open the model
+              </Link>
+            )}
           </span>
         </div>
       ) : shownStatus === 'FAILED' || shownStatus === 'CANCELLED' ? (

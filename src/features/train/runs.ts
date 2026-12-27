@@ -291,6 +291,7 @@ export function trainingRunOptions(api: Api, runId: string, active: boolean) {
         metrics?: unknown;
         modelPath?: string | null;
         jobId?: string | null;
+        published?: boolean;
         placement?: { type: string; machineId?: string | null; machineName?: string | null; requested?: string } | null;
         waiting?: { reason: string; since?: string | null } | null;
       } | undefined;
@@ -306,6 +307,7 @@ export function trainingRunOptions(api: Api, runId: string, active: boolean) {
         ...parseMetrics(run?.metrics),
         modelPath: run?.modelPath ?? null,
         jobId: run?.jobId ?? null,
+        published: run?.published ?? true,
         placement,
         waiting: run?.waiting ?? null,
       };

@@ -268,6 +268,59 @@ describe('the train page', () => {
     expect(screen.getByRole('link', { name: 'Open the model' })).toHaveAttribute('href', '/models/run-1');
   });
 
+  it('offers Publish for a finished model that is not published, then Open the model once it is', async () => {
+    const s = server([run({ status: 'COMPLETED', percent: 100 })]);
+    let published = false;
+    const published_: string[] = [];
+    s.mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => ({
+      ...(s.runs.find((r) => r.runId === params.id) ?? {}),
+      published,
+      modelPath: 'blob://training/run-1/models/best.pt',
+      metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs },
+    }));
+    s.mock.on('POST', '/api/v1/training-runs/:id/publish', (_request, params) => {
+      published = true;
+      published_.push(params.id as string);
+      return { ...(s.runs[0] ?? {}), published: true };
+    });
+    await open(s, '?run=run-1');
+    const button = await screen.findByRole('button', { name: 'Publish' });
+    expect(screen.queryByRole('link', { name: 'Open the model' })).not.toBeInTheDocument();
+    await userEvent.click(button);
+    await waitFor(() => expect(published_).toEqual(['run-1']));
+    expect(await screen.findByRole('link', { name: 'Open the model' })).toHaveAttribute('href', '/models/run-1');
+    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+  });
+
+  it('keeps Publish when publishing is refused, and reads the run again', async () => {
+    const s = server([run({ status: 'COMPLETED', percent: 100 })]);
+    let reads = 0;
+    s.mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => {
+      reads += 1;
+      return { ...(s.runs.find((r) => r.runId === params.id) ?? {}), published: false, modelPath: 'blob://training/run-1/models/best.pt', metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs } };
+    });
+    s.mock.on('POST', '/api/v1/training-runs/:id/publish', () => json({ code: 'training.not_publishable', detail: 'The run is not finished.' }, 409));
+    await open(s, '?run=run-1');
+    const button = await screen.findByRole('button', { name: 'Publish' });
+    const before = reads;
+    await userEvent.click(button);
+    await waitFor(() => expect(reads).toBeGreaterThan(before));
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+    expect(screen.queryByRole('link', { name: 'Open the model' })).not.toBeInTheDocument();
+  });
+
+  it('does not offer Publish for a run that failed', async () => {
+    const s = server([run({ status: 'FAILED', error: 'Out of memory' })]);
+    s.mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => ({
+      ...(s.runs.find((r) => r.runId === params.id) ?? {}),
+      published: false,
+      metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs },
+    }));
+    await open(s, '?run=run-1');
+    await screen.findByText('Training failed.');
+    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+  });
+
   it('downloads the weights through a short-lived link', async () => {
     const s = server([run({ status: 'COMPLETED', percent: 100 })]);
     s.mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => ({
