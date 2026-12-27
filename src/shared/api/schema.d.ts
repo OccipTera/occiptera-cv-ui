@@ -1716,6 +1716,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/training-runs/{run_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a finished training run's model (a visibility rule only: the owner's weights and package downloads are not gated by it)
+         * @description Makes the model of a COMPLETED run appear in the Models library and available to export and
+         *     evaluate. Publishing again is a no-op. Any other status is a 409.
+         *
+         *     Publishing is a visibility rule only: it does not gate the owner's own downloads of the weights or the package,
+         *     which stay available before and after.
+         */
+        post: operations["trainingRuns_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -3626,6 +3650,11 @@ export interface components {
              */
             percent: number;
             placement?: components["schemas"]["Placement"] | null;
+            /**
+             * Published
+             * @default true
+             */
+            published: boolean;
             /** Runid */
             runId: string;
             /** Settings */
@@ -3658,6 +3687,11 @@ export interface components {
              */
             percent: number;
             placement?: components["schemas"]["Placement"] | null;
+            /**
+             * Published
+             * @default true
+             */
+            published: boolean;
             /** Runid */
             runId: string;
             /** Settings */
@@ -7260,6 +7294,37 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "text/plain": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingRunDetail"];
                 };
             };
             /** @description Validation Error */
