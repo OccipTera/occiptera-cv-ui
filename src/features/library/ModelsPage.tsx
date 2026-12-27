@@ -13,6 +13,7 @@ import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { modelScore } from './modelScore.ts';
+import { trainingContractOptions } from '@/features/train/contract.ts';
 import { libraryModelsOptions } from './queries.ts';
 
 function openLink(url: string) {
@@ -31,8 +32,12 @@ export function ModelsPage() {
   const models = useQuery(libraryModelsOptions(api));
   const [search, setSearch] = useState('');
   const needle = search.trim().toLowerCase();
+  const contract = useQuery(trainingContractOptions(api)).data;
+  // The family's label from the training contract; an id the contract does not list shows as it is, and no family shows nothing.
+  const familyLabel = (family: string | null | undefined) =>
+    family ? (contract?.families.find((entry) => entry.id === family)?.label ?? family) : '';
   const items = (models.data ?? []).filter(
-    (m) => !needle || [m.datasetName, m.modelId ?? '', m.versionName].some((text) => text.toLowerCase().includes(needle)),
+    (m) => !needle || [m.datasetName, m.modelId ?? '', m.versionName, familyLabel(m.family)].some((text) => text.toLowerCase().includes(needle)),
   );
 
   const download = useMutation({
@@ -51,7 +56,7 @@ export function ModelsPage() {
   return (
     <section className="view library-view" aria-label="Models">
       <PageHeader title="Models" count={models.data?.length}>
-        <SearchInput aria-label="Search models" placeholder="Search by dataset, base model or version" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <SearchInput aria-label="Search models" placeholder="Search by dataset, base model, family or version" value={search} onChange={(event) => setSearch(event.target.value)} />
       </PageHeader>
       {models.isPending ? (
         <Skeleton shape="lines" count={4} label="Loading models" />
@@ -68,6 +73,7 @@ export function ModelsPage() {
             <thead>
               <tr>
                 <th scope="col">Model</th>
+                <th scope="col">Family</th>
                 <th scope="col">Trained on</th>
                 <th scope="col">Score</th>
                 <th scope="col" className="num">Size</th>
@@ -87,6 +93,7 @@ export function ModelsPage() {
                       {m.modelId ?? 'model'}
                     </Link>
                   </th>
+                  <td>{familyLabel(m.family) || '—'}</td>
                   <td>
                     <Link to="/datasets/$datasetId" params={{ datasetId: m.datasetId }} search={{ version: m.versionId }}>
                       {m.datasetName} {m.versionName}
