@@ -1,0 +1,49 @@
+{
+  "runnable": true,
+  "reason": null,
+  "message": null,
+  "items": [
+    {
+      "predictionId": "pr_0123456789abcdef",
+      "modelRunId": "train-a",
+      "state": "COMPLETED",
+      "stage": null,
+      "percent": 100,
+      "error": null,
+      "task": "detect",
+      "source": "image",
+      "sourceJobId": null,
+      "sourceName": null,
+      "createdAt": "2026-12-27T16:30:00+00:00",
+      "finishedAt": "2026-12-27T16:32:00+00:00"
+    },
+    {
+      "predictionId": "pr_1123456789abcdef",
+      "modelRunId": "train-a",
+      "state": "COMPLETED",
+      "stage": null,
+      "percent": 100,
+      "error": null,
+      "task": "detect",
+      "source": "video",
+      "sourceJobId": "1001",
+      "sourceName": "Forklift aisle",
+      "createdAt": "2026-12-27T15:02:00+00:00",
+      "finishedAt": "2026-12-27T15:09:00+00:00"
+    },
+    {
+      "predictionId": "pr_2123456789abcdef",
+      "modelRunId": "train-a",
+      "state": "FAILED",
+      "stage": null,
+      "percent": 40,
+      "error": "The video is no longer available.",
+      "task": "detect",
+      "source": "video",
+      "sourceJobId": "1002",
+      "sourceName": "Night shift",
+      "createdAt": "2026-12-26T09:41:00+00:00",
+      "finishedAt": "2026-12-26T09:44:00+00:00"
+    }
+  ]
+}

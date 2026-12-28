@@ -1,0 +1,14 @@
+{
+  "predictionId": "pr_3123456789abcdef",
+  "modelRunId": "train-a",
+  "state": "RUNNING",
+  "stage": "predicting",
+  "percent": 60,
+  "error": null,
+  "task": "detect",
+  "source": "video",
+  "sourceJobId": "1001",
+  "sourceName": "Forklift aisle",
+  "createdAt": "2026-12-28T10:12:00+00:00",
+  "finishedAt": null
+}

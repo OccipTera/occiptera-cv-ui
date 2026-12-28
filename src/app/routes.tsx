@@ -26,6 +26,7 @@ import { DatasetPage } from '@/features/published/DatasetPage.tsx';
 import { frameParam } from '@/features/review/frameParam.ts';
 import { HealthPage } from '@/features/published/health/HealthPage.tsx';
 import { ModelPage } from '@/features/published/models/ModelPage.tsx';
+import { TryModelPage } from '@/features/published/models/try/TryModelPage.tsx';
 import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
 import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
 import { ModelsPage } from '@/features/library/ModelsPage.tsx';
@@ -275,6 +276,19 @@ const modelRoute = createRoute({
   component: () => <ViewSlot><ModelPage /></ViewSlot>,
 });
 
+/** One model's try page (#267): the start part, or the run in ?prediction= (its progress, its reason, or its result). */
+const tryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'models/$runId/try',
+  validateSearch: (search: Record<string, unknown>): { prediction?: string } => {
+    // The router parses an all-digit value as a number; ids are text, so it is turned back into one.
+    const text = (value: unknown) => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
+    const prediction = text(search.prediction);
+    return prediction ? { prediction } : {};
+  },
+  component: () => <ViewSlot><TryModelPage /></ViewSlot>,
+});
+
 /** MSAL finishes the sign-in on this address and then returns the user to the page they asked for. */
 const callbackRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -334,6 +348,7 @@ const routeTree = rootRoute.addChildren([
   optionRoute,
   modelsRoute,
   modelRoute,
+  tryRoute,
   settingsRoute,
   machinesRoute,
   callbackRoute,

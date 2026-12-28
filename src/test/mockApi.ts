@@ -60,6 +60,9 @@ export function mockApi() {
   // No jobs unless a test says otherwise (the top bar always asks for the running ones).
   on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
 
+  // Nothing can be tried and no try-out exists unless a test says otherwise.
+  on('GET', '/api/v1/training-runs/:id/predictions', () => ({ runnable: true, reason: null, message: null, items: [] }));
+
   // No saved preferences unless a test says otherwise.
   on('GET', '/api/v1/me/preferences', () => ({}));
   on('PATCH', '/api/v1/me/preferences', async (request) => request.json());
