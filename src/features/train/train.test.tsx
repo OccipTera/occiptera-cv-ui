@@ -565,11 +565,11 @@ describe('the setup form, rendered from the contract', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'yolo26s-seg' }));
     await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
-    // The body carries the chosen model id and the parameters of its family, as for a detection run.
+    // The body carries the chosen model id and the parameters of its family (the preset's segmentation batch size 8).
     expect(s.starts[0]!.body).toEqual({
       modelId: 'yolo26s-seg',
       preset: 'balanced',
-      parameters: { epochs: 50, batchSize: 16, imageSize: 640, learningRate: 'auto', augmentation: 'standard', patience: 20 },
+      parameters: { epochs: 50, batchSize: 8, imageSize: 640, learningRate: 'auto', augmentation: 'standard', patience: 20 },
       target: { type: 'cloud' },
     });
   });
@@ -584,6 +584,21 @@ describe('the setup form, rendered from the contract', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
     expect(s.starts[0]!.body).toMatchObject({ modelId: 'timm-convnext-tiny', parameters: { imageSize: 224, batchSize: 64 } });
+  });
+
+  it('applies the preset batch size of the segmentation and RF-DETR families, not only the classifiers', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Fast/ }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'yolo26s-seg' }));
+    expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(8);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: /rfdetr-nano/ }));
+    expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(4);
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toMatchObject({ modelId: 'rfdetr-nano', parameters: { batchSize: 4 } });
   });
 
   it('choosing a preset fills the values, and a changed one shows "Custom (from …)" with a reset', async () => {
