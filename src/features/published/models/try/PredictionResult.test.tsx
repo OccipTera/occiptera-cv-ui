@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import predictionDocumentImageFixture from '@/test/fixtures/prediction-document-image.json';
 import predictionListFixture from '@/test/fixtures/prediction-list.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
@@ -41,6 +41,15 @@ function server(opts: ServerOpts = {}) {
 
 const completed = (over: Record<string, unknown> = {}) => ({ ...predictionListFixture.items[0], ...over });
 
+// The download hands the file to the browser through an object URL and an anchor click; happy-dom has neither.
+beforeEach(() => {
+  Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('an image result', () => {
   it('draws the picture with the model\'s boxes, outlines and labels over it', async () => {
     const s = server({ one: completed(), document: predictionDocumentImageFixture, picture: { url: 'http://img.test/p.png' } });
@@ -70,8 +79,8 @@ describe('an image result', () => {
     };
     const s = server({ one: completed(), document: doc, picture: { url: 'http://img.test/p.png' } });
     await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
-    // The label reads "<img src=x onerror=alert(1)> 0.90": the name is text, never an element.
-    expect(await screen.findByText(/onerror=alert\(1\)/)).toBeInTheDocument();
+    // The name is text in the class list and in the label ("... 0.90"), never an element.
+    expect(await screen.findByText(HOSTILE)).toBeInTheDocument();
     expect(document.querySelectorAll('img[onerror], img[src="x"]')).toHaveLength(0);
   });
 
@@ -100,5 +109,72 @@ describe('an image result', () => {
     await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
     expect(await screen.findByText('This result could not be read.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled();
+  });
+});
+
+describe('the side column', () => {
+  it('hides a box at once when the threshold rises, and the downloads carry the slider', async () => {
+    const s = server({ one: completed(), document: predictionDocumentImageFixture, picture: { url: 'http://img.test/p.png' } });
+    const view = await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
+    await waitFor(() => expect(view.container.querySelectorAll('.res-box')).toHaveLength(5));
+    expect(screen.getByText('25%')).toBeInTheDocument();
+    screen.getByRole('slider', { name: 'Confidence' }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    // 26%: the 0.24 detection is gone from the overlay at once.
+    await waitFor(() => expect(view.container.querySelectorAll('.res-box')).toHaveLength(4));
+    expect(screen.getByText('26%')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'COCO JSON' }));
+    await waitFor(() => expect(s.downloads).toHaveLength(1));
+    expect(s.downloads[0]!.searchParams.get('format')).toBe('coco');
+    expect(s.downloads[0]!.searchParams.get('confidence')).toBe('0.26');
+    await userEvent.click(screen.getByRole('button', { name: 'YOLO labels' }));
+    await waitFor(() => expect(s.downloads).toHaveLength(2));
+    expect(s.downloads[1]!.searchParams.get('format')).toBe('yolo');
+    expect(s.downloads[1]!.searchParams.get('confidence')).toBe('0.26');
+  });
+
+  it('counts the classes of the picture at the threshold, most first', async () => {
+    const s = server({ one: completed(), document: predictionDocumentImageFixture, picture: { url: 'http://img.test/p.png' } });
+    await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
+    const box = await screen.findByRole('region', { name: 'In this picture' });
+    await waitFor(() => expect(within(box).getAllByRole('listitem')).toHaveLength(3));
+    // The shared classCounts order: most first, then by name.
+    expect(within(box).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['pallet2', 'person2', 'forklift1']);
+  });
+
+  it('keeps the downloads enabled when nothing is found at the threshold', async () => {
+    const doc = {
+      type: 'prediction',
+      version: 1,
+      predictionId: IMAGE,
+      task: 'detect',
+      source: 'image',
+      classes: ['person'],
+      width: 1600,
+      height: 900,
+      frames: { total: 1, covered: 1, stride: 1 },
+      settings: { minConfidence: 0.05, iou: 0.7, maxDetections: 100, imageSize: 640 },
+      items: [{ frame: 0, detections: [{ classId: 0, confidence: 0.1, box: [0.1, 0.1, 0.5, 0.5] }] }],
+    };
+    const s = server({ one: completed(), document: doc, picture: { url: 'http://img.test/p.png' } });
+    await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
+    expect(await screen.findByText('The model found nothing at this confidence. Lower the slider to see weaker matches.')).toBeInTheDocument();
+    const coco = screen.getByRole('button', { name: 'COCO JSON' });
+    expect(coco).toBeEnabled();
+    await userEvent.click(coco);
+    await waitFor(() => expect(s.downloads).toHaveLength(1));
+    expect(s.downloads[0]!.searchParams.get('confidence')).toBe('0.25');
+  });
+
+  it('asks before deleting and returns to the start part', async () => {
+    const s = server({ one: completed(), document: predictionDocumentImageFixture, picture: { url: 'http://img.test/p.png' } });
+    await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('The result will be removed.')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(s.deletes).toEqual([IMAGE]));
+    expect(await screen.findByRole('button', { name: 'Run the model' })).toBeInTheDocument();
+    expect(screen.queryByRole('slider', { name: 'Confidence' })).not.toBeInTheDocument();
   });
 });

@@ -1,14 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
-import { CircleAlert, Trash } from 'lucide-react';
-import { useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { CircleAlert, Download, Trash } from 'lucide-react';
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { nextPaletteColor } from '@/shared/lib/color.ts';
 import { PredictionOverlay } from '@/shared/predictions/PredictionOverlay.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
+import { Slider } from '@/shared/ui/Slider.tsx';
 import { usePreferences } from '@/features/settings/preferences.ts';
-import { nothingFound, overlayItems } from './overlay.ts';
-import { predictionDocumentOptions, predictionPictureOptions, type Prediction } from './queries.ts';
+import { classCounts, nothingFound, overlayItems, thresholdRange } from './overlay.ts';
+import { predictionDocumentOptions, predictionPictureOptions, savePredictionFile, type Prediction } from './queries.ts';
 
 interface Props {
   prediction: Prediction;
@@ -32,7 +33,13 @@ export function PredictionResult({ prediction, runId, onDelete }: Props) {
   const docQuery = useQuery(predictionDocumentOptions(api, runId, prediction.predictionId, true));
   const doc = docQuery.data ?? null;
   const isImage = prediction.source === 'image';
-  const threshold = START_PERCENT / 100;
+  const range = doc ? thresholdRange(doc) : null;
+  const [percent, setPercent] = useState<number | null>(null);
+  const confidence = percent ?? range?.initial ?? START_PERCENT;
+  const threshold = confidence / 100;
+  const save = useMutation({
+    mutationFn: (format: 'coco' | 'yolo') => savePredictionFile(api, runId, prediction.predictionId, format, threshold),
+  });
   const picture = useQuery(predictionPictureOptions(api, runId, prediction.predictionId, isImage));
   const refetched = useRef(false);
   // A picture link that has expired is asked for once more; a second failure leaves the picture broken.
@@ -42,6 +49,7 @@ export function PredictionResult({ prediction, runId, onDelete }: Props) {
     void picture.refetch();
   };
   const items = useMemo(() => (doc ? overlayItems(doc, 0, threshold, classColour) : []), [doc, threshold, classColour]);
+  const counts = doc ? classCounts(doc, 0, threshold) : [];
   const none = doc ? nothingFound(doc, threshold) : false;
 
   let body: ReactNode;
@@ -76,6 +84,60 @@ export function PredictionResult({ prediction, runId, onDelete }: Props) {
             </div>
           ) : null}
         </div>
+        <aside className="try-side">
+          <section className="box" aria-label="Confidence">
+            <div className="box-head">
+              <h2 className="box-title">Confidence</h2>
+            </div>
+            <div className="box-body">
+              <div className="try-conf">
+                <Slider value={confidence} onChange={setPercent} min={range.min} max={range.max} aria-label="Confidence" />
+                <output>{confidence}%</output>
+              </div>
+              <p className="try-note">Only boxes at or above this are shown and downloaded.</p>
+            </div>
+          </section>
+          <section className="box" aria-label={isImage ? 'In this picture' : 'In this frame'}>
+            <div className="box-head">
+              <h2 className="box-title">{isImage ? 'In this picture' : 'In this frame'}</h2>
+            </div>
+            <div className="box-body">
+              <ul className="try-classes">
+                {counts.map((row) => (
+                  <li key={row.classId} style={{ '--c': classColour(row.classId) } as CSSProperties}>
+                    <i aria-hidden="true" />
+                    <span>{row.name}</span>
+                    <b>{row.count}</b>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+          <section className="box" aria-label="Download">
+            <div className="box-head">
+              <h2 className="box-title">Download</h2>
+            </div>
+            <div className="box-body">
+              <div className="try-downloads">
+                <Button icon={<Download aria-hidden="true" />} busy={save.isPending && save.variables === 'coco'} onClick={() => save.mutate('coco')}>
+                  COCO JSON
+                </Button>
+                <Button icon={<Download aria-hidden="true" />} busy={save.isPending && save.variables === 'yolo'} onClick={() => save.mutate('yolo')}>
+                  YOLO labels
+                </Button>
+              </div>
+              {save.error ? (
+                <p className="try-alert" role="alert">
+                  <CircleAlert aria-hidden="true" />
+                  <span>{save.error instanceof Error ? save.error.message : 'The file could not be downloaded.'}</span>
+                </p>
+              ) : null}
+            </div>
+          </section>
+          <Button variant="danger" icon={<Trash aria-hidden="true" />} className="try-delete" onClick={onDelete}>
+            Delete
+          </Button>
+        </aside>
       </div>
     );
   return <div data-testid="prediction-result">{body}</div>;
