@@ -214,6 +214,8 @@ function barOption(spec: BarChartSpec, theme: ChartTheme): EChartsCoreOption {
     },
     yAxis: {
       type: 'value',
+      // Shares read in steps of 10% up to the next ten above the tallest bar; counts keep the library's own steps.
+      ...(spec.y === 'percent' ? { minInterval: 10, interval: 10, max: (range: { max: number }) => Math.max(10, Math.ceil(range.max / 10) * 10) } : {}),
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: { color: tok(theme, '--muted'), formatter: (v: number) => (spec.y === 'percent' ? `${formatTick(v)}%` : formatTick(v)) },

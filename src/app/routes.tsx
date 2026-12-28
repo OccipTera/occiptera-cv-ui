@@ -6,6 +6,7 @@ import {
   createRouter,
   useNavigate,
   Link,
+  Navigate,
   type RouterHistory,
   type RouteComponent,
   redirect,
@@ -45,12 +46,8 @@ interface RouterContext {
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: AppShell,
-  notFoundComponent: () => (
-    <div style={{ padding: 24 }}>
-      <h2>Page not found</h2>
-      <Link to="/">Back to Home</Link>
-    </div>
-  ),
+  // An unknown URL replaces itself with Home, so Back does not return to the bad address.
+  notFoundComponent: () => <Navigate to="/" replace />,
 });
 
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <ViewSlot><HomePage /></ViewSlot> });
