@@ -14,6 +14,7 @@ import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { dateTime } from '@/features/published/evaluate/format.ts';
 import { modelOptions } from '../../queries.ts';
+import { PredictionResult } from './PredictionResult.tsx';
 import { predictionActive, predictionsOptions, predictionOptions, useDeletePrediction, useStartImagePrediction, useStartPrediction, useStopPrediction, type Prediction } from './queries.ts';
 import { SourcePicker, type TrySourceType } from './SourcePicker.tsx';
 import './TryModelPage.css';
@@ -199,8 +200,7 @@ export function TryModelPage() {
       </div>
     );
   } else if (prediction.state === 'COMPLETED') {
-    // Q175 replaces this placeholder with the result view.
-    body = <div data-testid="prediction-result" />;
+    body = <PredictionResult key={prediction.predictionId} prediction={prediction} runId={runId} onDelete={() => setPendingDelete(prediction)} />;
   } else {
     body = (
       <div className="try-body">
