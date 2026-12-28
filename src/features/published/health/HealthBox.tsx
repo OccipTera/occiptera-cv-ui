@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Activity, CircleAlert, CircleCheck, ExternalLink, Loader, RotateCw, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Activity, CircleAlert, CircleCheck, ExternalLink, RotateCw, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -11,6 +11,14 @@ import './health.css';
 
 /** "2 h ago", or "just now" in the middle of a sentence. */
 export const ago = (iso: string | null | undefined) => relativeTime(iso).replace(/^Just now$/, 'just now');
+
+/** "40 seconds ago" while a check has just begun (the shared helper says "Just now" under 45 s), then the usual words. */
+export function startedAgo(iso: string, now: number = Date.now()): string {
+  const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
+  if (seconds < 5) return 'just now';
+  if (seconds < 60) return `${seconds} seconds ago`;
+  return relativeTime(iso, now);
+}
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -69,12 +77,8 @@ export function HealthBox({ datasetId, versionId, versionName }: { datasetId: st
   } else if (data.state === 'queued' || data.state === 'running') {
     body = (
       <div className="hb-body">
-        <p className="hb-line">
-          <Loader className="hb-spin" aria-hidden="true" />
-          Checking this version...
-        </p>
         <ProgressBar percent={data.percent} label="Checking this version" />
-        {data.startedAt ? <span className="muted">Started {ago(data.startedAt)}</span> : null}
+        {data.startedAt ? <span className="muted">Started {startedAgo(data.startedAt)}</span> : null}
       </div>
     );
   } else if (data.state === 'none') {

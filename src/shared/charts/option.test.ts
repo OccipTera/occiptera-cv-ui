@@ -154,6 +154,15 @@ describe('the bar option', () => {
     expect(grouped.every((s: any) => s.stack === undefined)).toBe(true);
   });
 
+  it('steps a percent axis by 10 up to the next ten above the tallest bar, and leaves counts to the library', () => {
+    const percent = option({ ...bars, y: 'percent' }).yAxis;
+    expect(percent.interval).toBe(10);
+    expect(percent.max({ max: 33 })).toBe(40);
+    expect(percent.max({ max: 40 })).toBe(40);
+    expect(percent.max({ max: 3 })).toBe(10);
+    expect(option({ ...bars, y: 'count' }).yAxis.interval).toBeUndefined();
+  });
+
   it('keeps a class named like markup as plain text in the axis, the tooltip and the drawing', () => {
     const o = option(bars);
     // The axis holds the name as text; the SVG renderer writes it as text, never as a tag.

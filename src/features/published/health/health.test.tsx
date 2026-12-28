@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import ready from '@/test/fixtures/dataset-health-ready.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+import { startedAgo } from './HealthBox.tsx';
 import { healthPolling } from './queries.ts';
 
 const HEALTH = '/api/v1/datasets/ds_1/versions/dsv_3/health';
@@ -24,6 +25,32 @@ const posts = (mock: MockApi) => mock.calls.filter((c) => c.method === 'POST' &&
 
 afterEach(() => {
   healthPolling.ms = 2000;
+});
+
+describe('how long ago a check started', () => {
+  const now = Date.parse('2026-12-22T08:00:00Z');
+  const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000).toISOString();
+  it('counts seconds where the shared helper would say Just now', () => {
+    expect(startedAgo(at(2), now)).toBe('just now');
+    expect(startedAgo(at(40), now)).toBe('40 seconds ago');
+    expect(startedAgo(at(59), now)).toBe('59 seconds ago');
+    expect(startedAgo(at(180), now)).toBe('3 min ago');
+  });
+});
+
+describe('the health report while it loads', () => {
+  it('shows placeholders for the headline, checks, four charts and flagged frames, not the report', async () => {
+    healthPolling.ms = 30;
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => new Promise<never>(() => undefined)));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Health of v3' })).toBeInTheDocument();
+    for (const title of ['Class balance by split', 'Box size', 'Objects per frame', 'Timeline']) {
+      const box = await screen.findByRole('region', { name: title });
+      expect(within(box).getByRole('status', { name: `Loading ${title}` })).toBeInTheDocument();
+    }
+    expect(screen.getByRole('region', { name: 'Flagged frames' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading flagged frames' })).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
 });
 
 describe('the Health box on the dataset page', () => {
@@ -59,12 +86,13 @@ describe('the Health box on the dataset page', () => {
     let reads = 0;
     const mock = server(() => {
       reads += 1;
-      return reads < 3 ? { state: 'running', percent: 46, error: null, startedAt: new Date().toISOString(), finishedAt: null, report: null } : ready;
+      return reads < 3 ? { state: 'running', percent: 46, error: null, startedAt: new Date(Date.now() - 40_000).toISOString(), finishedAt: null, report: null } : ready;
     });
     await renderApp('/datasets/ds_1', mock);
     const box = await screen.findByRole('region', { name: 'Health of the version' });
     expect(await within(box).findByRole('progressbar', { name: 'Checking this version' })).toHaveAttribute('aria-valuenow', '46');
-    expect(within(box).getByText('Checking this version...')).toBeInTheDocument();
+    expect(within(box).queryByText('Checking this version...')).toBeNull();
+    expect(within(box).getByText(/^Started 4\d seconds ago$/)).toBeInTheDocument();
     expect(await within(box).findByText('4 warnings, 3 notes')).toBeInTheDocument();
     const after = mock.callsTo(HEALTH).length;
     await new Promise((resolve) => setTimeout(resolve, 150));
@@ -236,6 +264,7 @@ describe('the health report', () => {
   it('filters flagged frames by reason (All is the union), pages by 50 and opens Review on the frame', async () => {
     const { router } = await renderApp('/datasets/ds_1/dsv_3/health', server(() => ready));
     await screen.findAllByRole('table');
+    await screen.findAllByRole('table');
     const box = await screen.findByRole('region', { name: 'Flagged frames' });
     // 68 frames: the frame with two reasons is one row.
     expect(within(box).getByRole('radio', { name: /^All ?68$/ })).toBeInTheDocument();
@@ -254,6 +283,7 @@ describe('the health report', () => {
 
   it('disables Open in Review with its reason when the job was deleted', async () => {
     await renderApp('/datasets/ds_1/dsv_3/health', server(() => ready, { jobDeleted: true }));
+    await screen.findAllByRole('table');
     const box = await screen.findByRole('region', { name: 'Flagged frames' });
     const buttons = within(box).getAllByRole('button', { name: /Open frame \d+ in Review/ });
     expect(buttons.length).toBeGreaterThan(0);
@@ -273,6 +303,7 @@ describe('the health report', () => {
   it('agrees on the total, explains the cap and the overlap, and words the cut-off note per filter', async () => {
     await renderApp('/datasets/ds_1/dsv_3/health', server(() => withReport({ truncated: { flagged: 40, groups: 0, frameHashes: 0 } })));
     await screen.findAllByRole('table');
+    await screen.findAllByRole('table');
     const box = await screen.findByRole('region', { name: 'Flagged frames' });
     expect(box.querySelector('.box-count')).toHaveTextContent('108');
     expect(within(box).getByRole('radio', { name: /^All ?108$/ })).toBeInTheDocument();
@@ -286,6 +317,7 @@ describe('the health report', () => {
 
   it('shows no cut-off note under any filter when nothing was left out', async () => {
     await renderApp('/datasets/ds_1/dsv_3/health', server(() => ready));
+    await screen.findAllByRole('table');
     await screen.findAllByRole('table');
     const box = await screen.findByRole('region', { name: 'Flagged frames' });
     expect(within(box).queryByText(/not listed/)).not.toBeInTheDocument();

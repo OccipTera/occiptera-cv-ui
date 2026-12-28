@@ -72,15 +72,15 @@ export function chartSpecs(report: HealthReport): BarChartSpec[] {
     },
     {
       kind: 'bar', title: 'Box size', description: "Share of each split's boxes by box area as a share of the frame (log bins).", categories: boxLabels, details: boxRange,
-      series: SERIES(box(h.boxArea.train), box(h.boxArea.val)), stacked: false, y: 'percent', xLabel: 'Box area, share of the frame',
+      series: SERIES(box(h.boxArea.train), box(h.boxArea.val)), stacked: false, y: 'percent',
     },
     {
       kind: 'bar', title: 'Objects per frame', description: "Share of each split's frames by number of boxes.", categories: objectLabels,
-      series: SERIES(shares(h.objectsPerFrame.train).slice(oLo, oHi), shares(h.objectsPerFrame.val).slice(oLo, oHi)), stacked: false, y: 'percent', xLabel: 'Boxes in the frame',
+      series: SERIES(shares(h.objectsPerFrame.train).slice(oLo, oHi), shares(h.objectsPerFrame.val).slice(oLo, oHi)), stacked: false, y: 'percent',
     },
     {
       kind: 'bar', title: 'Timeline', description: `Kept frames across the video, ${h.timeline.train.length} bins: where train and validation frames sit.`, categories: timelineLabels, details: timelineRange,
-      series: SERIES(h.timeline.train, h.timeline.val), stacked: true, y: 'count', xLabel: 'Frame',
+      series: SERIES(h.timeline.train, h.timeline.val), stacked: true, y: 'count',
     },
   ];
 }
@@ -296,6 +296,23 @@ function FlaggedBox({ report, jobId }: { report: HealthReport; jobId: string | n
   );
 }
 
+function ChartPlaceholder({ title }: { title: string }) {
+  return (
+    <section className="box" aria-label={title}>
+      <div className="box-head">
+        <h2 className="box-title">
+          <ChartBar aria-hidden="true" /> {title}
+        </h2>
+      </div>
+      <div className="hr-chart">
+        <Skeleton shape="lines" count={1} label={`Loading ${title}`} />
+        <Skeleton shape="block" height={190} label={`Loading the ${title} chart`} />
+      </div>
+    </section>
+  );
+}
+
+/** The page's shape while the report loads: the headline, the checks, the four charts and the flagged frames. */
 function Loading() {
   return (
     <>
@@ -311,6 +328,21 @@ function Loading() {
         </div>
         <div className="box-body">
           <Skeleton shape="lines" count={6} label="Loading checks" />
+        </div>
+      </section>
+      <div className="hr-charts">
+        {['Class balance by split', 'Box size', 'Objects per frame', 'Timeline'].map((title) => (
+          <ChartPlaceholder key={title} title={title} />
+        ))}
+      </div>
+      <section className="box" aria-label="Flagged frames">
+        <div className="box-head">
+          <h2 className="box-title">
+            <TriangleAlert aria-hidden="true" /> Flagged frames
+          </h2>
+        </div>
+        <div className="box-body">
+          <Skeleton shape="lines" count={4} label="Loading flagged frames" />
         </div>
       </section>
     </>
