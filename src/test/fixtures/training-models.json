@@ -588,7 +588,7 @@
       "warning": "The pretrained weights were trained on ImageNet, which was released for non-commercial research only. The timm author advises legal advice before using them in a commercial product.",
       "weights": "Apache-2.0"
     },
-    "name": "timm-efficientnet-b0",
+    "name": "EfficientNet-B0 (timm)",
     "tier": "free"
   },
   {
@@ -610,7 +610,7 @@
       "warning": "The pretrained weights were trained on ImageNet, which was released for non-commercial research only. The timm author advises legal advice before using them in a commercial product.",
       "weights": "Apache-2.0"
     },
-    "name": "timm-convnext-tiny",
+    "name": "ConvNeXt-Tiny (timm)",
     "tier": "free"
   },
   {
@@ -632,7 +632,7 @@
       "warning": "The pretrained weights were trained on ImageNet, which was released for non-commercial research only. The timm author advises legal advice before using them in a commercial product.",
       "weights": "Apache-2.0"
     },
-    "name": "timm-vit-small",
+    "name": "ViT-Small (timm)",
     "tier": "free"
   }
 ]

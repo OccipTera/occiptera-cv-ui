@@ -77,6 +77,8 @@ function server(initial: Array<Record<string, unknown>> = [], prefs: Record<stri
     versionId: 'dsv_2', jobId: '1001', datasetId: 'ds_1', number: 2, name: 'v2', state: 'ready', frameCount: 300, classCounts: { car: 3, bus: 1 }, split: { train: 240, val: 60 },
   }));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({ items: [...s.extraOutputs, ...s.runs.map(outputOf)] }));
+  // The job's run list is where the time left and the place in the queue come from.
+  mock.on('GET', '/api/v1/jobs/:id/runs', () => ({ items: s.runs.map((r) => ({ ...r, jobId: '1001', kind: 'training', ended: ['COMPLETED', 'FAILED', 'CANCELLED'].includes(String(r.state)) })) }));
   mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => ({
     ...(s.runs.find((r) => r.runId === params.id) ?? {}),
     metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs },
@@ -426,6 +428,28 @@ describe('the train page', () => {
     expect(screen.getByRole('link', { name: 'Open the running session' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?run=run-2');
   });
 
+  it('shows the time left on a running session once it can be trusted, and none without one or after the run ends', async () => {
+    const started = new Date(Date.now() - 600_000).toISOString();
+    const s = server([run({ runId: 'run-2', status: 'TRAINING', state: 'TRAINING', percent: 40, startedAt: started, etaSeconds: 1800 })]);
+    await open(s, '?run=run-2');
+    expect(await screen.findByText(/30 min left/)).toBeInTheDocument();
+  });
+
+  it('shows no time left on a running session whose run carries none', async () => {
+    const started = new Date(Date.now() - 600_000).toISOString();
+    const s = server([run({ runId: 'run-2', status: 'TRAINING', state: 'TRAINING', percent: 40, startedAt: started, etaSeconds: null })]);
+    await open(s, '?run=run-2');
+    await screen.findByRole('button', { name: 'Stop training' });
+    expect(screen.queryByText(/left/)).toBeNull();
+  });
+
+  it('shows no time left on a finished session', async () => {
+    const s = server([run({ runId: 'run-1', status: 'COMPLETED', percent: 100, etaSeconds: 1800 })]);
+    await open(s, '?run=run-1');
+    await screen.findAllByText('Done');
+    expect(screen.queryByText(/left/)).toBeNull();
+  });
+
   it('does not show the in-progress banner on the running session itself', async () => {
     const s = server([run({ runId: 'run-2', status: 'TRAINING', percent: 10 })]);
     await open(s, '?run=run-2');
@@ -578,7 +602,7 @@ describe('the setup form, rendered from the contract', () => {
     const s = server();
     await open(s);
     await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
-    await userEvent.click(await screen.findByRole('option', { name: /timm-convnext-tiny/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /ConvNeXt-Tiny \(timm\)/ }));
     expect(screen.getByRole('spinbutton', { name: 'Image size' })).toHaveValue(224);
     expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(64);
     await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
