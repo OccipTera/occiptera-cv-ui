@@ -377,7 +377,7 @@
       ],
       "weights": "Apache-2.0"
     },
-    "name": "rfdetr-nano",
+    "name": "RF-DETR Nano",
     "tier": "free"
   },
   {
@@ -398,7 +398,7 @@
       ],
       "weights": "Apache-2.0"
     },
-    "name": "rfdetr-small",
+    "name": "RF-DETR Small",
     "tier": "free"
   },
   {
@@ -419,7 +419,7 @@
       ],
       "weights": "Apache-2.0"
     },
-    "name": "rfdetr-medium",
+    "name": "RF-DETR Medium",
     "tier": "free"
   },
   {
@@ -440,7 +440,7 @@
       ],
       "weights": "Apache-2.0"
     },
-    "name": "rfdetr-large",
+    "name": "RF-DETR Large",
     "tier": "free"
   },
   {
@@ -461,7 +461,7 @@
       ],
       "weights": "Apache-2.0"
     },
-    "name": "rfdetr-seg-nano",
+    "name": "RF-DETR Seg Nano",
     "tier": "free"
   },
   {
@@ -482,7 +482,7 @@
       ],
       "weights": "Apache-2.0"
     },
-    "name": "rfdetr-seg-small",
+    "name": "RF-DETR Seg Small",
     "tier": "free"
   },
   {
@@ -503,7 +503,7 @@
       ],
       "weights": "Apache-2.0"
     },
-    "name": "rfdetr-seg-medium",
+    "name": "RF-DETR Seg Medium",
     "tier": "free"
   },
   {
@@ -524,7 +524,7 @@
       ],
       "weights": "Apache-2.0"
     },
-    "name": "rfdetr-seg-large",
+    "name": "RF-DETR Seg Large",
     "tier": "free"
   },
   {
@@ -545,7 +545,7 @@
       ],
       "weights": "Apache-2.0"
     },
-    "name": "rfdetr-seg-xlarge",
+    "name": "RF-DETR Seg XLarge",
     "tier": "free"
   },
   {
@@ -566,7 +566,7 @@
       ],
       "weights": "Apache-2.0"
     },
-    "name": "rfdetr-seg-2xlarge",
+    "name": "RF-DETR Seg 2XLarge",
     "tier": "free"
   },
   {

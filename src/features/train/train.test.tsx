@@ -543,11 +543,11 @@ describe('the setup form, rendered from the contract', () => {
     const oriented = screen.getByRole('group', { name: 'Oriented object detection' });
     // Each option's text is its name plus the licence line under it.
     expect(within(detection).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'yolo26nAGPL-3.0', 'yolo26sAGPL-3.0', 'yolo26mAGPL-3.0', 'yolov8nAGPL-3.0', 'yolov8sAGPL-3.0', 'yolov8mAGPL-3.0', 'rfdetr-nanoApache-2.0', 'rfdetr-smallApache-2.0', 'rfdetr-mediumApache-2.0', 'rfdetr-largeApache-2.0',
+      'yolo26nAGPL-3.0', 'yolo26sAGPL-3.0', 'yolo26mAGPL-3.0', 'yolov8nAGPL-3.0', 'yolov8sAGPL-3.0', 'yolov8mAGPL-3.0', 'RF-DETR NanoApache-2.0', 'RF-DETR SmallApache-2.0', 'RF-DETR MediumApache-2.0', 'RF-DETR LargeApache-2.0',
     ]);
     expect(within(segmentation).getAllByRole('option').map((option) => option.textContent)).toEqual([
       'yolo26n-segAGPL-3.0', 'yolo26s-segAGPL-3.0', 'yolo26m-segAGPL-3.0',
-      'rfdetr-seg-nanoApache-2.0', 'rfdetr-seg-smallApache-2.0', 'rfdetr-seg-mediumApache-2.0', 'rfdetr-seg-largeApache-2.0', 'rfdetr-seg-xlargeApache-2.0', 'rfdetr-seg-2xlargeApache-2.0',
+      'RF-DETR Seg NanoApache-2.0', 'RF-DETR Seg SmallApache-2.0', 'RF-DETR Seg MediumApache-2.0', 'RF-DETR Seg LargeApache-2.0', 'RF-DETR Seg XLargeApache-2.0', 'RF-DETR Seg 2XLargeApache-2.0',
     ]);
     expect(within(oriented).getAllByRole('option').map((option) => option.textContent)).toEqual(['yolo26n-obbAGPL-3.0', 'yolo26s-obbAGPL-3.0', 'yolo26m-obbAGPL-3.0']);
   });
@@ -556,8 +556,8 @@ describe('the setup form, rendered from the contract', () => {
     await open(server());
     expect(screen.getAllByText('Augmentation').length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'rfdetr-small' }));
-    await screen.findByText('rfdetr-small');
+    await userEvent.click(await screen.findByRole('option', { name: 'RF-DETR Small' }));
+    await screen.findByText('RF-DETR Small');
     expect(screen.queryByText('Augmentation')).toBeNull();
     expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toBeInTheDocument();
   });
@@ -618,7 +618,7 @@ describe('the setup form, rendered from the contract', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'yolo26s-seg' }));
     expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(8);
     await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
-    await userEvent.click(await screen.findByRole('option', { name: /rfdetr-nano/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /RF-DETR Nano/ }));
     expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(4);
     await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
@@ -826,8 +826,8 @@ describe('the base model licence line', () => {
   it('shows the family hint and the Apache-2.0 licence for an RF-DETR segmentation model, with no Image size and no Augmentation', async () => {
     await open(server());
     await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'rfdetr-seg-small' }));
-    await screen.findByText('rfdetr-seg-small');
+    await userEvent.click(await screen.findByRole('option', { name: 'RF-DETR Seg Small' }));
+    await screen.findByText('RF-DETR Seg Small');
     expect(screen.getByText('A transformer model that finds each object you labelled and outlines its exact shape.')).toBeInTheDocument();
     expect(await screen.findByText(/Apache-2\.0 · Commercial hosted use is allowed/)).toBeInTheDocument();
     for (const name of ['Epochs', 'Batch size', 'Learning rate', 'Early stopping']) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
