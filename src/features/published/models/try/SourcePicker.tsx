@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { CircleAlert, Image as ImageIcon, Video, X } from 'lucide-react';
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
 import { jobDisplayName } from '@/shared/lib/format.ts';
@@ -222,15 +222,9 @@ export function SourcePicker({
 
 /** A local object URL for the chosen picture, freed when the choice changes or the picker goes away. */
 function useObjectUrl(file: File | null): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!file) {
-      setUrl(null);
-      return;
-    }
-    const created = URL.createObjectURL(file);
-    setUrl(created);
-    return () => URL.revokeObjectURL(created);
-  }, [file]);
+  const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => {
+    if (url) URL.revokeObjectURL(url);
+  }, [url]);
   return url;
 }
