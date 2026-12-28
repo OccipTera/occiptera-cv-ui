@@ -20,6 +20,7 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
+import { useJobRuns } from '@/features/runs/jobRuns.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { effectiveTier, useTierAllowed } from './entitlement.ts';
 import { ModelLicence } from './ModelLicence.tsx';
@@ -80,9 +81,12 @@ export function TrainPage() {
   // The run to show: the one named by `?run=` when it is a train output of this version, else none. An unknown `run` id shows the fresh page.
   const trainOutputs = (outputs ?? []).filter((o) => o.tool === 'train');
   const named = run ? trainOutputs.find((o) => o.outputId === run) ?? null : null;
+  // The dataset's outputs carry no time left; the job's run list does, so read it while the named run is going.
+  const namedActive = Boolean(named && isActiveRun({ status: named.state }));
+  const namedJobRun = useJobRuns(named?.jobId ?? '', namedActive).runs.find((r) => namedActive && r.runId === named?.outputId) ?? null;
   const shown = trainingRunFrom(
     named
-      ? { runId: named.outputId, state: named.state, percent: named.percent ?? 0, modelId: (named.settings as { modelId?: string }).modelId ?? null, error: named.error ?? null, startedAt: named.createdAt ?? null, finishedAt: named.endedAt ?? null }
+      ? { runId: named.outputId, state: named.state, percent: named.percent ?? 0, modelId: (named.settings as { modelId?: string }).modelId ?? null, error: named.error ?? null, startedAt: named.createdAt ?? null, finishedAt: named.endedAt ?? null, etaSeconds: namedJobRun?.etaSeconds ?? null, queuePosition: namedJobRun?.queuePosition ?? null }
       : null,
   );
   // Any active train run on the version: Start stays blocked while one is going, and the fresh page links to it.
@@ -494,7 +498,7 @@ export function TrainPage() {
             ) : null}
           </div>
           <div className="box-body">
-            {shown ? <RunProgress run={{ state: shown.status, stage: preparing ? 'preparing' : 'training', percent: shown.percent ?? 0, error: shown.error }} title="Training" /> : emptyOtherFamily ? null : <p className="muted">No run yet. Choose the settings and start training.</p>}
+            {shown ? <RunProgress run={{ state: shown.status, stage: preparing ? 'preparing' : 'training', percent: shown.percent ?? 0, error: shown.error, etaSeconds: shown.etaSeconds, queuePosition: shown.queuePosition, startedAt: shown.startedAt }} title="Training" /> : emptyOtherFamily ? null : <p className="muted">No run yet. Choose the settings and start training.</p>}
             {shown && metrics.data?.placement?.type === 'machine' && metrics.data?.jobId ? (
               <RunPlacementStatus
                 jobId={metrics.data.jobId}

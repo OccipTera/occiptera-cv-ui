@@ -90,9 +90,10 @@ export function parseRuns(raw: unknown): JobRun[] {
   });
 }
 
-function jobRunsOptions(api: Api, jobId: string) {
+function jobRunsOptions(api: Api, jobId: string, enabled: boolean = true) {
   return queryOptions({
     queryKey: runsKeys.runs(jobId),
+    enabled: enabled && Boolean(jobId),
     queryFn: async ({ signal }) =>
       parseRuns((await api.GET('/api/v1/jobs/{job_id}/runs', { params: { path: { job_id: jobId } }, signal })).data),
     // A page opened hours after the run started must not show cached state.
@@ -106,9 +107,9 @@ function jobRunsOptions(api: Api, jobId: string) {
  * The job's runs, one hook for every page: `byKind` filters, `activeOf` the one of that kind that
  * is still moving, `latestOf` the newest of that kind (the one to show).
  */
-export function useJobRuns(jobId: string) {
+export function useJobRuns(jobId: string, enabled: boolean = true) {
   const api = useApi();
-  const query = useQuery(jobRunsOptions(api, jobId));
+  const query = useQuery(jobRunsOptions(api, jobId, enabled));
   const runs = query.data ?? [];
   const byKind = (kind: string) => runs.filter((r) => r.kind === kind);
   const activeOf = (kind: string) => byKind(kind).find(isActiveRun) ?? null;

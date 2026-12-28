@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ContractParameter } from './contract.ts';
-import { earlierValue, isActiveRun, parseMetrics } from './runs.ts';
+import { earlierValue, isActiveRun, parseMetrics, trainingRunFrom } from './runs.ts';
 
 const run = (over: Record<string, unknown> = {}) => ({
   runId: 'run-1',
@@ -23,6 +23,19 @@ describe('the run list', () => {
     expect(isActiveRun(undefined)).toBe(false);
   });
 
+});
+
+describe('the run as the page reads it', () => {
+  const jobRun = { runId: 'run-1', jobId: '1001', state: 'TRAINING', percent: 40, startedAt: '2026-11-14T01:00:00+00:00' };
+
+  it('carries the time left and the place in the queue through', () => {
+    expect(trainingRunFrom({ ...jobRun, etaSeconds: 900, queuePosition: 2 })).toMatchObject({ etaSeconds: 900, queuePosition: 2, startedAt: '2026-11-14T01:00:00+00:00' });
+  });
+
+  it('keeps them empty when the run has none', () => {
+    expect(trainingRunFrom(jobRun)).toMatchObject({ etaSeconds: null, queuePosition: null });
+    expect(trainingRunFrom(null)).toBeNull();
+  });
 });
 
 describe('the per-epoch metrics', () => {

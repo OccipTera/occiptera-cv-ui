@@ -28,6 +28,8 @@ type TrainingRun = {
   error: string | null;
   startedAt: string | null;
   finishedAt: string | null;
+  etaSeconds: number | null;
+  queuePosition: number | null;
 };
 
 const ACTIVE = new Set(['PREPARING', 'QUEUED', 'STARTING', 'TRAINING', 'CANCELLING']);
@@ -41,7 +43,7 @@ export const polling = { ms: 5000 };
  * The one training run from the job's run list (`features/runs`), in the shape this page's
  * helpers read: the run's percent is the overall percent the server sends.
  */
-export function trainingRunFrom(jobRun: { runId: string; jobId?: string | null; state: string; percent: number; stage?: string | null; modelId?: string | null; modelPath?: string | null; error?: string | null; startedAt?: string | null; finishedAt?: string | null } | null | undefined): TrainingRun | null {
+export function trainingRunFrom(jobRun: { runId: string; jobId?: string | null; state: string; percent: number; stage?: string | null; modelId?: string | null; modelPath?: string | null; error?: string | null; startedAt?: string | null; finishedAt?: string | null; etaSeconds?: number | null; queuePosition?: number | null } | null | undefined): TrainingRun | null {
   if (!jobRun) return null;
   return {
     runId: jobRun.runId,
@@ -53,6 +55,8 @@ export function trainingRunFrom(jobRun: { runId: string; jobId?: string | null; 
     error: jobRun.error ?? null,
     startedAt: jobRun.startedAt ?? null,
     finishedAt: jobRun.finishedAt ?? null,
+    etaSeconds: jobRun.etaSeconds ?? null,
+    queuePosition: jobRun.queuePosition ?? null,
   };
 }
 
