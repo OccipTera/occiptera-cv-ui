@@ -30,6 +30,8 @@ const WITH_IDS: Record<string, ReturnType<typeof source>> = {
   'model-export.failed': source({ jobId: null, datasetId: null, versionId: null }),
   'model-evaluation.completed': source({ jobId: null, runId: null, evaluationId: 'ev_0123456789abcdef' }),
   'model-evaluation.failed': source({ jobId: null, runId: null, evaluationId: 'ev_0123456789abcdef' }),
+  'model-prediction.completed': source({ jobId: null, datasetId: null, versionId: null, predictionId: 'pred_0123456789abcdef' }),
+  'model-prediction.failed': source({ jobId: null, datasetId: null, versionId: null, predictionId: 'pred_0123456789abcdef' }),
   'export.completed': source({ jobId: null, runId: null }),
   'export.failed': source({ jobId: null, runId: null }),
   'upload.completed': source({ datasetId: null, versionId: null, runId: null }),
@@ -53,6 +55,8 @@ const HREF: Record<string, string> = {
   'model-export.failed': '/models/R1',
   'model-evaluation.completed': '/datasets/ds_1/dsv_2/evaluate-model?evaluation=ev_0123456789abcdef',
   'model-evaluation.failed': '/datasets/ds_1/dsv_2/evaluate-model?evaluation=ev_0123456789abcdef',
+  'model-prediction.completed': '/models/R1/try?prediction=pred_0123456789abcdef',
+  'model-prediction.failed': '/models/R1/try?prediction=pred_0123456789abcdef',
   'export.completed': '/datasets/ds_1/dsv_2/export',
   'export.failed': '/datasets/ds_1/dsv_2/export',
   'upload.completed': '/jobs/1002/annotate',
@@ -103,6 +107,7 @@ describe('the registry', () => {
     expect(openLink({ type: 'training.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
     expect(openLink({ type: 'export.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
     expect(openLink({ type: 'model-evaluation.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
+    expect(openLink({ type: 'model-prediction.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
     expect(openLink({ type: 'upload.completed', source: none }, <span>x</span>, () => undefined)).toBeNull();
     // A publish that failed without a job goes nowhere, not to a broken link.
     expect(openLink({ type: 'publish.failed', source: { ...none, datasetId: 'ds_1' } }, <span>x</span>, () => undefined)).toBeNull();
@@ -129,5 +134,7 @@ describe('the registry', () => {
     expect(container.querySelector('svg.lucide-upload')).not.toBeNull();
     rerender(<KindIcon type="upload.failed" />);
     expect(container.querySelector('svg.lucide-upload')).not.toBeNull();
+    rerender(<KindIcon type="model-prediction.completed" />);
+    expect(container.querySelector('svg.lucide-scan-search')).not.toBeNull();
   });
 });

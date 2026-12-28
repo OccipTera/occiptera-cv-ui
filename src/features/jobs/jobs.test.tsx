@@ -465,6 +465,7 @@ describe('the overview page', () => {
       items: [
         { jobId: '2', jobName: 'Harbour', kind: 'tracking', state: 'RUNNING', percent: 42, runId: 'run-1', ended: false, cancellable: true },
         { jobId: '3', jobName: 'Bridge', kind: 'quality', state: 'RUNNING', percent: 10, runId: 'run-2', ended: false, cancellable: true },
+        { jobId: '4', jobName: 'Tunnel', kind: 'prediction', state: 'RUNNING', percent: 10, runId: 'run-4', ended: false, cancellable: true },
         { jobId: '1', jobName: 'Street cars', kind: 'publish', state: 'RUNNING', percent: 0, runId: 'run-3', ended: false, cancellable: false, datasetId: 'ds_1', datasetName: 'Street', versionId: 'dsv_1', versionName: 'v1' },
       ],
     }));
@@ -473,6 +474,9 @@ describe('the overview page', () => {
     expect(within(running).getByRole('link', { name: 'Open Harbour' })).toHaveAttribute('href', '/jobs/2/track');
     expect(within(running).getByRole('link', { name: 'Open Bridge' })).toHaveAttribute('href', '/jobs/3/review');
     expect(within(running).getByRole('link', { name: 'Open Street v1 · Street cars' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_1');
+    // A try-out's entry names no model run and no prediction, so its Open goes to the Models list.
+    expect(within(running).getByText('Trying a model')).toBeInTheDocument();
+    expect(within(running).getByRole('link', { name: 'Open Tunnel' })).toHaveAttribute('href', '/models');
   });
 
   it('reads the training worker\'s mAP50 key for a model score', async () => {

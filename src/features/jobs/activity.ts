@@ -24,6 +24,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
   reanchor: 'Re-annotating',
   export: 'Export',
   evaluation: 'Evaluation',
+  prediction: 'Trying a model',
   publish: 'Publish',
 };
 

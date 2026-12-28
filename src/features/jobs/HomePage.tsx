@@ -51,6 +51,13 @@ function OpenEntry({ entry }: { entry: ActivityEntry }) {
         <ExternalLink />
       </Link>
     );
+  } else if (entry.kind === 'prediction') {
+    // A try-out's entry names no model run and no prediction, so it can only open the Models list.
+    link = (
+      <Link to="/models" {...common}>
+        <ExternalLink />
+      </Link>
+    );
   } else if (entry.kind === 'quality' || entry.kind === 'reanchor') {
     link = (
       <Link to="/jobs/$jobId/review" params={{ jobId: entry.jobId }} {...common}>
