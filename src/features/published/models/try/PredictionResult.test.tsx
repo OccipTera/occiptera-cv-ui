@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import predictionDocumentImageFixture from '@/test/fixtures/prediction-document-image.json';
+import predictionDocumentVideoFixture from '@/test/fixtures/prediction-document-video.json';
 import predictionListFixture from '@/test/fixtures/prediction-list.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
@@ -87,7 +88,7 @@ describe('an image result', () => {
   it('asks for the picture link once more when it has expired', async () => {
     let n = 0;
     const s = server({ one: completed(), document: predictionDocumentImageFixture, picture: () => ({ url: `http://img.test/p${(n += 1)}.png` }) });
-    const view = await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
+    await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
     const img = await screen.findByAltText('The picture the model was run on');
     expect(img).toHaveAttribute('src', 'http://img.test/p1.png');
     fireEvent.error(img);
@@ -176,5 +177,37 @@ describe('the side column', () => {
     await waitFor(() => expect(s.deletes).toEqual([IMAGE]));
     expect(await screen.findByRole('button', { name: 'Run the model' })).toBeInTheDocument();
     expect(screen.queryByRole('slider', { name: 'Confidence' })).not.toBeInTheDocument();
+  });
+});
+
+describe('a video result', () => {
+  const videoOne = () => predictionListFixture.items[1];
+  const workspace = { job: { jobId: '1001', videoFile: 'aisle.mp4' }, media: { videoUrl: '/api/v1/jobs/1001/video', frameTableState: 'ready' } };
+
+  it('shows the player slot and the notes the document dictates', async () => {
+    const s = server({ one: videoOne(), document: predictionDocumentVideoFixture, workspace });
+    await renderApp(`${PATH}?prediction=${VIDEO}`, s.mock);
+    expect(await screen.findByTestId('prediction-player')).toBeInTheDocument();
+    expect(screen.getByText('Predicted on every 3rd frame. Boxes stay until the next predicted frame.')).toBeInTheDocument();
+    expect(screen.getByText('The first 18,000 of 43,200 frames were used.')).toBeInTheDocument();
+    expect(screen.queryByText('The video is no longer available.')).not.toBeInTheDocument();
+    const box = screen.getByRole('region', { name: 'In this frame' });
+    await waitFor(() => expect(within(box).getAllByRole('listitem')).toHaveLength(3));
+    // Frame 0 of the fixture: one of each class, all at or above 25%; the shared order is by name when the counts tie.
+    expect(within(box).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['forklift1', 'pallet1', 'person1']);
+  });
+
+  it('says the video is no longer available when the job is gone, and keeps the downloads', async () => {
+    const s = server({ one: videoOne(), document: predictionDocumentVideoFixture });
+    await renderApp(`${PATH}?prediction=${VIDEO}`, s.mock);
+    expect(await screen.findByText('The video is no longer available.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'COCO JSON' })).toBeEnabled();
+  });
+
+  it('adds the past-covered note when the document covers nothing', async () => {
+    const s = server({ one: videoOne(), document: { ...predictionDocumentVideoFixture, frames: { total: 43200, covered: 0, stride: 3 } }, workspace });
+    await renderApp(`${PATH}?prediction=${VIDEO}`, s.mock);
+    expect(await screen.findByText('No boxes are drawn after frame 0.')).toBeInTheDocument();
+    expect(screen.getByText('The first 0 of 43,200 frames were used.')).toBeInTheDocument();
   });
 });

@@ -4,7 +4,7 @@ interface Props {
   doc: PredictionDocument;
   runId: string;
   predictionId: string;
-  sourceJobId: string | null;
+  sourceJobId: string | null | undefined;
   threshold: number;
   frame: number;
   onFrame: (frame: number) => void;
