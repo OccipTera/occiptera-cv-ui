@@ -103,7 +103,7 @@ describe('the training contract parser', () => {
     expect(detect.task).toBe('detect');
     expect(detect.layout).toBe('yolo-boxes');
     expect(detect.runner).toBe('ultralytics');
-    expect(detect.weights).toBe('framework');
+    expect(detect.weights).toBe('catalog');
     expect(detect.licence).toEqual({
       code: 'AGPL-3.0-only',
       weights: 'AGPL-3.0-only',

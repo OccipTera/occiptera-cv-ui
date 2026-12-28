@@ -253,7 +253,7 @@
       "runner": "ultralytics",
       "task": "detect",
       "tier": "free",
-      "weights": "framework"
+      "weights": "catalog"
     },
     {
       "artifact": {
@@ -306,7 +306,7 @@
         "precision",
         "recall"
       ],
-      "weights": "framework"
+      "weights": "catalog"
     },
     {
       "artifact": {
@@ -340,7 +340,7 @@
       "runner": "ultralytics",
       "task": "obb",
       "tier": "free",
-      "weights": "framework"
+      "weights": "catalog"
     },
     {
       "artifact": {
@@ -455,7 +455,7 @@
         "top5Accuracy",
         "valLoss"
       ],
-      "weights": "framework"
+      "weights": "catalog"
     },
     {
       "artifact": {
