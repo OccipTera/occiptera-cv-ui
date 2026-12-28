@@ -15,6 +15,7 @@ import { isApiError } from '@/shared/api/problem.ts';
 import { toast } from '@/shared/ui/toast.ts';
 import { FramePicture } from '@/features/review/FramePicture.tsx';
 import { reviewFixFrameOptions, reviewKeys } from '@/features/review/queries.ts';
+import { refreshRuns } from '@/features/runs/jobRuns.ts';
 import { qualityKeys, type Issue } from './issues.ts';
 
 /** How often the re-anchor is asked whether it has finished (tests shorten it). */
@@ -52,6 +53,8 @@ interface Props {
   acting: boolean;
   /** Ignore / not visible / restore / accept on the selected frames; `objectId` is the object chosen in the FIX card. */
   onSkip: (action: 'accept' | 'ignore' | 'mark-not-visible' | 'restore', objectId: number | null) => void;
+  /** True while the job has a re-anchor queued or running (from the run list): a second one cannot be started. */
+  reanchorActive?: boolean;
   /** The Flagged / All frames switch, shown over the picture. */
   lead?: ReactNode;
   /** How many frames the check flagged, of how many; shown as the first card beside the picture. */
@@ -64,7 +67,7 @@ interface Props {
  * cards beside the picture are FRAME (what was found), FIX (which object, re-annotate) and OR SKIP THIS
  * FRAME (ignore, mark an object not visible, restore).
  */
-export function FrameEditor({ jobId, issue, frame, width, height, selectedCount, acting, onSkip, lead, stats }: Props) {
+export function FrameEditor({ jobId, issue, frame, width, height, selectedCount, acting, reanchorActive = false, onSkip, lead, stats }: Props) {
   const api = useApi();
   const queryClient = useQueryClient();
   const objects = useEditor((s) => s.objects);
@@ -162,6 +165,8 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
           ...(reanchorSendTarget ? { target: reanchorSendTarget } : {}),
         },
       });
+      // The run list shows the new run at once, not after its next poll.
+      refreshRuns(queryClient, jobId);
       const finished = await pollUntil(
         async () =>
           (await api.GET('/api/v1/jobs/{job_id}/reanchors/{operation_id}', { params: { path: { job_id: jobId, operation_id: operation!.operationId } } })).data!,
@@ -175,8 +180,15 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
       return finished;
     },
     // A refused start (404, 409, ...) says why; the app-wide handler stays quiet about 404s.
-    onError: (error) => toast.error(isApiError(error) ? error.message : 'The re-anchor could not be started. Try again.', 'reanchor-start-failed'),
+    onError: (error) => {
+      // A 409 means one is already running: it is shown above the picture, so the message points at it.
+      const running = isApiError(error) && error.status === 409;
+      toast.error(running ? 'A re-anchor is already running for this job. Its progress is shown above the frames.' : isApiError(error) ? error.message : 'The re-anchor could not be started. Try again.', 'reanchor-start-failed');
+      refreshRuns(queryClient, jobId);
+    },
     onSuccess: (op, started) => {
+      // The run has ended: the list says so now, not at its next poll.
+      refreshRuns(queryClient, jobId);
       // The masks changed on the server, so everything derived from them is stale.
       // Boxes dragged on another frame since then are not this re-anchor's to clear.
       if (inView.current === started.frame) setEdits({});
@@ -270,7 +282,11 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
         </div>
         <div className="reannotate-help-row">
           <p className="muted reannotate-help">Drag a wrong box into place, then re-annotate from this frame.</p>
-          {busy ? <span className="muted" role="status">Re-tracking from frame {frame}…</span> : null}
+          {busy ? (
+            <span className="muted" role="status">Re-tracking from frame {frame}…</span>
+          ) : reanchorActive ? (
+            <span className="muted" role="status">A re-anchor is already running for this job.</span>
+          ) : null}
         </div>
       </div>
 
@@ -316,7 +332,7 @@ export function FrameEditor({ jobId, issue, frame, width, height, selectedCount,
               ))}
             </select>
           </div>
-          <Button variant="primary" busy={busy} disabled={changed.length === 0} onClick={() => start.mutate({ frame, frameId: issue.frameId })}>
+          <Button variant="primary" busy={busy} disabled={changed.length === 0 || reanchorActive} onClick={() => start.mutate({ frame, frameId: issue.frameId })}>
             Re-annotate from this frame{changed.length > 1 ? ` (${changed.length} objects)` : ''}
           </Button>
           <Button
