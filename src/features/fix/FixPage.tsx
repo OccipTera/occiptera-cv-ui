@@ -18,7 +18,7 @@ import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { toast } from '@/shared/ui/toast.ts';
 import { FrameEditor } from './FrameEditor.tsx';
 import { FrameStrip } from './FrameStrip.tsx';
-import { ACTION_LABELS, frameNumber, issuesOptions, nextSelection } from './issues.ts';
+import { ACTION_LABELS, frameNumber, issuesOptions, nextSelection, qualityKeys } from './issues.ts';
 import { useQualityCheck } from './useQualityCheck.ts';
 
 /**
@@ -31,6 +31,7 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
   const { jobId } = useParams({ strict: false }) as { jobId: string };
   const api = useApi();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const workspace = useQuery(workspaceOptions(api, jobId)).data;
   const video = (workspace?.video ?? {}) as { width?: number | null; height?: number | null };
   const workflow = parseWorkflow(workspace?.workflow);
@@ -50,7 +51,19 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
     };
   }, []);
   const quality = useQualityCheck(jobId);
-  const { latestOf } = useJobRuns(jobId);
+  const { latestOf, activeOf } = useJobRuns(jobId);
+  // The job's active re-anchor, from the run list: the same wherever the page is opened and whichever frame is in view.
+  const reanchorRun = activeOf('reanchor');
+  const reanchorActive = reanchorRun !== null;
+  // A re-anchor that ends while this page is open (it may have been started before a reload) changes the masks: re-read what is derived from them.
+  const wasActive = useRef(false);
+  useEffect(() => {
+    if (wasActive.current && !reanchorActive) {
+      void queryClient.invalidateQueries({ queryKey: reviewKeys.frames(jobId) });
+      void queryClient.invalidateQueries({ queryKey: qualityKeys.all(jobId) });
+    }
+    wasActive.current = reanchorActive;
+  }, [reanchorActive, jobId, queryClient]);
   // The check's own run, with the stage name the shared progress bar knows (the worker reports "checking").
   const checkRun = latestOf('quality');
   const qualityRun = checkRun ? { ...checkRun, stage: checkRun.stage === 'staging' ? 'staging' : 'quality' } : { state: 'STARTING', stage: 'queued', percent: 0 };
@@ -59,7 +72,6 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
   const list = issues.data?.pages.flatMap((page) => page.items) ?? [];
   const summary = issues.data?.pages[0]?.summary ?? null;
   const order = list.map((i) => i.frameId);
-  const queryClient = useQueryClient();
   const cache = usePictureCache();
   // Frames that left the list (an action) are no longer selected; with none picked, the first one is in view.
   const picked = selected.filter((id) => order.includes(id));
@@ -207,6 +219,18 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
             </span>
           </div>
 
+          {reanchorRun ? (
+            <div className="trackfix-state" role="status" aria-label="Re-anchor status">
+              <RunProgress run={reanchorRun} title="Re-anchor" queuedLabel="Waiting for a machine" />
+              <p className="muted">
+                {reanchorRun.state.toUpperCase() === 'QUEUED'
+                  ? 'The re-anchor is queued. It starts when a machine is free.'
+                  : 'Re-tracking the corrected boxes.'}{' '}
+                Another one can be started when it ends.
+              </p>
+            </div>
+          ) : null}
+
           {quality.checking ? (
             <div className="trackfix-state">
               <RunProgress run={qualityRun} title="Quality check" />
@@ -255,6 +279,7 @@ export function FixPage({ embedded = false, lead, onNothingFlagged }: { embedded
                     height={video.height}
                     selectedCount={chosen.length}
                     acting={acting}
+                    reanchorActive={reanchorActive}
                     onSkip={skip}
                     {...(lead ? { lead } : {})}
                     stats={summary ? { flagged: summary.flaggedFrames, total: summary.totalFrames } : null}
