@@ -391,7 +391,7 @@ export function TrainingResults({
             </div>
           </section>
         ) : null}
-        {showSamples && samplesTitle ? <SamplePredictions runId={runId} title={samplesTitle.title} help={samplesTitle.help} masks={sampleMasks} masksListed={sampleMasksListed} classes={sampleClasses} classesListed={sampleClassesListed} /> : null}
+        {showSamples && samplesTitle ? <SamplePredictions runId={runId} title={samplesTitle.title} help={documentHelp(samplesTitle)} masks={sampleMasks} masksListed={sampleMasksListed} classes={sampleClasses} classesListed={sampleClassesListed} /> : null}
       </div>
     </div>
   );

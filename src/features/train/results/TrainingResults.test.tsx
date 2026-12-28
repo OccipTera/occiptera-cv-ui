@@ -278,6 +278,24 @@ describe('the sample-predictions card', () => {
     expect(within(card).getByText('Frames the model did not train on, with the boxes it is at least 25% sure of.')).toBeInTheDocument();
   });
 
+  it("shows the family's own sentence when the contract lists one, and the generic one for other families", async () => {
+    const obbHelp = "Frames the model did not train on, with the rotated boxes it is at least 25% sure of. The number is the tilt of the box's long side in degrees, clockwise from horizontal (0 to 179), and the line shows that axis.";
+    const generic = 'Frames the model did not train on, with the boxes it is at least 25% sure of.';
+    const withHelpFor = {
+      ...contract,
+      documents: contract.documents?.map((doc) => (doc.id === 'sample-predictions' ? { ...doc, helpFor: [{ families: ['ultralytics.obb'], help: obbHelp }] } : doc)),
+    } as TrainingContract;
+    const obb = panel({ contract: withHelpFor, fixture: { ...withSamples(6), family: 'ultralytics.obb' }, mock: linksMock() });
+    const obbCard = await screen.findByRole('region', { name: 'Sample predictions' });
+    expect(within(obbCard).getByText(obbHelp)).toBeInTheDocument();
+    expect(within(obbCard).queryByText(generic)).not.toBeInTheDocument();
+    obb.unmount();
+    panel({ contract: withHelpFor, fixture: { ...withSamples(6), family: 'ultralytics.detect' }, mock: linksMock() });
+    const detectCard = await screen.findByRole('region', { name: 'Sample predictions' });
+    expect(within(detectCard).getByText(generic)).toBeInTheDocument();
+    expect(within(detectCard).queryByText(obbHelp)).not.toBeInTheDocument();
+  });
+
   it('shows nothing for a run without the document, and nothing while the run is going', async () => {
     const mock = linksMock();
     const { unmount } = panel({ mock });
