@@ -141,9 +141,8 @@ export function TrainPage() {
   // With no run yet, a family other than the first task's shows one empty state, not the first family's placeholder tiles and charts; detection looks as it always did.
   const emptyOtherFamily = !shown && familyHint != null;
   const familyParams = parametersForFamily(contract, chosenModel?.family);
-  // The chosen preset with the values the contract overrides for the chosen model's family (the classifiers use image size 224 and batch 64).
-  // Only the classifiers take their overrides for now: the segmentation and RF-DETR batch sizes in the contract are not applied yet, so those forms stay as they were.
-  const familyOverrides = chosenFamily?.task === 'classify' ? selectedPreset?.overrides[chosenModel?.family ?? ''] : undefined;
+  // The chosen preset with the values the contract overrides for the chosen model's family (the classifiers use image size 224 and batch 64, segmentation batch 8, RF-DETR batch 4).
+  const familyOverrides = selectedPreset?.overrides[chosenModel?.family ?? ''];
   const effectivePreset: ContractPreset | undefined =
     selectedPreset && familyOverrides != null && typeof familyOverrides === 'object'
       ? { ...selectedPreset, values: { ...selectedPreset.values, ...(familyOverrides as ContractPreset['values']) } }
