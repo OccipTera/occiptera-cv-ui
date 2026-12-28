@@ -376,6 +376,15 @@ describe('the classification results (#241)', () => {
     expect(screen.getByText(/Rows are the true class, columns what the model said; "background" holds missed objects/)).toBeInTheDocument();
   });
 
+  it('labels the validation loss tile "Validation loss" from the contract, and the loss chart legend with it (#679)', () => {
+    clsPanel(clsCompleteFixture);
+    const tiles = within(screen.getByRole('list', { name: 'Scores' })).getAllByRole('listitem');
+    expect(tiles.map((t) => t.querySelector('.res-tile-label')?.textContent)).toContain('Validation loss');
+    const legend = screen.getAllByRole('group').find((g) => within(g).queryByRole('button', { name: 'Validation loss' }));
+    expect(legend).toBeTruthy();
+    expect(within(legend!).getByRole('button', { name: 'Training' })).toBeInTheDocument();
+  });
+
   it('renders the Object pictures card with its table rows, the counts and the warning row', () => {
     clsPanel(clsCompleteFixture);
     const card = screen.getByRole('heading', { name: 'Object pictures' }).closest('section')!;

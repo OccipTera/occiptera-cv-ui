@@ -148,6 +148,14 @@
     },
     {
       "help": "Frames the model did not train on, with the boxes it is at least 25% sure of.",
+      "helpFor": [
+        {
+          "families": [
+            "ultralytics.obb"
+          ],
+          "help": "Frames the model did not train on, with the rotated boxes it is at least 25% sure of. The number is the tilt of the box's long side in degrees, clockwise from horizontal (0 to 179), and the line shows that axis."
+        }
+      ],
       "id": "sample-predictions",
       "title": "Sample predictions"
     },
@@ -773,7 +781,7 @@
       ],
       "help": "How wrong the model is on pictures it did not train on. Lower is better.",
       "id": "valLoss",
-      "label": "Validation",
+      "label": "Validation loss",
       "quantity": "class",
       "split": "val",
       "unit": "loss"
