@@ -56,7 +56,7 @@ describe('the try page', () => {
     expect(/^[0-9a-f-]{36}$/.test(s.posts[0]!.key ?? '')).toBe(true);
     await waitFor(() => expect(router.state.location.search.prediction).toBe('pr_new'));
     // The running part takes over: the progress bar and Stop.
-    expect(await screen.findByRole('progressbar')).toHaveAccessibleName(/Trying the model/);
+    expect(await screen.findByRole('progressbar')).toHaveAccessibleName(/Prediction/);
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
   });
 

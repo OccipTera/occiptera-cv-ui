@@ -134,13 +134,13 @@ describe('the side column', () => {
     expect(s.downloads[1]!.searchParams.get('confidence')).toBe('0.26');
   });
 
-  it('counts the classes of the picture at the threshold, most first', async () => {
+  it('counts the classes of the picture in the document class order, zero included', async () => {
     const s = server({ one: completed(), document: predictionDocumentImageFixture, picture: { url: 'http://img.test/p.png' } });
     await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
     const box = await screen.findByRole('region', { name: 'In this picture' });
     await waitFor(() => expect(within(box).getAllByRole('listitem')).toHaveLength(3));
-    // The shared classCounts order: most first, then by name.
-    expect(within(box).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['pallet2', 'person2', 'forklift1']);
+    // The mock's order: the document's own class order, not the count's.
+    expect(within(box).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['person2', 'forklift1', 'pallet2']);
   });
 
   it('keeps the downloads enabled when nothing is found at the threshold', async () => {
@@ -159,7 +159,7 @@ describe('the side column', () => {
     };
     const s = server({ one: completed(), document: doc, picture: { url: 'http://img.test/p.png' } });
     await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
-    expect(await screen.findByText('The model found nothing at this confidence. Lower the slider to see weaker matches.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing found at 25% confidence. Lower the slider to see weaker matches.')).toBeInTheDocument();
     const coco = screen.getByRole('button', { name: 'COCO JSON' });
     expect(coco).toBeEnabled();
     await userEvent.click(coco);
@@ -193,8 +193,8 @@ describe('a video result', () => {
     expect(screen.queryByText('The video is no longer available.')).not.toBeInTheDocument();
     const box = screen.getByRole('region', { name: 'In this frame' });
     await waitFor(() => expect(within(box).getAllByRole('listitem')).toHaveLength(3));
-    // Frame 0 of the fixture: one of each class, all at or above 25%; the shared order is by name when the counts tie.
-    expect(within(box).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['forklift1', 'pallet1', 'person1']);
+    // Frame 0 of the fixture: one of each class, all at or above 25%; the document's own class order.
+    expect(within(box).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['person1', 'forklift1', 'pallet1']);
   });
 
   it('says the video is no longer available when the job is gone, and keeps the downloads', async () => {

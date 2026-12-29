@@ -52,7 +52,30 @@ export function SourcePicker({
   const [refusal, setRefusal] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [dims, setDims] = useState<string | null>(null);
+  const dimsToken = useRef(0);
   const picker = useRef<HTMLInputElement>(null);
+
+  // The chosen picture's own size, read from the file so the row can say what the mock's row says: "1920 × 1080, 1.8 MB".
+  // The token keeps a late load of a picture that has since been removed from setting the row's words.
+  function readDims(file: File | null) {
+    const token = (dimsToken.current += 1);
+    if (!file) {
+      setDims(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const picture = new Image();
+    picture.onload = () => {
+      if (token === dimsToken.current && picture.naturalWidth > 0) setDims(`${picture.naturalWidth} × ${picture.naturalHeight}`);
+      URL.revokeObjectURL(url);
+    };
+    picture.onerror = () => {
+      if (token === dimsToken.current) setDims(null);
+      URL.revokeObjectURL(url);
+    };
+    picture.src = url;
+  }
 
   const videos = (jobs.data?.pages.flatMap((page) => page.items) ?? []).filter((card) => Boolean(card.videoFile));
   // The first video of the list stands for the choice until the person picks one.
@@ -77,6 +100,7 @@ export function SourcePicker({
     const wrong = pictureRefusal(file);
     setRefusal(wrong);
     onImageFile(wrong ? null : file);
+    readDims(wrong ? null : file);
     // Cleared so choosing the same file again still fires a change.
     if (picker.current) picker.current.value = '';
   }
@@ -200,13 +224,14 @@ export function SourcePicker({
               {objectUrl ? <img className="try-thumb" src={objectUrl} alt="" /> : <ImageIcon className="try-thumb" aria-hidden="true" />}
               <span className="try-name">
                 <b>{imageFile.name}</b>
-                <span>{sizeText(imageFile.size)}</span>
+                <span>{dims ? `${dims}, ` : ''}{sizeText(imageFile.size)}</span>
               </span>
               <IconButton
                 label="Remove the image"
                 onClick={() => {
                   onImageFile(null);
                   setRefusal(null);
+                  readDims(null);
                 }}
               >
                 <X />

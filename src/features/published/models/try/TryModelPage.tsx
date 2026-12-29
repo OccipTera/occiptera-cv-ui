@@ -189,7 +189,7 @@ export function TryModelPage() {
     body = (
       <div className="try-body">
         <div className="panel publish-card try-run" aria-label="Progress">
-          <RunProgress run={{ state: prediction.state, stage: prediction.stage, percent: prediction.percent }} variant="full" title="Trying the model" queuedLabel="Waiting for your machine" />
+          <RunProgress run={{ state: prediction.state, stage: prediction.stage, percent: prediction.percent }} variant="full" title="Prediction" queuedLabel="Waiting for your machine" />
           <div className="try-actions">
             <Button title="Stop the run and remove it" busy={stop.isPending} onClick={() => stop.mutate(prediction.predictionId, { onSuccess: toStart })}>
               Stop
