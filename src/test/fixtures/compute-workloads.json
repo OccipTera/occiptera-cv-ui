@@ -23,5 +23,10 @@
     "kind": "model.evaluate",
     "name": "Model evaluation",
     "needs": "a Windows machine with the connector and an NVIDIA GPU with 2 GB (compute 7.5 or newer)"
+  },
+  {
+    "kind": "model.predict",
+    "name": "Try a model",
+    "needs": "a Windows machine with the connector and an NVIDIA GPU with 2 GB (compute 7.5 or newer)"
   }
 ]
