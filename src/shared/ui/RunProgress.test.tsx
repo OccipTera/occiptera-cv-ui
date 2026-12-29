@@ -20,6 +20,11 @@ describe('runStatusText', () => {
     expect(runStatusText(run({ percent: 100 }))).toBe('Tracking · 99%');
   });
 
+  it('says picture or video in the downloading line when the page overrides the stage labels', () => {
+    expect(runStatusText(run({ percent: 0, stage: 'downloading' }), undefined, { downloading: 'Downloading the picture' })).toBe('Downloading the picture…');
+    expect(runStatusText(run({ percent: 0, stage: 'downloading' }))).toBe('Downloading the video…');
+  });
+
   it('says where a queued run stands', () => {
     expect(runStatusText({ state: 'QUEUED', percent: 0, queuePosition: 2 })).toBe('Queued · 2nd in line');
     expect(runStatusText({ state: 'QUEUED', percent: 0, queuePosition: 1 })).toBe('Queued · 1st in line');

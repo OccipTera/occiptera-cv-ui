@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CircleAlert, Download, Trash } from 'lucide-react';
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { PredictionOverlay } from '@/shared/predictions/PredictionOverlay.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -42,6 +42,13 @@ export function PredictionResult({ prediction, runId, onDelete }: Props) {
   const classColour = useClassColour();
   const docQuery = useQuery(predictionDocumentOptions(api, runId, prediction.predictionId, true));
   const doc = docQuery.data ?? null;
+  // After five seconds of still waiting for the document, say that a long video's result can take longer.
+  const [slowResult, setSlowResult] = useState(false);
+  useEffect(() => {
+    if (!docQuery.isPending) return;
+    const timer = setTimeout(() => setSlowResult(true), 5000);
+    return () => clearTimeout(timer);
+  }, [docQuery.isPending]);
   const isImage = prediction.source === 'image';
   const range = doc ? thresholdRange(doc) : { min: 5, max: 95, initial: START_PERCENT };
   const [percent, setPercent] = useState<number | null>(null);
@@ -65,7 +72,14 @@ export function PredictionResult({ prediction, runId, onDelete }: Props) {
   const notes = doc && !isImage ? frameNotes(doc, frame) : [];
 
   let body: ReactNode;
-  if (docQuery.isPending) body = <Skeleton shape="lines" count={3} label="Loading the result" />;
+  if (docQuery.isPending)
+    body = (
+      <>
+        <Skeleton shape="lines" count={3} label="Loading the result" />
+        <p className="try-note">Opening the result…</p>
+        {slowResult ? <p className="try-note">A long video's result can take a little longer.</p> : null}
+      </>
+    );
   else if (!doc)
     body = (
       <div className="try-body">
