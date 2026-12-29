@@ -72,11 +72,6 @@
 /* The frame: the picture and its overlay share one box, so the 0..1 coordinates of the overlay land on the picture. */
 .res-frame { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; }
 .res-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.res-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
-.res-mask { fill-opacity: 0.35; stroke-width: 2; stroke-linejoin: round; }
-.res-box { fill: none; stroke-width: 1; }
-.res-label { position: absolute; z-index: 1; max-width: 100%; padding: 0 4px; border-radius: 3px 3px 3px 0; background: var(--c); color: var(--ct); font-size: 10px; font-weight: 600; line-height: 14px; white-space: nowrap; transform: translateY(-100%); pointer-events: none; font-variant-numeric: tabular-nums; }
-.res-label[data-inside] { transform: none; border-radius: 0 0 3px 0; }
 .res-sample-large-wrap { width: min(100%, calc((96vh - 190px) * var(--ratio, 1.7778))); margin: 0 auto; } /* the box keeps the picture's ratio (--ratio, set inline from the item), so the overlay lines up on any aspect ratio */
 /* The picture fills its frame exactly: never clamped by its own max-width or max-height, or the overlay would drift. */
 .res-frame .res-sample-large { max-width: none; max-height: none; margin: 0; }

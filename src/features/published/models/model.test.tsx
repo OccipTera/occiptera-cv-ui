@@ -17,7 +17,7 @@ function model(over: Record<string, unknown> = {}) {
   };
 }
 
-function server(opts: { model?: Record<string, unknown>; epochs?: Array<Record<string, unknown>>; metrics?: Record<string, unknown> } = {}) {
+function server(opts: { model?: Record<string, unknown>; epochs?: Array<Record<string, unknown>>; metrics?: Record<string, unknown>; predictions?: unknown } = {}) {
   const mock = mockApi();
   mock.on('GET', '/api/v1/models/:id', () => opts.model ?? model());
   mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
@@ -26,6 +26,7 @@ function server(opts: { model?: Record<string, unknown>; epochs?: Array<Record<s
     metrics: opts.metrics ?? { epochs: opts.epochs ?? [], finalMetrics: { map50: 0.87, map5095: 0.61 } },
   }));
   mock.on('GET', '/api/v1/training-runs/:id/artifacts/model', () => json({ url: 'https://blob.test/training/best.pt?sig=abc' }));
+  if (opts.predictions !== undefined) mock.on('GET', '/api/v1/training-runs/:id/predictions', () => opts.predictions);
   return mock;
 }
 
@@ -96,9 +97,31 @@ describe('the model page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'More things to do with this model' }));
     const menu = await screen.findByRole('menu');
     expect(within(menu).getByText('Coming soon')).toBeInTheDocument();
-    for (const name of ['Test on a video', 'Auto-label new videos']) {
-      expect(within(menu).getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true');
-    }
+    expect(within(menu).getByRole('menuitem', { name: 'Auto-label new videos' })).toHaveAttribute('aria-disabled', 'true');
+    // #267: trying a model is a button of its own now, not a "coming soon" entry.
+    expect(within(menu).queryByRole('menuitem', { name: 'Test on a video' })).not.toBeInTheDocument();
+  });
+
+  it('offers Try this model once the predictions list says the model can be tried, and opens the try page', async () => {
+    const { router } = await renderApp('/models/train-a', server());
+    const button = await screen.findByRole('button', { name: 'Try this model' });
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/models/train-a/try'));
+  });
+
+  it('disables Try this model with the API\'s message under it when the list says the model cannot be tried', async () => {
+    await renderApp('/models/train-a', server({ predictions: { runnable: false, reason: 'licence', message: 'This model was trained in the cloud. Only models trained on your own machine can be tried for now.', items: [] } }));
+    const button = await screen.findByRole('button', { name: 'Try this model' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-describedby', 'try-why');
+    expect(screen.getByText('This model was trained in the cloud. Only models trained on your own machine can be tried for now.')).toBeInTheDocument();
+  });
+
+  it('shows no Try this model button when the predictions list answers 404', async () => {
+    await renderApp('/models/train-a', server({ predictions: json({ code: 'http.404', detail: 'Not found.' }, 404) }));
+    await screen.findByRole('heading', { name: 'yolov8n' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Try this model' })).not.toBeInTheDocument());
   });
 
   it('downloads the weights through a short link, asked for without a redirect', async () => {

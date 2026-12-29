@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { ChartLine, Database, Download, Ellipsis, Info, ScanSearch, Tags } from 'lucide-react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
@@ -15,7 +15,9 @@ import { LazyTrainingResults as TrainingResults } from '@/features/train/results
 import { modelOptions, openLink } from '../queries.ts';
 import { ExportBox } from './ExportBox.tsx';
 import { ModelFileBox } from './ModelFileBox.tsx';
+import { predictionsOptions } from './try/queries.ts';
 import '../DatasetPage.css';
+import './try/TryModelPage.css';
 
 const STATE_STATUS: Record<string, 'ready' | 'failed' | 'stopped'> = { COMPLETED: 'ready', FAILED: 'failed', CANCELLED: 'stopped' };
 const STATE_LABEL: Record<string, string> = { COMPLETED: 'Done', FAILED: 'Failed', CANCELLED: 'Stopped' };
@@ -35,7 +37,10 @@ function baseModelName(id: string | null | undefined): string {
 export function ModelPage() {
   const { runId } = useParams({ strict: false }) as { runId: string };
   const api = useApi();
+  const navigate = useNavigate();
   const model = useQuery(modelOptions(api, runId));
+  // Whether the model can be tried now, and its earlier try-outs; the button waits for this answer.
+  const list = useQuery(predictionsOptions(api, runId));
   const contract = useQuery(trainingContractOptions(api)).data;
   // The per-epoch series for the panel; the run is over, so it is read once.
   const run = useQuery(trainingRunOptions(api, runId, false));
@@ -97,22 +102,38 @@ export function ModelPage() {
             </Link>
           </span>
         </div>
-        <div className="ds-actions">
-          <Button variant="primary" icon={<Download />} disabled={!m.hasWeights} busy={download.isPending} onClick={() => download.mutate(m.runId)}>
-            Download weights
-          </Button>
-          <Menu
-            trigger={
-              <IconButton label="More things to do with this model" bordered>
-                <Ellipsis />
-              </IconButton>
-            }
-            items={[
-              { heading: 'Coming soon' },
-              { label: 'Test on a video', icon: <ScanSearch />, disabled: true, onSelect: () => undefined },
-              { label: 'Auto-label new videos', icon: <Tags />, disabled: true, onSelect: () => undefined },
-            ]}
-          />
+        <div className="try-head">
+          <div className="ds-actions">
+            {list.data ? (
+              <Button
+                icon={<ScanSearch />}
+                disabled={!list.data.runnable}
+                aria-describedby={list.data.runnable ? undefined : 'try-why'}
+                onClick={() => void navigate({ to: '/models/$runId/try', params: { runId } })}
+              >
+                Try this model
+              </Button>
+            ) : null}
+            <Button variant="primary" icon={<Download />} disabled={!m.hasWeights} busy={download.isPending} onClick={() => download.mutate(m.runId)}>
+              Download weights
+            </Button>
+            <Menu
+              trigger={
+                <IconButton label="More things to do with this model" bordered>
+                  <Ellipsis />
+                </IconButton>
+              }
+              items={[
+                { heading: 'Coming soon' },
+                { label: 'Auto-label new videos', icon: <Tags />, disabled: true, onSelect: () => undefined },
+              ]}
+            />
+          </div>
+          {list.data && !list.data.runnable ? (
+            <p className="try-why" id="try-why">
+              {list.data.message ?? 'This model cannot be tried yet.'}
+            </p>
+          ) : null}
         </div>
       </header>
 

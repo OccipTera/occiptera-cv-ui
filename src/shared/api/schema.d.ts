@@ -1716,6 +1716,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/training-runs/{run_id}/predictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a model can be tried, and its earlier results
+         * @description ``runnable`` says whether the model can be run now; when not, ``reason`` is one of licence, family, weights, not-yet and no-machine
+         *     and ``message`` says it in words. ``items`` are the model's results, newest first, without their documents.
+         */
+        get: operations["trainingRuns_listPredictions"];
+        put?: never;
+        /**
+         * Run a model on the video of one of your jobs
+         * @description Queues the model on the machine it was trained on, to run on the job's video. With an ``Idempotency-Key`` a retry returns the
+         *     prediction it started.
+         */
+        post: operations["trainingRuns_startPrediction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-runs/{run_id}/predictions/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a model on an image
+         * @description Queues the model on the machine it was trained on, to run on the picture sent as the request body (a JPEG or a PNG, at most 10 MB).
+         *
+         *     The type is decided by the first bytes, whatever ``Content-Type`` says; the picture is never decoded here and is deleted when the run
+         *     ends. The route has no file name. The checks that need no body come first, so a refused start reads no upload.
+         */
+        post: operations["trainingRuns_startImagePrediction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-runs/{run_id}/predictions/{prediction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One try-out of a model: its state (the poll)
+         * @description State, percent, stage, source and the reason of a failed run. It never reads the result, so it is cheap to poll.
+         */
+        get: operations["trainingRuns_prediction"];
+        put?: never;
+        post?: never;
+        /**
+         * Stop a try-out if it is running, and remove it and its result
+         * @description Stops the run when it is active, then removes the record, the picture, the results and the video marker.
+         */
+        delete: operations["trainingRuns_deletePrediction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-runs/{run_id}/predictions/{prediction_id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The result of a completed try-out
+         * @description The parsed result: every predicted frame with boxes (and outlines for a segmentation model) in 0..1 of the frame. 409 until the
+         *     run is completed. Shares one per-user window with the picture and the downloads (30 a minute, then 429).
+         */
+        get: operations["trainingRuns_predictionDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-runs/{run_id}/predictions/{prediction_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The detections at or above a confidence, as COCO JSON or YOLO labels
+         * @description A file built from the stored result with the same threshold the page draws, so it holds exactly what is on screen.
+         */
+        get: operations["trainingRuns_predictionDownload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-runs/{run_id}/predictions/{prediction_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A short-lived link to the picture of an image run
+         * @description Only a completed image run has a picture; anything else is a 404. The link lasts five minutes and the picture is the clean
+         *     JPEG the worker wrote, at most 2 MiB.
+         */
+        get: operations["trainingRuns_predictionPicture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/training-runs/{run_id}/publish": {
         parameters: {
             query?: never;
@@ -3074,6 +3209,8 @@ export interface components {
             evaluationId?: string | null;
             /** Jobid */
             jobId?: string | null;
+            /** Predictionid */
+            predictionId?: string | null;
             /** Runid */
             runId?: string | null;
             /** Versionid */
@@ -3185,6 +3322,57 @@ export interface components {
             /** Type */
             type: string;
         };
+        /**
+         * Prediction
+         * @description One try-out of a model. Everything here is mapped by the API, never copied from a worker's text; it never carries the result.
+         */
+        Prediction: {
+            /** Createdat */
+            createdAt: string;
+            /**
+             * Error
+             * @description One of a fixed set of reasons, for a failed or stopped run
+             */
+            error?: string | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /** Modelrunid */
+            modelRunId: string;
+            /** Percent */
+            percent: number;
+            /** Predictionid */
+            predictionId: string;
+            /**
+             * Source
+             * @description image or video
+             */
+            source: string;
+            /**
+             * Sourcejobid
+             * @description The job whose video the model was run on (video runs)
+             */
+            sourceJobId?: string | null;
+            /**
+             * Sourcename
+             * @description That job's name, when it can still be read
+             */
+            sourceName?: string | null;
+            /**
+             * Stage
+             * @description preparing, downloading, cutting, predicting or uploading
+             */
+            stage?: string | null;
+            /**
+             * State
+             * @description QUEUED, RUNNING, COMPLETED, FAILED or CANCELLED
+             */
+            state: string;
+            /**
+             * Task
+             * @description detect or segment
+             */
+            task: string;
+        };
         /** PredictionImage */
         PredictionImage: {
             /** Index */
@@ -3196,6 +3384,34 @@ export interface components {
         PredictionImages: {
             /** Items */
             items: components["schemas"]["PredictionImage"][];
+        };
+        /** PredictionList */
+        PredictionList: {
+            /**
+             * Items
+             * @description The model's results, newest first (at most 50)
+             */
+            items: components["schemas"]["Prediction"][];
+            /**
+             * Message
+             * @description The reason in words, for the page to show under the button
+             */
+            message?: string | null;
+            /** Reason */
+            reason?: ("licence" | "family" | "weights" | "not-yet" | "no-machine") | null;
+            /**
+             * Runnable
+             * @description Whether the model can be tried now
+             */
+            runnable: boolean;
+        };
+        /** PredictionPicture */
+        PredictionPicture: {
+            /**
+             * Url
+             * @description A five-minute link to the picture the model was run on, re-encoded by the worker
+             */
+            url: string;
         };
         /**
          * Preferences
@@ -3456,6 +3672,17 @@ export interface components {
              * @constant
              */
             format: "onnx";
+        };
+        /**
+         * StartPrediction
+         * @description The one thing the caller chooses: which of their jobs' videos to run the model on. Everything else comes from the server.
+         */
+        StartPrediction: {
+            /**
+             * Jobid
+             * @description A job of yours that has a video
+             */
+            jobId: string;
         };
         /**
          * StartReanchor
@@ -7299,6 +7526,332 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "text/plain": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_listPredictions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_startPrediction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartPrediction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prediction"];
+                };
+            };
+            /** @description The model or the job is not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The model cannot be tried (the reason is in the message), a run is already active, or the job has no video. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many starts in a minute. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    trainingRuns_startImagePrediction: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prediction"];
+                };
+            };
+            /** @description The model is not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The model cannot be tried, or a run is already active. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The picture is over 10 MB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The bytes are not a JPEG or a PNG. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many starts in a minute. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    trainingRuns_prediction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                prediction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prediction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_deletePrediction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                prediction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_predictionDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                prediction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result document (type prediction, version 1): every predicted frame with its detections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_predictionDownload: {
+        parameters: {
+            query: {
+                /** @description coco: one JSON file; yolo: a zip of label files */
+                format: "coco" | "yolo";
+                /** @description Only detections at or above this confidence */
+                confidence?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                prediction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A COCO JSON file or a YOLO labels zip. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "application/zip": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trainingRuns_predictionPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                prediction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionPicture"];
                 };
             };
             /** @description Validation Error */

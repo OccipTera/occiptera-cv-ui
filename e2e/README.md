@@ -62,6 +62,10 @@ What each script covers:
   shows its licence code as a quiet second line, and "Licence not recorded" when no licence is recorded — the phase1 and
   not-recorded states in both themes at 1440x1330 (`e2e/out/model-licence-*.png`), for comparing with
   `docs/design/239-ultralytics-segment-obb/mocks/picker-licence-tags-*.png`.
+- `try-model.mjs`: Try a model (#267): the ten mock states in both themes and the two narrow ones at 390 px, one start POST with an
+  Idempotency-Key, the image start's raw bytes, the Confidence slider filtering at once and the download carrying it, polling that
+  stops when the run is over, and a hostile class name drawn as text (`e2e/out/try-model-<state>[-dark|-narrow].png`), for comparing
+  with `docs/design/267-try-a-model/mocks/`.
 - `detection-gate.mjs`: the detection gate (#293): the fresh Train page, the open base-model list and the detection results panel
   with its sample card, written to `$OUT` (default `e2e/out/gate`), so the lead can run it before and after a change and compare the
   PNGs byte for byte; deterministic (frozen clock, reduced motion, charts waited for).
