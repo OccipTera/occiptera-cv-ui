@@ -84,6 +84,18 @@ describe('the try page', () => {
     expect(await screen.findByRole('button', { name: 'Run the model' })).toBeInTheDocument();
   });
 
+  it('says picture in the progress line of a picture run that is downloading', async () => {
+    const s = server({ one: { ...predictionRunningFixture, state: 'RUNNING', stage: 'downloading', percent: 0, source: 'image' }, jobs: [] });
+    await renderApp(`${PATH}?prediction=pr_3123456789abcdef`, s.mock);
+    expect(await screen.findByRole('progressbar')).toHaveAccessibleName(/Downloading the picture/);
+  });
+
+  it('says video in the progress line of a video run that is downloading', async () => {
+    const s = server({ one: { ...predictionRunningFixture, state: 'RUNNING', stage: 'downloading', percent: 0, source: 'video' }, jobs: [] });
+    await renderApp(`${PATH}?prediction=pr_3123456789abcdef`, s.mock);
+    expect(await screen.findByRole('progressbar')).toHaveAccessibleName(/Downloading the video/);
+  });
+
   it('shows a failed run\'s reason, Try again and Delete', async () => {
     const s = server({ one: { ...predictionRunningFixture, state: 'FAILED', stage: null, percent: 40, error: 'The video is no longer available.' }, jobs: [] });
     await renderApp(`${PATH}?prediction=pr_3123456789abcdef`, s.mock);

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import predictionDocumentImageFixture from '@/test/fixtures/prediction-document-image.json';
@@ -209,5 +209,47 @@ describe('a video result', () => {
     await renderApp(`${PATH}?prediction=${VIDEO}`, s.mock);
     expect(await screen.findByText('No boxes are drawn after frame 0.')).toBeInTheDocument();
     expect(screen.getByText('The first 0 of 43,200 frames were used.')).toBeInTheDocument();
+  });
+});
+
+describe('the waiting lines while the document is on its way', () => {
+  it('explains the wait, warns after five seconds, and goes quiet when the document arrives', async () => {
+    // React's scheduler runs on the faked timers, so the query answers only reach the page once the
+    // fake clock is advanced; settle() advances it (by nothing, so the component's own five-second
+    // timer stays put) until the page stops changing.
+    const settle = async () => {
+      let last: string | null = null;
+      for (let i = 0; i < 20; i++) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(0);
+        });
+        const now = document.body.textContent ?? '';
+        if (now === last) return;
+        last = now;
+      }
+    };
+    vi.useFakeTimers();
+    try {
+      let resolveDoc: (value: unknown) => void = () => {};
+      const pendingDoc = new Promise<unknown>((resolve) => {
+        resolveDoc = resolve;
+      });
+      const s = server({ one: completed(), document: pendingDoc });
+      await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
+      await settle();
+      expect(screen.getByText('Opening the result…')).toBeInTheDocument();
+      expect(screen.queryByText('A long video\'s result can take a little longer.')).not.toBeInTheDocument();
+      act(() => void vi.advanceTimersByTime(5000));
+      await settle();
+      expect(screen.getByText('A long video\'s result can take a little longer.')).toBeInTheDocument();
+      await act(async () => {
+        resolveDoc(predictionDocumentImageFixture);
+      });
+      await settle();
+      expect(screen.queryByText('Opening the result…')).not.toBeInTheDocument();
+      expect(screen.queryByText('A long video\'s result can take a little longer.')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
