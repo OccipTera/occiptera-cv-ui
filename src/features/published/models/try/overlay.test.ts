@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { PredictionDocument } from './queries.ts';
-import { classCounts, frameItemFor, isPastCovered, nothingFound, overlayItems, stepFrame, thresholdRange } from './overlay.ts';
+import predictionDocumentVideoFixture from '@/test/fixtures/prediction-document-video.json';
+import { readPredictionDocument, type PredictionDocument } from './queries.ts';
+import { classRows, frameItemFor, isPastCovered, nothingFound, overlayItems, stepFrame, thresholdRange } from './overlay.ts';
 
 const colour = (classId: number) => `#c${classId}`;
 
 const det = (classId: number, confidence: number, box: [number, number, number, number] = [0.1, 0.1, 0.5, 0.5]) => ({ classId, confidence, box });
 
-/** A video document: 30 frames, stride 3, so the items sit at frames 0, 3, ..., 27 (10 covered). */
+/** A video document: 30 covered frames, stride 3, so the items sit at frames 0, 3, ..., 27 (10 items). */
 const videoDoc = (over: Partial<PredictionDocument> = {}): PredictionDocument => ({
   type: 'prediction',
   version: 1,
@@ -16,7 +17,7 @@ const videoDoc = (over: Partial<PredictionDocument> = {}): PredictionDocument =>
   classes: ['cat', 'dog'],
   width: 640,
   height: 480,
-  frames: { total: 30, covered: 10, stride: 3 },
+  frames: { total: 30, covered: 30, stride: 3 },
   settings: { minConfidence: 0.05, iou: 0.7, maxDetections: 100, imageSize: 640 },
   items: Array.from({ length: 10 }, (_, i) => ({ frame: i * 3, detections: [] })),
   ...over,
@@ -31,7 +32,7 @@ describe('frameItemFor', () => {
   });
 
   it('draws nothing for a frame past the document covered frames', () => {
-    const doc = videoDoc();
+    const doc = videoDoc({ frames: { total: 30, covered: 10, stride: 3 } });
     expect(isPastCovered(doc, 9)).toBe(false);
     expect(isPastCovered(doc, 10)).toBe(true);
     expect(frameItemFor(doc, 10)).toBeNull();
@@ -56,19 +57,23 @@ describe('overlayItems', () => {
   });
 });
 
-describe('classCounts', () => {
-  it('counts the classes of a frame, most first, then by name', () => {
+describe('classRows', () => {
+  it('lists every class of the document in its own order, counting the frame\'s detections at the threshold', () => {
     const doc = videoDoc({
       items: [{ frame: 0, detections: [det(1, 0.9), det(1, 0.8), det(0, 0.9), det(0, 0.1)] }, ...videoDoc().items.slice(1)],
     });
-    expect(classCounts(doc, 0, 0.5)).toEqual([
-      { classId: 1, name: 'dog', count: 2 },
+    expect(classRows(doc, 0, 0.5)).toEqual([
       { classId: 0, name: 'cat', count: 1 },
+      { classId: 1, name: 'dog', count: 2 },
     ]);
   });
 
-  it('counts nothing past the covered frames', () => {
-    expect(classCounts(videoDoc(), 10, 0)).toEqual([]);
+  it('lists every class with a zero count past the covered frames', () => {
+    const doc = videoDoc({ frames: { total: 30, covered: 10, stride: 3 } });
+    expect(classRows(doc, 10, 0)).toEqual([
+      { classId: 0, name: 'cat', count: 0 },
+      { classId: 1, name: 'dog', count: 0 },
+    ]);
   });
 });
 
@@ -87,6 +92,23 @@ describe('stepFrame', () => {
     expect(stepFrame(doc, 27, 1)).toBe(27);
     expect(stepFrame(doc, 7, 1)).toBe(9);
     expect(stepFrame(doc, 7, -1)).toBe(3);
+  });
+
+  it('clamps the last predicted frame to the largest multiple of the stride below the covered count', () => {
+    // covered 29 or 28 with stride 3: the last predicted frame is 27, not 84 or 81.
+    expect(stepFrame(videoDoc({ frames: { total: 30, covered: 29, stride: 3 } }), 27, 1)).toBe(27);
+    expect(stepFrame(videoDoc({ frames: { total: 30, covered: 28, stride: 3 } }), 27, 1)).toBe(27);
+    // covered 31: the last predicted frame is 30, and the items go there.
+    const doc = videoDoc({ frames: { total: 33, covered: 31, stride: 3 }, items: Array.from({ length: 11 }, (_, i) => ({ frame: i * 3, detections: [] })) });
+    expect(stepFrame(doc, 27, 1)).toBe(30);
+    expect(stepFrame(doc, 30, 1)).toBe(30);
+  });
+
+  it('stops at the last predicted frame of the real fixture (covered 18000, stride 3)', () => {
+    const doc = readPredictionDocument(predictionDocumentVideoFixture);
+    expect(doc).not.toBeNull();
+    expect(stepFrame(doc!, 17997, 1)).toBe(17997);
+    expect(stepFrame(doc!, 17996, 1)).toBe(17997);
   });
 });
 

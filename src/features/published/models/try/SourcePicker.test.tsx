@@ -1,8 +1,15 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { StrictMode, useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '@/app/queryClient.ts';
+import { ServicesProvider } from '@/app/services.tsx';
+import { noAuth } from '@/shared/api/auth.ts';
+import { createApi } from '@/shared/api/client.ts';
 import { mockApi } from '@/test/mockApi.ts';
 import { card, renderApp } from '@/test/renderApp.tsx';
+import { SourcePicker } from './SourcePicker.tsx';
 
 const PATH = '/models/train-a/try';
 
@@ -18,6 +25,10 @@ function jobsServer(pages: Array<{ items: Array<Record<string, unknown>>; nextCu
 }
 
 const video = (jobId: string, name: string) => card({ jobId, name, videoFile: `${name}.mp4`, createdAt: '2026-12-27T00:00:00+00:00' });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('the source picker', () => {
   it('lists the user\'s videos as radios, highlights the chosen one and moves the pick with the arrow keys', async () => {
@@ -89,5 +100,43 @@ describe('the source picker', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove the image' }));
     expect(screen.queryByText('aisle-4-camera.jpg')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Run the model' })).toBeDisabled();
+  });
+
+  it('keeps the preview URL live while the picture is shown, even under StrictMode, and frees it on removal', async () => {
+    const created: string[] = [];
+    const revoked: string[] = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      const url = `blob:preview-${created.length}`;
+      created.push(url);
+      return url;
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url: string) => {
+      revoked.push(url);
+    });
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
+    const api = createApi({ baseUrl: 'http://api.test', fetch: mock.fetch as typeof fetch });
+    const queryClient = createQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
+    const file = new File([new Uint8Array(1024)], 'aisle.jpg', { type: 'image/jpeg' });
+    function Harness() {
+      const [chosen, setChosen] = useState<File | null>(file);
+      return <SourcePicker sourceType="image" onSourceType={() => {}} videoJobId={null} onVideoJob={() => {}} imageFile={chosen} onImageFile={setChosen} />;
+    }
+    const view = render(
+      <StrictMode>
+        <ServicesProvider services={{ api, config: { apiBaseUrl: 'http://api.test' }, auth: noAuth, session: null }}>
+          <QueryClientProvider client={queryClient}>
+            <Harness />
+          </QueryClientProvider>
+        </ServicesProvider>
+      </StrictMode>,
+    );
+    await waitFor(() => expect(view.container.querySelector('img.try-thumb')).not.toBeNull());
+    const src = view.container.querySelector('img.try-thumb')!.getAttribute('src');
+    expect(src).toMatch(/^blob:/);
+    expect(revoked).not.toContain(src);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove the image' }));
+    expect(revoked).toContain(src);
   });
 });

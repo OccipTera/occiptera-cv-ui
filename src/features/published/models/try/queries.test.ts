@@ -74,6 +74,29 @@ describe('the image start', () => {
     );
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it('ties the idempotency key to the picture: kept across a network error, new after success, new for another picture', async () => {
+    const keys: Array<string | null> = [];
+    let step = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      keys.push(new Headers(init?.headers).get('Idempotency-Key'));
+      step += 1;
+      if (step === 1) throw new TypeError('network');
+      return new Response(JSON.stringify({ predictionId: 'pr_x', state: 'QUEUED' }), { status: 202 });
+    });
+    const { wrapper } = mount();
+    const { result } = renderHook(() => useStartImagePrediction('run-a'), { wrapper });
+    const fileA = new File([new Uint8Array(4)], 'aisle.jpg', { type: 'image/jpeg' });
+    const fileB = new File([new Uint8Array(4)], 'bay.png', { type: 'image/png' });
+    await expect(result.current.mutateAsync(fileA)).rejects.toThrow();
+    await expect(result.current.mutateAsync(fileA)).resolves.toBeDefined();
+    await expect(result.current.mutateAsync(fileA)).resolves.toBeDefined();
+    await expect(result.current.mutateAsync(fileB)).resolves.toBeDefined();
+    expect(keys).toHaveLength(4);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+    expect(keys[3]).not.toBe(keys[2]);
+  });
 });
 
 describe('the video start', () => {
@@ -103,6 +126,26 @@ describe('the video start', () => {
     mock.on('POST', '/api/v1/training-runs/:id/predictions', () => json({ code: 'prediction.active', detail: 'A try-out is already running.' }, 409));
     const { result } = renderHook(() => useStartPrediction('run-a'), { wrapper });
     await expect(result.current.mutateAsync('1001')).rejects.toThrow('A try-out is already running.');
+  });
+
+  it('ties the idempotency key to the job: a network error keeps it, another job gets a new one', async () => {
+    const { mock, wrapper } = mount();
+    const keys: Array<string | null> = [];
+    const bodies: Array<{ jobId: string }> = [];
+    let step = 0;
+    mock.on('POST', '/api/v1/training-runs/:id/predictions', async (request) => {
+      keys.push(request.headers.get('Idempotency-Key'));
+      bodies.push(await request.json());
+      step += 1;
+      if (step === 1) throw new TypeError('network');
+      return json({ predictionId: 'pr_x', state: 'QUEUED' }, 202);
+    });
+    const { result } = renderHook(() => useStartPrediction('run-a'), { wrapper });
+    await expect(result.current.mutateAsync('1001')).rejects.toThrow();
+    await expect(result.current.mutateAsync('1002')).resolves.toBeDefined();
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).not.toBe(keys[0]);
+    expect(bodies.map((body) => body.jobId)).toEqual(['1001', '1002']);
   });
 });
 

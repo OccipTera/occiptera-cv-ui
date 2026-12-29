@@ -7,7 +7,7 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { Slider } from '@/shared/ui/Slider.tsx';
 import { count } from '@/features/published/evaluate/format.ts';
-import { frameItemFor, isPastCovered, nothingFound, overlayItems, thresholdRange } from './overlay.ts';
+import { classRows, isPastCovered, nothingFound, overlayItems, thresholdRange } from './overlay.ts';
 import { useClassColour } from './classColour.ts';
 import { ordinal } from './ordinal.ts';
 import { PredictionPlayer } from './PredictionPlayer.tsx';
@@ -22,19 +22,6 @@ interface Props {
 
 /** The confidence the boxes are drawn at, in whole percents, until the Confidence slider takes over. */
 const START_PERCENT = 25;
-
-/**
- * The class list of the frame on screen, in the document's own class order: every class the model knows, with its
- * count at the threshold — zero when the frame holds none of it, so the list never empties while a document is read.
- */
-function classRows(doc: PredictionDocument, frame: number, threshold: number): Array<{ classId: number; name: string; count: number }> {
-  const item = frameItemFor(doc, frame);
-  return doc.classes.map((name, classId) => ({
-    classId,
-    name,
-    count: item ? item.detections.filter((detection) => detection.classId === classId && detection.confidence >= threshold).length : 0,
-  }));
-}
 
 /** The plain lines under a video's stage: what the document says about its frames. */
 function frameNotes(doc: PredictionDocument, frame: number): string[] {

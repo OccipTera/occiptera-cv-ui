@@ -27,18 +27,17 @@ export function overlayItems(doc: PredictionDocument, frame: number, threshold: 
     }));
 }
 
-/** How many detections each class has on `frame`, at or above `threshold`: only classes with a count, most first, then by name. */
-export function classCounts(doc: PredictionDocument, frame: number, threshold: number): Array<{ classId: number; name: string; count: number }> {
+/**
+ * The class list of the frame on screen, in the document's own class order: every class the model knows, with its
+ * count at the threshold — zero when the frame holds none of it, so the list never empties while a document is read.
+ */
+export function classRows(doc: PredictionDocument, frame: number, threshold: number): Array<{ classId: number; name: string; count: number }> {
   const item = frameItemFor(doc, frame);
-  if (!item) return [];
-  const counts = new Map<number, number>();
-  for (const detection of item.detections) {
-    if (detection.confidence < threshold) continue;
-    counts.set(detection.classId, (counts.get(detection.classId) ?? 0) + 1);
-  }
-  return [...counts.entries()]
-    .map(([classId, count]) => ({ classId, name: doc.classes[classId] ?? '', count }))
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return doc.classes.map((name, classId) => ({
+    classId,
+    name,
+    count: item ? item.detections.filter((detection) => detection.classId === classId && detection.confidence >= threshold).length : 0,
+  }));
 }
 
 /** Whether the whole document has nothing at or above `threshold`: no item carries a detection that high. */
@@ -46,10 +45,11 @@ export function nothingFound(doc: PredictionDocument, threshold: number): boolea
   return doc.items.every((item) => item.detections.every((detection) => detection.confidence < threshold));
 }
 
-/** The previous or next predicted frame: the multiples of the stride, clamped to the first and the last item. */
+/** The previous or next predicted frame: the multiples of the stride, clamped to the first and the last frame the document covers. */
 export function stepFrame(doc: PredictionDocument, frame: number, direction: number): number {
   const stride = doc.frames.stride;
-  const last = (doc.frames.covered - 1) * stride;
+  // `covered` counts source frames, not items: the last predicted frame is the largest multiple of the stride below it.
+  const last = Math.max(0, Math.floor((doc.frames.covered - 1) / stride) * stride);
   const current = Math.min(Math.floor(frame / stride) * stride, last);
   return Math.max(0, Math.min(current + direction * stride, last));
 }

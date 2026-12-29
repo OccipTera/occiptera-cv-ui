@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { CircleAlert, Image as ImageIcon, Video, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
 import { jobDisplayName } from '@/shared/lib/format.ts';
@@ -55,9 +55,17 @@ export function SourcePicker({
   const [dims, setDims] = useState<string | null>(null);
   const dimsToken = useRef(0);
   const picker = useRef<HTMLInputElement>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   // The chosen picture's own size, read from the file so the row can say what the mock's row says: "1920 × 1080, 1.8 MB".
-  // The token keeps a late load of a picture that has since been removed from setting the row's words.
+  // The token keeps a late load of a picture that has since been removed from setting the row's words; the mounted
+  // flag keeps a load that lands after the picker went away from setting state.
   function readDims(file: File | null) {
     const token = (dimsToken.current += 1);
     if (!file) {
@@ -67,12 +75,12 @@ export function SourcePicker({
     const url = URL.createObjectURL(file);
     const picture = new Image();
     picture.onload = () => {
-      if (token === dimsToken.current && picture.naturalWidth > 0) setDims(`${picture.naturalWidth} × ${picture.naturalHeight}`);
       URL.revokeObjectURL(url);
+      if (mounted.current && token === dimsToken.current && picture.naturalWidth > 0) setDims(`${picture.naturalWidth} × ${picture.naturalHeight}`);
     };
     picture.onerror = () => {
-      if (token === dimsToken.current) setDims(null);
       URL.revokeObjectURL(url);
+      if (mounted.current && token === dimsToken.current) setDims(null);
     };
     picture.src = url;
   }
@@ -245,11 +253,26 @@ export function SourcePicker({
   );
 }
 
-/** A local object URL for the chosen picture, freed when the choice changes or the picker goes away. */
+/**
+ * A local object URL for the chosen picture, freed when the choice changes or the picker goes away. The URL is made in
+ * the effect and reaches state from a microtask: a synchronous setState in the effect body is what the lint rule
+ * `react-hooks/set-state-in-effect` refuses, and the effect (re)running is what keeps a live URL under StrictMode —
+ * its mount runs the effect, the cleanup, the effect again, and each run makes a fresh URL the previous one freed.
+ */
 function useObjectUrl(file: File | null): string | null {
-  const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
-  useEffect(() => () => {
-    if (url) URL.revokeObjectURL(url);
-  }, [url]);
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file) return;
+    const objectUrl = URL.createObjectURL(file);
+    let live = true;
+    queueMicrotask(() => {
+      if (live) setUrl(objectUrl);
+    });
+    return () => {
+      live = false;
+      URL.revokeObjectURL(objectUrl);
+      setUrl(null);
+    };
+  }, [file]);
   return url;
 }

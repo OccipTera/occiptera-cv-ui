@@ -170,29 +170,46 @@ export function predictionPictureOptions(api: Api, runId: string, predictionId: 
   });
 }
 
-/** Starts a video try-out on one of the user's jobs. One Idempotency-Key per attempt, so retrying a request that may have arrived cannot start a second try-out. */
+/**
+ * The Idempotency-Key of one attempt, tied to its identity (a job, a picture): a new key when the slot is empty or
+ * holds another identity, kept when no answer came (a network error) and cleared when the API answered.
+ */
+function useAttemptKey() {
+  const ref = useRef<{ id: string; key: string } | null>(null);
+  return {
+    keyFor(id: string): string {
+      if (!ref.current || ref.current.id !== id) ref.current = { id, key: crypto.randomUUID() };
+      return ref.current.key;
+    },
+    clear(): void {
+      ref.current = null;
+    },
+  };
+}
+
+/** Starts a video try-out on one of the user's jobs. One Idempotency-Key per attempt, tied to the job, so retrying a request that may have arrived cannot start a second try-out. */
 export function useStartPrediction(runId: string) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const attemptKey = useRef<string | null>(null);
+  const attempt = useAttemptKey();
   return useMutation({
     meta: { inlineStatuses: [409, 429, 503] },
     mutationFn: async (jobId: string) => {
-      attemptKey.current ??= crypto.randomUUID();
+      const key = attempt.keyFor(jobId);
       return (
         await api.POST('/api/v1/training-runs/{run_id}/predictions', {
-          params: { path: { run_id: runId }, header: { 'Idempotency-Key': attemptKey.current } },
+          params: { path: { run_id: runId }, header: { 'Idempotency-Key': key } },
           body: { jobId },
         })
       ).data;
     },
     onSuccess: () => {
-      attemptKey.current = null;
+      attempt.clear();
       void queryClient.invalidateQueries({ queryKey: predictionKeys.list(runId) });
     },
     onError: (error) => {
       // Keep the key when no answer came (a network error): the request may have arrived, and a retry must not start a second try-out.
-      if (isApiError(error)) attemptKey.current = null;
+      if (isApiError(error)) attempt.clear();
     },
   });
 }
@@ -205,22 +222,29 @@ export function useStartPrediction(runId: string) {
 export function useStartImagePrediction(runId: string) {
   const services = useServices();
   const queryClient = useQueryClient();
+  const attempt = useAttemptKey();
   return useMutation({
     meta: { inlineStatuses: [409, 429, 503] },
     mutationFn: async (file: File) => {
       if (file.size > 10 * 1024 * 1024) throw new Error('The picture is larger than 10 MB.');
       if (file.type !== 'image/jpeg' && file.type !== 'image/png') throw new Error('Choose a JPEG or PNG picture.');
+      const key = attempt.keyFor(`${file.name}:${file.size}:${file.lastModified}`);
       const token = await services.auth.getToken();
       const response = await fetch(`${services.config.apiBaseUrl}/api/v1/training-runs/${encodeURIComponent(runId)}/predictions/image`, {
         method: 'POST',
-        headers: { 'Content-Type': file.type, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: { 'Content-Type': file.type, 'Idempotency-Key': key, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: file,
       });
       if (!response.ok) throw await errorFromResponse(response);
       return readPrediction(await response.json());
     },
     onSuccess: () => {
+      attempt.clear();
       void queryClient.invalidateQueries({ queryKey: predictionKeys.list(runId) });
+    },
+    onError: (error) => {
+      // Keep the key when no answer came (a network error): the request may have arrived, and a retry must not start a second try-out.
+      if (isApiError(error)) attempt.clear();
     },
   });
 }
