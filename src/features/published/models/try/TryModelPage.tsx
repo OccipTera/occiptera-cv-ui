@@ -68,9 +68,13 @@ export function TryModelPage() {
   const stop = useStopPrediction(runId);
   const del = useDeletePrediction(runId);
 
-  const toStart = () => void navigate({ to: '/models/$runId/try', params: { runId }, search: {} });
+  const toStart = () => {
+    setStoppedNotice(false);
+    void navigate({ to: '/models/$runId/try', params: { runId }, search: {} });
+  };
   // Takes only the id: the start mutations answer with the API's own shape, which is not this page's zod type.
   const open = (prediction: { predictionId: string } | null | undefined) => {
+    setStoppedNotice(false);
     if (prediction) void navigate({ to: '/models/$runId/try', params: { runId }, search: { prediction: prediction.predictionId } });
   };
 
@@ -204,8 +208,8 @@ export function TryModelPage() {
               onClick={() =>
                 stop.mutate(prediction.predictionId, {
                   onSuccess: () => {
-                    setStoppedNotice(true);
                     toStart();
+                    setStoppedNotice(true);
                   },
                 })
               }
