@@ -100,7 +100,9 @@ export function PredictionResult({ prediction, runId, onDelete }: Props) {
         <div className="try-main">
           {none ? (
             <p className="try-none" role="status">
-              Nothing found at {confidence}% confidence. Lower the slider to see weaker matches.
+              {confidence <= range.min
+                ? `Nothing found at ${range.min}% confidence, the lowest the slider goes.`
+                : `Nothing found at ${confidence}% confidence. Lower the slider to see weaker matches.`}
             </p>
           ) : null}
           {isImage ? (

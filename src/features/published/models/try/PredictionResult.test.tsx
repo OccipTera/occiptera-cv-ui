@@ -167,6 +167,26 @@ describe('the side column', () => {
     expect(s.downloads[0]!.searchParams.get('confidence')).toBe('0.25');
   });
 
+  it('says the floor is the lowest the slider goes when nothing is found at the minimum', async () => {
+    // The document's own floor is 90%, so the slider starts and ends at 90: there is nothing below to lower to.
+    const doc = {
+      type: 'prediction',
+      version: 1,
+      predictionId: IMAGE,
+      task: 'detect',
+      source: 'image',
+      classes: ['person'],
+      width: 1600,
+      height: 900,
+      frames: { total: 1, covered: 1, stride: 1 },
+      settings: { minConfidence: 0.9, iou: 0.7, maxDetections: 100, imageSize: 640 },
+      items: [{ frame: 0, detections: [{ classId: 0, confidence: 0.1, box: [0.1, 0.1, 0.5, 0.5] }] }],
+    };
+    const s = server({ one: completed(), document: doc, picture: { url: 'http://img.test/p.png' } });
+    await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
+    expect(await screen.findByText('Nothing found at 90% confidence, the lowest the slider goes.')).toBeInTheDocument();
+  });
+
   it('asks before deleting and returns to the start part', async () => {
     const s = server({ one: completed(), document: predictionDocumentImageFixture, picture: { url: 'http://img.test/p.png' } });
     await renderApp(`${PATH}?prediction=${IMAGE}`, s.mock);
