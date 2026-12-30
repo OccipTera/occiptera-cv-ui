@@ -28,6 +28,9 @@ let blockPuts = 0;
 let dropped = 0;
 let completed = false;
 let tickets = 0;
+// The Try page's model (a completed one) and the body of the last POST /api/v1/jobs, for the try-dialog case at the end.
+const RUN = 'train-3f2c9a71';
+let lastJobPost = null;
 
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
@@ -55,8 +58,11 @@ await page.route(`${API}/**`, async (route) => {
   if (p === '/api/v1/jobs' && method === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/jobs' && method === 'POST') {
     const body = route.request().postDataJSON();
+    lastJobPost = body;
     return json(route, { jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0, name: body?.name }, 201);
   }
+  if (p === `/api/v1/models/${RUN}`) return json(route, { runId: RUN, jobId: '1001', datasetId: 'ds_1', datasetName: 'Warehouse floor', versionId: 'dsv_2', versionName: 'v2', versionNumber: 2, modelId: 'yolo26n-warehouse-0412', status: 'COMPLETED', settings: { modelId: 'yolo26n', epochs: 50, batchSize: 16, imageSize: 640 }, startedAt: '2026-12-26T10:00:00+00:00', finishedAt: '2026-12-26T12:00:00+00:00', finalMetrics: { map50: 0.87 }, hasWeights: true });
+  if (p === `/api/v1/training-runs/${RUN}/predictions`) return json(route, { runnable: true, reason: null, message: null, items: [] });
   if (p === '/api/v1/jobs/2001/video-uploads' && method === 'POST') {
     return json(route, { uploadId: 'u1', expiresAt: new Date(Date.now() + 3600e3).toISOString(), blockSizeBytes: blockSize, maxConcurrency: 2, sizeBytes: clip.length, resumed: false }, 201);
   }
@@ -148,6 +154,23 @@ if (renewed) {
   check(Math.abs(after - before) < 0.6, `the playback position survived the renewal (${before.toFixed(2)} s then ${after.toFixed(2)} s)`);
   check(!(await page.evaluate(() => Boolean(document.querySelector('video[aria-label="Video"]').error))), 'the video element reports no error after the renewal');
 }
+
+// The Try page's light upload dialog (#730): the name comes from the file, labels are optional.
+await page.goto(`${APP}/models/${RUN}/try`);
+await page.getByRole('button', { name: 'Upload a new video' }).first().waitFor({ timeout: 15000 });
+await page.getByRole('button', { name: 'Upload a new video' }).first().click();
+const tryDialog = page.getByRole('dialog', { name: 'Upload a video to try a model' });
+await tryDialog.waitFor({ state: 'visible', timeout: 8000 }).catch(() => undefined);
+check((await tryDialog.count()) === 1, 'the try dialog opens with the title "Upload a video to try a model"');
+await page.locator('input[aria-label="Video file"]').setInputFiles(new URL('./media/clip.webm', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+const prefilled = await page.getByLabel('Job name').inputValue();
+check(prefilled === 'clip', `the name field is prefilled from the file (${prefilled})`);
+await page.screenshot({ path: 'e2e/out/upload-try-dialog.png' });
+lastJobPost = null;
+await page.getByRole('button', { name: 'Upload', exact: true }).click();
+await tryDialog.waitFor({ state: 'detached', timeout: 15000 }).catch(() => undefined);
+check((await page.getByRole('dialog').count()) === 0, 'the dialog closes once the upload is accepted');
+check(lastJobPost?.name === 'clip' && Array.isArray(lastJobPost?.classes) && lastJobPost.classes.length === 0, `the job is created with the file name and classes: [] (${JSON.stringify(lastJobPost)})`);
 
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
 await browser.close();

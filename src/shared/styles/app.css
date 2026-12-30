@@ -1293,6 +1293,12 @@ input[type='color'] {
   color: var(--danger);
 }
 
+/* The try variant's optional labels: a collapsed <details> whose summary is the section heading. */
+.create-job-labels-details {
+  display: grid;
+  gap: 8px;
+}
+
 /* Label chips: color dot + name + ×, inline with the "+ Add label" pill. */
 .create-job-classes {
   display: flex;
