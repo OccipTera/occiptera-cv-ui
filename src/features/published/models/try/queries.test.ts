@@ -4,6 +4,7 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '@/app/queryClient.ts';
 import { ServicesProvider } from '@/app/services.tsx';
+import { setUserStreamLive } from '@/features/realtime/streamState.ts';
 import { noAuth } from '@/shared/api/auth.ts';
 import { createApi } from '@/shared/api/client.ts';
 import { json, mockApi } from '@/test/mockApi.ts';
@@ -35,6 +36,7 @@ function mount() {
 
 afterEach(() => {
   predictionPolling.ms = 2000;
+  setUserStreamLive(false);
   vi.restoreAllMocks();
 });
 
@@ -179,6 +181,34 @@ describe('the polling', () => {
     const after = n;
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(n).toBe(after);
+  });
+
+  it('reads a single prediction on its own timer while the live stream is open', async () => {
+    setUserStreamLive(true);
+    predictionPolling.ms = 30;
+    const { mock, api, wrapper } = mount();
+    let n = 0;
+    mock.on('GET', '/api/v1/training-runs/:id/predictions/:pid', () => {
+      n += 1;
+      return n < 3 ? { predictionId: 'pr_x', state: 'RUNNING', percent: 50 } : { predictionId: 'pr_x', state: 'COMPLETED', percent: 100 };
+    });
+    const { result } = renderHook(() => useQuery(predictionOptions(api, 'run-a', 'pr_x')), { wrapper });
+    await waitFor(() => expect(result.current.data?.state).toBe('COMPLETED'), { timeout: 300 });
+  });
+
+  it('reads the prediction list on its own timer while the live stream is open', async () => {
+    setUserStreamLive(true);
+    predictionPolling.ms = 30;
+    const { mock, api, wrapper } = mount();
+    let n = 0;
+    mock.on('GET', '/api/v1/training-runs/:id/predictions', () => {
+      n += 1;
+      return n < 3
+        ? { runnable: true, reason: null, message: null, items: [{ predictionId: 'pr_x', state: 'RUNNING', percent: 50 }] }
+        : { runnable: true, reason: null, message: null, items: [{ predictionId: 'pr_x', state: 'COMPLETED', percent: 100 }] };
+    });
+    const { result } = renderHook(() => useQuery(predictionsOptions(api, 'run-a')), { wrapper });
+    await waitFor(() => expect(result.current.data?.items[0]?.state).toBe('COMPLETED'), { timeout: 300 });
   });
 });
 

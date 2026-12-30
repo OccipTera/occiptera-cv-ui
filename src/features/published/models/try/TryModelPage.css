@@ -19,7 +19,7 @@ button.try-link { background: none; border: 0; padding: 0; cursor: pointer; font
 
 /* Start */
 .try-source { justify-self: start; max-width: 100%; }
-.try-videos { display: grid; gap: 8px; max-height: 330px; overflow-y: auto; padding: 1px; }
+.try-videos { display: grid; gap: 8px; padding: 1px; }
 .try-video { display: grid; grid-template-columns: 18px 96px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
 .try-video[aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
 .try-dot { width: 16px; height: 16px; border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--surface); }

@@ -82,6 +82,8 @@ describe('the try page', () => {
     await waitFor(() => expect(s.deletes).toEqual(['pr_3123456789abcdef']));
     await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
     expect(await screen.findByRole('button', { name: 'Run the model' })).toBeInTheDocument();
+    // The one-shot notice on the start part; it is page state, so a reload does not show it again.
+    expect(screen.getByText('Run stopped and removed.')).toBeInTheDocument();
   });
 
   it('says picture in the progress line of a picture run that is downloading', async () => {

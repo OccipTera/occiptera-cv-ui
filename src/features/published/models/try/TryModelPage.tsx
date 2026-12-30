@@ -61,14 +61,20 @@ export function TryModelPage() {
   const [videoJobId, setVideoJobId] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Prediction | null>(null);
+  // A one-shot notice for the start part after Stop: page state, not the URL, so a reload does not show it again.
+  const [stoppedNotice, setStoppedNotice] = useState(false);
   const start = useStartPrediction(runId);
   const startImage = useStartImagePrediction(runId);
   const stop = useStopPrediction(runId);
   const del = useDeletePrediction(runId);
 
-  const toStart = () => void navigate({ to: '/models/$runId/try', params: { runId }, search: {} });
+  const toStart = () => {
+    setStoppedNotice(false);
+    void navigate({ to: '/models/$runId/try', params: { runId }, search: {} });
+  };
   // Takes only the id: the start mutations answer with the API's own shape, which is not this page's zod type.
   const open = (prediction: { predictionId: string } | null | undefined) => {
+    setStoppedNotice(false);
     if (prediction) void navigate({ to: '/models/$runId/try', params: { runId }, search: { prediction: prediction.predictionId } });
   };
 
@@ -95,6 +101,11 @@ export function TryModelPage() {
     const items = list.data?.items ?? [];
     body = (
       <div className="try-body">
+        {stoppedNotice ? (
+          <p className="try-note" role="status">
+            Run stopped and removed.
+          </p>
+        ) : null}
         <div className="panel publish-card" aria-label="Source">
           <SourcePicker sourceType={sourceType} onSourceType={setSourceType} videoJobId={videoJobId} onVideoJob={setVideoJobId} imageFile={imageFile} onImageFile={setImageFile} />
           <div className="try-actions">
@@ -191,7 +202,18 @@ export function TryModelPage() {
         <div className="panel publish-card try-run" aria-label="Progress">
           <RunProgress run={{ state: prediction.state, stage: prediction.stage, percent: prediction.percent }} variant="full" title="Prediction" queuedLabel="Waiting for your machine" stageLabels={{ downloading: prediction.source === 'image' ? 'Downloading the picture' : 'Downloading the video' }} />
           <div className="try-actions">
-            <Button title="Stop the run and remove it" busy={stop.isPending} onClick={() => stop.mutate(prediction.predictionId, { onSuccess: toStart })}>
+            <Button
+              title="Stop the run and remove it"
+              busy={stop.isPending}
+              onClick={() =>
+                stop.mutate(prediction.predictionId, {
+                  onSuccess: () => {
+                    toStart();
+                    setStoppedNotice(true);
+                  },
+                })
+              }
+            >
               Stop
             </Button>
             <span className="try-hint">You can leave this page. You will be notified when it is done.</span>

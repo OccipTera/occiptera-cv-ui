@@ -2,7 +2,6 @@ import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query
 import { useRef } from 'react';
 import { z } from 'zod';
 import { useApi, useServices } from '@/app/services.tsx';
-import { pollMs } from '@/features/realtime/streamState.ts';
 import type { Api } from '@/shared/api/client.ts';
 import { errorFromResponse, isApiError } from '@/shared/api/problem.ts';
 
@@ -118,11 +117,11 @@ export function predictionsOptions(api: Api, runId: string) {
       return predictionListSchema.parse(data ?? {});
     },
     refetchOnMount: 'always',
-    refetchInterval: (query) => (query.state.data?.items.some((p) => predictionActive(p.state)) ? pollMs(predictionPolling.ms) : false),
+    refetchInterval: (query) => (query.state.data?.items.some((p) => predictionActive(p.state)) ? predictionPolling.ms : false),
   });
 }
 
-/** One try-out, polled every 2 s while it is queued or running and never again once it is over. */
+/** One try-out, read on its own timer while it is queued or running and never again once it is over: the live stream carries no try-out data, so whether it is open does not matter here. */
 export function predictionOptions(api: Api, runId: string, predictionId: string) {
   return queryOptions({
     queryKey: predictionKeys.one(runId, predictionId),
@@ -134,7 +133,7 @@ export function predictionOptions(api: Api, runId: string, predictionId: string)
       return readPrediction(data);
     },
     refetchOnMount: 'always',
-    refetchInterval: (query) => (predictionActive(query.state.data?.state) ? pollMs(predictionPolling.ms) : false),
+    refetchInterval: (query) => (predictionActive(query.state.data?.state) ? predictionPolling.ms : false),
   });
 }
 
