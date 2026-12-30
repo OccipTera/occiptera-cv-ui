@@ -48,7 +48,7 @@ const newRow = (index: number, palette?: readonly string[]): LabelRow => ({ key:
 
 /** The file name without its extension, trimmed and cut to the name's 80-character limit: the try variant's prefilled job name. */
 function baseName(fileName: string): string {
-  return fileName.replace(/\.[^.]+$/, '').trim().slice(0, 80);
+  return fileName.replace(/\.[^.]+$/, '').slice(0, 80).trim();
 }
 
 // The server's default tunable accepts these extensions; a file with any other one is
@@ -97,6 +97,8 @@ export function CreateJobDialog({
   // video, so no job is ever made from it.
   const [file, setFile] = useState<File | null>(initialFile && isSupportedVideo(initialFile) ? initialFile : null);
   const [errors, setErrors] = useState<LabelErrors>(initialFile && !isSupportedVideo(initialFile) ? { video: UNSUPPORTED_TYPE } : {});
+  // The try variant keeps its labels in a collapsed section; it opens for "Start again" labels and when a label error needs showing.
+  const [labelsOpen, setLabelsOpen] = useState((initialLabels?.length ?? 0) > 0);
   const [jobId, setJobId] = useState<string | null>(null);
   // What the server said when it did not accept the upload (the dialog is still open then).
   const [failure, setFailure] = useState<{ message: string; code?: string } | null>(null);
@@ -157,6 +159,7 @@ export function CreateJobDialog({
   async function submit() {
     const found = validateNewJob(name, labels, file, variant === 'default');
     setErrors(found);
+    if (found.labels) setLabelsOpen(true);
     // After a server refusal the error still holds the server's message: reset it, so
     // pressing the button again shows only the form's own message.
     if (refused && (found.name || found.labels || found.video || !file)) setFailure(null);
@@ -397,7 +400,7 @@ export function CreateJobDialog({
         </div>
         <div className={`create-job-section${errors.labels ? ' create-job-section--invalid' : ''}`}>
           {variant === 'try' ? (
-            <details className="create-job-labels-details">
+            <details className="create-job-labels-details" open={labelsOpen} onToggle={(e) => setLabelsOpen(e.currentTarget.open)}>
               <summary className="create-job-section-title">Labels (optional)</summary>
               <Button size="sm" variant="ghost" icon={<Plus />} className="create-job-add-class" disabled={locked} onClick={addLabel}>
                 Add label
