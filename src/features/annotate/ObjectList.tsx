@@ -36,7 +36,14 @@ export function ObjectList({ onGoToFrame, trackStates = {} }: Props) {
   // Sorted once per change of `objects`; selecting a row must not re-sort the list.
   const list = useMemo(() => Object.values(objects).sort((a, b) => startFrameOf(a) - startFrameOf(b) || a.objectId - b.objectId), [objects]);
 
-  if (list.length === 0) return <div className="empty-hint">No objects yet. Choose a label and draw on the canvas to add one.</div>;
+  if (list.length === 0)
+    return (
+      <div className="empty-hint">
+        {classes.length === 0
+          ? 'No objects yet. Add a label first (Add label, in the Labels panel), then draw on the canvas.'
+          : 'No objects yet. Choose a label and draw on the canvas to add one.'}
+      </div>
+    );
 
   return (
     <div className="objects-list" role="list" aria-label="Objects">

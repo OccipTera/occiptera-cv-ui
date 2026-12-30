@@ -705,3 +705,22 @@ describe('the page as the first client laid it out', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/track'));
   });
 });
+
+describe('a job with no labels', () => {
+  it('says why Draw box is disabled and what to do instead', async () => {
+    await open(server(workspace({ classes: [], objects: [] })));
+    expect(screen.getByText('No objects yet. Add a label first (Add label, in the Labels panel), then draw on the canvas.')).toBeInTheDocument();
+    expect(screen.queryByText(/Choose a label/)).toBeNull();
+    expect(screen.getByText('No labels yet. Use Add label to create the first one.')).toBeInTheDocument();
+    expect(screen.queryByRole('listbox')).toBeNull();
+    const draw = screen.getByRole('button', { name: 'Draw box' });
+    expect(draw).toBeDisabled();
+    expect(draw).toHaveAccessibleDescription(/add label/i);
+  });
+
+  it('keeps the old empty text and no hint description once a label exists', async () => {
+    await open(server(workspace({ objects: [] })));
+    expect(screen.getByText(/No objects yet\. Choose a label and draw/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Draw box' })).not.toHaveAttribute('aria-describedby');
+  });
+});
