@@ -29,14 +29,14 @@ interface LabelErrors {
   video?: string;
 }
 
-/** The rules for a new job's name, labels and video; the same wording the old dialog used. */
-export function validateNewJob(name: string, labels: Array<{ name: string }>, file: File | null): LabelErrors {
+/** The rules for a new job's name, labels and video; the same wording the old dialog used. `requireLabels` is false for the try variant: no label is fine there, but a row that exists is still checked. */
+export function validateNewJob(name: string, labels: Array<{ name: string }>, file: File | null, requireLabels = true): LabelErrors {
   const errors: LabelErrors = {};
   const trimmedName = name.trim();
   if (trimmedName.length === 0) errors.name = 'Give the job a name.';
   else if (trimmedName.length > 80) errors.name = 'The job name can be at most 80 characters.';
   const names = labels.map((label) => label.name.trim());
-  if (labels.length < 1) errors.labels = 'Add at least one label.';
+  if (requireLabels && labels.length < 1) errors.labels = 'Add at least one label.';
   else if (names.some((name) => !name)) errors.labels = 'Every label needs a name.';
   else if (new Set(names.map((name) => name.toLowerCase())).size !== names.length) errors.labels = 'Label names must be unique.';
   if (!file) errors.video = 'Attach a video to create the job.';
@@ -45,6 +45,11 @@ export function validateNewJob(name: string, labels: Array<{ name: string }>, fi
 
 let nextKey = 1;
 const newRow = (index: number, palette?: readonly string[]): LabelRow => ({ key: nextKey++, name: '', color: nextPaletteColor(index, palette) });
+
+/** The file name without its extension, trimmed and cut to the name's 80-character limit: the try variant's prefilled job name. */
+function baseName(fileName: string): string {
+  return fileName.replace(/\.[^.]+$/, '').trim().slice(0, 80);
+}
 
 // The server's default tunable accepts these extensions; a file with any other one is
 // refused as soon as it is chosen or dropped, before a job is made.
@@ -64,23 +69,29 @@ function isSupportedVideo(file: File): boolean {
  * (the manager removes it, unless an earlier upload to that job may have stored a video), and a
  * failure worth retrying keeps the job so "Try again" does not make another one.
  * `initialName` and `initialLabels` fill the form for "Start again".
+ * `variant="try"` is the light form the Try page opens: its own title, an "Upload" button, optional
+ * labels in a collapsed section, and a job name prefilled from the chosen file until the person types their own.
  */
 export function CreateJobDialog({
   onClose,
   initialFile,
   initialName,
   initialLabels,
+  variant = 'default',
 }: {
   onClose: () => void;
   initialFile?: File;
   initialName?: string;
   initialLabels?: Array<{ name: string; color: string }>;
+  variant?: 'default' | 'try';
 }) {
   const api = useApi();
   const queryClient = useQueryClient();
   const manager = useUploadManager();
   const palette = usePreferences().classPalette;
-  const [name, setName] = useState(initialName ?? '');
+  // The try variant fills the name from the file; an initialName counts as the person's own name.
+  const nameTyped = useRef(Boolean(initialName));
+  const [name, setName] = useState(initialName ?? (variant === 'try' && initialFile && isSupportedVideo(initialFile) ? baseName(initialFile.name) : ''));
   const [labels, setLabels] = useState<LabelRow[]>(() => (initialLabels ?? []).map((label) => ({ key: nextKey++, name: label.name, color: label.color })));
   // A file dropped on the page arrives here already chosen: refuse it at once if it is not a
   // video, so no job is ever made from it.
@@ -144,7 +155,7 @@ export function CreateJobDialog({
   const working = createJob.isPending || starting;
 
   async function submit() {
-    const found = validateNewJob(name, labels, file);
+    const found = validateNewJob(name, labels, file, variant === 'default');
     setErrors(found);
     // After a server refusal the error still holds the server's message: reset it, so
     // pressing the button again shows only the form's own message.
@@ -198,6 +209,8 @@ export function CreateJobDialog({
       return;
     }
     setFile(picked);
+    // The try variant fills the name from the file, until the person has typed their own.
+    if (variant === 'try' && !nameTyped.current) setName(baseName(picked.name));
     setErrors((e) => ({ ...e, video: undefined }));
     setFailure(null);
     // The facts are read in the background: they never block or delay the upload.
@@ -239,10 +252,51 @@ export function CreateJobDialog({
     jobId || createJob.isPending
       ? { title: 'Close without finishing the upload?', text: 'The job stays in your jobs list as a draft; open it to add the video.', confirmLabel: 'Close anyway', danger: false }
       : { title: 'Discard this new job?', text: 'The video and labels you entered will be lost.', confirmLabel: 'Discard', danger: true };
+  // The label rows and their error, shared by both variants: the try variant collapses them into a <details>.
+  const labelRows = (
+    <div className="create-job-classes classes-list">
+      {labels.map((row, index) => (
+        <div key={row.key} className="class-row create-job-class-chip" style={{ ['--chip-color' as string]: row.color }}>
+          <input
+            type="color"
+            className="create-job-class-color"
+            value={row.color}
+            disabled={locked}
+            aria-label={`Class color for ${row.name || index + 1}`}
+            onChange={(e) => setLabels((all) => all.map((r) => (r.key === row.key ? { ...r, color: e.target.value } : r)))}
+          />
+          <input
+            type="text"
+            className="create-job-class-name"
+            placeholder="Label name"
+            value={row.name}
+            disabled={locked}
+            aria-label={`Class name ${index + 1}`}
+            ref={index === labels.length - 1 ? lastName : undefined}
+            onChange={(e) => {
+              setLabels((all) => all.map((r) => (r.key === row.key ? { ...r, name: e.target.value } : r)));
+              setErrors((prev) => ({ ...prev, labels: undefined }));
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault();
+            }}
+          />
+          <IconButton label={`Remove class ${row.name || index + 1}`} size="sm" disabled={locked} onClick={() => setLabels((all) => all.filter((r) => r.key !== row.key))}>
+            <X />
+          </IconButton>
+        </div>
+      ))}
+    </div>
+  );
+  const labelError = (
+    <div className="create-job-error" role="alert" aria-live="polite">
+      {errors.labels ? <span className="create-job-error-item">&#10005; {errors.labels}</span> : null}
+    </div>
+  );
   return (
     <>
     <Modal
-      title="New job"
+      title={variant === 'try' ? 'Upload a video to try a model' : 'New job'}
       dismissible={!working}
       onClose={requestClose}
       footer={
@@ -251,12 +305,13 @@ export function CreateJobDialog({
             {jobId ? 'Close' : 'Cancel'}
           </Button>
           <Button variant="primary" className="create-job-create" busy={working} onClick={() => void submit()}>
-            {jobId && !refused ? 'Try again' : 'Create & start'}
+            {jobId && !refused ? 'Try again' : variant === 'try' ? 'Upload' : 'Create & start'}
           </Button>
         </>
       }
     >
       <div className="create-job-form">
+        {variant === 'try' ? <p className="create-job-note">This creates a job in your jobs list. You can delete it later.</p> : null}
         <div className={`create-job-section${errors.name ? ' create-job-section--invalid' : ''}`}>
           <div className="create-job-section-head">
             <h3 className="create-job-section-title">
@@ -270,6 +325,8 @@ export function CreateJobDialog({
             invalid={Boolean(errors.name)}
             disabled={locked}
             onChange={(e) => {
+              // A name the person types is theirs: the try variant's file prefill stops for good.
+              nameTyped.current = true;
               setName(e.target.value);
               setErrors((prev) => ({ ...prev, name: undefined }));
             }}
@@ -339,51 +396,30 @@ export function CreateJobDialog({
           <input ref={picker} type="file" accept="video/*" aria-label="Video file" className="create-job-file-input" hidden onChange={(e) => choose(e.target.files?.[0])} />
         </div>
         <div className={`create-job-section${errors.labels ? ' create-job-section--invalid' : ''}`}>
-          <div className="create-job-section-head">
-            <h3 className="create-job-section-title">
-              Labels <span className="create-job-required">*</span>
-            </h3>
-            <Button size="sm" variant="ghost" icon={<Plus />} className="create-job-add-class" disabled={locked} onClick={addLabel}>
-              Add label
-            </Button>
-          </div>
-          <div className="create-job-classes classes-list">
-            {labels.map((row, index) => (
-              <div key={row.key} className="class-row create-job-class-chip" style={{ ['--chip-color' as string]: row.color }}>
-                <input
-                  type="color"
-                  className="create-job-class-color"
-                  value={row.color}
-                  disabled={locked}
-                  aria-label={`Class color for ${row.name || index + 1}`}
-                  onChange={(e) => setLabels((all) => all.map((r) => (r.key === row.key ? { ...r, color: e.target.value } : r)))}
-                />
-                <input
-                  type="text"
-                  className="create-job-class-name"
-                  placeholder="Label name"
-                  value={row.name}
-                  disabled={locked}
-                  aria-label={`Class name ${index + 1}`}
-                  ref={index === labels.length - 1 ? lastName : undefined}
-                  onChange={(e) => {
-                    setLabels((all) => all.map((r) => (r.key === row.key ? { ...r, name: e.target.value } : r)));
-                    setErrors((prev) => ({ ...prev, labels: undefined }));
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.preventDefault();
-                  }}
-                />
-                <IconButton label={`Remove class ${row.name || index + 1}`} size="sm" disabled={locked} onClick={() => setLabels((all) => all.filter((r) => r.key !== row.key))}>
-                  <X />
-                </IconButton>
+          {variant === 'try' ? (
+            <details className="create-job-labels-details">
+              <summary className="create-job-section-title">Labels (optional)</summary>
+              <Button size="sm" variant="ghost" icon={<Plus />} className="create-job-add-class" disabled={locked} onClick={addLabel}>
+                Add label
+              </Button>
+              {labelRows}
+              {labelError}
+            </details>
+          ) : (
+            <>
+              <div className="create-job-section-head">
+                <h3 className="create-job-section-title">
+                  Labels <span className="create-job-required">*</span>
+                </h3>
+                <Button size="sm" variant="ghost" icon={<Plus />} className="create-job-add-class" disabled={locked} onClick={addLabel}>
+                  Add label
+                </Button>
               </div>
-            ))}
-          </div>
-          {labels.length === 0 ? <p className="create-job-class-hint muted">Add a label for each kind of object you will box (car, person…).</p> : null}
-          <div className="create-job-error" role="alert" aria-live="polite">
-            {errors.labels ? <span className="create-job-error-item">&#10005; {errors.labels}</span> : null}
-          </div>
+              {labelRows}
+              {labels.length === 0 ? <p className="create-job-class-hint muted">Add a label for each kind of object you will box (car, person…).</p> : null}
+              {labelError}
+            </>
+          )}
         </div>
 
       </div>

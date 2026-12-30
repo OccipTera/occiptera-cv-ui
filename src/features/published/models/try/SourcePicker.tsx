@@ -248,7 +248,7 @@ export function SourcePicker({
           ) : null}
         </>
       )}
-      {uploading ? <CreateJobDialog onClose={() => setUploading(false)} /> : null}
+      {uploading ? <CreateJobDialog variant="try" onClose={() => setUploading(false)} /> : null}
     </>
   );
 }

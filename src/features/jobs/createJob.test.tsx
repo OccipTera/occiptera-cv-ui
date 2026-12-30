@@ -77,6 +77,14 @@ async function openDialog(mock: MockApi, options: ReturnType<typeof storage>['op
   return view;
 }
 
+/** The Try page's light upload dialog: its "Upload a new video" button opens it, titled "Upload a video to try a model". */
+async function openTryDialog(mock: MockApi) {
+  mock.on('GET', '/api/v1/models/:id', () => ({ runId: 'train-a', modelId: 'yolo26n', status: 'COMPLETED', hasWeights: true, datasetId: 'ds_1', datasetName: 'Street', versionId: 'dsv_2', versionName: 'v2' }));
+  await renderApp('/models/train-a/try', mock);
+  await userEvent.click(await screen.findByRole('button', { name: 'Upload a new video' }));
+  return screen.findByRole('dialog', { name: 'Upload a video to try a model' });
+}
+
 describe('the upload hints and the limits', () => {
   it('says what is accepted in the dialog and on the home upload tile', async () => {
     const mock = mockApi();
@@ -938,5 +946,67 @@ describe('deleting a job', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete job' }));
     expect(await screen.findByText(/The job is running; stop it first/)).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /busy/ })).toBeInTheDocument();
+  });
+});
+
+describe('the try variant of the upload dialog', () => {
+  it('prefills the job name from the chosen file: the file name without its extension, trimmed, cut to 80', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    await openTryDialog(mock);
+    await userEvent.upload(screen.getByLabelText('Video file'), new File(['12345678'], 'clip.webm', { type: 'video/webm' }));
+    expect(screen.getByLabelText('Job name')).toHaveValue('clip');
+    // A name with spaces is trimmed; a long name is cut to the limit.
+    await userEvent.upload(screen.getByLabelText('Video file'), new File(['12345678'], '  my clip .webm', { type: 'video/webm' }));
+    expect(screen.getByLabelText('Job name')).toHaveValue('my clip');
+    await userEvent.upload(screen.getByLabelText('Video file'), new File(['12345678'], `${'x'.repeat(100)}.mp4`, { type: 'video/mp4' }));
+    expect(screen.getByLabelText('Job name')).toHaveValue('x'.repeat(80));
+  });
+
+  it('keeps a name the person typed when a later file is chosen', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    await openTryDialog(mock);
+    await userEvent.type(screen.getByLabelText('Job name'), 'My own name');
+    await userEvent.upload(screen.getByLabelText('Video file'), new File(['12345678'], 'clip.webm', { type: 'video/webm' }));
+    expect(screen.getByLabelText('Job name')).toHaveValue('My own name');
+    await userEvent.upload(screen.getByLabelText('Video file'), new File(['12345678'], 'other.mp4', { type: 'video/mp4' }));
+    expect(screen.getByLabelText('Job name')).toHaveValue('My own name');
+  });
+
+  it('creates the job with classes: [] when no label was added', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    let body: unknown;
+    mock.on('POST', '/api/v1/jobs', async (request) => {
+      body = await request.json();
+      return json({ jobId: '2001', status: 'QUEUED', draft: true, objectsCount: 0 }, 201);
+    });
+    await openTryDialog(mock);
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 4000 });
+    expect(body).toEqual({ name: 'clip', classes: [] });
+  });
+
+  it('the default variant still requires a label and does not prefill the name', async () => {
+    const mock = mockApi();
+    uploadApi(mock);
+    await openDialog(mock, storage().options);
+    // The default variant never fills the name from the file: an emptied field stays empty.
+    await userEvent.clear(screen.getByLabelText('Job name'));
+    await userEvent.upload(screen.getByLabelText('Video file'), video());
+    expect(screen.getByLabelText('Job name')).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Create & start' }));
+    expect(await screen.findByText(/Add at least one label\./)).toBeInTheDocument();
+  });
+
+  it('validateNewJob: requireLabels=false lets the labels stay empty but still checks the rows', () => {
+    const file = video();
+    expect(validateNewJob('Street cars', [], file).labels).toBe('Add at least one label.');
+    expect(validateNewJob('Street cars', [], file, false).labels).toBeUndefined();
+    expect(validateNewJob('Street cars', [{ name: ' ' }], file, false).labels).toBe('Every label needs a name.');
+    expect(validateNewJob('Street cars', [{ name: 'Car' }, { name: 'car ' }], file, false).labels).toBe('Label names must be unique.');
+    expect(validateNewJob('Street cars', [{ name: 'Car' }], file, false)).toEqual({});
   });
 });

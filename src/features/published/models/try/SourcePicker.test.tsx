@@ -57,12 +57,12 @@ describe('the source picker', () => {
     await waitFor(() => expect(within(group).getAllByRole('radio')).toHaveLength(2));
   });
 
-  it('shows the empty state and opens the New job dialog from Upload a new video', async () => {
+  it('shows the empty state and opens the try upload dialog from Upload a new video', async () => {
     await renderApp(PATH, jobsServer([{ items: [] }]).mock);
     expect(await screen.findByText('You have no video yet.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Upload a new video' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: 'New job' })).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Upload a video to try a model' });
+    expect(within(dialog).getByRole('button', { name: 'Upload' })).toBeInTheDocument();
   });
 
   it('refuses a picture over 10 MB before anything is sent', async () => {
