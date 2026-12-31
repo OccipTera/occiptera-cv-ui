@@ -1,11 +1,12 @@
 import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
 import { AriaComponent, GridComponent, MarkAreaComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
 import { use as registerModules, type EChartsCoreOption } from 'echarts/core';
+import { LabelLayout } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
 import { formatTick } from './format.ts';
 import { seriesWithData, type BarChartSpec, type ChartSpec, type HeatmapChartSpec, type LineChartSpec } from './spec.ts';
 
-registerModules([BarChart, LineChart, HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, AriaComponent, MarkAreaComponent, SVGRenderer]);
+registerModules([BarChart, LineChart, HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, AriaComponent, MarkAreaComponent, LabelLayout, SVGRenderer]);
 
 /** Colours and the font as read from tokens.css (see ChartImpl); `tokens` is keyed by custom-property name. */
 export interface ChartTheme {
@@ -97,12 +98,19 @@ function lineOption(spec: LineChartSpec, theme: ChartTheme, hidden: string[]): E
         data: xs.map((x, i) => [x, s.values[i] ?? null]),
         color,
         connectNulls: false,
-        showSymbol: points <= POINT_DOTS_MAX,
+        showSymbol: spec.points === false ? false : points <= POINT_DOTS_MAX,
         symbol: 'circle',
         symbolSize: 5,
         itemStyle: { color, borderColor: tok(theme, '--surface'), borderWidth: 1 },
         lineStyle: { color, width: 2, type: s.dashed ? 'dashed' : 'solid' },
         emphasis: { disabled: false, focus: 'none', scale: 1.4 },
+        // The letter at the line's end; labelLayout moves colliding ones apart (the LabelLayout feature is registered above).
+        ...(s.endLabel != null
+          ? {
+              endLabel: { show: true, formatter: s.endLabel, color: tok(theme, '--text'), fontSize: 11, fontWeight: 600 },
+              labelLayout: { moveOverlap: 'shiftY' },
+            }
+          : {}),
         ...(points > SAMPLING_MIN ? { sampling: 'lttb' } : {}),
         ...(index === 0 && spec.highlight
           ? {

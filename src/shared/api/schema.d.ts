@@ -470,6 +470,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/training-comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare finished training runs of a version
+         * @description The asked finished runs of this version, oldest first, each with its epoch series and best epoch.
+         */
+        get: operations["datasets_compareTraining"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/datasets/{dataset_id}/versions/{version_id}/training-runs": {
         parameters: {
             query?: never;
@@ -1799,7 +1819,8 @@ export interface paths {
         /**
          * The result of a completed try-out
          * @description The parsed result: every predicted frame with boxes (and outlines for a segmentation model) in 0..1 of the frame. 409 until the
-         *     run is completed. Shares one per-user window with the picture and the downloads (30 a minute, then 429).
+         *     run is completed. Shares one per-user window with the picture and the downloads (30 a minute, then 429). Sent gzipped when the
+         *     request's ``Accept-Encoding`` lists gzip.
          */
         get: operations["trainingRuns_predictionDocument"];
         put?: never;
@@ -2136,6 +2157,32 @@ export interface components {
             valFrames: number;
             /** Valinstances */
             valInstances: number;
+        };
+        /**
+         * ComparisonRun
+         * @description One compared run; the epochs and the best epoch have the shapes of ``GET /training-runs/{id}?include=metrics``.
+         */
+        ComparisonRun: {
+            /** Bestepoch */
+            bestEpoch?: number | null;
+            /** Epochs */
+            epochs?: {
+                [key: string]: unknown;
+            }[];
+            /** Family */
+            family: string;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /** Modelid */
+            modelId?: string | null;
+            /** Runid */
+            runId: string;
+            /** Settings */
+            settings?: {
+                [key: string]: unknown;
+            };
+            /** Startedat */
+            startedAt?: string | null;
         };
         /** CompleteUpload */
         CompleteUpload: {
@@ -3849,6 +3896,17 @@ export interface components {
             totalFrames?: number | null;
             waiting?: components["schemas"]["Waiting"] | null;
         };
+        /** TrainingComparison */
+        TrainingComparison: {
+            /** Datasetid */
+            datasetId: string;
+            /** Runs */
+            runs: components["schemas"]["ComparisonRun"][];
+            /** Task */
+            task?: string | null;
+            /** Versionid */
+            versionId: string;
+        };
         /** TrainingDefaults */
         TrainingDefaults: {
             /** Batchsize */
@@ -4998,6 +5056,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    datasets_compareTraining: {
+        parameters: {
+            query: {
+                /** @description The finished training runs to compare, 2 to 5 of them */
+                run: string[];
+            };
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingComparison"];
+                };
+            };
+            /** @description One of the runs does not exist, is not yours or is not of a tier your account holds. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The runs were not all trained on this version, are not all finished or do not all do the same task. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The run ids are not 2 to 5 distinct, well-formed tokens. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -7662,6 +7767,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The picture did not arrive within 30 seconds. */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description The model cannot be tried, or a run is already active. */
             409: {
                 headers: {
@@ -7775,7 +7887,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The result document (type prediction, version 1): every predicted frame with its detections. */
+            /** @description The result document (type prediction, version 1): every predicted frame with its detections. Sent with Content-Encoding: gzip when the request accepts it. */
             200: {
                 headers: {
                     [name: string]: unknown;

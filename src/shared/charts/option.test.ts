@@ -93,6 +93,43 @@ describe('the line option', () => {
     expect(html).not.toContain('<b>bad</b>');
     expect(html).toContain('&lt;b&gt;bad');
   });
+
+  it('draws the end label on the series that carry one and moves colliding letters apart', () => {
+    const xs = [1, 2, 3];
+    const spec: LineChartSpec = {
+      kind: 'line',
+      title: 'Loss',
+      description: 'How wrong the model still is.',
+      x: { label: 'Epoch', values: xs },
+      y: 'auto',
+      series: [
+        { id: 'a', label: 'A', colorToken: '--accent', endLabel: 'A', values: [1, 1, 1] },
+        { id: 'b', label: 'B', colorToken: '--teal', endLabel: 'B', values: [1, 1, 1] },
+      ],
+    };
+    const [a, b] = seriesOf(spec);
+    expect(a.endLabel).toMatchObject({ show: true, formatter: 'A' });
+    expect(a.labelLayout).toEqual({ moveOverlap: 'shiftY' });
+    expect(b.endLabel).toMatchObject({ show: true, formatter: 'B' });
+    const svg = renderToSvgString(spec, theme);
+    expect(svg).toContain('>A<');
+    expect(svg).toContain('>B<');
+    // The two letters end at the same place along x; labelLayout moves them apart along y.
+    const ys = [...svg.matchAll(/translate\(([\d.-]+) ([\d.-]+)\)[^>]*>([AB])</g)].map((m) => m[2]);
+    expect(ys).toHaveLength(2);
+    expect(ys[0]).not.toBe(ys[1]);
+  });
+
+  it('leaves out the end label when no series carries one', () => {
+    const [a] = seriesOf(line(10));
+    expect(a.endLabel).toBeUndefined();
+    expect(a.labelLayout).toBeUndefined();
+  });
+
+  it('leaves out the dot on every epoch when points is false', () => {
+    expect(seriesOf(line(10, { points: false }))[0].showSymbol).toBe(false);
+    expect(seriesOf(line(10))[0].showSymbol).toBe(true);
+  });
 });
 
 describe('the heatmap option', () => {

@@ -7,6 +7,8 @@ export interface ChartSeries {
   /** A CSS custom property from tokens.css, for example `--accent`. */
   colorToken: string;
   dashed?: boolean;
+  /** A short word drawn at the end of the line, for example the run's letter in a comparison; colliding ones are moved apart. */
+  endLabel?: string;
   /** One value per entry of `x.values`; null where the run has no number. */
   values: (number | null)[];
 }
@@ -32,6 +34,8 @@ export interface LineChartSpec extends ChartBase {
   series: ChartSeries[];
   x: { label: string; values: number[]; domain?: [number, number] };
   y: 'auto' | [number, number];
+  /** False leaves out the dot on every epoch, which clutters several lines; absent or true keeps the dots (up to the library's limit). */
+  points?: false;
   /** A band along x, for example the best epoch. */
   highlight?: [number, number];
   /** The words drawn at the top of the highlighted band, for example "Last 8 epochs". */

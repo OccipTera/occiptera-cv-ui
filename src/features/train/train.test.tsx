@@ -55,7 +55,7 @@ interface Server {
 
 /** A training run as the version's output list shows it. */
 const outputOf = (r: Record<string, unknown>) => ({
-  outputId: r.runId, tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', settings: { modelId: r.modelId }, state: String(r.state), percent: r.percent ?? 0,
+  outputId: r.runId, tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', settings: { modelId: r.modelId, ...(r.task == null ? {} : { task: r.task }) }, state: String(r.state), percent: r.percent ?? 0,
   createdAt: r.startedAt ?? null, endedAt: r.finishedAt ?? null, error: r.error ?? null, result: { modelRunId: r.runId },
 });
 
@@ -268,6 +268,42 @@ describe('the train page', () => {
     expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled();
     // The finished banner's link to the model page.
     expect(screen.getByRole('link', { name: 'Open the model' })).toHaveAttribute('href', '/models/run-1');
+  });
+
+  it('offers the comparison on a finished run when the version has another finished run of the same task', async () => {
+    const s = server([
+      run({ runId: 'run-1', status: 'COMPLETED', percent: 100, task: 'detect' }),
+      run({ runId: 'run-2', status: 'COMPLETED', percent: 100, task: 'detect', startedAt: '2026-11-14T02:00:00+00:00' }),
+    ]);
+    await open(s, '?run=run-1');
+    const link = await screen.findByRole('link', { name: 'Compare with other runs' });
+    expect(link).toHaveAttribute('href', '/datasets/ds_1/dsv_2/experiment?pick=run-1');
+  });
+
+  it('does not offer the comparison when the version has no other finished run', async () => {
+    const s = server([run({ runId: 'run-1', status: 'COMPLETED', percent: 100, task: 'detect' }), run({ runId: 'run-2', status: 'FAILED', error: 'Out of memory' })]);
+    await open(s, '?run=run-1');
+    expect(screen.queryByRole('link', { name: 'Compare with other runs' })).not.toBeInTheDocument();
+  });
+
+  it('does not offer the comparison when the other finished run does another task', async () => {
+    const s = server([run({ runId: 'run-1', status: 'COMPLETED', percent: 100, task: 'detect' }), run({ runId: 'run-2', status: 'COMPLETED', percent: 100, task: 'classify' })]);
+    await open(s, '?run=run-1');
+    expect(screen.queryByRole('link', { name: 'Compare with other runs' })).not.toBeInTheDocument();
+  });
+
+  it('does not offer the comparison when the other finished run is of a tier the account lacks', async () => {
+    const s = server([
+      run({ runId: 'run-1', status: 'COMPLETED', percent: 100, task: 'detect' }),
+      run({ runId: 'run-2', status: 'COMPLETED', percent: 100, task: 'detect', modelId: 'licensed-one', startedAt: '2026-11-14T02:00:00+00:00' }),
+    ]);
+    // The account holds the free tier only: the licensed run does not count as a run to compare with.
+    s.mock.on('GET', '/api/v1/catalog/training-models', () => [
+      { id: 'yolo26n', name: 'yolo26n', family: 'ultralytics.detect', tier: 'free' },
+      { id: 'licensed-one', name: 'licensed-one', family: 'ultralytics.detect', tier: 'licensed' },
+    ]);
+    await open(s, '?run=run-1');
+    expect(screen.queryByRole('link', { name: 'Compare with other runs' })).not.toBeInTheDocument();
   });
 
   it('offers Publish for a finished model that is not published, then Open the model once it is', async () => {
