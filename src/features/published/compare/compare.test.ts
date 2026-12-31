@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import contractFixture from '@/test/fixtures/training-contract.json';
 import type { TrainingContract } from '@/features/train/contract.ts';
-import { chartCards, letters, scoreRows, settingRows, type CompareRun } from './compare.ts';
+import { chartCards, letters, scoreRows, settingRows, taskOf, type CompareRun } from './compare.ts';
 
 const contract = contractFixture as unknown as TrainingContract;
 
@@ -33,6 +33,16 @@ describe('the letters', () => {
   it('runs A to E by position, oldest first', () => {
     expect(letters(5)).toEqual(['A', 'B', 'C', 'D', 'E']);
     expect(letters(2)).toEqual(['A', 'B']);
+  });
+});
+
+describe('the task of an output', () => {
+  it('reads the recorded task as text, and "" when none is recorded', () => {
+    expect(taskOf({ task: 'detect' })).toBe('detect');
+    expect(taskOf({ task: 42 })).toBe('42');
+    expect(taskOf({})).toBe('');
+    expect(taskOf(null)).toBe('');
+    expect(taskOf(undefined)).toBe('');
   });
 });
 

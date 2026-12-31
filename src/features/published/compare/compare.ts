@@ -44,6 +44,14 @@ export function letters(count: number): string[] {
   return Array.from({ length: count }, (_, index) => String.fromCharCode(65 + index));
 }
 
+/**
+ * The task an output's settings name, the way the picker reads it: the recorded task, or "" when none is
+ * recorded. The Train page compares it to decide whether a finished run has another finished run to compare with.
+ */
+export function taskOf(settings: Record<string, unknown> | null | undefined): string {
+  return settings?.task == null ? '' : String(settings.task);
+}
+
 /** The run's metrics, read the way the results panel reads them. */
 function metricsOf(run: CompareRun): RunMetrics {
   return parseMetrics({ epochs: run.epochs ?? [], bestEpoch: run.bestEpoch, family: run.family });

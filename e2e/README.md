@@ -24,10 +24,15 @@ What each script covers:
   (Shift+click ranges, the accept / ignore / not-visible marks that stay on the picture and the strip).
 - `train.mjs`: the Train page layout on a dataset version (no file tree, chart does not overlap the buttons). Also resizes the window (1440, 900, 1600) with the charts showing: each plot keeps the width of its box and stays inside its card, no reload.
 - `core-flow.mjs`: Publish (blocked, then ready, then published as a named dataset: the job stays on Publish and has four steps), the
-  dataset page (class balance, what was made from it, back to the job to fix labels), Use this dataset and the options page with a
-  preview of an option that is not built yet (Start stays off), an option page under its breadcrumb, the Datasets and Models pages,
+  dataset page (class balance, what was made from it, back to the job to fix labels), the options page with the live Compare runs
+  option and the two previews that are not built yet, an option page under its breadcrumb, the Datasets and Models pages,
   the model page, the old `/jobs/<id>/train` address, and the Activity center (running, while you were away, earlier, the seen dot).
   It also saves screenshots in both themes.
+- `compare.mjs`: the Compare runs page (#265): the picker's tick limits and the different-task reason, the empty state, the loading
+  shape, the refused comparison, the comparison itself (the letters, "Best" and ties, "Not comparable", "Not used", the unranked
+  losses, "Only differences" and its same-settings sentence, the legend hiding one chart's lines, the address and a reload,
+  "Change runs" keeping the ticks) and the narrow layout with no sideways scroll, in both themes
+  (`e2e/out/compare-<state>[-dark].png`), for comparing with `docs/design/265-compare-experiments/mocks/`.
 - `health.mjs`: dataset health (#266): the Health box on the dataset page in its five states, the health report in four, Check this version posting once, and Open in Review landing on its frame (`?frame=`, bad values open on frame 0), at 1440x900 and 1440x2300 in both themes (`e2e/out/dataset-health-box-*.png`, `health-report-*.png`), for comparing with `docs/design/266-dataset-health/mocks/`.
 - `readiness.mjs`: the readiness advice (#165): the panel on the dataset page (warnings, single class, nothing flagged), class names and the rare-class mark in Class balance, and the line in the Train form (collapsed, expanded, clean, running), at 1440x900 in both themes (`e2e/out/{dataset,train}-readiness-*.png`), for comparing with `docs/design/165-dataset-readiness/mocks/`.
 - `export-retry.mjs`: the retry copy while a failed export waits for its next attempt (workspace#149): the export page and the dataset page for a `QUEUED`-with-error, `RETRYING`, `FAILED` and plain `QUEUED` export output — "Waiting to retry" with the reason and a locked form, "Failed" with the reason and an open form, "Queued" with neither — at 1440x900 in both themes (`e2e/out/export-retry-*.png`).

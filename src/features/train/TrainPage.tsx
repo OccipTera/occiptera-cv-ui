@@ -13,6 +13,7 @@ import { computeKeys, savedTargetsOptions, targetsOptions } from '@/features/com
 import { DEVICE_REFUSAL_CODES, deviceRefusalLine } from '@/features/compute/deviceRefusal.ts';
 import { parseTargetValue, shownTargetFor } from '@/features/compute/types.ts';
 import { libraryKeys } from '@/features/library/queries.ts';
+import { taskOf } from '@/features/published/compare/compare.ts';
 import { Readiness } from '@/features/published/readiness/Readiness.tsx';
 import { datasetOptions, datasetOutputsOptions, datasetVersionOptions, openLink, publishedKeys } from '@/features/published/queries.ts';
 import { usePreferences, useUpdatePreferences, type Preferences } from '@/features/settings/preferences.ts';
@@ -300,6 +301,10 @@ export function TrainPage() {
     shownStatus === 'COMPLETED' ? 'Done' : shownStatus === 'FAILED' ? 'Failed' : shownStatus === 'CANCELLED' ? 'Stopped' : shownStatus === 'CANCELLING' ? 'Stopping' : shown ? (shownStatus === 'PREPARING' ? 'Preparing' : 'Running') : 'Not started';
   const preparing = shownStatus === 'PREPARING';
   const finished = shownStatus === 'COMPLETED';
+  // The finished banner offers the comparison when the version holds another finished training run of the shown
+  // run's task (the task from the output's settings, as the Compare runs page reads it).
+  const shownTask = taskOf(named?.settings);
+  const canCompare = finished && trainOutputs.some((o) => o.outputId !== named?.outputId && o.state.toUpperCase() === 'COMPLETED' && taskOf(o.settings) === shownTask);
 
   // Choosing a preset fills every field with its values; the choice is remembered like the other defaults.
   const choosePreset = (id: string) => {
@@ -376,6 +381,11 @@ export function TrainPage() {
                 Open the model
               </Link>
             )}
+            {canCompare ? (
+              <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId, optionId: 'experiment' }} search={{ pick: shown.runId }} className="btn btn-sm">
+                Compare with other runs
+              </Link>
+            ) : null}
           </span>
         </div>
       ) : shownStatus === 'FAILED' || shownStatus === 'CANCELLED' ? (
