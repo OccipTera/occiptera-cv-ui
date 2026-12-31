@@ -159,11 +159,12 @@ describe('the settings table', () => {
 describe('the curve cards', () => {
   it('gives each run its letter and series colour, oldest first', () => {
     const runs = ['a', 'b', 'c', 'd', 'e'].map((id) => makeRun(id, { epochs: points([{ map5095: 0.5 }]) }));
-    const card = chartCards(contract, runs).find((candidate) => candidate.title === 'Accuracy (mAP)')!;
+    const card = chartCards(contract, runs, { yolo26n: 'YOLOv8n' }).find((candidate) => candidate.title === 'Accuracy (mAP)')!;
     const spec = card.specFor('map5095');
     expect(spec.series.map((series) => series.endLabel)).toEqual(['A', 'B', 'C', 'D', 'E']);
     expect(spec.series.map((series) => series.colorToken)).toEqual(['--series-1', '--series-2', '--series-3', '--series-4', '--series-5']);
-    expect(spec.series.map((series) => series.label)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    // The legend names the run by its letter and its base model, so colour is never the only cue.
+    expect(spec.series.map((series) => series.label)).toEqual(['A YOLOv8n', 'B YOLOv8n', 'C YOLOv8n', 'D YOLOv8n', 'E YOLOv8n']);
   });
 
   it('does not draw a run whose family lacks the metric', () => {

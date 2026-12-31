@@ -153,7 +153,7 @@ export function settingRows(contract: TrainingContract, runs: CompareRun[], mode
 }
 
 /** One drawn run with its letters and colour, by position. */
-type DrawnRun = { run: CompareRun; metrics: RunMetrics; letter: string; token: string };
+type DrawnRun = { run: CompareRun; metrics: RunMetrics; letter: string; token: string; name: string };
 
 /** The line chart for one chosen metric: one series per run whose family lists it, the letter at the line's end. */
 function lineSpecForMetric(chart: ContractChart, metricId: string, drawn: DrawnRun[], metricById: Map<string, ContractMetric>): LineChartSpec {
@@ -169,7 +169,7 @@ function lineSpecForMetric(chart: ContractChart, metricId: string, drawn: DrawnR
     y: chart.y,
     series: drawn.map((entry) => ({
       id: entry.run.runId,
-      label: entry.letter,
+      label: entry.name === '' ? entry.letter : `${entry.letter} ${entry.name}`,
       colorToken: entry.token,
       endLabel: entry.letter,
       values: xs.map((x) => entry.metrics.epochs.find((point) => point.epoch === x)?.values[metricId] ?? null),
@@ -180,15 +180,22 @@ function lineSpecForMetric(chart: ContractChart, metricId: string, drawn: DrawnR
 /**
  * One card per contract chart that applies to at least one compared run's family. Each card builds the line
  * chart for a chosen metric: one series per run whose family lists it (a run whose family lacks the metric is
- * not drawn), the run's letter at the line's end, the `--series-N` colour by position. The loss card carries
+ * not drawn), the run's letter at the line's end, the `--series-N` colour by position. The legend names each
+ * run by its letter and its base model (`modelNames`), so colour is never the only cue. The loss card carries
  * the loss-scales sentence when the compared base models differ.
  */
-export function chartCards(contract: TrainingContract, runs: CompareRun[]): CompareChartCard[] {
+export function chartCards(contract: TrainingContract, runs: CompareRun[], modelNames: Record<string, string> = {}): CompareChartCard[] {
   const metricById = new Map(contract.metrics.map((metric) => [metric.id, metric]));
   const families = new Set(runs.map((run) => run.family));
   const lettersOf = letters(runs.length);
   const lossesUnranked = !sameBaseModel(runs);
-  const entries: DrawnRun[] = runs.map((run, index) => ({ run, metrics: metricsOf(run), letter: lettersOf[index]!, token: `--series-${index + 1}` }));
+  const entries: DrawnRun[] = runs.map((run, index) => ({
+    run,
+    metrics: metricsOf(run),
+    letter: lettersOf[index]!,
+    token: `--series-${index + 1}`,
+    name: run.modelId != null ? modelNames[run.modelId] ?? run.modelId : '',
+  }));
   return contract.charts
     .filter((chart) => chart.families == null || chart.families.some((family) => families.has(family)))
     .map((chart) => {
