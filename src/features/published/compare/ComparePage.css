@@ -31,6 +31,20 @@
 .cmp-body .cmp-table tbody tr.cmp-differs > th { box-shadow: inset 3px 0 0 var(--accent); }
 .cmp-switch { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-xs); color: var(--muted); }
 
+/* Choose runs: the picker table, its ticks, and the reason on a row that cannot be ticked */
+.cmp-line { margin: -4px 0 0; color: var(--muted); font-size: var(--text-sm); }
+.cmp-pick th:first-child, .cmp-pick td:first-child { width: 1%; padding-left: 14px; padding-right: 0; }
+.cmp-pick input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.cmp-pick input:disabled { cursor: not-allowed; }
+.cmp-pick td { height: 48px; }
+.cmp-pick tr.cmp-off td { color: var(--faint); }
+.cmp-pick tr.cmp-off .dt-strong { color: var(--faint); }
+.cmp-reason { display: block; color: var(--muted); font-size: var(--text-xs); }
+
+/* The comparison's loading shape: grey rows where the two tables and the charts will sit */
+.cmp-skel { display: grid; gap: 10px; padding: 14px; }
+.cmp-skel-row { display: grid; grid-template-columns: 230px repeat(3, minmax(0, 1fr)); gap: 24px; }
+
 /* Curves: one card per contract chart, two by two as the results panel lays them out */
 .cmp-curves { display: grid; gap: 10px; }
 .cmp-curves > h2 { margin: 0; }
@@ -42,4 +56,5 @@
   .cmp-body { --cmp-first: 122px; --cmp-run: 138px; }
   .cmp-body .cmp-table tr > :first-child { padding-left: 10px; }
   .cmp-group-in { left: 10px; }
+  .cmp-skel-row { grid-template-columns: 122px repeat(3, minmax(0, 1fr)); }
 }
