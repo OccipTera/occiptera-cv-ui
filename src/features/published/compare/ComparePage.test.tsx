@@ -96,6 +96,24 @@ describe('the Compare runs page: choosing runs', () => {
     expect(screen.getByRole('button', { name: 'Compare 5 runs' })).toBeEnabled();
   });
 
+  it('keeps the five ticked rows enabled at five ticks, so one can be unticked to make room for the sixth', async () => {
+    await renderApp(open(), server({ outputs: Array.from({ length: 6 }, (_, i) => output(`train-${i}`, { endedAt: `2026-12-${String(i + 1).padStart(2, '0')}T11:00:00+00:00` })) }));
+    const first = await screen.findAllByRole('checkbox');
+    for (let i = 0; i < 5; i += 1) await userEvent.click(first[i]!);
+    // The sixth is full and says why; the five ticked rows are enabled and carry no reason.
+    expect(screen.getAllByRole('checkbox')[5]).toBeDisabled();
+    expect(screen.getAllByRole('checkbox')[5]!.closest('tr')).toHaveTextContent('Five runs at most');
+    for (let i = 0; i < 5; i += 1) {
+      expect(screen.getAllByRole('checkbox')[i]).toBeEnabled();
+      expect(screen.getAllByRole('checkbox')[i]!.closest('tr')).not.toHaveTextContent('Five runs at most');
+    }
+    expect(screen.getByRole('button', { name: 'Compare 5 runs' })).toBeEnabled();
+    // Untick one of the five: the count drops to four and the sixth row becomes enabled.
+    await userEvent.click(screen.getAllByRole('checkbox')[0]!);
+    expect(screen.getByRole('button', { name: 'Compare 4 runs' })).toBeEnabled();
+    expect(screen.getAllByRole('checkbox')[5]).toBeEnabled();
+  });
+
   it('disables the runs of another task with the reason after the first tick', async () => {
     await renderApp(open(), server({ outputs: [output('train-a'), output('train-b', { settings: { modelId: 'yolo26s-cls', task: 'classify', preset: 'balanced' } })] }));
     await screen.findAllByRole('checkbox');
@@ -166,6 +184,35 @@ describe('the Compare runs page: the comparison', () => {
     expect(boxes[0]).toBeChecked();
     expect(boxes[1]).toBeChecked();
     expect(boxes[2]).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Compare 2 runs' })).toBeEnabled();
+  });
+
+  it('ticks only the pick ids the table shows', async () => {
+    await renderApp(open('?pick=train-a,gone-id,train-b'), server({ outputs: [output('train-a'), output('train-b'), output('train-c')] }));
+    const boxes = await screen.findAllByRole('checkbox');
+    expect(boxes).toHaveLength(3);
+    expect(boxes[0]).toBeChecked();
+    expect(boxes[1]).toBeChecked();
+    expect(boxes[2]).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Compare 2 runs' })).toBeEnabled();
+  });
+
+  it('ticks at most five runs the pick address names', async () => {
+    await renderApp(open('?pick=train-0,train-1,train-2,train-3,train-4,train-5'), server({ outputs: Array.from({ length: 6 }, (_, i) => output(`train-${i}`, { endedAt: `2026-12-${String(i + 1).padStart(2, '0')}T11:00:00+00:00` })) }));
+    const boxes = await screen.findAllByRole('checkbox');
+    expect(boxes).toHaveLength(6);
+    for (let i = 0; i < 5; i += 1) expect(boxes[i]).toBeChecked();
+    expect(boxes[5]).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Compare 5 runs' })).toBeEnabled();
+  });
+
+  it('ticks only the first ticked run\'s task when the pick names another task', async () => {
+    await renderApp(open('?pick=train-b,train-a,train-c'), server({ outputs: [output('train-a'), output('train-b', { settings: { modelId: 'yolo26s-cls', task: 'classify', preset: 'balanced' } }), output('train-c')] }));
+    const boxes = await screen.findAllByRole('checkbox');
+    expect(boxes).toHaveLength(3);
+    expect(boxes[0]).toBeChecked();
+    expect(boxes[1]).not.toBeChecked();
+    expect(boxes[2]).toBeChecked();
     expect(screen.getByRole('button', { name: 'Compare 2 runs' })).toBeEnabled();
   });
 });

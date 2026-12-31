@@ -292,6 +292,20 @@ describe('the train page', () => {
     expect(screen.queryByRole('link', { name: 'Compare with other runs' })).not.toBeInTheDocument();
   });
 
+  it('does not offer the comparison when the other finished run is of a tier the account lacks', async () => {
+    const s = server([
+      run({ runId: 'run-1', status: 'COMPLETED', percent: 100, task: 'detect' }),
+      run({ runId: 'run-2', status: 'COMPLETED', percent: 100, task: 'detect', modelId: 'licensed-one', startedAt: '2026-11-14T02:00:00+00:00' }),
+    ]);
+    // The account holds the free tier only: the licensed run does not count as a run to compare with.
+    s.mock.on('GET', '/api/v1/catalog/training-models', () => [
+      { id: 'yolo26n', name: 'yolo26n', family: 'ultralytics.detect', tier: 'free' },
+      { id: 'licensed-one', name: 'licensed-one', family: 'ultralytics.detect', tier: 'licensed' },
+    ]);
+    await open(s, '?run=run-1');
+    expect(screen.queryByRole('link', { name: 'Compare with other runs' })).not.toBeInTheDocument();
+  });
+
   it('offers Publish for a finished model that is not published, then Open the model once it is', async () => {
     const s = server([run({ status: 'COMPLETED', percent: 100 })]);
     let published = false;

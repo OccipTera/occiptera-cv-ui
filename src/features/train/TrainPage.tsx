@@ -23,7 +23,7 @@ import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { useJobRuns } from '@/features/runs/jobRuns.ts';
 import { toast } from '@/shared/ui/toast.ts';
-import { effectiveTier, useTierAllowed } from './entitlement.ts';
+import { effectiveTier, tierHeld, useTierAllowed } from './entitlement.ts';
 import { ModelLicence } from './ModelLicence.tsx';
 import { LazyTrainingResults as TrainingResults } from './results/LazyTrainingResults.tsx';
 import { defaultPreset, parametersForFamily, presetById, relativeTimeLine, shortCode, trainingContractOptions, type ContractLicence, type ContractParameter, type ContractPreset } from './contract.ts';
@@ -302,9 +302,9 @@ export function TrainPage() {
   const preparing = shownStatus === 'PREPARING';
   const finished = shownStatus === 'COMPLETED';
   // The finished banner offers the comparison when the version holds another finished training run of the shown
-  // run's task (the task from the output's settings, as the Compare runs page reads it).
+  // run's task and a tier the account holds (the task from the output's settings, as the Compare runs page reads it).
   const shownTask = taskOf(named?.settings);
-  const canCompare = finished && trainOutputs.some((o) => o.outputId !== named?.outputId && o.state.toUpperCase() === 'COMPLETED' && taskOf(o.settings) === shownTask);
+  const canCompare = finished && trainOutputs.some((o) => o.outputId !== named?.outputId && o.state.toUpperCase() === 'COMPLETED' && taskOf(o.settings) === shownTask && tierHeld(o.settings, models.data ?? [], contract, tierAllowed));
 
   // Choosing a preset fills every field with its values; the choice is remembered like the other defaults.
   const choosePreset = (id: string) => {

@@ -22,21 +22,31 @@ const MAX_RUNS = 5;
 
 /**
  * Why a row cannot be ticked, or null when it can: once one run is ticked the others must do its task, and
- * after the fifth tick the rest are full. The reason sits on the row, in the API's own words where it has them.
+ * after the fifth tick the unticked rows are full. A ticked row is never disabled — it can always be unticked —
+ * so it carries no reason. The reason sits on the row, in the API's own words where it has them.
  */
-function reasonOf(run: PickerRun, firstTask: string | null, ticked: number): string | null {
+function reasonOf(run: PickerRun, firstTask: string | null, ticked: string[]): string | null {
+  if (ticked.includes(run.id)) return null;
   if (firstTask !== null && run.task !== firstTask) return `Different task: ${run.task}`;
-  if (ticked >= MAX_RUNS) return 'Five runs at most';
+  if (ticked.length >= MAX_RUNS) return 'Five runs at most';
   return null;
+}
+
+/** The ticks the address's `pick` asks for: the ids the table shows, of the first shown run's task, at most five. */
+function initialTicks(runs: PickerRun[], initial: string[]): string[] {
+  const present = runs.filter((run) => initial.includes(run.id));
+  const firstTask = present[0]?.task ?? null;
+  return present.filter((run) => run.task === firstTask).slice(0, MAX_RUNS).map((run) => run.id);
 }
 
 /**
  * The "Choose runs" step of the Compare runs page: the version's finished training runs in a table with a
- * checkbox each. The ticks are page state, initialised from the address's `pick`; the Compare button is enabled
- * with two to five of them and hands the ids, oldest first, to the page to put in the address.
+ * checkbox each. The ticks are page state, initialised from the address's `pick` (only the ids the table shows,
+ * of the first shown run's task, at most five); the Compare button is enabled with two to five of them and hands
+ * the ids, oldest first, to the page to put in the address.
  */
 export function RunPicker({ runs, initial, versionName, onCompare }: { runs: PickerRun[]; initial: string[]; versionName: string | undefined; onCompare: (ids: string[]) => void }) {
-  const [ticked, setTicked] = useState<string[]>(initial);
+  const [ticked, setTicked] = useState<string[]>(() => initialTicks(runs, initial));
   const firstTicked = runs.find((run) => ticked.includes(run.id)) ?? null;
   const toggle = (id: string) => setTicked((current) => (current.includes(id) ? current.filter((one) => one !== id) : [...current, id]));
   const compare = () => onCompare(runs.filter((run) => ticked.includes(run.id)).map((run) => run.id));
@@ -68,7 +78,7 @@ export function RunPicker({ runs, initial, versionName, onCompare }: { runs: Pic
               </thead>
               <tbody>
                 {runs.map((run) => {
-                  const reason = reasonOf(run, firstTicked?.task ?? null, ticked.length);
+                  const reason = reasonOf(run, firstTicked?.task ?? null, ticked);
                   return (
                     <tr key={run.id} className={reason ? 'cmp-off' : undefined}>
                       <td>

@@ -4,7 +4,7 @@ import { CircleAlert, GitCompare } from 'lucide-react';
 import { useMemo } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { presetById, trainingContractOptions, type TrainingContract } from '@/features/train/contract.ts';
-import { effectiveTier, useTierAllowed } from '@/features/train/entitlement.ts';
+import { tierHeld, useTierAllowed } from '@/features/train/entitlement.ts';
 import { earlierValue, trainingModelsOptions } from '@/features/train/runs.ts';
 import { isApiError } from '@/shared/api/problem.ts';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -102,13 +102,7 @@ export function ComparePage() {
     const modelsById = new Map((models ?? []).map((model) => [model.id, model]));
     return (outputs ?? [])
       .filter((output) => output.tool === 'train' && output.state.toUpperCase() === 'COMPLETED')
-      .filter((output) => {
-        const modelId = output.settings?.modelId == null ? null : String(output.settings.modelId);
-        const model = modelId == null ? undefined : modelsById.get(modelId);
-        const familyId = model?.family ?? (output.settings?.family == null ? null : String(output.settings.family));
-        const family = familyId == null ? undefined : contract?.families.find((candidate) => candidate.id === familyId);
-        return family != null && tierAllowed(effectiveTier(model?.tier, family.tier));
-      })
+      .filter((output) => tierHeld(output.settings, models ?? [], contract, tierAllowed))
       .sort((a, b) => String(a.endedAt ?? a.createdAt ?? '').localeCompare(String(b.endedAt ?? b.createdAt ?? '')))
       .map((output) => {
         const modelId = output.settings?.modelId == null ? null : String(output.settings.modelId);
