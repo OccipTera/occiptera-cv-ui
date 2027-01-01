@@ -1548,6 +1548,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every background run of yours, active first, then newest
+         * @description One page of your runs across all jobs: ``run_view`` plus the job, dataset, version and ids each page needs.
+         *
+         *     A name or id that cannot be resolved among your own jobs, datasets and machines is left out, never invented.
+         */
+        get: operations["runs_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/training-runs": {
         parameters: {
             query?: never;
@@ -1964,6 +1986,8 @@ export interface components {
              * @default false
              */
             ended: boolean;
+            /** Epoch */
+            epoch?: number | null;
             /** Error */
             error?: string | null;
             /** Finishedat */
@@ -1979,6 +2003,7 @@ export interface components {
              * @default 0
              */
             percent: number;
+            placement?: components["schemas"]["Placement"] | null;
             /** Queueposition */
             queuePosition?: number | null;
             /** Queuedat */
@@ -1994,6 +2019,8 @@ export interface components {
             startedAt?: string | null;
             /** State */
             state: string;
+            /** Totalepochs */
+            totalEpochs?: number | null;
             /** Totalframes */
             totalFrames?: number | null;
             /** Versionid */
@@ -2088,6 +2115,27 @@ export interface components {
             y1: number;
             /** Y2 */
             y2: number;
+        };
+        /**
+         * CardPublished
+         * @description The newest version a job published, with the caller's own dataset it went to.
+         */
+        CardPublished: {
+            /**
+             * Changedsince
+             * @default false
+             */
+            changedSince: boolean;
+            /** Datasetid */
+            datasetId: string;
+            /** Datasetname */
+            datasetName: string;
+            /** Versionid */
+            versionId: string;
+            /** Versionname */
+            versionName?: string | null;
+            /** Versionnumber */
+            versionNumber: number;
         };
         /** CatalogModel */
         CatalogModel: {
@@ -2813,6 +2861,8 @@ export interface components {
              * @default false
              */
             draft: boolean;
+            /** Flaggedpending */
+            flaggedPending?: number | null;
             /** Jobid */
             jobId: string;
             /** Lastaccessedat */
@@ -2831,12 +2881,15 @@ export interface components {
              * @default 0
              */
             objectsCount: number;
+            published?: components["schemas"]["CardPublished"] | null;
             /** Review */
             review?: {
                 [key: string]: unknown;
             } | null;
             /** Status */
             status: string;
+            /** Step */
+            step?: string | null;
             /** Thumbnailurl */
             thumbnailUrl?: string | null;
             /** Videofile */
@@ -3239,6 +3292,16 @@ export interface components {
             /** Type */
             type: string;
         };
+        /**
+         * NotificationChoice
+         * @description One notification kind's delivery: the in-app bell and the browser.
+         */
+        NotificationChoice: {
+            /** Bell */
+            bell: boolean;
+            /** Browser */
+            browser: boolean;
+        };
         /** NotificationList */
         NotificationList: {
             /** Items */
@@ -3472,6 +3535,16 @@ export interface components {
             computeTargets?: {
                 [key: string]: string;
             } | null;
+            /** Notifications */
+            notifications?: {
+                [key: string]: components["schemas"]["NotificationChoice"];
+            } | null;
+            /** Pinnedtools */
+            pinnedTools?: ("train" | "evaluate" | "export" | "try" | "compare")[] | null;
+            /** Runfirst */
+            runFirst?: ("last" | "cloud" | "machine") | null;
+            /** Sidepanel */
+            sidePanel?: ("open" | "collapsed") | null;
             /** Terminaldockcollapsed */
             terminalDockCollapsed?: boolean | null;
             /** Theme */
@@ -3656,6 +3729,85 @@ export interface components {
         ReviewFrames: {
             /** Frames */
             frames: components["schemas"]["ReviewFrame"][];
+        };
+        /**
+         * RunItem
+         * @description One run: what ``GET /jobs/{id}/runs`` sends, plus where it belongs. Everything after ``cancellable`` may be missing.
+         */
+        RunItem: {
+            /**
+             * Cancellable
+             * @default false
+             */
+            cancellable: boolean;
+            /** Currentframe */
+            currentFrame?: number | null;
+            /** Datasetid */
+            datasetId?: string | null;
+            /** Datasetname */
+            datasetName?: string | null;
+            /**
+             * Ended
+             * @default false
+             */
+            ended: boolean;
+            /** Error */
+            error?: string | null;
+            /** Evaluationid */
+            evaluationId?: string | null;
+            /** Exportid */
+            exportId?: string | null;
+            /** Finishedat */
+            finishedAt?: string | null;
+            /** Jobid */
+            jobId: string;
+            /** Jobname */
+            jobName?: string | null;
+            /** Kind */
+            kind: string;
+            /**
+             * Percent
+             * @default 0
+             */
+            percent: number;
+            placement?: components["schemas"]["Placement"] | null;
+            /** Predictionid */
+            predictionId?: string | null;
+            /** Queueposition */
+            queuePosition?: number | null;
+            /** Queuedat */
+            queuedAt?: string | null;
+            /** Runid */
+            runId: string;
+            /** Score */
+            score?: number | null;
+            /** Scorename */
+            scoreName?: string | null;
+            /** Stage */
+            stage?: string | null;
+            /** Startedat */
+            startedAt?: string | null;
+            /** State */
+            state: string;
+            /** Task */
+            task?: string | null;
+            /** Title */
+            title: string;
+            /** Totalframes */
+            totalFrames?: number | null;
+            /** Trainingrunid */
+            trainingRunId?: string | null;
+            /** Versionid */
+            versionId?: string | null;
+            /** Versionname */
+            versionName?: string | null;
+        };
+        /** RunItemList */
+        RunItemList: {
+            /** Items */
+            items: components["schemas"]["RunItem"][];
+            /** Nextcursor */
+            nextCursor?: string | null;
         };
         /**
          * SaveOverrides
@@ -7296,6 +7448,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Model"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runs_list: {
+        parameters: {
+            query?: {
+                /** @description Only these kinds of work (may repeat): evaluation, export, model-export, prediction, quality, reanchor, tracking, training */
+                kind?: string[] | null;
+                /** @description active, completed, failed or cancelled */
+                status?: string | null;
+                datasetId?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunItemList"];
                 };
             };
             /** @description Validation Error */
