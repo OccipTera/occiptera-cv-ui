@@ -87,9 +87,6 @@
   --shade-2: 0 2px 10px rgba(0, 0, 0, 0.08);
   --shade-3: 0 6px 18px rgba(0, 0, 0, 0.14);
   --overlay: 0 16px 44px rgba(20, 22, 30, 0.18), 0 2px 6px rgba(20, 22, 30, 0.08);
-  --card-surface: color-mix(in srgb, var(--surface) 78%, transparent);
-  --card-glow: 0 0 0 1px var(--border), var(--shade-2);
-  --card-glow-hover: 0 0 0 1px var(--border-strong), var(--shade-3);
 
   /* The sign-in page keeps the values it was approved with (#780); app.css applies them under .auth-view. */
   --auth-bg: #ffffff;
@@ -182,7 +179,6 @@
   --shade-2: 0 2px 10px rgba(0, 0, 0, 0.35);
   --shade-3: 0 6px 18px rgba(0, 0, 0, 0.5);
   --overlay: 0 16px 44px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
-  --card-surface: color-mix(in srgb, var(--surface) 62%, transparent);
 
   --auth-bg: #0b1023;
   --auth-surface: #14192c;

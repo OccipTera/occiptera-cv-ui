@@ -56,7 +56,7 @@ export function AppShell() {
           <ThemeApplier />
           <ToastViewport />
           <SessionExpiredDialog />
-          </div>
+        </div>
       </FrameProvider>
     </TooltipProvider>
   );
