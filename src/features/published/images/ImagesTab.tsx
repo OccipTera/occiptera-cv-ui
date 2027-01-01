@@ -80,7 +80,8 @@ export function ImagesTab({ datasetId, versionId, version, dataset, search }: Pr
       </div>
     );
   }
-  if (query.isError) {
+  // The full error box is only for when there is nothing to show; a failed next page keeps the gallery and says so inline.
+  if (query.isError && !query.data) {
     const conflict = isApiError(query.error) && query.error.status === 409;
     return (
       <div role="alert" className="box-empty">
@@ -105,7 +106,8 @@ export function ImagesTab({ datasetId, versionId, version, dataset, search }: Pr
         </p>
       ) : null}
       <div className="di-layout">
-        <div className="di-gallery">
+        {/* The gallery is dimmed while a changed filter loads its first page over the previous one. */}
+        <div className="di-gallery" data-stale={query.isPlaceholderData || undefined}>
           {items.length === 0 ? (
             chosen ? (
               <p className="box-empty">
@@ -133,6 +135,7 @@ export function ImagesTab({ datasetId, versionId, version, dataset, search }: Pr
               picturesAvailable={picturesAvailable}
               hasNextPage={query.hasNextPage}
               isFetchingNextPage={query.isFetchingNextPage}
+              loadMoreError={query.isError && query.data !== undefined}
               fetchNextPage={() => void query.fetchNextPage()}
               count={`Showing ${items.length} of ${first?.total ?? 0}`}
               note={note}
@@ -150,9 +153,9 @@ export function ImagesTab({ datasetId, versionId, version, dataset, search }: Pr
             jobGone={jobGone}
             first={selectedIndex <= 0}
             last={selectedIndex === items.length - 1 && !query.hasNextPage}
-            onPrev={() => void selectFrame(items[selectedIndex - 1]!.frame)}
+            onPrev={() => selectFrame(items[selectedIndex - 1]!.frame)}
             onNext={() => {
-              if (selectedIndex < items.length - 1) void selectFrame(items[selectedIndex + 1]!.frame);
+              if (selectedIndex < items.length - 1) selectFrame(items[selectedIndex + 1]!.frame);
               else void query.fetchNextPage();
             }}
           />

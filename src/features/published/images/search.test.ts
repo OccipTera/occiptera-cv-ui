@@ -4,8 +4,8 @@ import { parseDatasetSearch } from './search.ts';
 describe('parseDatasetSearch', () => {
   it('keeps each value the page understands', () => {
     expect(
-      parseDatasetSearch({ version: 'dsv_1', tab: 'overview', split: 'train', cls: 'car', finding: 'tiny', every: 'all', labels: 'off', frame: 12 }),
-    ).toEqual({ version: 'dsv_1', tab: 'overview', split: 'train', cls: 'car', finding: 'tiny', every: 'all', labels: 'off', frame: 12 });
+      parseDatasetSearch({ version: 'dsv_1', tab: 'overview', split: 'train', cls: '3', finding: 'tiny', every: 'all', labels: 'off', frame: 12 }),
+    ).toEqual({ version: 'dsv_1', tab: 'overview', split: 'train', cls: '3', finding: 'tiny', every: 'all', labels: 'off', frame: 12 });
   });
 
   it('keeps the tab only when it is one of the two', () => {
@@ -22,6 +22,14 @@ describe('parseDatasetSearch', () => {
   it('keeps a class id as text even when the router hands it over as a number', () => {
     expect(parseDatasetSearch({ cls: 0 })).toEqual({ cls: '0' });
     expect(parseDatasetSearch({ cls: '' })).toEqual({});
+  });
+
+  it('keeps a class id only when it is all digits', () => {
+    expect(parseDatasetSearch({ cls: 'abc' })).toEqual({});
+    expect(parseDatasetSearch({ cls: '-1' })).toEqual({});
+    expect(parseDatasetSearch({ cls: '1.5' })).toEqual({});
+    expect(parseDatasetSearch({ cls: '3' })).toEqual({ cls: '3' });
+    expect(parseDatasetSearch({ cls: 3 })).toEqual({ cls: '3' });
   });
 
   it('keeps a frame only when it is a whole number of 0 or more', () => {

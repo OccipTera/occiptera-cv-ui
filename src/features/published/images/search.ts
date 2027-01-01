@@ -20,8 +20,9 @@ export function parseDatasetSearch(search: Record<string, unknown>): DatasetSear
   if (version) out.version = version;
   if (search.tab === 'images' || search.tab === 'overview') out.tab = search.tab;
   if (search.split === 'train' || search.split === 'val') out.split = search.split;
+  // The class id is a number in the address; anything that is not all digits is dropped, never sent as NaN.
   const cls = text(search.cls);
-  if (cls) out.cls = cls;
+  if (/^\d+$/.test(cls)) out.cls = cls;
   const finding = text(search.finding);
   if (finding) out.finding = finding;
   if (search.every === 'all') out.every = 'all';

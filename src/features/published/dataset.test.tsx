@@ -150,9 +150,9 @@ describe('the dataset page', () => {
 
   it('says the job was deleted and offers no way back into it', async () => {
     await renderApp('/datasets/ds_1?tab=overview', server({ dataset: { jobDeleted: true, sourceVideo: null } }));
-    const origin = await screen.findByLabelText('Where it came from');
-    expect(origin).toHaveTextContent('has been deleted');
-    expect(within(origin).queryByRole('link')).toBeNull();
+    // The header's notice is the one copy on every tab; the Source box is not rendered for the deleted case.
+    expect(await screen.findByText('The job this dataset was made in has been deleted. The dataset and its models are kept.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Where it came from')).toBeNull();
   });
 
   it('offers no Train or Export for a version that is still being built, and says so', async () => {

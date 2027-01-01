@@ -145,7 +145,7 @@ check((await page.getByRole('link', { name: 'Run again' }).count()) === 2, 'each
 check((await page.getByLabel('Where it came from').getByRole('link', { name: 'fix them in the job' }).count()) === 1, 'it links back to the job to fix labels');
 check((await page.getByRole('link', { name: /^Train a model on/ }).count()) === 1 && (await page.getByRole('link', { name: /^Export on/ }).count()) === 1, 'the cards offer Train a model and Export on the version');
 check((await page.getByRole('list', { name: 'Try and measure' }).getByRole('listitem').count()) === 2, 'two more options are shown as coming soon');
-check((await page.getByRole('combobox', { name: 'Version' }).count()) === 0, 'there is no version list: the Versions card picks the version');
+check((await page.getByRole('combobox', { name: 'Version' }).count()) === 1, 'the header has the version list');
 await page.screenshot({ path: 'e2e/out/dataset-page.png', fullPage: true });
 await page.goto(`${APP}/datasets/ds_1/dsv_1/experiment`);
 await page.waitForFunction(() => location.pathname === '/runs', null, { timeout: 8000 });

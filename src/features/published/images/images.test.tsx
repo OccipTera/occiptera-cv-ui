@@ -30,9 +30,41 @@ interface ServerOpts {
   jobDeleted?: boolean;
 }
 
+/** The images endpoint's answer for one request, from the query the page sent: split, classId, finding, every, limit and cursor. */
+function imagesResponse(request: Request, pictures?: { available: boolean; message?: string | null; reason?: string | null }): unknown {
+  const url = new URL(request.url);
+  const split = url.searchParams.get('split');
+  const classId = url.searchParams.get('classId');
+  const finding = url.searchParams.get('finding');
+  const every = Number(url.searchParams.get('every') ?? '10');
+  const limit = Number(url.searchParams.get('limit') ?? '48');
+  const cursor = Number(url.searchParams.get('cursor') ?? '0');
+  const all = images();
+  let list = all;
+  if (split) list = list.filter((image) => image.split === split || image.split === 'both');
+  if (classId !== null) list = list.filter((image) => image.boxes.some((box) => box.classId === Number(classId)));
+  if (finding) list = list.filter((image) => image.findings.some((entry) => entry.reason === finding));
+  const stepped = list.filter((_, index) => index % every === 0);
+  const page = stepped.slice(cursor, cursor + limit);
+  return {
+    items: page,
+    total: stepped.length,
+    nextCursor: cursor + limit < stepped.length ? String(cursor + limit) : null,
+    filters: {
+      splits: { train: all.filter((image) => image.split === 'train').length, val: all.filter((image) => image.split === 'val').length },
+      classes: CLASSES.map((entry) => ({ ...entry, images: all.filter((image) => image.boxes.some((box) => box.classId === entry.classId)).length })),
+      findings: { checked: true, message: null, truncated: false, items: [{ reason: 'tiny boxes', images: all.filter((image) => image.findings.length > 0).length }] },
+    },
+    frame: { width: 320, height: 180 },
+    pictures: pictures ?? { available: true, message: null, reason: null },
+    indexTruncated: false,
+    skippedFiles: 0,
+    skippedLines: 0,
+  };
+}
+
 function server(opts: ServerOpts = {}) {
   const mock = mockApi();
-  const all = images();
   mock.on('GET', '/api/v1/datasets/:id', () => ({
     datasetId: 'ds_1', name: 'Street', createdAt: '2026-11-10T10:00:00+00:00', updatedAt: '2026-11-18T10:00:00+00:00', sourceJobIds: ['1001'],
     sourceVideo: 'street.mp4', jobDeleted: opts.jobDeleted ?? false, versionCount: 1, newestVersion: null, frameCount: 120,
@@ -43,34 +75,7 @@ function server(opts: ServerOpts = {}) {
   }));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid/images', (request) => {
     if (opts.fail) return json({ code: 'http.409', detail: 'busy' }, opts.fail);
-    const url = new URL(request.url);
-    const split = url.searchParams.get('split');
-    const classId = url.searchParams.get('classId');
-    const finding = url.searchParams.get('finding');
-    const every = Number(url.searchParams.get('every') ?? '10');
-    const limit = Number(url.searchParams.get('limit') ?? '48');
-    const cursor = Number(url.searchParams.get('cursor') ?? '0');
-    let list = all;
-    if (split) list = list.filter((image) => image.split === split || image.split === 'both');
-    if (classId !== null) list = list.filter((image) => image.boxes.some((box) => box.classId === Number(classId)));
-    if (finding) list = list.filter((image) => image.findings.some((entry) => entry.reason === finding));
-    const stepped = list.filter((_, index) => index % every === 0);
-    const page = stepped.slice(cursor, cursor + limit);
-    return {
-      items: page,
-      total: stepped.length,
-      nextCursor: cursor + limit < stepped.length ? String(cursor + limit) : null,
-      filters: {
-        splits: { train: all.filter((image) => image.split === 'train').length, val: all.filter((image) => image.split === 'val').length },
-        classes: CLASSES.map((entry) => ({ ...entry, images: all.filter((image) => image.boxes.some((box) => box.classId === entry.classId)).length })),
-        findings: { checked: true, message: null, truncated: false, items: [{ reason: 'tiny boxes', images: all.filter((image) => image.findings.length > 0).length }] },
-      },
-      frame: { width: 320, height: 180 },
-      pictures: opts.pictures ?? { available: true, message: null, reason: null },
-      indexTruncated: false,
-      skippedFiles: 0,
-      skippedLines: 0,
-    };
+    return imagesResponse(request, opts.pictures);
   });
   return mock;
 }
@@ -183,6 +188,57 @@ describe('the Images tab of the dataset page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
     await waitFor(() => expect(screen.getAllByRole('button', { name: /^Frame / })).toHaveLength(96));
     expect(lastQuery(mock).get('cursor')).toBe('48');
+  });
+
+  it('keeps the gallery when the next page fails and loads it on Try again', async () => {
+    const mock = server();
+    let failNext = true;
+    let calls = 0;
+    mock.on('GET', '/api/v1/datasets/:id/versions/:vid/images', (request) => {
+      calls += 1;
+      if (failNext && calls > 1) return json({ code: 'http.500', detail: 'The next page could not be read.' }, 500);
+      return imagesResponse(request);
+    });
+    await renderApp('/datasets/ds_1?every=all', mock);
+    await screen.findByRole('button', { name: 'Frame 000000' });
+    expect(screen.getAllByRole('button', { name: /^Frame / })).toHaveLength(48);
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    // The gallery keeps its tiles; the inline alert stands beside Load more, and the full error box is not there.
+    const line = await screen.findByText('More images could not be loaded.');
+    expect(line.closest('[role="alert"]')).not.toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Frame / })).toHaveLength(48);
+    expect(screen.queryByText('The images could not be loaded.')).not.toBeInTheDocument();
+    failNext = false;
+    await userEvent.click(within(line.closest('[role="alert"]')!).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Frame / })).toHaveLength(96));
+  });
+
+  it('keeps the filter row mounted and focused while a changed filter loads', async () => {
+    const mock = server();
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    mock.on('GET', '/api/v1/datasets/:id/versions/:vid/images', async (request) => {
+      calls += 1;
+      if (calls > 1) await held;
+      return imagesResponse(request);
+    });
+    await renderApp('/datasets/ds_1', mock);
+    await screen.findByRole('button', { name: 'Frame 000000' });
+    const chip = screen.getByRole('button', { name: /car/ });
+    chip.focus();
+    expect(chip).toHaveFocus();
+    await userEvent.click(chip);
+    // The second response is held open: the filter row is the same node, still in the document and still focused.
+    expect(screen.getByRole('button', { name: /car/ })).toBe(chip);
+    expect(chip).toBeInTheDocument();
+    expect(chip).toHaveFocus();
+    release!();
+    await waitFor(() => expect(lastQuery(mock).get('classId')).toBe('0'));
+    expect(screen.getByRole('button', { name: /car/ })).toBe(chip);
+    expect(chip).toHaveFocus();
   });
 
   it('reaches a tile with Tab and selects it with Space', async () => {

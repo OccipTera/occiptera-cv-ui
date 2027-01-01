@@ -1,4 +1,4 @@
-import { infiniteQueryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, keepPreviousData } from '@tanstack/react-query';
 import { z } from 'zod';
 import type { Api } from '@/shared/api/client.ts';
 
@@ -80,7 +80,8 @@ export function versionImagesOptions(api: Api, datasetId: string, versionId: str
           path: { dataset_id: datasetId, version_id: versionId },
           query: {
             split: filters.split ?? null,
-            classId: filters.cls === undefined ? null : Number(filters.cls),
+            // The class id goes to the API only as all digits; anything else would arrive as NaN.
+            classId: filters.cls !== undefined && /^\d+$/.test(filters.cls) ? Number(filters.cls) : null,
             finding: filters.finding || null,
             every: filters.every,
             limit: IMAGES_PAGE_SIZE,
@@ -93,5 +94,7 @@ export function versionImagesOptions(api: Api, datasetId: string, versionId: str
     },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    // A changed filter keeps the previous pages on screen while the new one loads, so the filter row never unmounts.
+    placeholderData: keepPreviousData,
   });
 }

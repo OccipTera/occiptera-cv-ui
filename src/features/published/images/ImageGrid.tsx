@@ -14,6 +14,8 @@ interface Props {
   picturesAvailable: boolean;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
+  /** The next page failed to load: the gallery stays, with an inline alert beside "Load more". */
+  loadMoreError: boolean;
   fetchNextPage: () => void;
   /** "Showing n of total", under the grid. */
   count: string;
@@ -22,13 +24,13 @@ interface Props {
 }
 
 /** The gallery: the tiles, the sentinel that loads the next page as it comes into view, "Load more" for the keyboard, and the count. */
-export function ImageGrid({ items, selectedFrame, onSelect, showBoxes, size, colors, palette, picturesAvailable, hasNextPage, isFetchingNextPage, fetchNextPage, count, note }: Props) {
+export function ImageGrid({ items, selectedFrame, onSelect, showBoxes, size, colors, palette, picturesAvailable, hasNextPage, isFetchingNextPage, loadMoreError, fetchNextPage, count, note }: Props) {
   const sentinel = useRef<HTMLDivElement>(null);
 
-  // Scrolling to the end brings the next page in (where the browser can tell us).
+  // Scrolling to the end brings the next page in (where the browser can tell us); while the error stands, it waits for the button.
   useEffect(() => {
     const node = sentinel.current;
-    if (!node || !hasNextPage || typeof IntersectionObserver === 'undefined') return;
+    if (!node || !hasNextPage || loadMoreError || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) fetchNextPage();
@@ -37,7 +39,7 @@ export function ImageGrid({ items, selectedFrame, onSelect, showBoxes, size, col
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasNextPage, fetchNextPage]);
+  }, [hasNextPage, loadMoreError, fetchNextPage]);
 
   return (
     <>
@@ -62,6 +64,14 @@ export function ImageGrid({ items, selectedFrame, onSelect, showBoxes, size, col
           <Button busy={isFetchingNextPage} onClick={fetchNextPage}>
             Load more
           </Button>
+          {loadMoreError ? (
+            <p role="alert" className="muted di-more-error">
+              More images could not be loaded.{' '}
+              <Button variant="ghost" size="sm" onClick={fetchNextPage}>
+                Try again
+              </Button>
+            </p>
+          ) : null}
         </div>
       ) : null}
       {items.length > 0 ? (

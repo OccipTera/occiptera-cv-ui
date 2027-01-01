@@ -615,34 +615,37 @@ export function DatasetPage() {
                   </ul>
                 </section>
 
-                <section className="box" aria-label="Where it came from">
-                  <div className="box-head">
-                    <h2 className="box-title">
-                      <Clapperboard aria-hidden="true" /> Source
-                    </h2>
-                  </div>
-                  <div className="box-body">
-                    {d.jobDeleted || !jobId ? (
-                      <p className="muted">The job this dataset was made in has been deleted. The dataset and its models are kept.</p>
-                    ) : (
-                      <>
-                        <p className="ds-source">
-                          Made in{' '}
-                          <Link to="/jobs/$jobId" params={{ jobId }}>
-                            {d.jobName?.trim() ? d.jobName : (d.sourceVideo ? `the job for ${d.sourceVideo}` : `job ${jobId}`)}
-                          </Link>
-                        </p>
-                        <p className="muted ds-small">
-                          Labels are changed in the job:{' '}
-                          <Link to="/jobs/$jobId/review" params={{ jobId }}>
-                            fix them in the job
-                          </Link>{' '}
-                          and publish again to make the next version.
-                        </p>
-                      </>
-                    )}
-                  </div>
-                </section>
+                {/* The header's job-deleted notice is on every tab, so the deleted case shows nothing here rather than a second copy. */}
+                {d.jobDeleted ? null : (
+                  <section className="box" aria-label="Where it came from">
+                    <div className="box-head">
+                      <h2 className="box-title">
+                        <Clapperboard aria-hidden="true" /> Source
+                      </h2>
+                    </div>
+                    <div className="box-body">
+                      {!jobId ? (
+                        <p className="muted">The job this dataset was made in has been deleted. The dataset and its models are kept.</p>
+                      ) : (
+                        <>
+                          <p className="ds-source">
+                            Made in{' '}
+                            <Link to="/jobs/$jobId" params={{ jobId }}>
+                              {d.jobName?.trim() ? d.jobName : (d.sourceVideo ? `the job for ${d.sourceVideo}` : `job ${jobId}`)}
+                            </Link>
+                          </p>
+                          <p className="muted ds-small">
+                            Labels are changed in the job:{' '}
+                            <Link to="/jobs/$jobId/review" params={{ jobId }}>
+                              fix them in the job
+                            </Link>{' '}
+                            and publish again to make the next version.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </section>
+                )}
               </div>
             </div>
           </>
