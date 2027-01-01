@@ -6,7 +6,7 @@ import type { JobCard as Card } from './model.ts';
 import { JobCard } from './JobCard.tsx';
 
 /** How many of the latest jobs the section shows beside the upload tile. */
-const SHOWN = 7;
+const SHOWN = 4;
 
 /**
  * The jobs to pick up again: the upload tile first (click, Enter or Space, or drop a video), then the latest jobs as cards.

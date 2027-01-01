@@ -27,6 +27,7 @@
 .home-stage-arrow svg { width: 13px; height: 13px; }
 
 /* A section head: the name at the left, its "All …" link at the right. */
+.home-continue { display: grid; gap: 12px; }
 .home-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .home-section-title { margin: 0; font-size: var(--text-md); font-weight: 600; }
 
