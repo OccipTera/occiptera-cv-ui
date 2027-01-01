@@ -453,6 +453,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/datasets/{dataset_id}/versions/{version_id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The images of a version with its own labels, filtered and in pages
+         * @description Labels are the version's own files, whatever happened to the job since. A picture is linked only through the signed-in content
+         *     route, and only while the source job exists, is yours and its video is the one the version was made from; ``pictures`` says why not.
+         */
+        get: operations["datasets_versionImages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/datasets/{dataset_id}/versions/{version_id}/outputs": {
         parameters: {
             query?: never;
@@ -2296,6 +2317,24 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * DatasetHealthSummary
+         * @description The saved health check of the newest ready version, as the dataset list shows it. ``state`` is always ``ready``:
+         *     a check that is queued, running or failed has no saved document, so it is not shown here.
+         */
+        DatasetHealthSummary: {
+            headline?: components["schemas"]["HealthHeadline"] | null;
+            /**
+             * State
+             * @constant
+             */
+            state: "ready";
+            /**
+             * Warnings
+             * @default 0
+             */
+            warnings: number;
+        };
         /** DatasetList */
         DatasetList: {
             /** Items */
@@ -2426,6 +2465,7 @@ export interface components {
              * @default 0
              */
             frameCount: number;
+            health?: components["schemas"]["DatasetHealthSummary"] | null;
             /**
              * Jobdeleted
              * @default false
@@ -2441,6 +2481,8 @@ export interface components {
              * @default 0
              */
             outputsCount: number;
+            /** Samples */
+            samples?: components["schemas"]["VersionImage"][] | null;
             /** Sizebytes */
             sizeBytes?: number | null;
             /** Sourcejobids */
@@ -2820,6 +2862,18 @@ export interface components {
             /** Versionid */
             versionId: string;
         };
+        /**
+         * HealthHeadline
+         * @description The headline of a saved health document: its title, its text and the next step it names.
+         */
+        HealthHeadline: {
+            /** Nextstep */
+            nextStep: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
         /** Histogram */
         Histogram: {
             /** Edges */
@@ -2834,6 +2888,80 @@ export interface components {
             boxArea: components["schemas"]["Histogram"];
             objectsPerFrame: components["schemas"]["Histogram"];
             timeline: components["schemas"]["Histogram"];
+        };
+        /** ImageBox */
+        ImageBox: {
+            /** Box */
+            box: number[];
+            /** Classid */
+            classId: number;
+            /** Classname */
+            className?: string | null;
+            /** Outline */
+            outline?: number[][] | null;
+        };
+        /** ImageClassCount */
+        ImageClassCount: {
+            /** Classid */
+            classId: number;
+            /** Images */
+            images: number;
+            /** Name */
+            name?: string | null;
+        };
+        /** ImageFilters */
+        ImageFilters: {
+            /** Classes */
+            classes: components["schemas"]["ImageClassCount"][];
+            findings: components["schemas"]["ImageFindingFilter"];
+            /** Splits */
+            splits: {
+                [key: string]: number;
+            };
+        };
+        /** ImageFinding */
+        ImageFinding: {
+            /** Detail */
+            detail: string;
+            /** Reason */
+            reason: string;
+        };
+        /** ImageFindingCount */
+        ImageFindingCount: {
+            /** Images */
+            images: number;
+            /** Reason */
+            reason: string;
+        };
+        /** ImageFindingFilter */
+        ImageFindingFilter: {
+            /** Checked */
+            checked: boolean;
+            /** Items */
+            items: components["schemas"]["ImageFindingCount"][];
+            /** Message */
+            message?: string | null;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /** ImageFrameSize */
+        ImageFrameSize: {
+            /** Height */
+            height: number;
+            /** Width */
+            width: number;
+        };
+        /** ImagePictures */
+        ImagePictures: {
+            /** Available */
+            available: boolean;
+            /** Message */
+            message?: string | null;
+            /** Reason */
+            reason?: ("job_deleted" | "video_replaced" | "unavailable") | null;
         };
         /** Inputs */
         Inputs: {
@@ -4241,6 +4369,51 @@ export interface components {
              */
             state: "none" | "queued" | "running" | "ready" | "failed";
         };
+        /** VersionImage */
+        VersionImage: {
+            /** Boxes */
+            boxes: components["schemas"]["ImageBox"][];
+            /** Findings */
+            findings: components["schemas"]["ImageFinding"][];
+            /** Frame */
+            frame: number;
+            /** Jobid */
+            jobId: string;
+            /** Previewurl */
+            previewUrl?: string | null;
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "train" | "val" | "both";
+        };
+        /** VersionImagePage */
+        VersionImagePage: {
+            filters: components["schemas"]["ImageFilters"];
+            frame: components["schemas"]["ImageFrameSize"];
+            /**
+             * Indextruncated
+             * @default false
+             */
+            indexTruncated: boolean;
+            /** Items */
+            items: components["schemas"]["VersionImage"][];
+            /** Nextcursor */
+            nextCursor?: string | null;
+            pictures: components["schemas"]["ImagePictures"];
+            /**
+             * Skippedfiles
+             * @default 0
+             */
+            skippedFiles: number;
+            /**
+             * Skippedlines
+             * @default 0
+             */
+            skippedLines: number;
+            /** Total */
+            total: number;
+        };
         /** VersionList */
         VersionList: {
             /** Draftchangedsince */
@@ -5180,6 +5353,53 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    datasets_versionImages: {
+        parameters: {
+            query?: {
+                split?: ("train" | "val") | null;
+                classId?: number | null;
+                finding?: string | null;
+                /** @description Keep every Nth image of the filtered list */
+                every?: number;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                dataset_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionImagePage"];
+                };
+            };
+            /** @description The files of this version cannot be read just now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
