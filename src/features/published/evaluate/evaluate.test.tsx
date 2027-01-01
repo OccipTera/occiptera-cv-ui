@@ -248,6 +248,11 @@ describe('the Evaluate a model page: starting', () => {
     expect(rows[0]).not.toBeChecked();
   });
 
+  it('says models with no class in common with this dataset are listed as unavailable', async () => {
+    await renderApp('/tools/evaluate?dataset=ds_1&version=dsv_3', server());
+    expect(await screen.findByText('Models with no class in common with this dataset are listed as unavailable.')).toBeInTheDocument();
+  });
+
   it('tells two otherwise identical models apart by the end of their run id', async () => {
     const twins = server({ candidates: { models: [candidate('run_20261224_1e6a9c2f'), candidate('run_20261224_77b0d4e1')], splits: SPLITS } });
     await renderApp('/tools/evaluate?dataset=ds_1&version=dsv_3', twins);

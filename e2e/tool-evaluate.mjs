@@ -139,7 +139,7 @@ for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
       check('the first evaluable model is chosen', await page.getByRole('radio', { name: /yolo26s/ }).first().isChecked(), 'the first model is not checked');
       const overlapSub = (await (await page.getByRole('radio', { name: /yolo26n/ }).first()).locator('.ev-tool-card-sub').textContent()) ?? '';
       check('the overlap line is on the card', overlapSub.includes('2 of 4 classes match'), 'the overlap line is missing');
-      check('the listed note is there', (await page.getByText('Only models that share a class with this dataset are listed.').count()) === 1, 'the note is missing');
+      check('the listed note is there', (await page.getByText('Models with no class in common with this dataset are listed as unavailable.').count()) === 1, 'the note is missing');
       check('the image-set cards carry the counts', (await page.getByRole('radiogroup', { name: 'Images to score' }).getByRole('radio').count()) === 3, 'the image cards are missing');
       check('the same-video note shows under the image sets', (await page.getByText('This version comes from the same video the model trained on').count()) === 1, 'the note is missing');
       check('the summary rows are filled', (await page.getByRole('region', { name: 'Summary' }).getByText('segment_sample_DATA v2').count()) === 1, 'the dataset row is missing');

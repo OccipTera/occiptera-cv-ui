@@ -261,7 +261,7 @@ export function EvaluateToolPage() {
                       </div>
                     </>
                   ) : null}
-                  {!loading && models.length > 0 ? <p className="ev-tool-note">Only models that share a class with this dataset are listed.</p> : null}
+                  {!loading && models.length > 0 ? <p className="ev-tool-note">Models with no class in common with this dataset are listed as unavailable.</p> : null}
                 </div>
                 {models.length > 0 ? (
                   <div className="ev-tool-group">
