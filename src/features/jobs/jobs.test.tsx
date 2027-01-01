@@ -414,6 +414,7 @@ describe('the overview page', () => {
       unreadCount: 1,
       nextCursor: null,
     }));
+    mock.on('GET', '/api/v1/runs', () => ({ items: [] }));
     mock.on('GET', '/api/v1/datasets', () => ({
       items: [
         {
@@ -429,7 +430,13 @@ describe('the overview page', () => {
   }
 
   it('shows the stage strip, the continue working cards and what is running', async () => {
-    await renderApp('/', homeServer());
+    const mock = homeServer();
+    mock.on('GET', '/api/v1/runs', () => ({
+      items: [
+        { runId: 'done-1', jobId: '1', kind: 'training', state: 'COMPLETED', percent: 100, ended: true, title: '', jobName: 'Street cars', datasetName: 'Street', versionName: 'v1', score: 0.712, scoreName: 'mAP50', finishedAt: '2026-11-20T09:00:00+00:00' },
+      ],
+    }));
+    await renderApp('/', mock);
     expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
 
     const stages = screen.getByRole('navigation', { name: 'Stages' });
@@ -449,14 +456,16 @@ describe('the overview page', () => {
     expect(within(recent).getByRole('article', { name: 'Street cars' })).toBeInTheDocument();
     expect(within(recent).getByRole('article', { name: 'Harbour' })).toBeInTheDocument();
 
-    const running = screen.getByRole('region', { name: 'Running now' });
-    expect(within(running).getByText('Harbour')).toBeInTheDocument();
-    // A badge says the state; the list is not a progress list.
-    expect(within(running).getByText('Tracking')).toBeInTheDocument();
-    expect(within(running).queryByRole('progressbar')).toBeNull();
-    // What ended is a notification: the newest ones sit under Recently finished.
-    expect(within(running).getByText('Training finished')).toBeInTheDocument();
-    expect(within(running).getByText('Tracking failed')).toBeInTheDocument();
+    const runs = screen.getByRole('region', { name: 'Runs' });
+    // The card opens on the tab that has the work: Running while something runs.
+    expect(within(runs).getByRole('button', { name: /Running 1/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(runs).getByText('Harbour')).toBeInTheDocument();
+    // The running row carries its progress: the percent and a bar.
+    expect(within(runs).getByText('42%')).toBeInTheDocument();
+    expect(within(runs).getByRole('button', { name: 'Stop Tracking' })).toBeInTheDocument();
+    // The Recent tab lists the ended runs of /api/v1/runs.
+    await userEvent.click(within(runs).getByRole('button', { name: 'Recent' }));
+    expect(await within(runs).findByText(/Result ready/)).toBeInTheDocument();
 
     const datasets = screen.getByRole('region', { name: 'Latest datasets' });
     expect(within(datasets).getByRole('link', { name: 'Street' })).toBeInTheDocument();
@@ -465,7 +474,7 @@ describe('the overview page', () => {
     expect(within(models).getByRole('link', { name: 'yolov8n' })).toBeInTheDocument();
   });
 
-  it('links each Running now row to where that work is done', async () => {
+  it('links each running row to where that work is done', async () => {
     const mock = homeServer();
     mock.on('GET', '/api/v1/me/activity', () => ({
       items: [
@@ -476,13 +485,13 @@ describe('the overview page', () => {
       ],
     }));
     await renderApp('/', mock);
-    const running = await screen.findByRole('region', { name: 'Running now' });
-    expect(within(running).getByRole('link', { name: 'Open Harbour' })).toHaveAttribute('href', '/jobs/2/track');
-    expect(within(running).getByRole('link', { name: 'Open Bridge' })).toHaveAttribute('href', '/jobs/3/review');
-    expect(within(running).getByRole('link', { name: 'Open Street v1 · Street cars' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_1');
+    const runs = await screen.findByRole('region', { name: 'Runs' });
+    expect(within(runs).getByRole('link', { name: 'Open Tracking' })).toHaveAttribute('href', '/jobs/2/track');
+    expect(within(runs).getByRole('link', { name: 'Open Quality check' })).toHaveAttribute('href', '/jobs/3/review');
+    expect(within(runs).getByRole('link', { name: 'Open Publish' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_1');
     // A try-out's entry names no model run and no prediction, so its Open goes to the Models list.
-    expect(within(running).getByText('Trying a model')).toBeInTheDocument();
-    expect(within(running).getByRole('link', { name: 'Open Tunnel' })).toHaveAttribute('href', '/models');
+    expect(within(runs).getByText('Trying a model')).toBeInTheDocument();
+    expect(within(runs).getByRole('link', { name: 'Open Trying a model' })).toHaveAttribute('href', '/models');
   });
 
   it('reads the training worker\'s mAP50 key for a model score', async () => {
@@ -523,33 +532,18 @@ describe('the overview page', () => {
     expect(await screen.findByRole('dialog', { name: 'New job' })).toBeInTheDocument();
   });
 
-  it('shows a running publish with a badge and no bar, and keeps the five newest ended under Recently finished', async () => {
+  it('names a running publish by its dataset and version, and offers no Stop when it cannot be cancelled', async () => {
     const mock = homeServer();
-    // A publish is running, and seven notifications have arrived: only the five newest may show.
-    // Newest first, as the server sends them: Job 6 is the newest, Job 0 the oldest.
-    const ended = Array.from({ length: 7 }, (_, i) => ({
-      id: `end-${i}`, type: i % 2 ? 'training.completed' : 'tracking.completed', level: 'success', title: `Job ${6 - i}`,
-      body: '', createdAt: `2026-11-20T1${6 - i}:00:00+00:00`, readAt: null, source: { jobId: `j${6 - i}` },
-    }));
     mock.on('GET', '/api/v1/me/activity', () => ({
       items: [{ jobId: '1', jobName: 'Street cars', kind: 'publish', state: 'PUBLISHING', percent: 50, runId: 'pub-1', ended: false, datasetName: 'Street cars', versionName: 'v2' }],
     }));
-    mock.on('GET', '/api/v1/me/notifications', () => ({ items: ended, unreadCount: ended.length, nextCursor: null }));
     await renderApp('/', mock);
-    const running = await screen.findByRole('region', { name: 'Running now' });
-    // The publish is named by its dataset and version, with a badge and no progress bar.
-    expect(within(running).getByText('Street cars v2 · Street cars')).toBeInTheDocument();
-    expect(within(running).getByText('Publish')).toBeInTheDocument();
-    expect(within(running).queryByRole('progressbar')).toBeNull();
-    // The sub-list is "Recently finished" and holds the five newest notifications.
-    const finished = within(running).getByRole('list', { name: 'Recently finished' });
-    const rows = within(finished).getAllByRole('listitem');
-    expect(rows).toHaveLength(5);
-    // The two oldest (Job 0, Job 1) are dropped; the rest, newest first, remain.
-    expect(finished).toHaveTextContent('Job 6');
-    expect(finished).toHaveTextContent('Job 2');
-    expect(finished).not.toHaveTextContent('Job 0');
-    expect(finished).not.toHaveTextContent('Job 1');
+    const runs = await screen.findByRole('region', { name: 'Runs' });
+    // The publish is named by its dataset and version, with its kind line.
+    expect(within(runs).getByText('Street cars v2 · Street cars')).toBeInTheDocument();
+    expect(within(runs).getByText('Publish')).toBeInTheDocument();
+    // A publish cannot be stopped from here: no Stop button.
+    expect(within(runs).queryByRole('button', { name: /Stop/ })).toBeNull();
   });
 
   it('keeps the upload tile and the New job button when there are no jobs', async () => {
@@ -560,6 +554,98 @@ describe('the overview page', () => {
     expect(within(recent).getByRole('button', { name: 'Upload a new video' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New job' })).toBeInTheDocument();
     expect(within(recent).queryByRole('article')).toBeNull();
+  });
+});
+
+describe('the Runs and Compute cards', () => {
+  /** Home with the given running entries and machines. */
+  function homeWith(activity: unknown[], machines: unknown[] = []) {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/me/activity', () => ({ items: activity }));
+    mock.on('GET', '/api/v1/runs', () => ({ items: [] }));
+    mock.on('GET', '/api/v1/compute/machines', () => ({ items: machines }));
+    return mock;
+  }
+
+  it('opens on Recent when nothing is running, and the Running tab says what to do', async () => {
+    await renderApp('/', homeWith([]));
+    const runs = await screen.findByRole('region', { name: 'Runs' });
+    expect(within(runs).getByRole('button', { name: 'Recent' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(runs).getByRole('button', { name: /Running 0/ }));
+    expect(within(runs).getByText('Nothing is running. Start tracking from a job, or train a model from a dataset.')).toBeInTheDocument();
+  });
+
+  it('shows Stop only on the cancellable rows and posts the cancel call of its kind', async () => {
+    const mock = homeWith([
+      { runId: 't1', jobId: '2', jobName: 'Harbour', kind: 'tracking', state: 'RUNNING', percent: 42, ended: false, cancellable: true },
+      { runId: 'tr1', jobId: '2', jobName: 'Harbour', kind: 'training', state: 'RUNNING', percent: 10, ended: false, cancellable: false },
+      { runId: 'e1', jobId: '2', jobName: 'Harbour', kind: 'evaluation', state: 'RUNNING', percent: 10, ended: false, cancellable: true, datasetId: 'ds_1', versionId: 'dsv_1' },
+    ]);
+    const cancelCalls: string[] = [];
+    mock.on('POST', '/api/v1/jobs/:jobId/tracking-runs/:runId/cancel', (_request, params) => {
+      cancelCalls.push(`tracking:${params.jobId}:${params.runId}`);
+      return { state: 'CANCELLING' };
+    });
+    mock.on('POST', '/api/v1/training-runs/:runId/cancel', (_request, params) => {
+      cancelCalls.push(`training:${params.runId}`);
+      return { state: 'CANCELLING' };
+    });
+    mock.on('POST', '/api/v1/datasets/:datasetId/versions/:versionId/evaluations/:evaluationId/cancel', (_request, params) => {
+      cancelCalls.push(`evaluation:${params.datasetId}:${params.versionId}:${params.evaluationId}`);
+      return { state: 'CANCELLING' };
+    });
+    await renderApp('/', mock);
+    const runs = await screen.findByRole('region', { name: 'Runs' });
+    expect(within(runs).getByRole('button', { name: 'Stop Tracking' })).toBeInTheDocument();
+    expect(within(runs).getByRole('button', { name: 'Stop Evaluation' })).toBeInTheDocument();
+    expect(within(runs).queryByRole('button', { name: 'Stop Training' })).toBeNull();
+    await userEvent.click(within(runs).getByRole('button', { name: 'Stop Tracking' }));
+    await waitFor(() => expect(cancelCalls).toContain('tracking:2:t1'));
+    await userEvent.click(within(runs).getByRole('button', { name: 'Stop Evaluation' }));
+    await waitFor(() => expect(cancelCalls).toContain('evaluation:ds_1:dsv_1:e1'));
+  });
+
+  it('opens a failed Recent row on its run', async () => {
+    const mock = homeWith([]);
+    mock.on('GET', '/api/v1/runs', () => ({
+      items: [
+        { runId: 'e9', jobId: '2', jobName: 'Harbour', kind: 'evaluation', state: 'FAILED', percent: 0, ended: true, title: '', error: 'out of memory', datasetId: 'ds_1', versionId: 'dsv_1', evaluationId: 'ev9', finishedAt: '2026-11-20T09:00:00+00:00' },
+      ],
+    }));
+    await renderApp('/', mock);
+    const runs = await screen.findByRole('region', { name: 'Runs' });
+    // With nothing running the card opens on Recent, and the failed row says why.
+    expect(await within(runs).findByText(/Failed: out of memory/)).toBeInTheDocument();
+    expect(within(runs).getByRole('link', { name: 'Open Evaluation' })).toHaveAttribute('href', '/datasets/ds_1/dsv_1/evaluate-model?evaluation=ev9');
+  });
+
+  it('shows an offline machine with its last seen and the current work of an online one', async () => {
+    const mock = homeWith(
+      [{ runId: 'tr1', jobId: '2', jobName: 'yolo26n', kind: 'training', state: 'RUNNING', percent: 10, ended: false, cancellable: false }],
+      [
+        { machineId: 'm1', name: 'DESKTOP', os: 'windows', connectorVersion: '0.1.0', online: true, status: 'idle', lastSeenAt: null, gpus: [{ name: 'NVIDIA GeForce RTX 3090', vramMb: 24576, freeVramMb: 21504, disabled: false }], currentRun: { jobId: '2', kind: 'training.run', runId: 'tr1', deviceId: null } },
+        { machineId: 'm2', name: 'LAPTOP', os: 'linux', connectorVersion: '0.1.0', online: false, status: 'offline', lastSeenAt: new Date(Date.now() - 2 * 3_600_000).toISOString(), gpus: [{ name: 'RTX 3090', vramMb: 24576, freeVramMb: null, disabled: false }], currentRun: null },
+      ],
+    );
+    await renderApp('/', mock);
+    const compute = await screen.findByRole('region', { name: 'Compute' });
+    expect(await within(compute).findByText('DESKTOP')).toBeInTheDocument();
+    expect(within(compute).getByText('Online')).toBeInTheDocument();
+    expect(within(compute).getByText('21 GB free of 24')).toBeInTheDocument();
+    // The machine's current work is named from the running list entry whose run id matches; the cloud row shows the same work (the entry has no placement).
+    expect(within(compute).getAllByText('Training yolo26n')).toHaveLength(2);
+    expect(within(compute).getByText(/Offline, last seen/)).toBeInTheDocument();
+    expect(within(compute).getByText('24 GB')).toBeInTheDocument();
+  });
+
+  it('switches the tabs by keyboard', async () => {
+    await renderApp('/', homeWith([]));
+    const runs = await screen.findByRole('region', { name: 'Runs' });
+    const runningTab = within(runs).getByRole('button', { name: /Running 0/ });
+    runningTab.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(runningTab).toHaveAttribute('aria-pressed', 'true');
+    expect(within(runs).getByText('Nothing is running. Start tracking from a job, or train a model from a dataset.')).toBeInTheDocument();
   });
 });
 

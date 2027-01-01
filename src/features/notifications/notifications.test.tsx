@@ -36,6 +36,7 @@ function server(over: { items?: Notification[]; nextCursor?: string | null } = {
   // Home's other boxes answer empty, so only the notifications are under test.
   mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
   mock.on('GET', '/api/v1/models', () => []);
+  mock.on('GET', '/api/v1/runs', () => ({ items: [] }));
   const items = over.items ?? [];
   const unreadCount = items.filter((n) => !n.readAt).length;
   mock.on('GET', '/api/v1/me/notifications', (request) => {
@@ -285,28 +286,22 @@ describe('the live stream', () => {
 });
 
 describe('Home', () => {
-  it('shows the five newest notifications under Recently finished, with a mark for the failed ones', async () => {
-    // Newest first, as the server sends them: Ended 0 is the newest, Ended 6 the oldest.
-    const s = server({
-      items: Array.from({ length: 7 }, (_, i) =>
-        notification({ id: `n${i}`, title: `Ended ${i}`, level: i === 3 ? 'error' : 'success', createdAt: new Date(Date.now() - i * 60_000).toISOString() }),
-      ),
-    });
+  it('lists the ended runs of /api/v1/runs in the Recent tab, failed ones marked', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/runs', () => ({
+      items: [
+        { runId: 'r1', jobId: '1002', kind: 'tracking', state: 'COMPLETED', percent: 100, ended: true, title: '', jobName: 'Street cars', finishedAt: new Date(Date.now() - 86_400_000).toISOString() },
+        { runId: 'r2', jobId: '1002', kind: 'evaluation', state: 'FAILED', percent: 0, ended: true, title: '', jobName: 'Harbour', error: 'out of memory', finishedAt: new Date(Date.now() - 2 * 86_400_000).toISOString() },
+      ],
+    }));
     await app('/', s);
-    const finished = await screen.findByRole('list', { name: 'Recently finished' });
-    const rows = within(finished).getAllByRole('listitem');
-    expect(rows).toHaveLength(5);
-    // The two oldest are dropped.
-    expect(finished).toHaveTextContent('Ended 0');
-    expect(finished).toHaveTextContent('Ended 4');
-    expect(finished).not.toHaveTextContent('Ended 5');
-    expect(finished).not.toHaveTextContent('Ended 6');
-    // The failed one is marked, the others are not.
-    expect(within(finished).getAllByLabelText('Failed')).toHaveLength(1);
-    expect(within(finished).getAllByLabelText('Done')).toHaveLength(4);
+    const runs = await screen.findByRole('region', { name: 'Runs' });
+    // With nothing running the card opens on Recent: the completed row is ready, the failed one says why.
+    expect(await within(runs).findByText('Ready')).toBeInTheDocument();
+    expect(within(runs).getByText(/Failed: out of memory/)).toBeInTheDocument();
   });
 
-  it('shows Running now as a spinner badge per entry, with no percent or bar', async () => {
+  it('shows the running rows in the Runs card, with a Stop only when cancellable', async () => {
     const s = server({ items: [] });
     s.mock.on('GET', '/api/v1/me/activity', () => ({
       items: [
@@ -315,13 +310,10 @@ describe('Home', () => {
       ],
     }));
     await app('/', s);
-    const running = await screen.findByRole('region', { name: 'Running now' });
-    expect(within(running).getByText('Street cars')).toBeInTheDocument();
-    expect(within(running).getByText('Harbour v2 · Harbour')).toBeInTheDocument();
-    // A badge says the state; nothing shows a percent or a bar.
-    expect(within(running).getByText('Tracking')).toBeInTheDocument();
-    expect(within(running).getByText('Publish')).toBeInTheDocument();
-    expect(within(running).queryByRole('progressbar')).toBeNull();
-    expect(within(running).queryByText(/%$/)).toBeNull();
+    const runs = await screen.findByRole('region', { name: 'Runs' });
+    expect(within(runs).getByText('Street cars')).toBeInTheDocument();
+    expect(within(runs).getByText('Harbour v2 · Harbour')).toBeInTheDocument();
+    // Neither entry is cancellable: no Stop button.
+    expect(within(runs).queryByRole('button', { name: /Stop/ })).toBeNull();
   });
 });

@@ -3061,10 +3061,14 @@ export interface components {
         };
         /** MachineCurrentRun */
         MachineCurrentRun: {
+            /** Deviceid */
+            deviceId?: string | null;
             /** Jobid */
             jobId: string;
             /** Kind */
             kind: string;
+            /** Runid */
+            runId?: string | null;
         };
         /** MachineGpu */
         MachineGpu: {

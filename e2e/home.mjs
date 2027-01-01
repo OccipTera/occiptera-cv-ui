@@ -1,6 +1,6 @@
-// Screenshots of Home for the design review (#782): the stage strip, Continue working, the latest datasets and models,
-// in light and dark at 1440 and 1280, narrow at 390, and an empty account. The API is mocked in this file, so nothing
-// needs signing in. Files land in e2e/out/home-*.png.
+// Screenshots of Home for the design review (#782): the stage strip, the Runs and Compute cards, Continue working,
+// the latest datasets and models, in light and dark at 1440 and 1280, narrow at 390, and an empty account.
+// The API is mocked in this file, so nothing needs signing in. Files land in e2e/out/home-*.png.
 import { launch } from './browser.mjs';
 
 const APP = process.env.APP ?? 'http://localhost:5173';
@@ -9,6 +9,7 @@ const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
 
 const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString();
+const minsAgo = (n) => new Date(Date.now() - n * 60_000).toISOString();
 
 /** The job cards of the mock: one per step the API can send, and one with no step at all. No thumbnails: the app's own placeholder stands in. */
 const jobCards = [
@@ -43,12 +44,29 @@ const notes = [
   { id: 'n2', type: 'quality.failed', level: 'error', title: 'Quality check failed: harbour-boats', body: 'Out of memory.', createdAt: daysAgo(2), readAt: null, source: { jobId: '1002' } },
 ];
 
+/** The three running rows of the mock: a tracking with frames, a training with its epoch and a machine, a queued export. Two of the three can be stopped. */
 const activity = [
-  { runId: 'r1', jobId: '1002', jobName: '24541-343454486', kind: 'tracking', state: 'RUNNING', percent: 42, ended: false, cancellable: true },
+  { runId: 'run-track', jobId: '1002', jobName: '24541-343454486', kind: 'tracking', state: 'RUNNING', percent: 42, currentFrame: 176, totalFrames: 419, startedAt: minsAgo(12.6), ended: false, cancellable: true, placement: null },
+  { runId: 'run-train', jobId: '1001', jobName: 'yolo26n', kind: 'training', state: 'RUNNING', percent: 68, epoch: 34, totalEpochs: 50, startedAt: minsAgo(3), ended: false, cancellable: true, placement: { type: 'machine', machineId: 'm1', machineName: 'DESKTOP-KS3MBKD', deviceId: 'g1', deviceName: 'RTX 3090', requested: 'any' } },
+  { runId: 'run-export', jobId: '1003', jobName: 'test_with_multi', kind: 'export', state: 'QUEUED', percent: 0, queuePosition: 1, startedAt: null, ended: false, cancellable: false, placement: null },
+];
+
+/** The ended runs of the mock: a completed training with a score, a failed evaluation, a cancelled tracking. */
+const runs = [
+  { runId: 'run-track', jobId: '1002', jobName: '24541-343454486', kind: 'tracking', state: 'RUNNING', percent: 42, ended: false, cancellable: true, title: '', finishedAt: null, startedAt: minsAgo(12.6) },
+  { runId: 'done-train', jobId: '1001', jobName: 'yolo26n', kind: 'training', state: 'COMPLETED', percent: 100, ended: true, cancellable: false, title: '', datasetId: 'ds_1', datasetName: 'witchter_failed_data', versionId: 'dsv_1', versionName: 'v1', score: 0.5, scoreName: 'mAP50-95', finishedAt: daysAgo(1), startedAt: daysAgo(1) },
+  { runId: 'done-eval', jobId: '1003', jobName: 'test_with_multi', kind: 'evaluation', state: 'FAILED', percent: 0, ended: true, cancellable: false, title: '', datasetId: 'ds_1', datasetName: 'witchter_failed_data', versionId: 'dsv_1', versionName: 'v1', error: 'out of memory', finishedAt: daysAgo(2), startedAt: daysAgo(2) },
+  { runId: 'done-track', jobId: '1002', jobName: '24541-343454486', kind: 'tracking', state: 'CANCELLED', percent: 60, ended: true, cancellable: false, title: '', finishedAt: daysAgo(3), startedAt: daysAgo(3) },
+];
+
+/** One online machine with two GPUs (one running the training above) and one offline machine with a last seen. */
+const machines = [
+  { machineId: 'm1', name: 'DESKTOP-KS3MBKD', os: 'windows', connectorVersion: '0.1.0', online: true, status: 'idle', lastSeenAt: null, gpus: [{ name: 'NVIDIA GeForce RTX 5080', vramMb: 16_384, freeVramMb: 13_312, disabled: false }, { name: 'NVIDIA GeForce RTX 3090', vramMb: 24_576, freeVramMb: 9_216, disabled: false }], currentRun: { jobId: '1001', kind: 'training.run', runId: 'run-train', deviceId: null } },
+  { machineId: 'm2', name: 'LAPTOP-GPU', os: 'linux', connectorVersion: '0.1.0', online: false, status: 'offline', lastSeenAt: minsAgo(95), gpus: [{ name: 'NVIDIA GeForce RTX 3090', vramMb: 24_576, freeVramMb: null, disabled: false }], currentRun: null },
 ];
 
 /** The mocked API: everything Home and the frame ask for, and nothing that fails, so the console stays clean. */
-function mockHome(page, { jobs = jobCards, datasets: ds = datasets, models: ms = models } = {}) {
+function mockHome(page, { jobs = jobCards, datasets: ds = datasets, models: ms = models, activity: act = activity, runs: runItems = runs, machines: mach = machines, posts = [] } = {}) {
   return page.route('http://api.test/**', async (route) => {
     const url = new URL(route.request().url());
     const p = url.pathname;
@@ -59,12 +77,17 @@ function mockHome(page, { jobs = jobCards, datasets: ds = datasets, models: ms =
     if (p === '/api/v1/me/preferences') return json(route, {});
     if (p === '/health/ready') return json(route, { status: 'ready' });
     if (p === '/api/v1/me/notifications') return json(route, { items: notes, unreadCount: notes.filter((n) => !n.readAt).length, nextCursor: null });
-    if (p === '/api/v1/me/activity') return json(route, { items: activity });
+    if (p === '/api/v1/me/activity') return json(route, { items: act });
+    if (p === '/api/v1/runs') return json(route, { items: runItems, nextCursor: null });
+    if (p === '/api/v1/compute/machines') return json(route, { items: mach });
+    if (m === 'POST' && /\/cancel$/.test(p)) {
+      posts.push(p);
+      return json(route, { state: 'CANCELLING' });
+    }
     if (p === '/api/v1/me/job-updates') return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: '' });
     if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: jobs, total: jobs.length, nextCursor: null, stats: { jobs: jobs.length, objectsLabeled: jobs.reduce((sum, card) => sum + card.objectsCount, 0), framesReviewed: 0 } });
     if (p === '/api/v1/datasets') return json(route, { items: ds });
     if (p === '/api/v1/models') return json(route, ms);
-    if (p === '/api/v1/compute/machines') return json(route, { items: [] });
     return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
   });
 }
@@ -72,27 +95,121 @@ function mockHome(page, { jobs = jobCards, datasets: ds = datasets, models: ms =
 const browser = await launch();
 const problems = [];
 
-async function shoot(name, { width, height, theme, empty = false }) {
+async function shoot(name, { width, height, theme, empty = false, ...mockOpts }) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
   page.on('console', (m) => m.type() === 'error' && problems.push('console: ' + m.text()));
   await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
   await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
-  await mockHome(page, empty ? { jobs: [], datasets: [], models: [] } : {});
+  await mockHome(page, empty ? { jobs: [], datasets: [], models: [], activity: [], runs: [], machines: [] } : mockOpts);
   await page.emulateMedia({ colorScheme: theme });
   await page.goto(`${APP}/`);
   await page.waitForLoadState('networkidle').catch(() => undefined);
   await page.waitForTimeout(600);
-  await page.screenshot({ path: `e2e/out/${name}.png` });
+  return page;
+}
+
+const check = (name, ok, detail) => {
+  if (!ok) problems.push(`${name}: ${detail}`);
+};
+
+// The running card at 1440 and 1280, light and dark.
+for (const theme of ['light', 'dark']) {
+  await shoot(`home-runs-${theme}`, { width: 1440, height: 1130, theme }).then(async (page) => {
+    await page.screenshot({ path: `e2e/out/home-runs-${theme}.png` });
+    await page.close();
+  });
+  await shoot(`home-runs-1280-${theme}`, { width: 1280, height: 900, theme }).then(async (page) => {
+    await page.screenshot({ path: `e2e/out/home-runs-1280-${theme}.png` });
+    await page.close();
+  });
+  await shoot(`home-runs-narrow-${theme}`, { width: 390, height: 844, theme }).then(async (page) => {
+    await page.screenshot({ path: `e2e/out/home-runs-narrow-${theme}.png` });
+    await page.close();
+  });
+}
+
+// The old shots stay, so the design review keeps its earlier pictures.
+for (const theme of ['light', 'dark']) {
+  await shoot(`home-${theme}`, { width: 1440, height: 1130, theme }).then(async (page) => {
+    await page.screenshot({ path: `e2e/out/home-${theme}.png` });
+    await page.close();
+  });
+  await shoot(`home-1280-${theme}`, { width: 1280, height: 900, theme }).then(async (page) => {
+    await page.screenshot({ path: `e2e/out/home-1280-${theme}.png` });
+    await page.close();
+  });
+  await shoot(`home-narrow-${theme}`, { width: 390, height: 844, theme }).then(async (page) => {
+    await page.screenshot({ path: `e2e/out/home-narrow-${theme}.png` });
+    await page.close();
+  });
+}
+await shoot('home-empty-light', { width: 1440, height: 1130, theme: 'light', empty: true }).then(async (page) => {
+  await page.screenshot({ path: `e2e/out/home-empty-light.png` });
+  await page.close();
+});
+
+// The Recent tab, clicked: the ended runs of /api/v1/runs.
+{
+  const page = await shoot('home-recent-light', { width: 1440, height: 1130, theme: 'light' });
+  await page.getByRole('button', { name: 'Recent' }).click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'e2e/out/home-recent-light.png' });
+  // Every recent row, the failed one included, opens its run: the failed evaluation opens its evaluate-model page.
+  const href = await page.getByRole('link', { name: 'Open Evaluation' }).getAttribute('href');
+  check('recent failed row link', href === '/datasets/ds_1/dsv_1/evaluate-model?evaluation=done-eval', `href is ${href}`);
   await page.close();
 }
 
-for (const theme of ['light', 'dark']) {
-  await shoot(`home-${theme}`, { width: 1440, height: 1130, theme });
-  await shoot(`home-1280-${theme}`, { width: 1280, height: 900, theme });
-  await shoot(`home-narrow-${theme}`, { width: 390, height: 844, theme });
+// Nothing running and no machines: the card opens on Recent, and the Running tab says what to do.
+{
+  const page = await shoot('home-idle-light', { width: 1440, height: 1130, theme: 'light', empty: true });
+  check('idle opens on Recent', await page.getByRole('button', { name: 'Recent' }).getAttribute('aria-pressed') === 'true', 'Recent is not pressed');
+  await page.getByRole('button', { name: /Running 0/ }).click();
+  await page.waitForTimeout(200);
+  check('idle running text', await page.getByText('Nothing is running. Start tracking from a job, or train a model from a dataset.').count() === 1, 'the none text is missing');
+  await page.screenshot({ path: 'e2e/out/home-idle-light.png' });
+  await page.close();
 }
-await shoot('home-empty-light', { width: 1440, height: 1130, theme: 'light', empty: true });
+
+// Running work but no machine linked: the cloud row and the "No machine linked" line.
+{
+  const page = await shoot('home-no-machine-light', { width: 1440, height: 1130, theme: 'light', machines: [] });
+  check('no machine line', await page.getByText('No machine linked.', { exact: false }).count() >= 1, 'the line is missing');
+  await page.screenshot({ path: 'e2e/out/home-no-machine-light.png' });
+  await page.close();
+}
+
+// Stop only on the cancellable rows, and clicking it sends the cancel call of its kind.
+{
+  const posts = [];
+  const page = await shoot('home-stop-light', { width: 1440, height: 1130, theme: 'light', posts });
+  const stops = await page.getByRole('button', { name: /^Stop / }).count();
+  check('stop count', stops === 2, `found ${stops} Stop buttons, expected 2`);
+  await page.getByRole('button', { name: 'Stop Tracking' }).click();
+  await page.waitForTimeout(300);
+  check('stop tracking posts', posts.includes('/api/v1/jobs/1002/tracking-runs/run-track/cancel'), `posts are ${posts.join(', ')}`);
+  await page.close();
+}
+
+// The keyboard reaches the tab buttons and the row links.
+{
+  const page = await shoot('home-tab-walk-light', { width: 1440, height: 1130, theme: 'light' });
+  const seen = [];
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    seen.push(
+      await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el) return '';
+        return `${el.tagName}|${el.getAttribute('aria-label') ?? ''}|${(el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)}`;
+      }),
+    );
+  }
+  check('tab reaches the tabs', seen.some((s) => s.startsWith('BUTTON') && /Running 3/.test(s)) && seen.some((s) => s.startsWith('BUTTON') && /^BUTTON\|.*\|Recent/.test(s)), `walk: ${seen.slice(0, 20).join(' ; ')}`);
+  check('tab reaches row links', seen.some((s) => s.startsWith('A|') && /24541-343454486/.test(s)), `walk: ${seen.slice(0, 20).join(' ; ')}`);
+  await page.close();
+}
 
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
 await browser.close();
