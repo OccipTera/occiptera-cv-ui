@@ -96,8 +96,8 @@ export function RunPicker({ runs, initial, versionName, onCompare }: { runs: Pic
                       key={run.id}
                       className={reason ? 'cmp-off' : 'cmp-on'}
                       onClick={reason ? undefined : (event) => {
-                        // A click on the box itself already toggles it through onChange.
-                        if ((event.target as HTMLElement).closest('input')) return;
+                        // A click on the box or its larger label already toggles it through onChange.
+                        if ((event.target as HTMLElement).closest('input, label')) return;
                         toggle(run.id);
                       }}
                     >

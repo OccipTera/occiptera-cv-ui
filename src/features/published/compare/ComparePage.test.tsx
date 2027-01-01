@@ -107,6 +107,16 @@ describe('the Compare runs page: choosing runs', () => {
     expect(within(first).getByRole('checkbox')).not.toBeChecked();
   });
 
+  it('toggles once when the larger hit area around the box is clicked', async () => {
+    const { container } = await renderApp(open(), server({ outputs: [output('train-a'), output('train-b')] }));
+    await screen.findAllByRole('checkbox');
+    const hit = container.querySelector('label.cmp-hit') as HTMLElement;
+    await userEvent.click(hit);
+    expect(within(hit).getByRole('checkbox')).toBeChecked();
+    await userEvent.click(hit);
+    expect(within(hit).getByRole('checkbox')).not.toBeChecked();
+  });
+
   it('enables Compare with two ticks and puts the runs, oldest first, in the address', async () => {
     const mock = server({ outputs: [output('train-new', { endedAt: '2026-12-20T11:00:00+00:00' }), output('train-old', { endedAt: '2026-12-01T11:00:00+00:00' }), output('train-mid', { endedAt: '2026-12-10T11:00:00+00:00' })] });
     const { router } = await renderApp(open(), mock);
