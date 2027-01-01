@@ -7,7 +7,7 @@
 /* Start: the model list */
 .ev-models { display: grid; gap: 8px; }
 .ev-model { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 2px 12px; align-items: start; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); font: inherit; font-size: var(--text-sm); text-align: left; width: 100%; color: var(--text); cursor: pointer; }
-.ev-model:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ev-model:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .ev-model[aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
 .ev-model[aria-disabled='true'] { opacity: .55; cursor: not-allowed; }
 .ev-dot { width: 16px; height: 16px; margin-top: 1px; border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--surface); grid-row: 1; box-sizing: border-box; }
@@ -38,7 +38,7 @@
 .ev-link:hover { text-decoration: underline; }
 .ev-more { justify-self: start; margin-top: 8px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: var(--text-sm); font-weight: 500; color: var(--accent-text); cursor: pointer; }
 .ev-more:hover { text-decoration: underline; }
-.ev-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ev-more:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .ev-more + .ev-models { margin-top: 8px; }
 .ev-models[hidden] { display: none; }
 .ev-skel { display: grid; grid-template-columns: 18px 1fr; gap: 6px 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
@@ -79,7 +79,7 @@
 .ev-frame { display: grid; gap: 4px; min-width: 0; align-content: start; }
 .ev-pic { display: block; width: 100%; padding: 0; border: 1px solid var(--border); border-radius: var(--r-control); overflow: hidden; background: var(--sunken); cursor: zoom-in; font: inherit; }
 .ev-pic:hover { border-color: var(--accent); }
-.ev-pic:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ev-pic:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .ev-picture { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; }
 .ev-picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .ev-large { width: min(100%, calc((96vh - 220px) * var(--ratio, 1.7778))); margin: 8px auto; border: 1px solid var(--border); border-radius: var(--r-control); overflow: hidden; }
