@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import contractFixture from '@/test/fixtures/training-contract.json';
@@ -126,11 +127,11 @@ describe('the Datasets library', () => {
     const { router } = await renderApp('/datasets', server());
     const table = await screen.findByRole('table');
     const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows[0]).toHaveAttribute('aria-selected', 'true');
+    expect(rows[0]).toHaveAttribute('data-selected', 'true');
     expect(screen.getByRole('complementary', { name: 'Preview' })).toHaveTextContent('street');
     await userEvent.click(rows[1]!);
-    expect(rows[1]).toHaveAttribute('aria-selected', 'true');
-    expect(rows[0]).not.toHaveAttribute('aria-selected', 'true');
+    expect(rows[1]).toHaveAttribute('data-selected', 'true');
+    expect(rows[0]).not.toHaveAttribute('data-selected', 'true');
     expect(screen.getByRole('complementary', { name: 'Preview' })).toHaveTextContent('harbour');
     expect(router.state.location.pathname).toBe('/datasets');
   });
@@ -207,24 +208,97 @@ describe('the Datasets library', () => {
     expect(preview).toHaveTextContent('Failed');
   });
 
-  it('disables Train with its reason when the newest version is not ready', async () => {
+  it('links Train and Export when the newest version is ready', async () => {
+    await renderApp('/datasets', server());
+    await screen.findByRole('table');
+    const preview = screen.getByRole('complementary', { name: 'Preview' });
+    expect(within(preview).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/datasets/ds_1');
+    expect(within(preview).getByRole('link', { name: 'Train' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
+    expect(within(preview).getByRole('link', { name: 'Export' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export');
+  });
+
+  it('disables Train and Export with the reason when the newest version is not ready', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/datasets', () => ({
       items: [
-        dataset({ datasetId: 'ds_1', newestVersion: { versionId: 'dsv_3', jobId: '1001', datasetId: 'ds_1', number: 3, name: 'v3', state: 'publishing', createdAt: '2026-11-19T10:00:00+00:00' } }),
-        dataset({ datasetId: 'ds_2', name: 'harbour', newestVersion: null }),
+        dataset({ datasetId: 'ds_1', newestVersion: { versionId: 'dsv_3', jobId: '1001', datasetId: 'ds_1', number: 3, name: 'v3', state: 'queued', createdAt: '2026-11-19T10:00:00+00:00' } }),
+        dataset({ datasetId: 'ds_2', name: 'harbour', newestVersion: { versionId: 'dsv_7', jobId: '1002', datasetId: 'ds_2', number: 1, name: 'v1', state: 'publishing', createdAt: '2026-11-19T10:00:00+00:00' } }),
+        dataset({ datasetId: 'ds_3', name: 'bridge', newestVersion: { versionId: 'dsv_9', jobId: '1003', datasetId: 'ds_3', number: 1, name: 'v1', state: 'failed', createdAt: '2026-11-19T10:00:00+00:00' } }),
+        dataset({ datasetId: 'ds_4', name: 'empty', newestVersion: null }),
       ],
     }));
     mock.on('GET', '/api/v1/runs', () => ({ items: [], nextCursor: null }));
     await renderApp('/datasets', mock);
     await screen.findByRole('table');
-    const preview = screen.getByRole('complementary', { name: 'Preview' });
-    expect(within(preview).getByRole('button', { name: 'Train' })).toBeDisabled();
-    expect(preview).toHaveTextContent('The newest version is publishing.');
+    const preview = () => screen.getByRole('complementary', { name: 'Preview' });
+    // The first row is selected at first: its newest version is queued.
+    expect(within(preview()).getByRole('button', { name: 'Train' })).toBeDisabled();
+    expect(within(preview()).getByRole('button', { name: 'Export' })).toBeDisabled();
+    expect(preview()).toHaveTextContent('The newest version is queued.');
     const table = await screen.findByRole('table');
-    await userEvent.click(within(table).getAllByRole('row')[2]!);
-    expect(within(screen.getByRole('complementary', { name: 'Preview' })).getByRole('button', { name: 'Train' })).toBeDisabled();
-    expect(screen.getByRole('complementary', { name: 'Preview' })).toHaveTextContent('There is no version yet.');
+    const rows = within(table).getAllByRole('row').slice(1);
+    await userEvent.click(rows[1]!);
+    expect(within(preview()).getByRole('button', { name: 'Train' })).toBeDisabled();
+    expect(within(preview()).getByRole('button', { name: 'Export' })).toBeDisabled();
+    expect(preview()).toHaveTextContent('The newest version is publishing.');
+    await userEvent.click(rows[2]!);
+    expect(within(preview()).getByRole('button', { name: 'Train' })).toBeDisabled();
+    expect(within(preview()).getByRole('button', { name: 'Export' })).toBeDisabled();
+    expect(preview()).toHaveTextContent('The newest version is failed.');
+    await userEvent.click(rows[3]!);
+    expect(within(preview()).getByRole('button', { name: 'Train' })).toBeDisabled();
+    expect(within(preview()).getByRole('button', { name: 'Export' })).toBeDisabled();
+    expect(preview()).toHaveTextContent('There is no version yet.');
+  });
+
+  it('selects a row from the keyboard: Space on its preview button fills the preview', async () => {
+    await renderApp('/datasets', server());
+    await screen.findByRole('table');
+    const first = screen.getByRole('button', { name: 'Preview street' });
+    first.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'street' }));
+    await userEvent.tab();
+    const second = screen.getByRole('button', { name: 'Preview harbour' });
+    expect(document.activeElement).toBe(second);
+    await userEvent.keyboard(' ');
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('complementary', { name: 'Preview' })).toHaveTextContent('harbour');
+  });
+
+  it('opens the dataset from the name link with Enter, exactly once', async () => {
+    const history = createMemoryHistory({ initialEntries: ['/datasets'] });
+    const mock = server();
+    mock.on('GET', '/api/v1/datasets/:id', (_request, params) => DATASETS.find((d) => d.datasetId === params.id)!);
+    mock.on('GET', '/api/v1/datasets/:id/versions', (_request, params) => {
+      const d = DATASETS.find((x) => x.datasetId === params.id)!;
+      return { items: d.newestVersion ? [d.newestVersion] : [], nextCursor: null };
+    });
+    mock.on('GET', '/api/v1/datasets/:id/versions/:versionId/health', () => ({ state: 'none', percent: 0 }));
+    mock.on('GET', '/api/v1/datasets/:id/versions/:versionId/outputs', () => ({ items: [], nextCursor: null }));
+    const { router } = await renderApp('/datasets', mock, {}, history);
+    await screen.findByRole('table');
+    screen.getByRole('link', { name: 'harbour' }).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/datasets/ds_2'));
+    expect(history.length).toBe(2);
+    expect(await screen.findByRole('heading', { level: 1, name: /harbour/ })).toBeInTheDocument();
+  });
+
+  it('clicking the name link opens that dataset page', async () => {
+    const mock = server();
+    mock.on('GET', '/api/v1/datasets/:id', (_request, params) => DATASETS.find((d) => d.datasetId === params.id)!);
+    mock.on('GET', '/api/v1/datasets/:id/versions', (_request, params) => {
+      const d = DATASETS.find((x) => x.datasetId === params.id)!;
+      return { items: d.newestVersion ? [d.newestVersion] : [], nextCursor: null };
+    });
+    mock.on('GET', '/api/v1/datasets/:id/versions/:versionId/health', () => ({ state: 'none', percent: 0 }));
+    mock.on('GET', '/api/v1/datasets/:id/versions/:versionId/outputs', () => ({ items: [], nextCursor: null }));
+    const { router } = await renderApp('/datasets', mock);
+    await screen.findByRole('table');
+    await userEvent.click(screen.getByRole('link', { name: 'harbour' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/datasets/ds_2'));
   });
 
   it('narrows by what is typed, and says when nothing matches or nothing exists', async () => {

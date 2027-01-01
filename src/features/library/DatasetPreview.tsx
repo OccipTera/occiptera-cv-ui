@@ -45,8 +45,8 @@ function SamplePic({ pic, colors, palette }: { pic: VersionImage; colors?: Recor
       ) : null}
       {dims ? (
         <svg viewBox={`0 0 ${dims.w} ${dims.h}`} preserveAspectRatio="none" aria-hidden="true">
-          {pic.boxes.map((box, index) => (
-            <rect key={index} x={box.box[0]} y={box.box[1]} width={box.box[2]} height={box.box[3]} fill="none" stroke={boxColor(box.className, box.classId, colors, palette)} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          {(pic.boxes ?? []).map((box, index) => (
+            <rect key={`${pic.frame}:${pic.split}:${index}`} x={box.box[0]} y={box.box[1]} width={box.box[2]} height={box.box[3]} fill="none" stroke={boxColor(box.className, box.classId, colors, palette)} strokeWidth={1} vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
       ) : null}
@@ -70,7 +70,9 @@ export function DatasetPreview({ dataset, palette }: { dataset: Dataset; palette
   const api = useApi();
   const runs = useQuery(datasetRunsOptions(api, dataset.datasetId));
   const pics = samplePictures(dataset);
-  const target = trainTarget(dataset);
+  const { versionId, reason } = trainTarget(dataset);
+  // Train and Export gate on the same thing: the newest version is ready.
+  const canAct = reason === '' && versionId != null;
   const rows = classRows(dataset, palette);
   const largest = rows.reduce((max, row) => Math.max(max, row.count), 0);
 
@@ -78,8 +80,8 @@ export function DatasetPreview({ dataset, palette }: { dataset: Dataset; palette
     <aside className="box ds-preview" aria-label="Preview">
       {pics.length > 0 ? (
         <div className="ds-pics">
-          {pics.map((pic) => (
-            <SamplePic key={pic.frame} pic={pic} colors={dataset.classColors} palette={palette} />
+          {pics.map((pic, index) => (
+            <SamplePic key={`${pic.frame}:${pic.split}:${index}`} pic={pic} colors={dataset.classColors} palette={palette} />
           ))}
         </div>
       ) : (
@@ -97,30 +99,30 @@ export function DatasetPreview({ dataset, palette }: { dataset: Dataset; palette
           <Link to="/datasets/$datasetId" params={{ datasetId: dataset.datasetId }} className="btn btn-primary">
             Open
           </Link>
-          {target.reason === '' && target.versionId ? (
-            <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: dataset.datasetId, versionId: target.versionId, optionId: 'train' }} className="btn">
+          {canAct ? (
+            <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: dataset.datasetId, versionId, optionId: 'train' }} className="btn">
               <BrainCircuit aria-hidden="true" />
               Train
             </Link>
           ) : (
-            <button type="button" className="btn" disabled title={target.reason}>
+            <button type="button" className="btn" disabled title={reason}>
               <BrainCircuit aria-hidden="true" />
               Train
             </button>
           )}
-          {target.versionId ? (
-            <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: dataset.datasetId, versionId: target.versionId, optionId: 'export' }} className="btn">
+          {canAct ? (
+            <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: dataset.datasetId, versionId, optionId: 'export' }} className="btn">
               <Package aria-hidden="true" />
               Export
             </Link>
           ) : (
-            <button type="button" className="btn" disabled title={target.reason}>
+            <button type="button" className="btn" disabled title={reason}>
               <Package aria-hidden="true" />
               Export
             </button>
           )}
         </div>
-        {target.reason ? <p className="muted ds-reason">{target.reason}</p> : null}
+        {reason ? <p className="muted ds-reason">{reason}</p> : null}
         {rows.length > 0 ? (
           <div className="ds-boxes">
             <h3>Boxes per class</h3>

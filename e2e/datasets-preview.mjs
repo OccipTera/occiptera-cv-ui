@@ -1,13 +1,13 @@
 // The Datasets list with its preview (#834): the list with a row selected, the no-pictures state, the empty
 // state and the error state, in light and dark at 1440x1130, 1280x800 and 390x844. The API is mocked here
 // (the pictures are drawn as SVG by this script), so no backend and no sign-in are needed; the app must be
-// running (APP, default http://localhost:5173). Screenshots land in SHOTS_DIR
+// running (APP, default http://localhost:5334). Screenshots land in SHOTS_DIR
 // (default H:/occiptera-cv-workspace/.qwen/acceptance/834-screens/) as datasets-<state>-<theme>-<width>.png.
 // Run with: node e2e/datasets-preview.mjs.
 import fs from 'node:fs';
 import { launch } from './browser.mjs';
 
-const APP = process.env.APP ?? 'http://localhost:5173';
+const APP = process.env.APP ?? 'http://localhost:5334';
 const SHOTS = process.env.SHOTS_DIR ?? 'H:/occiptera-cv-workspace/.qwen/acceptance/834-screens';
 fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -87,6 +87,19 @@ function mockApi(page, { failDatasets = false, emptyDatasets = false } = {}) {
       if (failDatasets) return json(route, { code: 'http.500', detail: 'boom' }, 500);
       return json(route, { items: emptyDatasets ? [] : datasets });
     }
+    // The dataset page the name link opens: one dataset, its versions, and the chosen version's health and outputs.
+    const detail = p.match(/^\/api\/v1\/datasets\/([^/]+)$/);
+    if (detail) {
+      const d = datasets.find((x) => x.datasetId === detail[1]);
+      return d ? json(route, d) : json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
+    }
+    const versions = p.match(/^\/api\/v1\/datasets\/([^/]+)\/versions$/);
+    if (versions) {
+      const d = datasets.find((x) => x.datasetId === versions[1]);
+      return json(route, { items: d?.newestVersion ? [d.newestVersion] : [], nextCursor: null });
+    }
+    if (/^\/api\/v1\/datasets\/[^/]+\/versions\/[^/]+\/health$/.test(p)) return json(route, { state: 'none', percent: 0 });
+    if (/^\/api\/v1\/datasets\/[^/]+\/versions\/[^/]+\/outputs$/.test(p)) return json(route, { items: [], nextCursor: null });
     if (p === '/api/v1/runs') {
       const datasetId = url.searchParams.get('datasetId');
       const limit = Number(url.searchParams.get('limit') ?? '30');
@@ -133,25 +146,40 @@ for (const theme of ['light', 'dark']) {
       const page = await shoot('selected', { width, height, theme });
       const rows = page.locator('table.ds-table tbody tr');
       check(`selected ${theme} ${label}: rows`, (await rows.count()) === datasets.length, `found ${await rows.count()} rows`);
-      check(`selected ${theme} ${label}: first row selected`, (await rows.nth(0).getAttribute('aria-selected')) === 'true', 'the first row is not selected');
+      check(`selected ${theme} ${label}: first row selected`, (await rows.nth(0).getAttribute('data-selected')) === 'true', 'the first row is not selected');
       check(`selected ${theme} ${label}: preview names the selection`, (await page.getByRole('complementary', { name: 'Preview' }).textContent()).includes('segment_sample_DATA'), 'the preview names another dataset');
       await page.screenshot({ path: `${SHOTS}/datasets-selected-${theme}-${width}.png` });
       if (width === 1440) {
         await rows.nth(1).click();
         await page.waitForTimeout(200);
-        check('selected: clicking a row moves the selection', (await rows.nth(1).getAttribute('aria-selected')) === 'true' && (await rows.nth(0).getAttribute('aria-selected')) !== 'true', 'the selection did not move');
+        check('selected: clicking a row moves the selection', (await rows.nth(1).getAttribute('data-selected')) === 'true' && (await rows.nth(0).getAttribute('data-selected')) !== 'true', 'the selection did not move');
         check('selected: the preview follows', (await page.getByRole('complementary', { name: 'Preview' }).textContent()).includes('acceptance-583-publish'), 'the preview did not follow');
         check('selected: the list stays', page.url().includes('/datasets'), `url is ${page.url()}`);
-        // The keyboard reaches the rows and Space selects them, with a visible ring.
-        await rows.nth(2).focus();
+        // The keyboard reaches the rows' preview buttons and Space selects them, with a visible ring.
+        const pick = rows.nth(2).getByRole('button', { name: 'Preview witchter_failed_data' });
+        await pick.focus();
         await page.keyboard.press('Space');
         await page.waitForTimeout(200);
-        check('selected: Space on a focused row selects it', (await rows.nth(2).getAttribute('aria-selected')) === 'true', 'Space did not select');
-        const ring = await rows.nth(2).evaluate((el) => {
+        check('selected: Space on a row preview button selects it', (await rows.nth(2).getAttribute('data-selected')) === 'true', 'Space did not select');
+        check('selected: the preview heading shows the selection', (await page.getByRole('complementary', { name: 'Preview' }).locator('h2').textContent()) === 'witchter_failed_data', 'the preview heading is wrong');
+        const ring = await pick.evaluate((el) => {
           const style = getComputedStyle(el);
           return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
         });
-        check('selected: the focused row shows a ring', ring, 'no outline on the focused row');
+        check('selected: the focused preview button shows a ring', ring, 'no outline on the focused button');
+        // Enter on the name link opens the dataset exactly once; the preview's Open link goes to the same place.
+        const before = await page.evaluate(() => history.length);
+        await rows.nth(0).getByRole('link').focus();
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(300);
+        check('selected: Enter on the name link opens the dataset', page.url().endsWith('/datasets/ds_1'), `url is ${page.url()}`);
+        check('selected: the history grew by one', (await page.evaluate(() => history.length)) === before + 1, `history is ${await page.evaluate(() => history.length)}`);
+        await page.goBack();
+        await page.waitForTimeout(300);
+        check('selected: going back returns to the list', page.url().endsWith('/datasets'), `url is ${page.url()}`);
+        await page.getByRole('complementary', { name: 'Preview' }).getByRole('link', { name: 'Open' }).click();
+        await page.waitForTimeout(300);
+        check('selected: the Open link goes to the same place', page.url().endsWith('/datasets/ds_1'), `url is ${page.url()}`);
       }
       if (width === 1280) {
         const visible = await page.locator('table.ds-table thead th:visible').allTextContents();

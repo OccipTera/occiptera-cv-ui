@@ -8,8 +8,11 @@
 .ds-table tbody tr { cursor: pointer; }
 /* The mock's rows are 58 px tall, the shared table's are 42. */
 .dt.ds-table tbody th, .dt.ds-table tbody td { height: 58px; }
-.ds-table tbody tr[aria-selected='true'] th,
-.ds-table tbody tr[aria-selected='true'] td { background: var(--accent-soft); }
+.ds-table tbody tr[data-selected='true'] th,
+.ds-table tbody tr[data-selected='true'] td { background: var(--accent-soft); }
+/* The thumbnail button that selects a row: no default chrome, and the app's focus ring. */
+.ds-pick { background: none; border: 0; padding: 0; cursor: pointer; border-radius: var(--radius); }
+.ds-pick:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .ds-from { display: block; font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-preview { overflow: hidden; }
 .ds-pics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }

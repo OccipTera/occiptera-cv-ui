@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { QueryFailed } from '@/features/jobs/RunsCard.tsx';
 import { hexColor, relativeTime } from '@/shared/lib/format.ts';
-import { Database } from 'lucide-react';
+import { Database, Image as ImageIcon } from 'lucide-react';
 import { EmptyState } from '@/shared/ui/EmptyState.tsx';
 import { SearchInput } from '@/shared/ui/Field.tsx';
 import '@/shared/ui/Table.css';
@@ -12,7 +12,6 @@ import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
-import { Image as ImageIcon } from 'lucide-react';
 import { fromLine, samplePictures } from './datasetRows.ts';
 import { DatasetPreview, HealthWords } from './DatasetPreview.tsx';
 import { libraryDatasetsOptions } from './queries.ts';
@@ -83,28 +82,31 @@ export function DatasetsPage() {
                   return (
                     <tr
                       key={d.datasetId}
-                      aria-selected={isSelected}
-                      tabIndex={0}
-                      onClick={() => select(d.datasetId)}
-                      onDoubleClick={() => open(d.datasetId)}
-                      onKeyDown={(event) => {
-                        if (event.key === ' ') {
-                          event.preventDefault();
-                          select(d.datasetId);
-                        } else if (event.key === 'Enter') {
-                          open(d.datasetId);
-                        }
+                      data-selected={isSelected ? 'true' : undefined}
+                      onClick={(event) => {
+                        if (!(event.target as HTMLElement).closest('a, button')) select(d.datasetId);
+                      }}
+                      onDoubleClick={(event) => {
+                        if (!(event.target as HTMLElement).closest('a, button')) open(d.datasetId);
                       }}
                     >
                       <th scope="row">
                         <span className="dt-name">
-                          {thumb ? (
-                            <AuthedImage className="dt-thumb" src={thumb} alt="" onFail={() => undefined} />
-                          ) : (
-                            <span className="dt-thumb">
-                              <ImageIcon aria-hidden="true" />
-                            </span>
-                          )}
+                          <button
+                            type="button"
+                            className="ds-pick"
+                            aria-pressed={isSelected}
+                            aria-label={`Preview ${d.name}`}
+                            onClick={() => select(d.datasetId)}
+                          >
+                            {thumb ? (
+                              <AuthedImage className="dt-thumb" src={thumb} alt="" />
+                            ) : (
+                              <span className="dt-thumb">
+                                <ImageIcon aria-hidden="true" />
+                              </span>
+                            )}
+                          </button>
                           <span>
                             <Link to="/datasets/$datasetId" params={{ datasetId: d.datasetId }}>
                               {d.name}
