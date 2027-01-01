@@ -31,6 +31,9 @@ const schema = z.object({
   connectorDownloadUrl: httpsUrl('connectorDownloadUrl').optional(),
   connectorLinuxDownloadUrl: httpsUrl('connectorLinuxDownloadUrl').optional(),
   connectorDocsUrl: httpsUrl('connectorDocsUrl').optional(),
+  // The sign-in page's terms line (optional: the line only shows for the addresses that are present).
+  termsUrl: httpsUrl('termsUrl').optional(),
+  privacyUrl: httpsUrl('privacyUrl').optional(),
 });
 
 export type RuntimeConfig = z.infer<typeof schema>;

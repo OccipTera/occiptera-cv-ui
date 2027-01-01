@@ -160,3 +160,55 @@
   --text-muted: var(--muted);
   --shadow: var(--overlay);
 }
+
+/* The sign-in page (#780): the approved mock's own colours, as --auth-* tokens. The page is styled only by these. */
+:root,
+[data-theme='light'] {
+  --auth-bg: #ffffff;
+  --auth-field: #ffffff;
+  --auth-text: #14152b;
+  --auth-muted: #555b6e;
+  --auth-line: #cdd2de;
+  --auth-link: #2563c9;
+  --auth-warn: #9a5b00;
+  --auth-warn-bg: #fff7e3;
+  --auth-warn-line: #ebcf8b;
+  --auth-accent: #2e73db;
+  --auth-on-accent: #ffffff;
+  --auth-focus: #5c97ff;
+  --auth-box-cell: #5c97ff;
+  --auth-box-nucleus: #35d3dd;
+  --auth-box-dividing: #ffc53d;
+  --auth-box-label: #0a0f24;
+  --auth-panel: #0d1230;
+  --auth-headline: #ffffff;
+  --auth-subline: #cbd3ea;
+  --auth-fade-strong: rgba(9, 13, 34, 0.94);
+  --auth-fade-mid: rgba(9, 13, 34, 0.62);
+  --auth-fade-none: rgba(9, 13, 34, 0);
+}
+
+[data-theme='dark'] {
+  --auth-bg: #0b1023;
+  --auth-field: #14192c;
+  --auth-text: #f3f5fb;
+  --auth-muted: #a6aec2;
+  --auth-line: #343b55;
+  --auth-link: #7fb0ff;
+  --auth-warn: #ffc53d;
+  --auth-warn-bg: #2a2413;
+  --auth-warn-line: #5c4a17;
+  --auth-accent: #2e73db;
+  --auth-on-accent: #ffffff;
+  --auth-focus: #5c97ff;
+  --auth-box-cell: #5c97ff;
+  --auth-box-nucleus: #35d3dd;
+  --auth-box-dividing: #ffc53d;
+  --auth-box-label: #0a0f24;
+  --auth-panel: #0d1230;
+  --auth-headline: #ffffff;
+  --auth-subline: #cbd3ea;
+  --auth-fade-strong: rgba(9, 13, 34, 0.94);
+  --auth-fade-mid: rgba(9, 13, 34, 0.62);
+  --auth-fade-none: rgba(9, 13, 34, 0);
+}

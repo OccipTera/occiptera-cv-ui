@@ -71,6 +71,10 @@ What each script covers:
   Idempotency-Key, the image start's raw bytes, the Confidence slider filtering at once and the download carrying it, polling that
   stops when the run is over, and a hostile class name drawn as text (`e2e/out/try-model-<state>[-dark|-narrow].png`), for comparing
   with `docs/design/267-try-a-model/mocks/`.
+- `sign-in.mjs`: the sign-in page (#780): the five screens in both themes at 1440x900 and 390x844, the app's page through
+  `sign-in-harness.html` beside the approved mock (`e2e/out/sign-in-*.png`, `mock-sign-in-*.png`), the real app's Start screen
+  (`sign-in-app-*.png`), the SVG boxes' on-screen rects matching the mock's at four widths, the picture never requested below
+  860 px, no animations under reduced motion and no sideways scroll at 390 px.
 - `detection-gate.mjs`: the detection gate (#293): the fresh Train page, the open base-model list and the detection results panel
   with its sample card, written to `$OUT` (default `e2e/out/gate`), so the lead can run it before and after a change and compare the
   PNGs byte for byte; deterministic (frozen clock, reduced motion, charts waited for).

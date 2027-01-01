@@ -1,0 +1,327 @@
+/* The sign-in page (#780), built from the approved mock: the page is styled only by the --auth-* tokens. */
+.auth-view {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  background: var(--auth-bg);
+  color: var(--auth-text);
+  font-family: 'Segoe UI', system-ui, -apple-system, 'Open Sans', sans-serif;
+}
+
+.auth-view a {
+  color: inherit;
+}
+
+.auth-view a:hover {
+  color: var(--auth-accent);
+}
+
+.auth-view button:focus-visible,
+.auth-view a:focus-visible,
+.auth-view input:focus-visible {
+  outline: 3px solid var(--auth-focus);
+  outline-offset: 2px;
+}
+
+/* Headings are focused by code when the screen changes; they show no ring. */
+.auth-view h1:focus {
+  outline: none;
+}
+
+/* The picture panel: 60% of the page from 860 px up; the component does not render it below that. */
+.auth-picture {
+  position: relative;
+  flex: 1 1 60%;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--auth-panel);
+}
+
+.auth-drift img,
+.auth-drift svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.auth-drift img {
+  object-fit: cover;
+  object-position: 50% 0%;
+}
+
+.auth-drift {
+  position: absolute;
+  inset: 0;
+  transform-origin: 60% 40%;
+  animation: auth-drift 48s ease-in-out infinite alternate;
+}
+
+@keyframes auth-drift {
+  from {
+    transform: scale(1.01);
+  }
+  to {
+    transform: scale(1.05);
+  }
+}
+
+.auth-box {
+  animation: auth-boxin 0.5s ease-out both;
+}
+
+@keyframes auth-boxin {
+  from {
+    opacity: 0;
+  }
+}
+
+.auth-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 46%;
+  background: linear-gradient(to top, var(--auth-fade-strong) 12%, var(--auth-fade-mid) 52%, var(--auth-fade-none));
+}
+
+.auth-headline {
+  position: absolute;
+  left: 48px;
+  bottom: 48px;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--auth-headline);
+}
+
+.auth-headline p {
+  margin: 0;
+}
+
+.auth-headline p:first-child {
+  font-size: 38px;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.auth-headline p:last-child {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--auth-subline);
+}
+
+/* The sign-in column: at most 360 px wide, centred, with the terms line at the bottom. */
+.auth-main {
+  flex: 1 1 40%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 40px 24px 28px;
+}
+
+.auth-column {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.auth-logo {
+  width: 168px;
+  height: 62px;
+  object-fit: contain;
+  object-position: 0% 50%;
+}
+
+.auth-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auth-heading h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.auth-heading p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--auth-muted);
+}
+
+.auth-notice {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--auth-warn-line);
+  border-radius: 6px;
+  background: var(--auth-warn-bg);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.auth-notice svg {
+  stroke: var(--auth-warn);
+  flex: none;
+}
+
+.auth-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-opt {
+  position: relative;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 48px;
+  border: 1px solid var(--auth-line);
+  border-radius: 6px;
+  background: var(--auth-field);
+  color: var(--auth-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-opt:hover {
+  border-color: var(--auth-accent);
+}
+
+.auth-opt-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+}
+
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--auth-muted);
+}
+
+.auth-or span {
+  flex: 1;
+  height: 1px;
+  background: var(--auth-line);
+}
+
+.auth-link-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--auth-link);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-tight {
+  margin-top: -12px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auth-field-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.auth-input {
+  width: 100%;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 1px solid var(--auth-line);
+  border-radius: 6px;
+  background: var(--auth-field);
+  color: var(--auth-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.auth-submit {
+  width: 100%;
+  min-height: 46px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--auth-accent);
+  color: var(--auth-on-accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-connecting {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.auth-connecting svg circle {
+  stroke: var(--auth-line);
+}
+
+.auth-connecting svg path {
+  stroke: var(--auth-accent);
+}
+
+.auth-spin {
+  animation: auth-spin 1s linear infinite;
+}
+
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.auth-terms {
+  margin: 0;
+  max-width: 360px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--auth-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-box,
+  .auth-drift,
+  .auth-spin {
+    animation: none;
+  }
+}

@@ -41,7 +41,7 @@ async function start(): Promise<void> {
     const started = await startAuth({ config: serverAuth, createMsal });
     if (started.kind === 'signed-out') {
       document.documentElement.dataset.theme = startingTheme();
-      root.render(<SignInPage onSignIn={started.signIn} />);
+      root.render(<SignInPage onSignIn={started.signIn} termsUrl={config.termsUrl} privacyUrl={config.privacyUrl} />);
       return;
     }
     const { auth, session } = started;

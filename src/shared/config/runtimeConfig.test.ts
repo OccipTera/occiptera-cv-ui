@@ -18,6 +18,22 @@ describe('runtime config', () => {
     expect(() => parseRuntimeConfig({ apiBaseUrl: 'not a url' })).toThrow(/apiBaseUrl/);
   });
 
+  it('reads the optional terms and privacy addresses, and refuses the ones that are not https', () => {
+    expect(
+      parseRuntimeConfig({
+        apiBaseUrl: 'https://a.test',
+        termsUrl: 'https://a.test/terms',
+        privacyUrl: 'https://a.test/privacy',
+      }),
+    ).toEqual({
+      apiBaseUrl: 'https://a.test',
+      termsUrl: 'https://a.test/terms',
+      privacyUrl: 'https://a.test/privacy',
+    });
+    expect(() => parseRuntimeConfig({ apiBaseUrl: 'https://a.test', termsUrl: 'http://a.test/terms' })).toThrow(/termsUrl/);
+    expect(() => parseRuntimeConfig({ apiBaseUrl: 'https://a.test', privacyUrl: 'not a url' })).toThrow(/privacyUrl/);
+  });
+
   it('reads the file', async () => {
     const config = await loadRuntimeConfig({
       fetchFn: async () => json({ apiBaseUrl: 'https://a.test' }),
