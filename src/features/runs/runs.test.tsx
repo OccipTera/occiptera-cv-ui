@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+import contractFixture from '@/test/fixtures/training-contract.json';
+import modelsFixture from '@/test/fixtures/training-models.json';
 import runsFixture from '@/test/fixtures/runs-list.json';
 
 type RunRow = Record<string, unknown>;
@@ -22,13 +24,17 @@ function filterRuns(request: Request): RunRow[] {
   });
 }
 
-function server(over: { runs?: RunRow[]; activity?: RunRow[]; datasets?: RunRow[] } = {}) {
+function server(over: { runs?: RunRow[]; activity?: RunRow[]; datasets?: RunRow[]; models?: RunRow[]; outputs?: RunRow[] } = {}) {
   const mock = mockApi();
   mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/runs', (request) => ({ items: over.runs ?? filterRuns(request), nextCursor: null }));
   mock.on('POST', '/api/v1/training-runs/:runId/cancel', () => ({ state: 'CANCELLING' }));
   mock.on('GET', '/api/v1/me/activity', () => ({ items: over.activity ?? [] }));
   mock.on('GET', '/api/v1/datasets', () => ({ items: over.datasets ?? [{ datasetId: 'ds_1', name: 'segment_sample_DATA', newestVersion: { name: 'v1' } }] }));
+  // The tick boxes read the tier rule: the contract and the catalogue, and the version's outputs.
+  mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
+  mock.on('GET', '/api/v1/catalog/training-models', () => over.models ?? modelsFixture);
+  mock.on('GET', '/api/v1/datasets/:datasetId/versions/:versionId/outputs', () => ({ items: over.outputs ?? [] }));
   return mock;
 }
 
@@ -149,6 +155,102 @@ describe('the runs table', () => {
     await userEvent.click(within(main()).getByRole('button', { name: 'Show more' }));
     await waitFor(() => expect(within(main()).getAllByRole('link', { name: /^Open / })).toHaveLength(11));
     expect(pages).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('the tick boxes and the compare bar', () => {
+  /** A finished training run row, as the runs list carries it. */
+  const trainRun = (trainingRunId: string, over: RunRow = {}): RunRow => ({
+    runId: trainingRunId, jobId: '1001', jobName: 'yolo26n', kind: 'training', state: 'COMPLETED', percent: 100, stage: null, error: null, ended: true, cancellable: false, title: '',
+    datasetId: 'ds_1', datasetName: 'segment_sample_DATA', versionId: 'dsv_1', versionName: 'v1', task: 'detect', score: null, scoreName: null,
+    placement: null, trainingRunId, evaluationId: null, exportId: null, predictionId: null, startedAt: '2026-12-27T08:00:00Z', finishedAt: '2026-12-27T12:00:00Z', queuedAt: null, currentFrame: null, totalFrames: null, queuePosition: null,
+    ...over,
+  });
+  const boxes = () => within(main()).getAllByRole('checkbox');
+  const bar = () => within(main()).getByRole('region', { name: 'Compare runs' });
+
+  it('gives a tick box only to the finished training runs', async () => {
+    await renderApp('/runs', server());
+    await waitFor(() => expect(openLinks()).toHaveLength(11));
+    expect(boxes()).toHaveLength(1);
+    expect(boxes()[0]).toHaveAttribute('aria-label', expect.stringMatching(/^Choose yolo26n finished /));
+    expect(within(main()).getByText('Showing 11 runs. Tick finished training runs of one dataset to compare them.')).toBeInTheDocument();
+  });
+
+  it('fixes the version and the task with the first tick, and the others say why', async () => {
+    const runs = [
+      trainRun('tr-a'),
+      trainRun('tr-b'),
+      trainRun('tr-d', { task: 'segment' }),
+      trainRun('tr-o', { datasetId: 'ds_2', datasetName: 'test_with_multi', versionId: 'dsv_2', versionName: 'v1' }),
+    ];
+    await renderApp('/runs', server({ runs }));
+    await waitFor(() => expect(boxes()).toHaveLength(4));
+    await userEvent.click(boxes()[0]!);
+    await waitFor(() => expect(boxes()[0]).toBeChecked());
+    expect(boxes()[2]).toBeDisabled();
+    expect(boxes()[2]!.closest('tr')).toHaveTextContent('Different task: segment');
+    expect(boxes()[3]).toBeDisabled();
+    expect(boxes()[3]!.closest('tr')).toHaveTextContent('Different dataset version');
+    expect(boxes()[1]).toBeEnabled();
+  });
+
+  it('disables the sixth run after five ticks', async () => {
+    const runs = Array.from({ length: 6 }, (_, i) => trainRun(`tr-${i}`, { finishedAt: `2026-12-${String(i + 1).padStart(2, '0')}T12:00:00Z` }));
+    await renderApp('/runs', server({ runs }));
+    await waitFor(() => expect(boxes()).toHaveLength(6));
+    for (let i = 0; i < 5; i += 1) await userEvent.click(boxes()[i]!);
+    expect(boxes()[5]).toBeDisabled();
+    expect(boxes()[5]!.closest('tr')).toHaveTextContent('Five runs at most');
+    expect(bar()).toHaveTextContent('5 runs selected');
+  });
+
+  it('keeps the ticks in the address and counts them in the bar', async () => {
+    const runs = [trainRun('tr-a'), trainRun('tr-b')];
+    const view = await renderApp('/runs', server({ runs }));
+    await waitFor(() => expect(boxes()).toHaveLength(2));
+    await userEvent.click(boxes()[0]!);
+    await waitFor(() => expect(view.router.state.location.search).toEqual({ kind: '', dataset: '', status: '', pick: 'tr-a' }));
+    expect(bar()).toHaveTextContent('1 run selected');
+    expect(within(bar()).getByRole('button', { name: 'Compare' })).toBeDisabled();
+    expect(within(bar()).getByText('Tick at least two')).toBeInTheDocument();
+    await userEvent.click(boxes()[1]!);
+    await waitFor(() => expect(view.router.state.location.search).toEqual({ kind: '', dataset: '', status: '', pick: 'tr-a,tr-b' }));
+    expect(bar()).toHaveTextContent('2 runs selected');
+    expect(bar()).toHaveTextContent('segment_sample_DATA v1');
+    expect(within(bar()).getByRole('button', { name: 'Compare' })).toBeEnabled();
+  });
+
+  it('opens the comparison with the ticked runs, oldest first', async () => {
+    const runs = [trainRun('tr-new', { finishedAt: '2026-12-20T12:00:00Z' }), trainRun('tr-old', { finishedAt: '2026-12-01T12:00:00Z' })];
+    const view = await renderApp('/runs', server({ runs }));
+    await waitFor(() => expect(boxes()).toHaveLength(2));
+    await userEvent.click(boxes()[0]!);
+    await userEvent.click(boxes()[1]!);
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Compare' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/runs/compare'));
+    expect(view.router.state.location.search).toEqual({ dataset: 'ds_1', version: 'dsv_1', runs: 'tr-old,tr-new' });
+  });
+
+  it('hides the tick of a licensed run the account lacks', async () => {
+    const models = [{ id: 'licensed-one', family: 'ultralytics.detect', tier: 'licensed' }];
+    const outputs = [{ outputId: 'tr-a', settings: { modelId: 'licensed-one', task: 'detect' }, state: 'COMPLETED' }];
+    await renderApp('/runs', server({ runs: [trainRun('tr-a'), trainRun('tr-b')], models, outputs }));
+    await waitFor(() => expect(openLinks()).toHaveLength(2));
+    expect(boxes()).toHaveLength(1);
+    expect(boxes()[0]).toHaveAttribute('aria-label', expect.stringMatching(/^Choose yolo26n finished /));
+  });
+
+  it('ends the old experiment address on the runs with the tick, or on the comparison', async () => {
+    const runs = [trainRun('tr-a'), trainRun('tr-b')];
+    const view = await renderApp('/datasets/ds_1/dsv_1/experiment?pick=tr-a', server({ runs }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/runs'));
+    expect(view.router.state.location.search).toEqual({ kind: 'training', status: 'finished', dataset: 'ds_1', pick: 'tr-a' });
+    await waitFor(() => expect(boxes()[0]).toBeChecked());
+    view.unmount();
+    const other = await renderApp('/datasets/ds_1/dsv_1/experiment?runs=tr-a,tr-b', server({ runs }));
+    await waitFor(() => expect(other.router.state.location.pathname).toBe('/runs/compare'));
+    expect(other.router.state.location.search).toEqual({ dataset: 'ds_1', version: 'dsv_1', runs: 'tr-a,tr-b' });
   });
 });
 

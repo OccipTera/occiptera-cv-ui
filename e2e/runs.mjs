@@ -8,6 +8,9 @@ import { launch } from './browser.mjs';
 const APP = process.env.APP ?? 'http://localhost:5173';
 const FIX = new URL('../src/test/fixtures/', import.meta.url);
 const runsFixture = JSON.parse(fs.readFileSync(new URL('runs-list.json', FIX), 'utf8'));
+const contractFixture = JSON.parse(fs.readFileSync(new URL('training-contract.json', FIX), 'utf8'));
+const modelsFixture = JSON.parse(fs.readFileSync(new URL('training-models.json', FIX), 'utf8'));
+const comparisonFixture = JSON.parse(fs.readFileSync(new URL('training-comparison.json', FIX), 'utf8'));
 
 const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
@@ -17,8 +20,6 @@ const minsAgo = (n) => new Date(Date.now() - n * 60_000).toISOString();
 
 /** The eight kinds the API lists, in the order the filter shows them. */
 const KINDS = ['tracking', 'reanchor', 'training', 'quality', 'export', 'model-export', 'evaluation', 'prediction'];
-/** The app's status words and the API word each maps to. */
-const STATUS_API = { running: 'active', finished: 'completed', failed: 'failed', stopped: 'cancelled' };
 
 const datasets = [
   { datasetId: 'ds_1', name: 'segment_sample_DATA', createdAt: daysAgo(20), updatedAt: daysAgo(5), sourceJobIds: ['1003'], sourceVideo: 'witcher.mp4', jobDeleted: false, jobName: 'test_with_multi', versionCount: 1, frameCount: 492, classCounts: { car: 400 }, classColors: { car: '#ef4444' }, outputsCount: 1, sizeBytes: 1572864, newestVersion: { versionId: 'dsv_1', jobId: '1003', datasetId: 'ds_1', number: 1, name: 'v1', notes: '', createdAt: daysAgo(5), source: 'draft', state: 'ready', error: null, frameCount: 492, classCounts: { car: 400 }, split: { train: 400, val: 92 }, sizeBytes: 1572864 } },
@@ -39,6 +40,21 @@ const activity = [
 
 const machines = [
   { machineId: 'm1', name: 'DESKTOP-KS3MBKD', os: 'windows', connectorVersion: '0.1.0', online: true, status: 'idle', lastSeenAt: null, gpus: [{ name: 'NVIDIA GeForce RTX 3090', vramMb: 24_576, freeVramMb: 9_216, disabled: false }], currentRun: null },
+];
+
+/** A finished training run row, as the runs list carries it: two of one version and task, one of another task, one of another version, six of one task. */
+const trainRun = (trainingRunId, finishedAt, over) => ({
+  runId: trainingRunId, jobId: '1001', jobName: 'yolo26n', kind: 'training', state: 'COMPLETED', percent: 100, stage: null, error: null, ended: true, cancellable: false, title: '',
+  datasetId: 'ds_1', datasetName: 'segment_sample_DATA', versionId: 'dsv_1', versionName: 'v1', task: 'detect', score: 0.5, scoreName: 'mAP50-95',
+  placement: null, trainingRunId, evaluationId: null, exportId: null, predictionId: null, startedAt: finishedAt, finishedAt, queuedAt: null, currentFrame: null, totalFrames: null, queuePosition: null,
+  ...over,
+});
+const extraRuns = [
+  trainRun('tr-a', '2026-12-20T12:00:00Z'),
+  trainRun('tr-b', '2026-12-21T12:00:00Z'),
+  trainRun('tr-d', '2026-12-22T12:00:00Z', { task: 'segment' }),
+  trainRun('tr-o', '2026-12-23T12:00:00Z', { datasetId: 'ds_2', datasetName: 'test_with_multi', versionId: 'dsv_2', versionName: 'v1' }),
+  ...Array.from({ length: 6 }, (_, i) => trainRun(`tr-f${i + 1}`, `2026-12-2${4 + i}T12:00:00Z`)),
 ];
 
 /** The mocked API: the runs list filtered the way the API filters it, and everything the shell asks for on load. */
@@ -64,9 +80,10 @@ function mockRuns(page, { runs = runsFixture.items, act = activity, failRuns = f
       const items = runs.filter((run) => {
         if (kinds.length > 0 && !kinds.includes(run.kind)) return false;
         if (status) {
+          // The app sends the API's own word in the request; "active" covers the running and queued states.
           const state = String(run.state).toUpperCase();
-          const wanted = STATUS_API[status];
-          if (wanted === 'active' ? !(state === 'RUNNING' || state === 'QUEUED') : state !== wanted.toUpperCase()) return false;
+          const wanted = String(status).toUpperCase();
+          if (wanted === 'ACTIVE' ? !(state === 'RUNNING' || state === 'QUEUED') : state !== wanted) return false;
         }
         if (datasetId && run.datasetId !== datasetId) return false;
         return true;
@@ -86,6 +103,11 @@ function mockRuns(page, { runs = runsFixture.items, act = activity, failRuns = f
     if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: jobCards, total: jobCards.length, nextCursor: null, stats: { jobs: jobCards.length, objectsLabeled: 16, framesReviewed: 0 } });
     if (p === '/api/v1/datasets') return json(route, { items: datasets });
     if (p === '/api/v1/models') return json(route, []);
+    // The tick boxes read the tier rule; the comparison page reads the contract, the catalogue and the comparison.
+    if (p === '/api/v1/catalog/training-contract') return json(route, contractFixture);
+    if (p === '/api/v1/catalog/training-models') return json(route, modelsFixture);
+    if (p.endsWith('/outputs')) return json(route, { items: [] });
+    if (p.endsWith('/training-comparison')) return json(route, comparisonFixture);
     return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
   });
 }
@@ -271,6 +293,80 @@ for (const theme of ['light', 'dark']) {
   await page.getByRole('complementary', { name: 'Navigation' }).getByRole('link', { name: 'Runs' }).click();
   await page.waitForTimeout(400);
   check('panel link reaches /runs', page.url().includes('/runs'), `url is ${page.url()}`);
+  await page.close();
+}
+
+// The tick boxes and the compare bar (#832): the ticks fix the version and the task, the bar counts them, and Compare opens the comparison.
+{
+  const runs = [...runsFixture.items, ...extraRuns];
+  const page = await shoot('runs-ticked-light', { width: 1440, height: 1130, theme: 'light', runs });
+  await page.waitForSelector('table.runs-table tbody tr');
+  const boxes = page.locator('table.runs-table tbody input[type="checkbox"]');
+  const bar = page.getByRole('region', { name: 'Compare runs' });
+  check('ticks only on the finished training runs', (await boxes.count()) === 11, `found ${await boxes.count()} tick boxes`);
+  check('the bar waits for the first tick', (await bar.count()) === 0, 'the bar is up with no tick');
+  // Five detect ticks fill the comparison: the sixth detect run is full and says why.
+  for (const i of [5, 6, 7, 8, 9]) await boxes.nth(i).check();
+  check('five ticks disable the rest', await boxes.nth(10).isDisabled(), 'the sixth detect run is not disabled');
+  check('the full row says why', ((await boxes.nth(10).locator('xpath=ancestor::tr[1]').textContent()) ?? '').includes('Five runs at most'), 'the full row carries no reason');
+  check('the bar counts five', ((await bar.textContent()) ?? '').includes('5 runs selected'), `bar text is ${await bar.textContent()}`);
+  await boxes.nth(5).uncheck();
+  check('unticking one makes room', !(await boxes.nth(10).isDisabled()), 'the sixth run stays disabled after an untick');
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await page.waitForTimeout(200);
+  check('clear empties the address', new URL(page.url()).searchParams.get('pick') === '', `url is ${page.url()}`);
+  // Two segment ticks fix the version and the task; the others say why.
+  await boxes.nth(1).check();
+  check('Compare waits for two', await page.getByRole('button', { name: 'Compare' }).isDisabled(), 'Compare is enabled with one tick');
+  await boxes.nth(2).check();
+  check('Compare opens with two', await page.getByRole('button', { name: 'Compare' }).isEnabled(), 'Compare is disabled with two ticks');
+  check('the bar counts two', ((await bar.textContent()) ?? '').includes('2 runs selected'), `bar text is ${await bar.textContent()}`);
+  check('the bar names the version', ((await bar.textContent()) ?? '').includes('segment_sample_DATA v1'), `bar text is ${await bar.textContent()}`);
+  check('the other task is off with its reason', ((await boxes.nth(3).locator('xpath=ancestor::tr[1]').textContent()) ?? '').includes('Different task: segment'), 'the segment row carries no reason');
+  check('the other version is off with its reason', ((await boxes.nth(4).locator('xpath=ancestor::tr[1]').textContent()) ?? '').includes('Different dataset version'), 'the other-version row carries no reason');
+  check('pick is in the address', decodeURIComponent(page.url()).includes('pick=tr-a,tr-b'), `url is ${page.url()}`);
+  await page.evaluate(() => { const el = document.querySelector('.view-slot'); if (el) el.scrollTop = 0; });
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: 'e2e/out/runs-ticked-light.png' });
+  await page.close();
+}
+for (const [name, width, height, theme] of [['runs-ticked-dark', 1440, 1130, 'dark'], ['runs-ticked-1280-light', 1280, 900, 'light'], ['runs-ticked-narrow-light', 390, 844, 'light']]) {
+  const page = await shoot(name, { width, height, theme, runs: [...runsFixture.items, ...extraRuns] });
+  await page.waitForSelector('table.runs-table tbody tr');
+  const boxes = page.locator('table.runs-table tbody input[type="checkbox"]');
+  await boxes.nth(1).check();
+  await boxes.nth(2).check();
+  await page.waitForTimeout(200);
+  await page.evaluate(() => { const el = document.querySelector('.view-slot'); if (el) el.scrollTop = 0; });
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: `e2e/out/${name}.png` });
+  await page.close();
+}
+
+// Compare lands on the comparison with the ticked runs, oldest first; the old address keeps working.
+{
+  const page = await shoot('runs-compare-light', { width: 1440, height: 1130, theme: 'light', runs: [...runsFixture.items, ...extraRuns] });
+  await page.waitForSelector('table.runs-table tbody tr');
+  const boxes = page.locator('table.runs-table tbody input[type="checkbox"]');
+  await boxes.nth(1).check();
+  await boxes.nth(2).check();
+  await page.getByRole('button', { name: 'Compare' }).click();
+  await page.waitForFunction(() => location.pathname === '/runs/compare');
+  check('compare lands on the comparison', decodeURIComponent(page.url()).includes('runs=tr-a,tr-b'), `url is ${page.url()}`);
+  await page.waitForSelector('table[aria-label="Scores"]', { timeout: 15000 }).catch(() => undefined);
+  check('the comparison shows', (await page.locator('table[aria-label="Scores"]').count()) === 1, 'the scores table is missing');
+  await page.close();
+}
+{
+  const page = await shoot('runs-old-address-light', { width: 1440, height: 1130, theme: 'light', runs: [...runsFixture.items, ...extraRuns] });
+  await page.goto(`${APP}/datasets/ds_1/dsv_1/experiment?runs=tr-a,tr-b`);
+  await page.waitForFunction(() => location.pathname === '/runs/compare');
+  check('the old address with runs ends on the comparison', decodeURIComponent(page.url()).includes('runs=tr-a,tr-b'), `url is ${page.url()}`);
+  await page.goto(`${APP}/datasets/ds_1/dsv_1/experiment?pick=tr-a`);
+  await page.waitForFunction(() => location.pathname === '/runs');
+  await page.waitForSelector('table.runs-table tbody tr');
+  const boxes = page.locator('table.runs-table tbody input[type="checkbox"]');
+  check('the old address with pick ends on the runs with the tick', await boxes.nth(1).isChecked(), 'the pick run is not ticked');
   await page.close();
 }
 

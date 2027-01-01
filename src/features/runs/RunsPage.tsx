@@ -5,6 +5,7 @@ import { activityLabel } from '@/features/jobs/activity.ts';
 import { libraryDatasetsOptions } from '@/features/library/queries.ts';
 import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { Select } from '@/shared/ui/Select.tsx';
+import { parsePickIds } from './comparable.ts';
 import { RUN_KINDS, toFilters, type RunStatusFilter } from './runsList.ts';
 import { RunsTable } from './RunsTable.tsx';
 import './runs.css';
@@ -33,11 +34,17 @@ export function RunsPage() {
   const datasets = useQuery(libraryDatasetsOptions(api));
   const filters = toFilters(search);
 
-  // The address always carries the three keys, as the Jobs page's does; an empty filter is simply an empty value.
+  // The address always carries the keys, as the Jobs page's does; an empty filter is simply an empty value.
   const setFilters = (next: { kind: string[]; dataset: string; status: RunStatusFilter | '' }) =>
-    void navigate({ search: { kind: next.kind.join(','), dataset: next.dataset, status: next.status }, replace: true });
+    void navigate({ search: { kind: next.kind.join(','), dataset: next.dataset, status: next.status, pick: search.pick }, replace: true });
   const toggleKind = (value: string) => setFilters({ kind: filters.kind.includes(value) ? filters.kind.filter((k) => k !== value) : [...filters.kind, value], dataset: filters.dataset, status: filters.status });
   const clearFilters = () => setFilters({ kind: [], dataset: '', status: '' });
+
+  // The ticked runs live in the address as `pick`; ticking replaces it, so Back does not walk the ticks.
+  const selected = parsePickIds(search.pick);
+  const setSelection = (next: string[]) => void navigate({ search: { kind: filters.kind.join(','), dataset: filters.dataset, status: filters.status, pick: next.join(',') }, replace: true });
+  const onToggle = (runId: string) => setSelection(selected.includes(runId) ? selected.filter((one) => one !== runId) : [...selected, runId]);
+  const onClear = () => setSelection([]);
 
   return (
     <>
@@ -68,7 +75,7 @@ export function RunsPage() {
           />
         </div>
       </PageHeader>
-      <RunsTable api={api} filters={filters} onClearFilters={clearFilters} />
+      <RunsTable api={api} filters={filters} onClearFilters={clearFilters} selection={{ selected, onToggle, onClear }} />
     </>
   );
 }

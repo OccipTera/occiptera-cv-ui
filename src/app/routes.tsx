@@ -230,12 +230,54 @@ const oldTrainRoute = createRoute({
 const datasetsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'datasets', component: () => <ViewSlot><DatasetsPage /></ViewSlot> });
 const modelsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'models', component: () => <ViewSlot><ModelsPage /></ViewSlot> });
 
-/** Every run in one table; the filters (kind, dataset, status) live in the address. */
+// The comparison page pulls in the chart chunk, so it stays out of the entry chunk.
+const RunsComparePage = lazy(() => import('@/features/runs/RunsComparePage.tsx').then((module) => ({ default: module.RunsComparePage })));
+
+/** Every run in one table; the filters (kind, dataset, status) and the ticked runs (pick) live in the address. */
 const runsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'runs',
   validateSearch: (search: Record<string, unknown>) => parseRunsSearch(search),
   component: () => <ViewSlot><RunsPage /></ViewSlot>,
+});
+
+/** The comparison of the address's runs: `/runs/compare?dataset=&version=&runs=`. */
+const runsCompareRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'runs/compare',
+  validateSearch: (search: Record<string, unknown>): { dataset?: string; version?: string; runs?: string } => {
+    const out: { dataset?: string; version?: string; runs?: string } = {};
+    // The router parses an all-digit value as a number; ids are text, so it is turned back into one.
+    const text = (value: unknown) => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
+    if (text(search.dataset)) out.dataset = text(search.dataset);
+    if (text(search.version)) out.version = text(search.version);
+    if (text(search.runs)) out.runs = text(search.runs);
+    return out;
+  },
+  component: () => (
+    <ViewSlot>
+      <Suspense fallback={null}>
+        <RunsComparePage />
+      </Suspense>
+    </ViewSlot>
+  ),
+});
+
+/** The old Compare runs address: with `runs` it opens the comparison, otherwise the finished training runs, `pick` ticked. */
+const experimentRedirectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'datasets/$datasetId/$versionId/experiment',
+  validateSearch: (search: Record<string, unknown>): { runs?: string; pick?: string } => {
+    const text = (value: unknown) => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
+    const out: { runs?: string; pick?: string } = {};
+    if (text(search.runs)) out.runs = text(search.runs);
+    if (text(search.pick)) out.pick = text(search.pick);
+    return out;
+  },
+  beforeLoad: ({ params, search }) => {
+    if (search.runs) throw redirect({ to: '/runs/compare', search: { dataset: params.datasetId, version: params.versionId, runs: search.runs } });
+    throw redirect({ to: '/runs', search: { kind: 'training', status: 'finished', dataset: params.datasetId, ...(search.pick ? { pick: search.pick } : {}) } });
+  },
 });
 
 /** One published dataset, opened on the version in ?version= (else its newest ready one). */
@@ -357,9 +399,11 @@ const routeTree = rootRoute.addChildren([
   datasetRoute,
   useRoute,
   healthRoute,
+  experimentRedirectRoute,
   optionRoute,
   modelsRoute,
   runsRoute,
+  runsCompareRoute,
   modelRoute,
   tryRoute,
   settingsRoute,

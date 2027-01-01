@@ -13,15 +13,12 @@ import { findOption, type OptionId } from './options/registry.ts';
 const TrainPage = lazy(() => import('@/features/train/TrainPage.tsx').then((module) => ({ default: module.TrainPage })));
 // Likewise the Evaluate page, which pulls in the chart and the picture overlay.
 const EvaluatePage = lazy(() => import('./evaluate/EvaluatePage.tsx').then((module) => ({ default: module.EvaluatePage })));
-// And the Compare runs page, which pulls in the same chart chunk as the results panel.
-const ComparePage = lazy(() => import('./compare/ComparePage.tsx').then((module) => ({ default: module.ComparePage })));
 
 /** The page of each live option. A mocked option shows its preview instead. */
 const LIVE_PAGES: Partial<Record<OptionId, ComponentType>> = {
   train: TrainPage,
   export: ExportToolPage,
   'evaluate-model': EvaluatePage,
-  experiment: ComparePage,
 };
 
 /** What `/datasets/$datasetId/$versionId/$optionId` shows: the option's page under a breadcrumb, or a message for a name that is not an option. */

@@ -1,11 +1,13 @@
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleAlert, CircleCheck, Download, ExternalLink, RotateCw, Square } from 'lucide-react';
+import { useMemo } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { activityLabel } from '@/features/jobs/activity.ts';
 import { QueryFailed, RunNameCell } from '@/features/jobs/RunsCard.tsx';
-import { runsOnText, useCancelRun, type HomeRun } from '@/features/jobs/homeRuns.ts';
+import { runName, runsOnText, useCancelRun, type HomeRun } from '@/features/jobs/homeRuns.ts';
 import { runAgainLink, runLink } from '@/features/jobs/runLinks.ts';
+import { dateTime } from '@/features/published/evaluate/format.ts';
 import { openLink } from '@/features/published/queries.ts';
 import { relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -14,6 +16,8 @@ import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import type { Api } from '@/shared/api/client.ts';
 import '@/shared/ui/Table.css';
+import { CompareBar } from './CompareBar.tsx';
+import { isComparableRun, tickReason, useComparable } from './comparable.ts';
 import { EMPTY_FILTERS, filtersActive, runsListOptions, type RunsFilters } from './runsList.ts';
 import './runs.css';
 
@@ -23,10 +27,11 @@ const READY_KINDS = new Set(['tracking', 'quality', 'reanchor', 'export', 'model
 /** The kinds the app can stop itself (homeRuns.ts makes the call). */
 const STOPPABLE = new Set(['tracking', 'training', 'evaluation']);
 
-/** The next brief's tick boxes: typed now, unused until then. */
+/** The tick boxes of the Runs page: the ticked ids live in the address, the page owns them. */
 export interface RunsSelection {
   selected: readonly string[];
   onToggle: (runId: string) => void;
+  onClear: () => void;
 }
 
 export interface RunsTableProps {
@@ -121,12 +126,27 @@ function OpenButton({ run }: { run: HomeRun }) {
  * One table of every run: the filters live in the address and the list reads them; live updates come from the
  * `activity.changed` event (the query key starts with `['activity', 'runs']`), and paging is the cursor the API sends.
  */
-export function RunsTable({ api, datasetId, filters, onClearFilters }: RunsTableProps) {
+export function RunsTable({ api, datasetId, filters, onClearFilters, selection }: RunsTableProps) {
   const effective: RunsFilters = { ...(filters ?? EMPTY_FILTERS), dataset: datasetId ?? filters?.dataset ?? '' };
   const query = useInfiniteQuery(runsListOptions(api, effective));
   const cancel = useCancelRun();
   const download = useDownloadExport();
-  const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const navigate = useNavigate();
+  const rows = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
+  const tickable = useComparable(rows);
+  const selected = useMemo(() => selection?.selected ?? [], [selection]);
+  // The first tick fixes the dataset version and the task; the ticks the bar counts are the ones the table shows.
+  const firstTicked = useMemo(() => {
+    for (const id of selected) {
+      const run = rows.find((one) => isComparableRun(one) && one.trainingRunId === id);
+      if (run) return run;
+    }
+    return null;
+  }, [selected, rows]);
+  const ticked = useMemo(
+    () => rows.filter((run) => isComparableRun(run) && tickable.has(run.trainingRunId!) && selected.includes(run.trainingRunId!)),
+    [rows, tickable, selected],
+  );
 
   if (query.isPending) return <Skeleton shape="lines" count={6} label="Loading the runs" />;
   if (query.isError) return <QueryFailed text="The runs could not be loaded." onRetry={() => void query.refetch()} />;
@@ -144,34 +164,63 @@ export function RunsTable({ api, datasetId, filters, onClearFilters }: RunsTable
     );
   }
 
+  const barOpen = Boolean(selection) && ticked.length > 0;
+  const versionName = firstTicked ? [firstTicked.datasetName, firstTicked.versionName].filter(Boolean).join(' ') : '';
+  const compare = () => {
+    const ordered = [...ticked].sort((a, b) => String(a.finishedAt ?? '').localeCompare(String(b.finishedAt ?? '')));
+    void navigate({ to: '/runs/compare', search: { dataset: firstTicked?.datasetId ?? '', version: firstTicked?.versionId ?? '', runs: ordered.map((run) => run.trainingRunId ?? '').join(',') } });
+  };
+
   return (
     <>
-      <div className="home-scr runs-scr">
-        <table className={`dt runs-table${datasetId ? ' runs-table--no-dataset' : ''}`} aria-label="Runs">
-          <thead>
-            <tr>
-              <th scope="col">Run</th>
-              {datasetId ? null : <th scope="col">Dataset</th>}
-              <th scope="col">Result</th>
-              <th scope="col">Started</th>
-              <th scope="col">Runs on</th>
-              <th scope="col">
-                <span className="visually-hidden">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((run) => {
-              const where = runsOnText(run.placement);
-              const stoppable = run.cancellable && STOPPABLE.has(run.kind);
-              const busy = cancel.isPending && cancel.variables?.runId === run.runId;
-              const downloadable = run.kind === 'export' && run.ended && run.exportId != null && run.datasetId != null;
-              const again = runAgainLink(run);
-              return (
-                <tr key={`${run.kind}:${run.runId}`}>
-                  <th scope="row">
-                    <RunNameCell run={run} />
+      <section className="box runs-box">
+        <div className="home-scr runs-scr">
+          <table className={`dt runs-table${datasetId ? ' runs-table--no-dataset' : ''}${selection ? ' runs-table--ticks' : ''}`} aria-label="Runs">
+            <thead>
+              <tr>
+                {selection ? (
+                  <th scope="col">
+                    <span className="visually-hidden">Choose</span>
                   </th>
+                ) : null}
+                <th scope="col">Run</th>
+                {datasetId ? null : <th scope="col">Dataset</th>}
+                <th scope="col">Result</th>
+                <th scope="col">Started</th>
+                <th scope="col">Runs on</th>
+                <th scope="col">
+                  <span className="visually-hidden">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((run) => {
+                const where = runsOnText(run.placement);
+                const stoppable = run.cancellable && STOPPABLE.has(run.kind);
+                const busy = cancel.isPending && cancel.variables?.runId === run.runId;
+                const downloadable = run.kind === 'export' && run.ended && run.exportId != null && run.datasetId != null;
+                const again = runAgainLink(run);
+                const canTick = Boolean(selection) && isComparableRun(run) && tickable.has(run.trainingRunId!);
+                const reason = canTick && !selected.includes(run.trainingRunId!) ? tickReason({ datasetId: run.datasetId ?? null, versionId: run.versionId ?? null, task: run.task ?? '' }, firstTicked ? { datasetId: firstTicked.datasetId ?? null, versionId: firstTicked.versionId ?? null, task: firstTicked.task ?? '' } : null, ticked.length) : null;
+                return (
+                  <tr key={`${run.kind}:${run.runId}`} className={selection && selected.includes(run.trainingRunId ?? '') ? 'runs-ticked' : undefined}>
+                    {selection ? (
+                      <td className="runs-tick">
+                        {canTick ? (
+                          <input
+                            type="checkbox"
+                            checked={selected.includes(run.trainingRunId!)}
+                            disabled={reason != null}
+                            onChange={() => selection.onToggle(run.trainingRunId!)}
+                            aria-label={`Choose ${runName(run)} finished ${dateTime(run.finishedAt)}`}
+                          />
+                        ) : null}
+                      </td>
+                    ) : null}
+                    <th scope="row">
+                      <RunNameCell run={run} />
+                      {reason ? <span className="runs-reason">{reason}</span> : null}
+                    </th>
                   {datasetId ? null : (
                     <td>
                       {run.datasetId ? (
@@ -224,18 +273,24 @@ export function RunsTable({ api, datasetId, filters, onClearFilters }: RunsTable
                       <OpenButton run={run} />
                     </span>
                   </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="runs-shown">Showing {rows.length} runs.</p>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <p className="runs-shown">
+        Showing {rows.length} runs.
+        {selection ? ' Tick finished training runs of one dataset to compare them.' : ''}
+      </p>
       {query.hasNextPage ? (
         <div className="runs-more">
           <Button onClick={() => void query.fetchNextPage()}>Show more</Button>
         </div>
       ) : null}
+      {barOpen && selection ? <CompareBar count={ticked.length} versionName={versionName} onClear={selection.onClear} onCompare={compare} /> : null}
+      {barOpen ? <div className="runs-bar-spacer" aria-hidden="true" /> : null}
     </>
   );
 }
