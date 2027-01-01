@@ -1,0 +1,29 @@
+/* The Runs page: the filter row, the table's column widths and row height, and the sideways scroll at 390 px. */
+.runs-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; }
+.runs-filters-spacer { flex: 1; }
+/* The kind filter is a group of toggle buttons; the pressed one takes the segmented control's chosen look. */
+.runs-kinds { flex-wrap: wrap; }
+.runs-kinds .segmented-item[aria-pressed='true'] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px var(--shade-1); }
+
+.runs-table td { height: 56px; }
+.runs-table th:nth-child(1), .runs-table td:nth-child(1) { width: 27%; }
+.runs-table th:nth-child(2), .runs-table td:nth-child(2) { width: 20%; }
+.runs-table th:nth-child(3), .runs-table td:nth-child(3) { width: 24%; }
+.runs-table th:nth-child(4), .runs-table td:nth-child(4) { width: 10%; }
+.runs-table th:nth-child(5), .runs-table td:nth-child(5) { width: 10%; }
+.runs-table th:nth-child(6), .runs-table td:nth-child(6) { width: 5%; }
+/* Without the Dataset column the widths shift one place left. */
+.runs-table--no-dataset th:nth-child(2), .runs-table--no-dataset td:nth-child(2) { width: 24%; }
+.runs-table--no-dataset th:nth-child(3), .runs-table--no-dataset td:nth-child(3) { width: 12%; }
+.runs-table--no-dataset th:nth-child(4), .runs-table--no-dataset td:nth-child(4) { width: 12%; }
+.runs-table--no-dataset th:nth-child(5), .runs-table--no-dataset td:nth-child(5) { width: 25%; }
+
+.runs-shown { margin: 0; padding: 10px 2px 0; color: var(--muted); font-size: var(--text-xs); }
+.runs-more { display: flex; justify-content: center; padding: 12px 0 0; }
+.runs-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 14px; }
+.runs-empty p { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.runs-empty-links { display: flex; gap: 12px; }
+
+@media (max-width: 700px) {
+  .runs-scr .dt { min-width: 560px; }
+}

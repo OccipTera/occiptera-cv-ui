@@ -1,0 +1,93 @@
+{
+  "items": [
+    {
+      "runId": "run-track-1", "jobId": "1002", "jobName": "24541-343454486", "kind": "tracking", "state": "RUNNING",
+      "percent": 42, "stage": "tracking", "error": null, "ended": false, "cancellable": false, "title": "",
+      "datasetId": null, "datasetName": null, "versionId": null, "versionName": null, "task": null, "score": null, "scoreName": null,
+      "placement": { "type": "machine", "machineId": "m1", "machineName": "DESKTOP-KS3MBKD", "deviceId": "g1", "deviceName": "RTX 3090", "requested": "any" },
+      "trainingRunId": null, "evaluationId": null, "exportId": null, "predictionId": null,
+      "startedAt": "2026-12-31T08:47:00Z", "finishedAt": null, "queuedAt": null, "currentFrame": 176, "totalFrames": 419, "queuePosition": null
+    },
+    {
+      "runId": "run-train-1", "jobId": "1001", "jobName": "yolo26n", "kind": "training", "state": "RUNNING",
+      "percent": 68, "stage": "training", "error": null, "ended": false, "cancellable": true, "title": "",
+      "datasetId": "ds_1", "datasetName": "segment_sample_DATA", "versionId": "dsv_1", "versionName": "v1", "task": "segment", "score": null, "scoreName": null,
+      "placement": { "type": "machine", "machineId": "m1", "machineName": "DESKTOP-KS3MBKD", "deviceId": "g1", "deviceName": "RTX 3090", "requested": "any" },
+      "trainingRunId": null, "evaluationId": null, "exportId": null, "predictionId": null,
+      "startedAt": "2026-12-31T08:57:00Z", "finishedAt": null, "queuedAt": null, "currentFrame": null, "totalFrames": null, "queuePosition": null
+    },
+    {
+      "runId": "run-export-queued", "jobId": "1003", "jobName": "test_with_multi v1", "kind": "export", "state": "QUEUED",
+      "percent": 0, "stage": null, "error": null, "ended": false, "cancellable": true, "title": "",
+      "datasetId": "ds_2", "datasetName": "test_with_multi", "versionId": "dsv_2", "versionName": "v1", "task": null, "score": null, "scoreName": null,
+      "placement": null,
+      "trainingRunId": null, "evaluationId": null, "exportId": null, "predictionId": null,
+      "startedAt": null, "finishedAt": null, "queuedAt": "2026-12-31T08:59:00Z", "currentFrame": null, "totalFrames": null, "queuePosition": 1
+    },
+    {
+      "runId": "run-eval-failed", "jobId": "1003", "jobName": "test_with_multi v1", "kind": "evaluation", "state": "FAILED",
+      "percent": 0, "stage": null, "error": "out of memory", "ended": true, "cancellable": false, "title": "",
+      "datasetId": "ds_2", "datasetName": "test_with_multi", "versionId": "dsv_2", "versionName": "v1", "task": "detect", "score": null, "scoreName": null,
+      "placement": { "type": "machine", "machineId": "m2", "machineName": "RTX 5080", "deviceId": null, "deviceName": null, "requested": "any" },
+      "trainingRunId": null, "evaluationId": null, "exportId": null, "predictionId": null,
+      "startedAt": "2026-12-29T08:00:00Z", "finishedAt": "2026-12-29T09:00:00Z", "queuedAt": null, "currentFrame": null, "totalFrames": null, "queuePosition": null
+    },
+    {
+      "runId": "run-train-done", "jobId": "1001", "jobName": "yolo26n", "kind": "training", "state": "COMPLETED",
+      "percent": 100, "stage": null, "error": null, "ended": true, "cancellable": false, "title": "",
+      "datasetId": "ds_1", "datasetName": "segment_sample_DATA", "versionId": "dsv_1", "versionName": "v1", "task": "segment", "score": 0.5, "scoreName": "mAP50-95",
+      "placement": { "type": "machine", "machineId": "m2", "machineName": "RTX 5080", "deviceId": null, "deviceName": null, "requested": "any" },
+      "trainingRunId": "tr-1", "evaluationId": null, "exportId": null, "predictionId": null,
+      "startedAt": "2026-12-27T08:00:00Z", "finishedAt": "2026-12-27T12:00:00Z", "queuedAt": null, "currentFrame": null, "totalFrames": null, "queuePosition": null
+    },
+    {
+      "runId": "run-track-cancelled", "jobId": "1002", "jobName": "24541-343454486", "kind": "tracking", "state": "CANCELLED",
+      "percent": 60, "stage": null, "error": null, "ended": true, "cancellable": false, "title": "",
+      "datasetId": null, "datasetName": null, "versionId": null, "versionName": null, "task": null, "score": null, "scoreName": null,
+      "placement": null,
+      "trainingRunId": null, "evaluationId": null, "exportId": null, "predictionId": null,
+      "startedAt": "2026-12-28T08:00:00Z", "finishedAt": "2026-12-28T09:00:00Z", "queuedAt": null, "currentFrame": null, "totalFrames": null, "queuePosition": null
+    },
+    {
+      "runId": "run-export-done", "jobId": "1003", "jobName": "test_with_multi v1", "kind": "export", "state": "COMPLETED",
+      "percent": 100, "stage": null, "error": null, "ended": true, "cancellable": false, "title": "",
+      "datasetId": "ds_1", "datasetName": "segment_sample_DATA", "versionId": "dsv_1", "versionName": "v1", "task": null, "score": null, "scoreName": null,
+      "placement": null,
+      "trainingRunId": null, "evaluationId": null, "exportId": "exp_1", "predictionId": null,
+      "startedAt": "2026-12-26T08:00:00Z", "finishedAt": "2026-12-26T09:00:00Z", "queuedAt": null, "currentFrame": null, "totalFrames": null, "queuePosition": null
+    },
+    {
+      "runId": "run-quality-done", "jobId": "1003", "jobName": "test_with_multi v1", "kind": "quality", "state": "COMPLETED",
+      "percent": 100, "stage": null, "error": null, "ended": true, "cancellable": false, "title": "",
+      "datasetId": "ds_2", "datasetName": "test_with_multi", "versionId": "dsv_2", "versionName": "v1", "task": null, "score": null, "scoreName": null,
+      "placement": null,
+      "trainingRunId": null, "evaluationId": null, "exportId": null, "predictionId": null,
+      "startedAt": "2026-12-26T08:00:00Z", "finishedAt": "2026-12-26T08:30:00Z", "queuedAt": null, "currentFrame": null, "totalFrames": null, "queuePosition": null
+    },
+    {
+      "runId": "run-reanchor-done", "jobId": "1002", "jobName": "24541-343454486", "kind": "reanchor", "state": "COMPLETED",
+      "percent": 100, "stage": null, "error": null, "ended": true, "cancellable": false, "title": "",
+      "datasetId": null, "datasetName": null, "versionId": null, "versionName": null, "task": null, "score": null, "scoreName": null,
+      "placement": null,
+      "trainingRunId": null, "evaluationId": null, "exportId": null, "predictionId": null,
+      "startedAt": "2026-12-25T08:00:00Z", "finishedAt": "2026-12-25T09:00:00Z", "queuedAt": null, "currentFrame": null, "totalFrames": null, "queuePosition": null
+    },
+    {
+      "runId": "run-model-export-done", "jobId": "1001", "jobName": "yolo26n", "kind": "model-export", "state": "COMPLETED",
+      "percent": 100, "stage": null, "error": null, "ended": true, "cancellable": false, "title": "",
+      "datasetId": "ds_1", "datasetName": "segment_sample_DATA", "versionId": "dsv_1", "versionName": "v1", "task": null, "score": null, "scoreName": null,
+      "placement": null,
+      "trainingRunId": null, "evaluationId": null, "exportId": null, "predictionId": null,
+      "startedAt": "2026-12-25T08:00:00Z", "finishedAt": "2026-12-25T08:20:00Z", "queuedAt": null, "currentFrame": null, "totalFrames": null, "queuePosition": null
+    },
+    {
+      "runId": "run-prediction-done", "jobId": "1001", "jobName": "yolo26n", "kind": "prediction", "state": "COMPLETED",
+      "percent": 100, "stage": null, "error": null, "ended": true, "cancellable": false, "title": "",
+      "datasetId": "ds_1", "datasetName": "segment_sample_DATA", "versionId": "dsv_1", "versionName": "v1", "task": null, "score": null, "scoreName": null,
+      "placement": null,
+      "trainingRunId": null, "evaluationId": null, "exportId": null, "predictionId": "pred_1",
+      "startedAt": "2026-12-25T08:00:00Z", "finishedAt": "2026-12-25T08:10:00Z", "queuedAt": null, "currentFrame": null, "totalFrames": null, "queuePosition": null
+    }
+  ],
+  "nextCursor": null
+}

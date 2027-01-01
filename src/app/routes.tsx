@@ -30,6 +30,8 @@ import { TryModelPage } from '@/features/published/models/try/TryModelPage.tsx';
 import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
 import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
 import { ModelsPage } from '@/features/library/ModelsPage.tsx';
+import { RunsPage } from '@/features/runs/RunsPage.tsx';
+import { parseRunsSearch } from '@/features/runs/runsList.ts';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
 import { JobLayout, JobLoading } from '@/features/workspace/JobLayout.tsx';
 import { readLastStep } from '@/features/workspace/lastStep.ts';
@@ -228,6 +230,14 @@ const oldTrainRoute = createRoute({
 const datasetsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'datasets', component: () => <ViewSlot><DatasetsPage /></ViewSlot> });
 const modelsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'models', component: () => <ViewSlot><ModelsPage /></ViewSlot> });
 
+/** Every run in one table; the filters (kind, dataset, status) live in the address. */
+const runsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'runs',
+  validateSearch: (search: Record<string, unknown>) => parseRunsSearch(search),
+  component: () => <ViewSlot><RunsPage /></ViewSlot>,
+});
+
 /** One published dataset, opened on the version in ?version= (else its newest ready one). */
 const datasetRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -349,6 +359,7 @@ const routeTree = rootRoute.addChildren([
   healthRoute,
   optionRoute,
   modelsRoute,
+  runsRoute,
   modelRoute,
   tryRoute,
   settingsRoute,
