@@ -1,7 +1,7 @@
 /* The picture and the boxes drawn over it: the same size, one on top of the other. */
 .frame {
   position: relative;
-  background: #000;
+  background: var(--media-black);
   overflow: visible;
 }
 

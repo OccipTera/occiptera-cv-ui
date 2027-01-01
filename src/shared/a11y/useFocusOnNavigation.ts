@@ -18,7 +18,7 @@ export function useFocusOnNavigation(): void {
     // Defer to the next frame so the newly rendered page's heading is in the DOM.
     const id = requestAnimationFrame(() => {
       const target =
-        document.querySelector<HTMLElement>('.view-slot h1, .view-slot h2') ??
+        document.querySelector<HTMLElement>('.app-header h1, .view-slot h1, .view-slot h2') ??
         document.querySelector<HTMLElement>('.view-slot [tabindex="-1"]');
       target?.focus({ preventScroll: true });
     });

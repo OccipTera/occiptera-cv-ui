@@ -60,6 +60,11 @@ export function mockApi() {
   // No jobs unless a test says otherwise (the top bar always asks for the running ones).
   on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
 
+  // The side panel lists the latest datasets and models and counts the machines that are online: none unless a test says otherwise.
+  on('GET', '/api/v1/datasets', () => ({ items: [] }));
+  on('GET', '/api/v1/models', () => []);
+  on('GET', '/api/v1/compute/machines', () => ({ items: [] }));
+
   // Nothing can be tried and no try-out exists unless a test says otherwise.
   on('GET', '/api/v1/training-runs/:id/predictions', () => ({ runnable: true, reason: null, message: null, items: [] }));
 

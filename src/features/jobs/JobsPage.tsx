@@ -79,7 +79,15 @@ export function JobsPage() {
         if (file) setDropped(file);
       }}
     >
-      <PageHeader title="Jobs" count={total}>
+      <PageHeader
+        title="Jobs"
+        count={total}
+        primary={
+          <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>
+            New job
+          </Button>
+        }
+      >
         <SearchInput className="jobs-search" placeholder="Search by name or id" aria-label="Search jobs" value={text} onChange={(event) => setText(event.target.value)} />
         <Segmented label="Status" value={current} onChange={(value) => void navigate({ search: { status: value, q } })} segments={STATUS_SEGMENTS} />
         <Segmented
@@ -91,9 +99,6 @@ export function JobsPage() {
             { value: 'grid', label: 'Cards', icon: <LayoutGrid /> },
           ]}
         />
-        <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>
-          New job
-        </Button>
       </PageHeader>
       <div id="jobs-results">
         <JobGrid filters={{ status, search: q }} emptyText="No jobs match your search. Drop a video here to start one." onTotal={setTotal} view={view} />

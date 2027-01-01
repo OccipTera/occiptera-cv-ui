@@ -23,13 +23,13 @@ function withJobs(items: unknown[]) {
   return mock;
 }
 
-/** The sidebar's Activity asks for the jobs in progress too; these helpers tell its request from the page's. */
-const isTrayRequest = (request: Request) => {
-  const params = new URL(request.url).searchParams;
-  return params.get('status') === 'progress' && params.get('limit') === '10';
+/** The frame asks for jobs too (the side panel's latest eight, and the jobs in progress); these helpers tell its requests from the page's. */
+const isFrameRequest = (url: URL) => {
+  const params = url.searchParams;
+  return (params.get('status') === 'progress' && params.get('limit') === '10') || (params.get('limit') === '8' && !params.has('status') && !params.has('search'));
 };
-const pageCalls = (mock: ReturnType<typeof mockApi>) =>
-  mock.callsTo('/api/v1/jobs').filter((call) => !(call.url.searchParams.get('status') === 'progress' && call.url.searchParams.get('limit') === '10'));
+const isTrayRequest = (request: Request) => isFrameRequest(new URL(request.url));
+const pageCalls = (mock: ReturnType<typeof mockApi>) => mock.callsTo('/api/v1/jobs').filter((call) => !isFrameRequest(call.url));
 
 /** The Jobs page defaults to the table; the card tests ask for the cards view first. */
 const showCards = () => window.localStorage.setItem('cvf.jobsView', 'grid');
@@ -178,7 +178,8 @@ describe('the jobs table', () => {
     await userEvent.click(within(row).getByText('Ready'));
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/annotate'));
     await router.navigate({ to: '/jobs' });
-    const link = await screen.findByRole('link', { name: 'street' });
+    // The side panel lists the same job under Jobs; this is the link in the page.
+    const link = await within(screen.getByRole('main')).findByRole('link', { name: 'street' });
     await userEvent.click(link);
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1001/annotate'));
   });

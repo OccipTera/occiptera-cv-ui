@@ -49,5 +49,4 @@
   .uploads-panel { position: fixed; top: calc(var(--topbar-height, 64px) + 8px); left: 8px; right: 8px; width: auto; max-width: none; }
   .uploads-trigger .upl-label { display: none; }
   .uploads-trigger { padding: 0 8px; }
-  .topbar-logo { max-width: 38vw; }
 }

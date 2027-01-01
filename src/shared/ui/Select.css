@@ -13,7 +13,7 @@
   font-size: var(--text-sm);
   cursor: pointer;
 }
-.select-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.select-trigger:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .select-trigger[data-placeholder] { color: var(--faint); }
 .select-trigger[data-disabled] { opacity: 0.5; cursor: not-allowed; }
 .select-trigger svg { width: 16px; height: 16px; color: var(--faint); flex: none; }
