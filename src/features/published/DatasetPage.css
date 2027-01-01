@@ -97,8 +97,8 @@
 .ds-deleted { display: flex; align-items: center; gap: 6px; flex-basis: 100%; margin: 0; font-size: var(--text-sm); color: var(--warn); }
 .ds-deleted svg { width: 14px; height: 14px; flex: none; }
 .ds-reason { margin: 0; font-size: var(--text-sm); }
-.ds-tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); }
-.ds-tab { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; }
+.ds-tabs { display: flex; gap: 24px; overflow-x: auto; border-bottom: 1px solid var(--border); }
+.ds-tab { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; white-space: nowrap; }
 .ds-tab[aria-selected="true"] { border-color: var(--accent); color: var(--text); font-weight: 600; }
 .ds-tab:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .ds-tab .num { font-weight: 400; }
