@@ -1,5 +1,5 @@
 // Real-browser check of the core flow's screens: Publish (blocked, then ready, then published as a dataset), the Datasets page,
-// the dataset page (versions, what is in one, what was made from it), the options page and a mocked option's preview, the model page
+// the dataset page (versions, what is in one, what was made from it), the options page and the live Compare runs option, the model page
 // and the notification panel. The API is mocked from the app's own fixtures. Screenshots land in
 // e2e/out/ for a look in both themes.
 import { launch } from './browser.mjs';
@@ -143,11 +143,13 @@ check((await made.getByRole('row').count()) === 3, 'the dataset lists the two th
 check((await page.getByRole('link', { name: 'Run again' }).count()) === 2, 'each output has Run again');
 check((await page.getByLabel('Where it came from').getByRole('link', { name: 'fix them in the job' }).count()) === 1, 'it links back to the job to fix labels');
 check((await page.getByRole('link', { name: /^Train a model on/ }).count()) === 1 && (await page.getByRole('link', { name: /^Export on/ }).count()) === 1, 'the cards offer Train a model and Export on the version');
-check((await page.getByRole('list', { name: 'Try and measure' }).getByRole('listitem').count()) === 4, 'four more options are shown as coming soon');
+check((await page.getByRole('list', { name: 'Try and measure' }).getByRole('listitem').count()) === 2, 'two more options are shown as coming soon');
 check((await page.getByRole('combobox', { name: 'Version' }).count()) === 0, 'there is no version list: the Versions card picks the version');
 await page.screenshot({ path: 'e2e/out/dataset-page.png', fullPage: true });
 await page.goto(`${APP}/datasets/ds_1/dsv_1/experiment`);
-check(await page.getByRole('button', { name: 'Start' }).isDisabled(), 'a mocked option cannot be started');
+await page.getByRole('heading', { name: 'Compare runs' }).waitFor({ timeout: 8000 });
+check((await page.getByRole('button', { name: 'Start' }).count()) === 0, 'the Compare runs option is live, not a preview');
+check((await page.getByText('Two finished runs are needed').count()) === 1, 'the live Compare runs page says two finished runs are needed');
 await page.screenshot({ path: 'e2e/out/option-preview.png' });
 await page.goto(`${APP}/datasets/ds_1/dsv_1/train`);
 await page.waitForSelector('.train-layout', { timeout: 15000 });

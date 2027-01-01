@@ -59,12 +59,22 @@ function shareLabel(count: number, total: number): string {
  * cell the share of its row with the count under it. Null above 20 classes, where the pairs list is
  * used instead of a grid. The title and the sentence come from the contract's document entry.
  */
-export function heatmapSpecFor(doc: ConfusionMatrixDocument, title: string, help: string): HeatmapChartSpec | null {
+export function heatmapSpecFor(
+  doc: ConfusionMatrixDocument,
+  title: string,
+  help: string,
+  axes: { row: string; column: string } = { row: 'True class', column: 'Predicted class' },
+): HeatmapChartSpec | null {
   if (doc.classes.length > 20) return null;
   const cells: HeatmapCell[] = [];
   doc.classes.forEach((_, row) => {
     const total = doc.matrix[row]!.reduce((sum, count) => sum + count, 0);
     doc.classes.forEach((_, column) => {
+      // A class with no validation pictures has nothing to measure: dashed empty cells, not 0%.
+      if (total === 0) {
+        cells.push({ row, column, value: 0, label: '\u2013', empty: true });
+        return;
+      }
       const count = doc.matrix[row]![column]!;
       const share = total ? (count / total) * 100 : 0;
       // Background against background is not a result: the cell is empty, not "0%".
@@ -82,8 +92,8 @@ export function heatmapSpecFor(doc: ConfusionMatrixDocument, title: string, help
     rows: doc.classes,
     columns: doc.classes,
     cells,
-    rowLabel: 'True class',
-    columnLabel: 'Predicted class',
+    rowLabel: axes.row,
+    columnLabel: axes.column,
   };
 }
 

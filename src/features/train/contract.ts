@@ -64,8 +64,17 @@ const chartSchema = z.object({
   families: z.array(z.string()).optional().catch(undefined),
 });
 
+/** One per-family sentence of a document: the families it speaks to and the sentence it gives them. */
+const documentHelpSchema = z.object({ families: z.array(z.string()).catch([]), help: z.string().catch('') });
+
 /** One result document type the contract declares: its id, title and sentence. */
-const documentSchema = z.object({ id: z.string(), title: z.string(), help: z.string() });
+const documentSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  help: z.string(),
+  /** The sentence per family, when the document's sentence differs between families; absent means every family reads `help`. */
+  helpFor: z.array(documentHelpSchema).optional().catch(undefined),
+});
 
 /** One task the contract declares: the base-model picker groups the models by it. */
 const taskSchema = z.object({
@@ -100,6 +109,9 @@ export const licenceSchema = z
   .catch(null);
 export type ContractLicence = z.infer<typeof licenceSchema>;
 
+/** The licence code without its trailing "-only" or "-or-later": "AGPL-3.0-only" reads as "AGPL-3.0". */
+export const shortCode = (code: string): string => code.replace(/-(?:only|or-later)$/, '');
+
 /**
  * The tier a family or a model belongs to. A tier that is present but not `free` or `licensed` reads as
  * `licensed` (fail-closed); an absent tier stays absent, and the page treats it as free (#242).
@@ -125,7 +137,21 @@ const familySchema = z.object({
   best: z.string().optional().catch(undefined),
   /** The score tiles this family shows; the contract's global `tiles` when absent. */
   tiles: z.array(tileSchema).optional().catch(undefined),
+  /** Present when a model of this family can be scored on a dataset version (#264): the metrics its evaluation reports. */
+  evaluation: z.object({ metrics: z.array(z.string()).catch([]) }).optional().catch(undefined),
 });
+
+/** The texts of the Evaluate page (#264), as the contract's top-level `evaluation` block gives them. */
+const evaluationTextSchema = z.object({
+  title: z.string().catch('Evaluate a model'),
+  help: z.string().catch(''),
+  splits: z.array(z.object({ id: z.string(), label: z.string().catch(''), help: z.string().catch('') })).catch([]),
+  overlapNotes: z.object({ sameVersion: z.string().catch(''), sameVideo: z.string().catch('') }).catch({ sameVersion: '', sameVideo: '' }),
+  confusion: z.string().catch(''),
+  worstFramesHelp: z.string().catch(''),
+  classNotice: z.string().catch(''),
+});
+export type ContractEvaluationText = z.infer<typeof evaluationTextSchema>;
 
 const contractSchema = z.object({
   version: z.number().optional().catch(0),
@@ -142,6 +168,8 @@ const contractSchema = z.object({
   tiles: z.array(tileSchema).catch([]),
   best: z.string().optional().catch(undefined),
   documents: z.array(documentSchema).catch([]),
+  /** The texts of the Evaluate page; absent from an older API. */
+  evaluation: evaluationTextSchema.optional().catch(undefined),
 });
 
 export type TrainingContract = z.infer<typeof contractSchema>;

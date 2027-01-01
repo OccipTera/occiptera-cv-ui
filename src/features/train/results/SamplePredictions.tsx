@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Hexagon, Info, Square, Tag } from 'lucide-react';
+import { CircleX, Hexagon, Info, Square, Tag } from 'lucide-react';
 import { useApi } from '@/app/services.tsx';
-import { DEFAULT_PALETTE, contrastText } from '@/shared/lib/color.ts';
+import { DEFAULT_PALETTE } from '@/shared/lib/color.ts';
+import { PredictionOverlay } from '@/shared/predictions/PredictionOverlay.tsx';
 import { Modal } from '@/shared/ui/Modal.tsx';
-import { trainingRunPredictionsOptions, type PredictionLink, type SampleMasksDocument } from '../runs.ts';
+import { trainingRunPredictionsOptions, type PredictionLink, type SampleClassesDocument, type SampleMasksDocument } from '../runs.ts';
 
 type Toggle = 'masks' | 'boxes' | 'labels';
 
@@ -15,14 +16,6 @@ const TOGGLES: Array<{ key: Toggle; label: string; icon: typeof Hexagon }> = [
 ];
 
 const colourOf = (classId: number) => DEFAULT_PALETTE[classId % DEFAULT_PALETTE.length]!;
-const four = (n: number) => n.toFixed(4);
-
-/** The overlay's points from numbers only: one non-finite coordinate would take the whole polygon down. */
-const pointsOf = (polygon: readonly (readonly [number, number])[]) =>
-  polygon
-    .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y))
-    .map(([x, y]) => `${four(x)},${four(y)}`)
-    .join(' ');
 
 /**
  * The run's sample-prediction pictures: one wide card under the confusion matrix, shown only once the
@@ -33,6 +26,10 @@ const pointsOf = (polygon: readonly (readonly [number, number])[]) =>
  * When the run left a `sample-masks` document, the model's outlines, boxes and labels are drawn over the
  * frames (in normalised 0..1 coordinates) and three switches hide them; when the document is listed but
  * cannot be read, the frames stay plain and a quiet note says so.
+ *
+ * When the run left a `sample-classes` document (a classification run), each picture is a square thumbnail
+ * with a caption under it: the true class and, when the top guess is not the true class, a "Wrong" mark;
+ * the second line lists up to three guesses as "<class> NN%".
  */
 export function SamplePredictions({
   runId,
@@ -40,6 +37,8 @@ export function SamplePredictions({
   help,
   masks,
   masksListed,
+  classes,
+  classesListed,
 }: {
   runId: string;
   title: string;
@@ -48,6 +47,10 @@ export function SamplePredictions({
   masks?: SampleMasksDocument;
   /** The run's documents record has a `sample-masks` key at all, readable or not. */
   masksListed?: boolean;
+  /** The run's sample-classes document: the true class and the best guesses captioned under each picture. */
+  classes?: SampleClassesDocument;
+  /** The run's documents record has a `sample-classes` key at all, readable or not. */
+  classesListed?: boolean;
 }) {
   const api = useApi();
   const { data, refetch } = useQuery(trainingRunPredictionsOptions(api, runId));
@@ -82,6 +85,11 @@ export function SamplePredictions({
 
   if (links.length === 0) return null;
   const alt = (i: number) => {
+    const classItem = classes?.items.find((candidate) => candidate.index === links[i]!.index);
+    if (classItem) {
+      const top = classItem.top[0]!;
+      return `Sample ${i + 1} of ${links.length}: true class ${classes!.classes[classItem.trueClassId]}, top guess ${classes!.classes[top.classId]} ${Math.round(top.confidence * 100)}%`;
+    }
     const item = masks?.items.find((candidate) => candidate.index === links[i]!.index);
     const listed = item ? item.detections.map((detection) => `${masks!.classes[detection.classId]} ${detection.confidence.toFixed(2)}`).join(', ') : '';
     return `Sample prediction ${i + 1} of ${links.length}${listed ? `: ${listed}` : ''}`;
@@ -97,7 +105,7 @@ export function SamplePredictions({
     });
   };
 
-  const classes = masks?.classes ?? [];
+  const maskClasses = masks?.classes ?? [];
   // The items joined to a picture: an item with no picture is ignored, and the legend lists only these.
   const shownItems = masks ? masks.items.filter((item) => links.some((link) => link.index === item.index)) : [];
   const legend = masks
@@ -106,44 +114,15 @@ export function SamplePredictions({
 
   /** The overlay and the labels of one item: the svg in normalised 0..1 coordinates, the labels in percent of the frame. */
   const overlayOf = (item: SampleMasksDocument['items'][number], labels: boolean) => (
-    <>
-      <svg className="res-overlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        {item.detections.map((detection, k) => {
-          const colour = colourOf(detection.classId);
-          const points = pointsOf(detection.polygon);
-          return (
-            <Fragment key={k}>
-              {points ? <polygon className="res-mask" points={points} fill={colour} stroke={colour} vectorEffect="non-scaling-stroke" /> : null}
-              <rect
-                className="res-box"
-                x={four(detection.box[0])}
-                y={four(detection.box[1])}
-                width={four(detection.box[2] - detection.box[0])}
-                height={four(detection.box[3] - detection.box[1])}
-                stroke={colour}
-                vectorEffect="non-scaling-stroke"
-              />
-            </Fragment>
-          );
-        })}
-      </svg>
-      {labels
-        ? item.detections.map((detection, k) => {
-            const colour = colourOf(detection.classId);
-            return (
-              <span
-                key={k}
-                className="res-label"
-                data-inside={detection.box[1] < 0.05 ? '' : undefined}
-                aria-hidden="true"
-                style={{ left: `${(detection.box[0] * 100).toFixed(2)}%`, top: `${(detection.box[1] * 100).toFixed(2)}%`, '--c': colour, '--ct': contrastText(colour) } as CSSProperties}
-              >
-                {classes[detection.classId]} {detection.confidence.toFixed(2)}
-              </span>
-            );
-          })
-        : null}
-    </>
+    <PredictionOverlay
+      labels={labels}
+      items={item.detections.map((detection) => ({
+        box: detection.box,
+        polygon: detection.polygon,
+        colour: colourOf(detection.classId),
+        label: `${maskClasses[detection.classId]} ${detection.confidence.toFixed(2)}`,
+      }))}
+    />
   );
 
   /** One frame: the picture alone, or the picture with its overlay when the run left outlines to draw. */
@@ -187,24 +166,61 @@ export function SamplePredictions({
   };
 
   const openItem = open != null ? masks?.items.find((candidate) => candidate.index === links[open]!.index) : undefined;
+  const openClassItem = open != null ? classes?.items.find((candidate) => candidate.index === links[open]!.index) : undefined;
+
+  /** The caption under a classification picture: the true class (with the "Wrong" mark when the top guess is not it) and the best guesses. */
+  const captionOf = (item: SampleClassesDocument['items'][number]) => {
+    const wrong = item.top[0]!.classId !== item.trueClassId;
+    return (
+      <p className="res-cap">
+        <span className="res-cap-true">
+          True: {classes!.classes[item.trueClassId]}
+          {wrong ? (
+            <span className="res-cap-wrong">
+              <CircleX aria-hidden="true" />
+              Wrong
+            </span>
+          ) : null}
+        </span>
+        <span className="res-cap-top">
+          {item.top.map((guess, k) => (
+            <Fragment key={k}>
+              {k > 0 ? <span aria-hidden="true"> · </span> : null}
+              {classes!.classes[guess.classId]} {Math.round(guess.confidence * 100)}%
+            </Fragment>
+          ))}
+        </span>
+      </p>
+    );
+  };
 
   return (
     <section ref={card} className={`res-card res-card-wide${masksListed ? ' res-scope' : ''}`} aria-label={title} {...(masksListed ? scope : {})}>
       <h3 className="chart-title">{title}</h3>
       {masks ? toggleBar : null}
-      <ul className="res-samples">
-        {links.map((link, i) => (
-          <li key={link.index}>
-            <button type="button" className="res-sample" onClick={() => setOpen(i)}>
-              {frameOf(link, i)}
-            </button>
-          </li>
-        ))}
+      <ul className={`res-samples${classes ? ' res-samples-cls' : ''}`}>
+        {links.map((link, i) => {
+          const item = classes ? classes.items.find((candidate) => candidate.index === link.index) : undefined;
+          return (
+            <li key={link.index}>
+              <button type="button" className="res-sample" data-wrong={item != null && item.top[0]!.classId !== item.trueClassId ? '' : undefined} onClick={() => setOpen(i)}>
+                {frameOf(link, i)}
+              </button>
+              {item ? captionOf(item) : null}
+            </li>
+          );
+        })}
       </ul>
       {masksListed && !masks ? (
         <p className="res-quiet" role="status">
           <Info aria-hidden="true" />
           <span>The outlines for this run could not be read, so the frames are shown without them.</span>
+        </p>
+      ) : null}
+      {classesListed && !classes ? (
+        <p className="res-quiet" role="status">
+          <Info aria-hidden="true" />
+          <span>The captions for this run could not be read, so the pictures are shown without them.</span>
         </p>
       ) : null}
       <p className="chart-desc">{help}</p>
@@ -223,14 +239,17 @@ export function SamplePredictions({
                 <ul className="visually-hidden" aria-label="Detections">
                   {openItem.detections.map((detection, k) => (
                     <li key={k}>
-                      {classes[detection.classId]}, confidence {detection.confidence.toFixed(2)}
+                      {maskClasses[detection.classId]}, confidence {detection.confidence.toFixed(2)}
                     </li>
                   ))}
                 </ul>
               ) : null}
             </div>
           ) : (
-            <img className="res-sample-large" alt={alt(open)} src={links[open]!.url} onError={imageFailed} />
+            <>
+              <img className="res-sample-large" alt={alt(open)} src={links[open]!.url} onError={imageFailed} />
+              {openClassItem ? captionOf(openClassItem) : null}
+            </>
           )}
         </Modal>
       ) : null}

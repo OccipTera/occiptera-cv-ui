@@ -7,6 +7,9 @@ import { ServicesProvider } from '@/app/services.tsx';
 import { noAuth } from '@/shared/api/auth.ts';
 import { createApi } from '@/shared/api/client.ts';
 import contractFixture from '@/test/fixtures/training-contract.json';
+import clsCompleteFixture from '@/test/fixtures/training-run-classification-complete.json';
+import clsManyFixture from '@/test/fixtures/training-run-classification-many-classes.json';
+import clsRunningFixture from '@/test/fixtures/training-run-classification-running.json';
 import completeFixture from '@/test/fixtures/training-run-complete.json';
 import legacyFixture from '@/test/fixtures/training-run-legacy.json';
 import overfittingFixture from '@/test/fixtures/training-run-overfitting.json';
@@ -162,6 +165,22 @@ describe('the results panel, rendered from the contract', () => {
     expect(within(screen.getByRole('radiogroup', { name: 'Loss measured on' })).getAllByRole('radio')).toHaveLength(2);
   });
 
+  it('shows the RF-DETR segmentation family\'s mask chart, mask view and tiles, and no mask precision or recall', async () => {
+    const segFixture = {
+      ...completeFixture,
+      family: 'rfdetr.segment',
+      epochs: completeFixture.epochs.map((p) => ({ ...p, maskMap50: 0.9 - p.epoch / 100, maskMap5095: 0.6 - p.epoch / 100, trainSegLoss: 1.5 - p.epoch / 50, valSegLoss: 1.6 - p.epoch / 50 })),
+    };
+    panel({ fixture: segFixture });
+    expect(await screen.findByRole('img', { name: /^Mask accuracy \(mAP\)\./ })).toBeInTheDocument();
+    const switcher = screen.getByRole('radiogroup', { name: 'Loss measured on' });
+    expect(within(switcher).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Box position', 'Mask shape', 'Class name']);
+    const tiles = screen.getAllByRole('list', { name: 'Scores' })[0]!;
+    expect(within(tiles).getAllByRole('listitem')).toHaveLength(5);
+    for (const label of ['Mask mAP50-95', 'Mask mAP50', 'Box mAP50-95', 'Precision', 'Recall']) expect(within(tiles).getByText(label)).toBeInTheDocument();
+    expect(within(tiles).queryByText(/Mask precision|Mask recall/)).toBeNull();
+  });
+
   it('reads a "lower is better" tile with the bands flipped, and a higher one as now', () => {
     const lower = { ...contract, metrics: contract.metrics.map((m) => (m.id === 'map50' ? { ...m, better: 'lower', bands: { good: 0.2, fair: 0.5 } } : m)) };
     const point = (map50: number) => ({ ...completeFixture, bestEpoch: 1, epochs: [{ epoch: 1, map50 }] });
@@ -259,6 +278,24 @@ describe('the sample-predictions card', () => {
     expect(within(card).getByText('Frames the model did not train on, with the boxes it is at least 25% sure of.')).toBeInTheDocument();
   });
 
+  it("shows the family's own sentence when the contract lists one, and the generic one for other families", async () => {
+    const obbHelp = "Frames the model did not train on, with the rotated boxes it is at least 25% sure of. The number is the tilt of the box's long side in degrees, clockwise from horizontal (0 to 179), and the line shows that axis.";
+    const generic = 'Frames the model did not train on, with the boxes it is at least 25% sure of.';
+    const withHelpFor = {
+      ...contract,
+      documents: contract.documents?.map((doc) => (doc.id === 'sample-predictions' ? { ...doc, helpFor: [{ families: ['ultralytics.obb'], help: obbHelp }] } : doc)),
+    } as TrainingContract;
+    const obb = panel({ contract: withHelpFor, fixture: { ...withSamples(6), family: 'ultralytics.obb' }, mock: linksMock() });
+    const obbCard = await screen.findByRole('region', { name: 'Sample predictions' });
+    expect(within(obbCard).getByText(obbHelp)).toBeInTheDocument();
+    expect(within(obbCard).queryByText(generic)).not.toBeInTheDocument();
+    obb.unmount();
+    panel({ contract: withHelpFor, fixture: { ...withSamples(6), family: 'ultralytics.detect' }, mock: linksMock() });
+    const detectCard = await screen.findByRole('region', { name: 'Sample predictions' });
+    expect(within(detectCard).getByText(generic)).toBeInTheDocument();
+    expect(within(detectCard).queryByText(obbHelp)).not.toBeInTheDocument();
+  });
+
   it('shows nothing for a run without the document, and nothing while the run is going', async () => {
     const mock = linksMock();
     const { unmount } = panel({ mock });
@@ -300,5 +337,154 @@ describe('the sample-predictions card', () => {
     expect(large).toHaveAttribute('src', pictures[1]!.getAttribute('src')!);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+describe('the classification results (#241)', () => {
+  // The panel helper above carries no crop summary; the classification tests render the panel with the run's own.
+  function clsPanel(fixture: unknown, running = false, totalEpochs = 25) {
+    const metrics = parseMetrics(fixture);
+    const mock = mockApi();
+    const api = createApi({ baseUrl: API_BASE, fetch: mock.fetch as typeof fetch });
+    const queryClient = createQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
+    return render(
+      <ServicesProvider services={{ api, config: { apiBaseUrl: API_BASE }, auth: noAuth, session: null }}>
+        <QueryClientProvider client={queryClient}>
+          <TrainingResults
+            contract={contract}
+            epochs={metrics.epochs}
+            bestEpoch={metrics.bestEpoch}
+            documents={metrics.documents}
+            cropSummary={metrics.cropSummary}
+            running={running}
+            totalEpochs={totalEpochs}
+            family={metrics.family}
+            samplePredictions={metrics.samplePredictions}
+            runId="run-1"
+          />
+        </QueryClientProvider>
+      </ServicesProvider>,
+    );
+  }
+
+  it('shows the classify sentence under the confusion matrix of a classification run and the detection one for a detection run', () => {
+    const { unmount } = clsPanel(clsCompleteFixture);
+    expect(screen.getByText('For each real class, how often the model called it each class. Rows are the true class, columns what the model said, on the validation pictures.')).toBeInTheDocument();
+    unmount();
+    clsPanel(completeFixture);
+    expect(screen.getByText(/Rows are the true class, columns what the model said; "background" holds missed objects/)).toBeInTheDocument();
+  });
+
+  it('labels the validation loss tile "Validation loss" from the contract, and the loss chart legend with it (#679)', () => {
+    clsPanel(clsCompleteFixture);
+    const tiles = within(screen.getByRole('list', { name: 'Scores' })).getAllByRole('listitem');
+    expect(tiles.map((t) => t.querySelector('.res-tile-label')?.textContent)).toContain('Validation loss');
+    const legend = screen.getAllByRole('group').find((g) => within(g).queryByRole('button', { name: 'Validation loss' }));
+    expect(legend).toBeTruthy();
+    expect(within(legend!).getByRole('button', { name: 'Training' })).toBeInTheDocument();
+  });
+
+  it('renders the Object pictures card with its table rows, the counts and the warning row', () => {
+    clsPanel(clsCompleteFixture);
+    const card = screen.getByRole('heading', { name: 'Object pictures' }).closest('section')!;
+    const table = within(card).getByRole('table');
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Class', 'Training pictures', 'Validation pictures', 'Training objects', 'Validation objects']);
+    expect(within(table).getAllByRole('row')).toHaveLength(4); // the header and the three classes
+    expect(within(table).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
+      'car', '1,180', '290', '4', '1',
+      'bus', '1,500', '410', '6', '2',
+      'truck', '600', '0', '1', '0',
+    ]);
+    expect(within(card).getByText('Cut as a square around each box with 10% padding; boxes under 16 px skipped; at most 300 pictures per object.')).toBeInTheDocument();
+    // The count sits in its own <b>, so the sentence and the count are matched apart.
+    expect(within(card).getByText('37')).toBeInTheDocument();
+    expect(within(card).getByText(/boxes were under 16 px and skipped\./)).toBeInTheDocument();
+    expect(within(card).getByText('1,460')).toBeInTheDocument();
+    expect(within(card).getByText(/pictures were thinned out \(more than 300 of one object\)\./)).toBeInTheDocument();
+    expect(within(card).getByText(/has no validation pictures/)).toBeInTheDocument();
+  });
+
+  it('shows the Object pictures card while the run trains, and the matrix only when it finishes', () => {
+    clsPanel(clsRunningFixture, true, 50);
+    expect(screen.getByRole('heading', { name: 'Object pictures' })).toBeInTheDocument();
+    expect(screen.getAllByText('Appears when the run finishes')).toHaveLength(2);
+    expect(screen.queryByRole('img', { name: /^Confusion matrix/ })).not.toBeInTheDocument();
+  });
+
+  it('reads the top-5 tile as Not recorded with five classes or fewer and as a score above that', () => {
+    const { unmount } = clsPanel(clsCompleteFixture);
+    expect(screen.getByText('Not recorded: always 100% with five classes or fewer.')).toBeInTheDocument();
+    unmount();
+    clsPanel(clsManyFixture);
+    expect(screen.queryByText('Not recorded: always 100% with five classes or fewer.')).not.toBeInTheDocument();
+    const tiles = screen.getAllByRole('list', { name: 'Scores' })[0]!;
+    expect(within(tiles).getByText('0.98')).toBeInTheDocument();
+  });
+
+  it('draws no Top-5 line with five classes or fewer and says why, and draws it above that', () => {
+    const { unmount } = clsPanel(clsCompleteFixture);
+    expect(screen.getByText(/Top-5 is not drawn: it is always 100% with five classes or fewer\./)).toBeInTheDocument();
+    expect(screen.queryByText('Top-5 accuracy', { selector: '.chart-legend *' })).not.toBeInTheDocument();
+    unmount();
+    clsPanel(clsManyFixture);
+    expect(screen.queryByText(/Top-5 is not drawn/)).not.toBeInTheDocument();
+  });
+
+  it('renders a class name that looks like markup as text, never as HTML', () => {
+    const crop = clsCompleteFixture.documents['crop-summary'] as Record<string, unknown>;
+    const markup = {
+      ...clsCompleteFixture,
+      documents: { ...clsCompleteFixture.documents, 'crop-summary': { ...crop, classes: ['<b>x</b>'], perClass: [{ classId: 0, trainPictures: 1, valPictures: 0, trainObjects: 0, valObjects: 0 }], classesWithoutValidation: [] } },
+    };
+    clsPanel(markup);
+    expect(screen.getByText('<b>x</b>')).toBeInTheDocument();
+    // Had the name been set as HTML, an element holding the text "x" would exist instead.
+    expect(screen.queryByText('x')).not.toBeInTheDocument();
+  });
+});
+
+describe('the classification sample card (#241)', () => {
+  function clsCardPanel(fixture: unknown) {
+    const metrics = parseMetrics(fixture);
+    const mock = linksMock();
+    const api = createApi({ baseUrl: API_BASE, fetch: mock.fetch as typeof fetch });
+    const queryClient = createQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
+    return render(
+      <ServicesProvider services={{ api, config: { apiBaseUrl: API_BASE }, auth: noAuth, session: null }}>
+        <QueryClientProvider client={queryClient}>
+          <TrainingResults
+            contract={contract}
+            epochs={metrics.epochs}
+            bestEpoch={metrics.bestEpoch}
+            documents={metrics.documents}
+            running={false}
+            totalEpochs={25}
+            family={metrics.family}
+            samplePredictions={metrics.samplePredictions}
+            cropSummary={metrics.cropSummary}
+            sampleClasses={metrics.sampleClasses}
+            sampleClassesListed={metrics.sampleClassesListed}
+            runId="run-1"
+          />
+        </QueryClientProvider>
+      </ServicesProvider>,
+    );
+  }
+
+  it('shows the captioned sample card with the sample-classes sentence for a classification run', async () => {
+    const { unmount } = clsCardPanel(clsCompleteFixture);
+    const card = await screen.findByRole('region', { name: 'Sample predictions' });
+    expect(within(card).getByText('Object pictures the model did not train on, with its three best guesses.')).toBeInTheDocument();
+    expect(card.querySelectorAll('.res-cap')).toHaveLength(6);
+    unmount();
+  });
+
+  it('shows no sample card and no captions for a detection run without the document', async () => {
+    const { unmount } = clsCardPanel(completeFixture);
+    expect(await screen.findByRole('img', { name: /^Loss\./ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Sample predictions' })).not.toBeInTheDocument();
+    unmount();
   });
 });

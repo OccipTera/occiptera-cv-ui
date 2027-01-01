@@ -877,6 +877,13 @@ input[type='color'] {
   font-variant-numeric: tabular-nums;
 }
 
+.review-frame-id {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .review-frame-input {
   width: 64px;
   padding: 4px 6px;
@@ -1284,6 +1291,12 @@ input[type='color'] {
 
 .create-job-section--invalid .create-job-section-title {
   color: var(--danger);
+}
+
+/* The try variant's optional labels: a collapsed <details> whose summary is the section heading. */
+.create-job-labels-details {
+  display: grid;
+  gap: 8px;
 }
 
 /* Label chips: color dot + name + ×, inline with the "+ Add label" pill. */

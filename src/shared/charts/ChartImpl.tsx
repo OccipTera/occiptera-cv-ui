@@ -134,7 +134,10 @@ export default function ChartImpl({ spec, hidden = [] }: { spec: ChartSpec; hidd
       <p className="visually-hidden" aria-live="polite">
         {live}
       </p>
-      <DataTable spec={spec} />
+      {/* A table is never narrower than its content, so the 1px clip box is a wrapper: a bare table would widen the scroll area (#642). */}
+      <div className="visually-hidden">
+        <DataTable spec={spec} />
+      </div>
     </div>
   );
 }
@@ -142,7 +145,7 @@ export default function ChartImpl({ spec, hidden = [] }: { spec: ChartSpec; hidd
 function DataTable({ spec }: { spec: ChartSpec }) {
   if (spec.kind === 'heatmap') {
     return (
-      <table className="visually-hidden">
+      <table>
         <caption>{spec.title}</caption>
         <thead>
           <tr>
@@ -169,7 +172,7 @@ function DataTable({ spec }: { spec: ChartSpec }) {
   }
   if (spec.kind === 'bar') {
     return (
-      <table className="visually-hidden">
+      <table>
         <caption>{spec.title}</caption>
         <thead>
           <tr>
@@ -196,7 +199,7 @@ function DataTable({ spec }: { spec: ChartSpec }) {
   }
   const series = seriesWithData(spec);
   return (
-    <table className="visually-hidden">
+    <table>
       <caption>{spec.title}</caption>
       <thead>
         <tr>

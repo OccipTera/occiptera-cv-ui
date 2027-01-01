@@ -1,11 +1,12 @@
 import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
 import { AriaComponent, GridComponent, MarkAreaComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
 import { use as registerModules, type EChartsCoreOption } from 'echarts/core';
+import { LabelLayout } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
 import { formatTick } from './format.ts';
 import { seriesWithData, type BarChartSpec, type ChartSpec, type HeatmapChartSpec, type LineChartSpec } from './spec.ts';
 
-registerModules([BarChart, LineChart, HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, AriaComponent, MarkAreaComponent, SVGRenderer]);
+registerModules([BarChart, LineChart, HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, AriaComponent, MarkAreaComponent, LabelLayout, SVGRenderer]);
 
 /** Colours and the font as read from tokens.css (see ChartImpl); `tokens` is keyed by custom-property name. */
 export interface ChartTheme {
@@ -13,7 +14,7 @@ export interface ChartTheme {
   tokens: Record<string, string>;
 }
 
-export const BASE_TOKENS = ['--text', '--muted', '--faint', '--border', '--surface', '--on-accent', '--accent', '--accent-soft'];
+export const BASE_TOKENS = ['--text', '--muted', '--faint', '--border', '--border-strong', '--surface', '--on-accent', '--accent', '--accent-soft'];
 const FALLBACK = '#888888';
 
 const POINT_DOTS_MAX = 100;
@@ -97,12 +98,19 @@ function lineOption(spec: LineChartSpec, theme: ChartTheme, hidden: string[]): E
         data: xs.map((x, i) => [x, s.values[i] ?? null]),
         color,
         connectNulls: false,
-        showSymbol: points <= POINT_DOTS_MAX,
+        showSymbol: spec.points === false ? false : points <= POINT_DOTS_MAX,
         symbol: 'circle',
         symbolSize: 5,
         itemStyle: { color, borderColor: tok(theme, '--surface'), borderWidth: 1 },
         lineStyle: { color, width: 2, type: s.dashed ? 'dashed' : 'solid' },
         emphasis: { disabled: false, focus: 'none', scale: 1.4 },
+        // The letter at the line's end; labelLayout moves colliding ones apart (the LabelLayout feature is registered above).
+        ...(s.endLabel != null
+          ? {
+              endLabel: { show: true, formatter: s.endLabel, color: tok(theme, '--text'), fontSize: 11, fontWeight: 600 },
+              labelLayout: { moveOverlap: 'shiftY' },
+            }
+          : {}),
         ...(points > SAMPLING_MIN ? { sampling: 'lttb' } : {}),
         ...(index === 0 && spec.highlight
           ? {
@@ -170,10 +178,18 @@ function heatmapOption(spec: HeatmapChartSpec, theme: ChartTheme): EChartsCoreOp
     series: [
       {
         type: 'heatmap',
-        data: spec.cells.map((c) => ({
-          value: [c.column, c.row, c.value],
-          label: { show: true, formatter: c.label, color: (c.value - min) / (max - min) > 0.55 ? light : dark },
-        })),
+        data: spec.cells.map((c) =>
+          c.empty
+            ? {
+                value: [c.column, c.row, c.value],
+                label: { show: true, formatter: c.label, color: tok(theme, '--muted') },
+                itemStyle: { color: 'transparent', borderColor: tok(theme, '--border-strong'), borderType: 'dashed', borderWidth: 1 },
+              }
+            : {
+                value: [c.column, c.row, c.value],
+                label: { show: true, formatter: c.label, color: (c.value - min) / (max - min) > 0.55 ? light : dark },
+              },
+        ),
         itemStyle: { borderColor: tok(theme, '--surface'), borderWidth: 2 },
         emphasis: { itemStyle: { borderColor: tok(theme, '--text'), borderWidth: 2 } },
       },
@@ -206,6 +222,8 @@ function barOption(spec: BarChartSpec, theme: ChartTheme): EChartsCoreOption {
     },
     yAxis: {
       type: 'value',
+      // Shares read in steps of 10% up to the next ten above the tallest bar; counts keep the library's own steps.
+      ...(spec.y === 'percent' ? { minInterval: 10, interval: 10, max: (range: { max: number }) => Math.max(10, Math.ceil(range.max / 10) * 10) } : {}),
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: { color: tok(theme, '--muted'), formatter: (v: number) => (spec.y === 'percent' ? `${formatTick(v)}%` : formatTick(v)) },

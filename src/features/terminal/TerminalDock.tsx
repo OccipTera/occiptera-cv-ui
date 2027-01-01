@@ -23,7 +23,7 @@ function readCollapsed(): boolean {
  * history and live stream for that job only, and leaving the job stops the stream (the lines are
  * kept for when you come back). It can be collapsed to a slim bar, and stays that way.
  */
-export function TerminalDock({ jobId }: { jobId: string }) {
+export function TerminalDock({ jobId, runId }: { jobId: string; runId?: string }) {
   const queryClient = useQueryClient();
   useJobLogs(jobId, useRunRefresh(jobId));
   const connection = useLogStore((s) => s.jobs[jobId]?.connection ?? 'idle');
@@ -69,7 +69,7 @@ export function TerminalDock({ jobId }: { jobId: string }) {
 
   return (
     <div className={`terminal-dock${collapsed ? ' collapsed' : ''}`}>
-      <Terminal jobId={jobId} jobName={jobName} collapsed={collapsed} onToggle={toggle} connection={connection} />
+      <Terminal jobId={jobId} jobName={jobName} collapsed={collapsed} onToggle={toggle} connection={connection} runId={runId} />
     </div>
   );
 }

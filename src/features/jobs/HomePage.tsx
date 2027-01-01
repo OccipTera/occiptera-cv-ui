@@ -12,6 +12,7 @@ import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import '@/shared/ui/Table.css';
+import { modelScore } from '../library/modelScore.ts';
 import { activityLabel } from './activity.ts';
 import { CreateJobDialog } from './CreateJobDialog.tsx';
 import { JobCard } from './JobCard.tsx';
@@ -44,6 +45,19 @@ function OpenEntry({ entry }: { entry: ActivityEntry }) {
         <ExternalLink />
       </Link>
     );
+  } else if (entry.kind === 'evaluation' && entry.datasetId && entry.versionId) {
+    link = (
+      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: entry.datasetId, versionId: entry.versionId, optionId: 'evaluate-model' }} {...(entry.runId ? { search: { evaluation: entry.runId } } : {})} {...common}>
+        <ExternalLink />
+      </Link>
+    );
+  } else if (entry.kind === 'prediction') {
+    // A try-out's entry names no model run and no prediction, so it can only open the Models list.
+    link = (
+      <Link to="/models" {...common}>
+        <ExternalLink />
+      </Link>
+    );
   } else if (entry.kind === 'quality' || entry.kind === 'reanchor') {
     link = (
       <Link to="/jobs/$jobId/review" params={{ jobId: entry.jobId }} {...common}>
@@ -58,11 +72,6 @@ function OpenEntry({ entry }: { entry: ActivityEntry }) {
     );
   }
   return <Tooltip content="Open">{link}</Tooltip>;
-}
-
-function map50(metrics: Record<string, unknown> | null | undefined): number | null {
-  const value = metrics?.map50 ?? metrics?.val_mAP50 ?? metrics?.['metrics/mAP50(B)'];
-  return typeof value === 'number' ? value : null;
 }
 
 /**
@@ -190,7 +199,7 @@ export function HomePage() {
             <table className="dt">
               <tbody>
                 {models.slice(0, 4).map((model) => {
-                  const score = map50(model.finalMetrics);
+                  const score = modelScore(model.finalMetrics);
                   return (
                     <tr key={model.runId}>
                       <td>
@@ -201,12 +210,12 @@ export function HomePage() {
                           {model.datasetName} {model.versionName}
                         </div>
                       </td>
-                      <td className="num" style={{ width: 130 }}>
+                      <td className="num" style={{ width: 130 }} title={score ? `${score.label} ${score.value.toFixed(2)}` : undefined} aria-label={score ? `${score.label} ${score.value.toFixed(2)}` : undefined}>
                         <div className="dt-bar">
                           <span className="dt-bar-track">
-                            <i style={{ width: `${(score ?? 0) * 100}%` }} />
+                            <i style={{ width: `${(score?.value ?? 0) * 100}%` }} />
                           </span>
-                          <span className="mono">{score === null ? '–' : score.toFixed(2)}</span>
+                          <span className="mono">{score ? score.value.toFixed(2) : '–'}</span>
                         </div>
                       </td>
                     </tr>

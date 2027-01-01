@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ContractParameter } from './contract.ts';
-import { earlierValue, isActiveRun, parseMetrics } from './runs.ts';
+import { earlierValue, isActiveRun, parseMetrics, trainingRunFrom } from './runs.ts';
 
 const run = (over: Record<string, unknown> = {}) => ({
   runId: 'run-1',
@@ -23,6 +23,19 @@ describe('the run list', () => {
     expect(isActiveRun(undefined)).toBe(false);
   });
 
+});
+
+describe('the run as the page reads it', () => {
+  const jobRun = { runId: 'run-1', jobId: '1001', state: 'TRAINING', percent: 40, startedAt: '2026-11-14T01:00:00+00:00' };
+
+  it('carries the time left and the place in the queue through', () => {
+    expect(trainingRunFrom({ ...jobRun, etaSeconds: 900, queuePosition: 2 })).toMatchObject({ etaSeconds: 900, queuePosition: 2, startedAt: '2026-11-14T01:00:00+00:00' });
+  });
+
+  it('keeps them empty when the run has none', () => {
+    expect(trainingRunFrom(jobRun)).toMatchObject({ etaSeconds: null, queuePosition: null });
+    expect(trainingRunFrom(null)).toBeNull();
+  });
 });
 
 describe('the per-epoch metrics', () => {
@@ -91,7 +104,7 @@ describe('the per-epoch metrics', () => {
   });
 
   it('answers empty for an answer it cannot read', () => {
-    const empty = { epochs: [], finalMetrics: null, family: undefined, bestEpoch: null, documents: {}, sampleMasksListed: false };
+    const empty = { epochs: [], finalMetrics: null, family: undefined, bestEpoch: null, documents: {}, sampleMasksListed: false, sampleClassesListed: false };
     expect(parseMetrics(null)).toEqual(empty);
     expect(parseMetrics('nope')).toEqual(empty);
     expect(parseMetrics({ epochs: 'nope' })).toEqual(empty);
@@ -129,6 +142,63 @@ describe('the sample-masks document', () => {
     expect(metrics.sampleMasksListed).toBe(true);
     expect(metrics.sampleMasks).toBeUndefined();
     expect(metrics.samplePredictions).toBeUndefined();
+  });
+});
+
+describe('the crop-summary and sample-classes documents', () => {
+  const crop = (over: Record<string, unknown> = {}) => ({
+    type: 'crop-summary',
+    version: 1,
+    classes: ['car', 'bus', 'truck'],
+    padding: 0.1,
+    shape: 'square',
+    minSide: 16,
+    maxPerObject: 300,
+    splitBy: 'object',
+    perClass: [{ classId: 0, trainPictures: 10, valPictures: 2, trainObjects: 4, valObjects: 1 }],
+    skipped: { tooSmall: 3, degenerate: 0, noObject: 0 },
+    thinned: 5,
+    classesWithoutValidation: [],
+    ...over,
+  });
+  const sampleClasses = (over: Record<string, unknown> = {}) => ({
+    type: 'sample-classes',
+    version: 1,
+    classes: ['car', 'bus'],
+    items: [{ index: 1, trueClassId: 0, top: [{ classId: 0, confidence: 0.9 }] }],
+    ...over,
+  });
+
+  it('reads a crop summary and a sample-classes document whose class ids are all in range', () => {
+    const metrics = parseMetrics({ epochs: [], documents: { 'crop-summary': crop(), 'sample-classes': sampleClasses() } });
+    expect(metrics.cropSummary?.classes).toEqual(['car', 'bus', 'truck']);
+    expect(metrics.cropSummary?.perClass[0]?.valPictures).toBe(2);
+    expect(metrics.sampleClasses?.items[0]?.top[0]?.confidence).toBe(0.9);
+  });
+
+  it('refuses a crop summary whose padding is above 0.5, a class id outside the classes and a repeated per-class row', () => {
+    const refused = (doc: Record<string, unknown>) => {
+      expect(parseMetrics({ epochs: [], documents: { 'crop-summary': doc } }).cropSummary).toBeUndefined();
+    };
+    refused(crop({ padding: 0.6 }));
+    refused(crop({ perClass: [{ classId: 3, trainPictures: 1, valPictures: 0, trainObjects: 0, valObjects: 0 }] }));
+    refused(crop({ perClass: [{ classId: 0, trainPictures: 1, valPictures: 0, trainObjects: 0, valObjects: 0 }, { classId: 0, trainPictures: 2, valPictures: 0, trainObjects: 0, valObjects: 0 }] }));
+  });
+
+  it('refuses a sample-classes document with four top guesses, a repeated index and a class id outside the classes', () => {
+    const refused = (doc: Record<string, unknown>) => {
+      expect(parseMetrics({ epochs: [], documents: { 'sample-classes': doc } }).sampleClasses).toBeUndefined();
+    };
+    refused(sampleClasses({ items: [{ index: 1, trueClassId: 0, top: [{ classId: 0, confidence: 0.9 }, { classId: 1, confidence: 0.05 }, { classId: 0, confidence: 0.03 }, { classId: 1, confidence: 0.02 }] }] }));
+    refused(sampleClasses({ items: [{ index: 1, trueClassId: 0, top: [{ classId: 0, confidence: 0.9 }] }, { index: 1, trueClassId: 1, top: [{ classId: 1, confidence: 0.9 }] }] }));
+    refused(sampleClasses({ items: [{ index: 1, trueClassId: 2, top: [{ classId: 0, confidence: 0.9 }] }] }));
+  });
+
+  it('ignores a document that does not read back', () => {
+    const metrics = parseMetrics({ epochs: [], documents: { 'crop-summary': { type: 'crop-summary', version: 1 }, 'sample-classes': { type: 'sample-classes', version: 1, classes: ['car'], items: [] } } });
+    expect(metrics.cropSummary).toBeUndefined();
+    expect(metrics.sampleClasses).toBeUndefined();
+    expect(metrics.documents).toEqual({});
   });
 });
 

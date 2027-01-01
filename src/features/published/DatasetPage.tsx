@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { Boxes, ChartBar, Clapperboard, Download, ExternalLink, Eye, GitCommitVertical, Pencil, RotateCw, TriangleAlert } from 'lucide-react';
+import { Boxes, ChartBar, ChevronLeft, ChevronRight, Clapperboard, Download, ExternalLink, Eye, GitCommitVertical, Pencil, RotateCw, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { hexColor, relativeTime } from '@/shared/lib/format.ts';
@@ -12,9 +12,11 @@ import './DatasetPage.css';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
+import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
 import { HealthBox } from './health/HealthBox.tsx';
+import { versionHealthOptions } from './health/queries.ts';
 import { Readiness } from './readiness/Readiness.tsx';
 import { OptionCards } from './options/OptionCards.tsx';
 import { findOption, OPTIONS } from './options/registry.ts';
@@ -31,6 +33,15 @@ const STATE_LABEL: Record<string, string> = {
   CANCELLED: 'Stopped',
 };
 
+/** Rows of the "Made from" card on one page. The filters and the pager show only when there are more outputs than this. */
+const OUTPUTS_PAGE_SIZE = 10;
+type KindFilter = 'all' | 'train' | 'export' | 'evaluate';
+
+/** The option an output's tool belongs to: the tool is the option's id, except for evaluations (tool `evaluate`, option `evaluate-model`). */
+const optionIdOf = (tool: string) => (tool === 'evaluate' ? 'evaluate-model' : tool);
+const SPLIT_NAME: Record<string, string> = { val: 'Validation', train: 'Training', all: 'All frames' };
+type StatusFilter = 'all' | 'running' | 'completed' | 'failed' | 'stopped';
+
 /** A short line about the settings an output used, for its row. */
 function settingsLine(tool: string, settings: Record<string, unknown>): string {
   if (tool === 'train') {
@@ -46,6 +57,9 @@ function settingsLine(tool: string, settings: Record<string, unknown>): string {
         masks: 'Mask PNGs',
       }[String(settings.format)] ?? String(settings.format ?? '');
     return settings.includeFrames ? `${format}, with frames` : format;
+  }
+  if (tool === 'evaluate') {
+    return [settings.baseModel, SPLIT_NAME[String(settings.split)]].filter((part) => typeof part === 'string' && part).join(', ');
   }
   return '';
 }
@@ -99,6 +113,8 @@ export function DatasetPage() {
   const versions = useQuery(datasetVersionsOptions(api, datasetId));
   const items = versions.data?.items ?? [];
   const selected = items.find((v) => v.versionId === search.version) ?? items.find((v) => v.state === 'ready') ?? items[0] ?? null;
+  // The selected version's health, for the readiness line: the same key as the Health box, so the query is shared.
+  const health = useQuery(versionHealthOptions(api, datasetId, selected?.state === 'ready' ? selected.versionId : ''));
 
   // Everything made from the dataset: the outputs of every ready version, newest first.
   const outputQueries = useQueries({
@@ -107,6 +123,26 @@ export function DatasetPage() {
   const versionName = new Map(items.map((v) => [v.versionId, v.name]));
   const outputs = outputQueries.flatMap((q) => q.data?.items ?? []).sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
   const outputsLoading = outputQueries.some((q) => q.isPending);
+
+  // The "Made from" card pages client-side: the outputs are merged from one query per version, so a server page would not match what it shows.
+  const [kindFilter, setKindFilter] = useState<KindFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [outputPage, setOutputPage] = useState(0);
+  const paged = outputs.length > OUTPUTS_PAGE_SIZE;
+  const filtered = outputs.filter((o) => {
+    if (!paged) return true; // the filters are shown only above one page, so none apply below it
+    if (kindFilter !== 'all' && o.tool !== kindFilter) return false;
+    const state = o.state.toUpperCase();
+    if (statusFilter === 'running') return !(state in STATE_STATUS);
+    if (statusFilter === 'completed') return state === 'COMPLETED';
+    if (statusFilter === 'failed') return state === 'FAILED';
+    if (statusFilter === 'stopped') return state === 'CANCELLED';
+    return true;
+  });
+  const outputPages = Math.max(1, Math.ceil(filtered.length / OUTPUTS_PAGE_SIZE));
+  const pageAt = Math.min(outputPage, outputPages - 1);
+  const pageRows = filtered.slice(pageAt * OUTPUTS_PAGE_SIZE, (pageAt + 1) * OUTPUTS_PAGE_SIZE);
+  const filtering = paged && (kindFilter !== 'all' || statusFilter !== 'all');
 
   const [renaming, setRenaming] = useState<string | null>(null);
   const rename = useMutation({
@@ -144,6 +180,7 @@ export function DatasetPage() {
   if (!dataset.data) return <p className="empty-hint">This dataset could not be opened.</p>;
   const d = dataset.data;
   const ready = selected?.state === 'ready';
+  const healthWarnings = health.data?.state === 'ready' && health.data.report ? health.data.report.summary.warnings : undefined;
   const jobId = d.sourceJobIds[0];
   const pick = (versionId: string) =>
     void navigate({
@@ -155,7 +192,7 @@ export function DatasetPage() {
   const versionOutputs = outputs.filter((o) => o.versionId === selected?.versionId);
   const classCount = Object.keys(selected?.classCounts ?? {}).length;
   // Whether Train or Export was already used on this version (a run that did not fail or get stopped).
-  const used = (tool: string) => versionOutputs.some((o) => o.tool === tool && !['FAILED', 'CANCELLED'].includes(o.state.toUpperCase()));
+  const used = (optionId: string) => versionOutputs.some((o) => optionIdOf(o.tool) === optionId && !['FAILED', 'CANCELLED'].includes(o.state.toUpperCase()));
   const usedOptions = new Set(OPTIONS.filter((option) => used(option.id)).map((option) => option.id));
   const split = (selected?.split ?? {}) as Record<string, unknown>;
   const rareIds = new Set((selected?.readiness ?? []).filter((item) => item.code === 'class_rare').flatMap((item) => item.classIds ?? []));
@@ -239,7 +276,9 @@ export function DatasetPage() {
         <p className="box-empty">Nothing is published in this dataset yet.</p>
       )}
 
-      {selected && ready && Array.isArray(selected.readiness) ? <Readiness variant="panel" items={selected.readiness} jobId={d.jobDeleted ? null : jobId} /> : null}
+      {selected && ready && Array.isArray(selected.readiness) ? <Readiness variant="panel" items={selected.readiness} jobId={d.jobDeleted ? null : jobId} healthWarnings={healthWarnings} /> : null}
+
+      {selected && ready ? <OptionCards datasetId={datasetId} versionId={selected.versionId} versionName={selected.name} used={usedOptions} /> : null}
 
       <div className="ds-grid">
         <div className="ds-main">
@@ -259,15 +298,64 @@ export function DatasetPage() {
               <h2 className="box-title">
                 <Boxes aria-hidden="true" /> Made from {d.name}
               </h2>
-              <span className="box-count">{outputs.length}</span>
+              <span className="box-count">{filtering ? `${filtered.length} of ${outputs.length}` : outputs.length}</span>
+              {paged ? (
+                <div className="ds-out-filters">
+                  <Segmented
+                    label="Filter by kind"
+                    value={kindFilter}
+                    onChange={(v) => {
+                      setKindFilter(v);
+                      setOutputPage(0);
+                    }}
+                    segments={[
+                      { value: 'all', label: 'All' },
+                      { value: 'train', label: 'Train' },
+                      { value: 'export', label: 'Export' },
+                      { value: 'evaluate', label: 'Evaluate' },
+                    ]}
+                  />
+                  <Segmented
+                    label="Filter by status"
+                    value={statusFilter}
+                    onChange={(v) => {
+                      setStatusFilter(v);
+                      setOutputPage(0);
+                    }}
+                    segments={[
+                      { value: 'all', label: 'Any status' },
+                      { value: 'running', label: 'Running' },
+                      { value: 'completed', label: 'Done' },
+                      { value: 'failed', label: 'Failed' },
+                      { value: 'stopped', label: 'Stopped' },
+                    ]}
+                  />
+                </div>
+              ) : null}
             </div>
             {outputsLoading ? (
               <div className="box-body">
                 <Skeleton shape="lines" count={2} label="Loading outputs" />
               </div>
             ) : outputs.length === 0 ? (
-              <p className="box-empty">Nothing has been made from this dataset yet. Use Train a model or Export below.</p>
+              <p className="box-empty">Nothing has been made from this dataset yet. Use Train a model or Export above.</p>
+            ) : filtered.length === 0 ? (
+              <p className="box-empty">
+                Nothing matches these filters.{' '}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setKindFilter('all');
+                    setStatusFilter('all');
+                    setOutputPage(0);
+                  }}
+                >
+                  Clear filters
+                </Button>
+              </p>
             ) : (
+              <>
               <div className="dt-wrap">
                 <table className="dt">
                   <thead>
@@ -283,9 +371,9 @@ export function DatasetPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {outputs.map((output) => {
+                    {pageRows.map((output) => {
                       const state = output.state.toUpperCase();
-                      const option = findOption(output.tool);
+                      const option = findOption(optionIdOf(output.tool));
                       const active = !(state in STATE_STATUS);
                       return (
                         <tr key={output.outputId}>
@@ -316,6 +404,19 @@ export function DatasetPage() {
                                   params={{ datasetId, versionId: output.versionId, optionId: 'train' }}
                                   search={{ run: output.outputId }}
                                   aria-label="Open the run"
+                                  className="icon-btn icon-btn-sm"
+                                >
+                                  <Eye />
+                                </Link>
+                              </Tooltip>
+                            ) : null}
+                            {output.tool === 'evaluate' ? (
+                              <Tooltip content="Open the evaluation">
+                                <Link
+                                  to="/datasets/$datasetId/$versionId/$optionId"
+                                  params={{ datasetId, versionId: output.versionId, optionId: 'evaluate-model' }}
+                                  search={{ evaluation: (output.result as { evaluationId?: string } | undefined)?.evaluationId ?? output.outputId }}
+                                  aria-label="Open the evaluation"
                                   className="icon-btn icon-btn-sm"
                                 >
                                   <Eye />
@@ -358,6 +459,21 @@ export function DatasetPage() {
                   </tbody>
                 </table>
               </div>
+              {paged ? (
+                <div className="ds-out-pager">
+                  <span>
+                    {pageAt * OUTPUTS_PAGE_SIZE + 1}-{pageAt * OUTPUTS_PAGE_SIZE + pageRows.length} of {filtered.length}
+                  </span>
+                  <span className="spacer" />
+                  <button type="button" className="icon-btn icon-btn-sm" disabled={pageAt === 0} aria-label="Previous page" onClick={() => setOutputPage(pageAt - 1)}>
+                    <ChevronLeft />
+                  </button>
+                  <button type="button" className="icon-btn icon-btn-sm" disabled={pageAt >= outputPages - 1} aria-label="Next page" onClick={() => setOutputPage(pageAt + 1)}>
+                    <ChevronRight />
+                  </button>
+                </div>
+              ) : null}
+              </>
             )}
           </section>
         </div>
@@ -420,7 +536,6 @@ export function DatasetPage() {
         </div>
       </div>
 
-      {selected && ready ? <OptionCards datasetId={datasetId} versionId={selected.versionId} versionName={selected.name} used={usedOptions} /> : null}
     </section>
   );
 }

@@ -55,7 +55,7 @@ interface Server {
 
 /** A training run as the version's output list shows it. */
 const outputOf = (r: Record<string, unknown>) => ({
-  outputId: r.runId, tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', settings: { modelId: r.modelId }, state: String(r.state), percent: r.percent ?? 0,
+  outputId: r.runId, tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', settings: { modelId: r.modelId, ...(r.task == null ? {} : { task: r.task }) }, state: String(r.state), percent: r.percent ?? 0,
   createdAt: r.startedAt ?? null, endedAt: r.finishedAt ?? null, error: r.error ?? null, result: { modelRunId: r.runId },
 });
 
@@ -77,6 +77,8 @@ function server(initial: Array<Record<string, unknown>> = [], prefs: Record<stri
     versionId: 'dsv_2', jobId: '1001', datasetId: 'ds_1', number: 2, name: 'v2', state: 'ready', frameCount: 300, classCounts: { car: 3, bus: 1 }, split: { train: 240, val: 60 },
   }));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({ items: [...s.extraOutputs, ...s.runs.map(outputOf)] }));
+  // The job's run list is where the time left and the place in the queue come from.
+  mock.on('GET', '/api/v1/jobs/:id/runs', () => ({ items: s.runs.map((r) => ({ ...r, jobId: '1001', kind: 'training', ended: ['COMPLETED', 'FAILED', 'CANCELLED'].includes(String(r.state)) })) }));
   mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => ({
     ...(s.runs.find((r) => r.runId === params.id) ?? {}),
     metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs },
@@ -268,6 +270,95 @@ describe('the train page', () => {
     expect(screen.getByRole('link', { name: 'Open the model' })).toHaveAttribute('href', '/models/run-1');
   });
 
+  it('offers the comparison on a finished run when the version has another finished run of the same task', async () => {
+    const s = server([
+      run({ runId: 'run-1', status: 'COMPLETED', percent: 100, task: 'detect' }),
+      run({ runId: 'run-2', status: 'COMPLETED', percent: 100, task: 'detect', startedAt: '2026-11-14T02:00:00+00:00' }),
+    ]);
+    await open(s, '?run=run-1');
+    const link = await screen.findByRole('link', { name: 'Compare with other runs' });
+    expect(link).toHaveAttribute('href', '/datasets/ds_1/dsv_2/experiment?pick=run-1');
+  });
+
+  it('does not offer the comparison when the version has no other finished run', async () => {
+    const s = server([run({ runId: 'run-1', status: 'COMPLETED', percent: 100, task: 'detect' }), run({ runId: 'run-2', status: 'FAILED', error: 'Out of memory' })]);
+    await open(s, '?run=run-1');
+    expect(screen.queryByRole('link', { name: 'Compare with other runs' })).not.toBeInTheDocument();
+  });
+
+  it('does not offer the comparison when the other finished run does another task', async () => {
+    const s = server([run({ runId: 'run-1', status: 'COMPLETED', percent: 100, task: 'detect' }), run({ runId: 'run-2', status: 'COMPLETED', percent: 100, task: 'classify' })]);
+    await open(s, '?run=run-1');
+    expect(screen.queryByRole('link', { name: 'Compare with other runs' })).not.toBeInTheDocument();
+  });
+
+  it('does not offer the comparison when the other finished run is of a tier the account lacks', async () => {
+    const s = server([
+      run({ runId: 'run-1', status: 'COMPLETED', percent: 100, task: 'detect' }),
+      run({ runId: 'run-2', status: 'COMPLETED', percent: 100, task: 'detect', modelId: 'licensed-one', startedAt: '2026-11-14T02:00:00+00:00' }),
+    ]);
+    // The account holds the free tier only: the licensed run does not count as a run to compare with.
+    s.mock.on('GET', '/api/v1/catalog/training-models', () => [
+      { id: 'yolo26n', name: 'yolo26n', family: 'ultralytics.detect', tier: 'free' },
+      { id: 'licensed-one', name: 'licensed-one', family: 'ultralytics.detect', tier: 'licensed' },
+    ]);
+    await open(s, '?run=run-1');
+    expect(screen.queryByRole('link', { name: 'Compare with other runs' })).not.toBeInTheDocument();
+  });
+
+  it('offers Publish for a finished model that is not published, then Open the model once it is', async () => {
+    const s = server([run({ status: 'COMPLETED', percent: 100 })]);
+    let published = false;
+    const published_: string[] = [];
+    s.mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => ({
+      ...(s.runs.find((r) => r.runId === params.id) ?? {}),
+      published,
+      modelPath: 'blob://training/run-1/models/best.pt',
+      metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs },
+    }));
+    s.mock.on('POST', '/api/v1/training-runs/:id/publish', (_request, params) => {
+      published = true;
+      published_.push(params.id as string);
+      return { ...(s.runs[0] ?? {}), published: true };
+    });
+    await open(s, '?run=run-1');
+    const button = await screen.findByRole('button', { name: 'Publish' });
+    expect(screen.queryByRole('link', { name: 'Open the model' })).not.toBeInTheDocument();
+    await userEvent.click(button);
+    await waitFor(() => expect(published_).toEqual(['run-1']));
+    expect(await screen.findByRole('link', { name: 'Open the model' })).toHaveAttribute('href', '/models/run-1');
+    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+  });
+
+  it('keeps Publish when publishing is refused, and reads the run again', async () => {
+    const s = server([run({ status: 'COMPLETED', percent: 100 })]);
+    let reads = 0;
+    s.mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => {
+      reads += 1;
+      return { ...(s.runs.find((r) => r.runId === params.id) ?? {}), published: false, modelPath: 'blob://training/run-1/models/best.pt', metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs } };
+    });
+    s.mock.on('POST', '/api/v1/training-runs/:id/publish', () => json({ code: 'training.not_publishable', detail: 'The run is not finished.' }, 409));
+    await open(s, '?run=run-1');
+    const button = await screen.findByRole('button', { name: 'Publish' });
+    const before = reads;
+    await userEvent.click(button);
+    await waitFor(() => expect(reads).toBeGreaterThan(before));
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+    expect(screen.queryByRole('link', { name: 'Open the model' })).not.toBeInTheDocument();
+  });
+
+  it('does not offer Publish for a run that failed', async () => {
+    const s = server([run({ status: 'FAILED', error: 'Out of memory' })]);
+    s.mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => ({
+      ...(s.runs.find((r) => r.runId === params.id) ?? {}),
+      published: false,
+      metrics: { ...detailFixture.metrics, runId: params.id, epochs: s.epochs },
+    }));
+    await open(s, '?run=run-1');
+    await screen.findByText('Training failed.');
+    expect(screen.queryByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+  });
+
   it('downloads the weights through a short-lived link', async () => {
     const s = server([run({ status: 'COMPLETED', percent: 100 })]);
     s.mock.on('GET', '/api/v1/training-runs/:id', (_request, params) => ({
@@ -373,6 +464,28 @@ describe('the train page', () => {
     expect(screen.getByRole('link', { name: 'Open the running session' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?run=run-2');
   });
 
+  it('shows the time left on a running session once it can be trusted, and none without one or after the run ends', async () => {
+    const started = new Date(Date.now() - 600_000).toISOString();
+    const s = server([run({ runId: 'run-2', status: 'TRAINING', state: 'TRAINING', percent: 40, startedAt: started, etaSeconds: 1800 })]);
+    await open(s, '?run=run-2');
+    expect(await screen.findByText(/30 min left/)).toBeInTheDocument();
+  });
+
+  it('shows no time left on a running session whose run carries none', async () => {
+    const started = new Date(Date.now() - 600_000).toISOString();
+    const s = server([run({ runId: 'run-2', status: 'TRAINING', state: 'TRAINING', percent: 40, startedAt: started, etaSeconds: null })]);
+    await open(s, '?run=run-2');
+    await screen.findByRole('button', { name: 'Stop training' });
+    expect(screen.queryByText(/left/)).toBeNull();
+  });
+
+  it('shows no time left on a finished session', async () => {
+    const s = server([run({ runId: 'run-1', status: 'COMPLETED', percent: 100, etaSeconds: 1800 })]);
+    await open(s, '?run=run-1');
+    await screen.findAllByText('Done');
+    expect(screen.queryByText(/left/)).toBeNull();
+  });
+
   it('does not show the in-progress banner on the running session itself', async () => {
     const s = server([run({ runId: 'run-2', status: 'TRAINING', percent: 10 })]);
     await open(s, '?run=run-2');
@@ -460,21 +573,27 @@ describe('the setup form, rendered from the contract', () => {
   it('groups the base models by their family\'s task, in the contract\'s task order', async () => {
     await open(server());
     await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
-    // The contract's two tasks are the groups, each with its models under its label.
+    // The contract's three tasks are the groups, each with its models under its label.
     const detection = screen.getByRole('group', { name: 'Object detection' });
     const segmentation = screen.getByRole('group', { name: 'Instance segmentation' });
+    const oriented = screen.getByRole('group', { name: 'Oriented object detection' });
+    // Each option's text is its name plus the licence line under it.
     expect(within(detection).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'yolo26n', 'yolo26s', 'yolo26m', 'yolov8n', 'yolov8s', 'yolov8m', 'rfdetr-nano', 'rfdetr-small', 'rfdetr-medium', 'rfdetr-large',
+      'yolo26nAGPL-3.0', 'yolo26sAGPL-3.0', 'yolo26mAGPL-3.0', 'yolov8nAGPL-3.0', 'yolov8sAGPL-3.0', 'yolov8mAGPL-3.0', 'RF-DETR NanoApache-2.0', 'RF-DETR SmallApache-2.0', 'RF-DETR MediumApache-2.0', 'RF-DETR LargeApache-2.0',
     ]);
-    expect(within(segmentation).getAllByRole('option').map((option) => option.textContent)).toEqual(['yolo26n-seg', 'yolo26s-seg', 'yolo26m-seg']);
+    expect(within(segmentation).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'yolo26n-segAGPL-3.0', 'yolo26s-segAGPL-3.0', 'yolo26m-segAGPL-3.0',
+      'RF-DETR Seg NanoApache-2.0', 'RF-DETR Seg SmallApache-2.0', 'RF-DETR Seg MediumApache-2.0', 'RF-DETR Seg LargeApache-2.0', 'RF-DETR Seg XLargeApache-2.0', 'RF-DETR Seg 2XLargeApache-2.0',
+    ]);
+    expect(within(oriented).getAllByRole('option').map((option) => option.textContent)).toEqual(['yolo26n-obbAGPL-3.0', 'yolo26s-obbAGPL-3.0', 'yolo26m-obbAGPL-3.0']);
   });
 
   it('offers the four RF-DETR models under Object detection and drops Augmentation for them', async () => {
     await open(server());
     expect(screen.getAllByText('Augmentation').length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'rfdetr-small' }));
-    await screen.findByText('rfdetr-small');
+    await userEvent.click(await screen.findByRole('option', { name: 'RF-DETR Small' }));
+    await screen.findByText('RF-DETR Small');
     expect(screen.queryByText('Augmentation')).toBeNull();
     expect(screen.getByRole('spinbutton', { name: 'Epochs' })).toBeInTheDocument();
   });
@@ -506,13 +625,40 @@ describe('the setup form, rendered from the contract', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'yolo26s-seg' }));
     await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
-    // The body carries the chosen model id and the parameters of its family, as for a detection run.
+    // The body carries the chosen model id and the parameters of its family (the preset's segmentation batch size 8).
     expect(s.starts[0]!.body).toEqual({
       modelId: 'yolo26s-seg',
       preset: 'balanced',
-      parameters: { epochs: 50, batchSize: 16, imageSize: 640, learningRate: 'auto', augmentation: 'standard', patience: 20 },
+      parameters: { epochs: 50, batchSize: 8, imageSize: 640, learningRate: 'auto', augmentation: 'standard', patience: 20 },
       target: { type: 'cloud' },
     });
+  });
+
+  it('fills image size 224 and batch 64 for a classifier and starts the run with them', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: /ConvNeXt-Tiny \(timm\)/ }));
+    expect(screen.getByRole('spinbutton', { name: 'Image size' })).toHaveValue(224);
+    expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(64);
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toMatchObject({ modelId: 'timm-convnext-tiny', parameters: { imageSize: 224, batchSize: 64 } });
+  });
+
+  it('applies the preset batch size of the segmentation and RF-DETR families, not only the classifiers', async () => {
+    const s = server();
+    await open(s);
+    await userEvent.click(await screen.findByRole('radio', { name: /Fast/ }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'yolo26s-seg' }));
+    expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(8);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: /RF-DETR Nano/ }));
+    expect(screen.getByRole('spinbutton', { name: 'Batch size' })).toHaveValue(4);
+    await userEvent.click(screen.getByRole('button', { name: 'Start training' }));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.body).toMatchObject({ modelId: 'rfdetr-nano', parameters: { batchSize: 4 } });
   });
 
   it('choosing a preset fills the values, and a changed one shows "Custom (from …)" with a reset', async () => {
@@ -713,6 +859,18 @@ describe('the base model licence line', () => {
     expect(screen.getByText(/A model trained with this family is covered by AGPL-3\.0\./)).toBeInTheDocument();
   });
 
+  it('shows the family hint and the Apache-2.0 licence for an RF-DETR segmentation model, with no Image size and no Augmentation', async () => {
+    await open(server());
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'RF-DETR Seg Small' }));
+    await screen.findByText('RF-DETR Seg Small');
+    expect(screen.getByText('A transformer model that finds each object you labelled and outlines its exact shape.')).toBeInTheDocument();
+    expect(await screen.findByText(/Apache-2\.0 · Commercial hosted use is allowed/)).toBeInTheDocument();
+    for (const name of ['Epochs', 'Batch size', 'Learning rate', 'Early stopping']) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Image size')).toBeNull();
+    expect(screen.queryByText('Augmentation')).toBeNull();
+  });
+
   it('says "Licence not recorded yet" and offers no Details when neither the model nor the family has a licence', async () => {
     const s = server();
     withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => ({ ...family, licence: null })) });
@@ -897,6 +1055,67 @@ describe('the base model licence line', () => {
     expect(document.getElementById(controls!)).not.toHaveAttribute('hidden');
     await userEvent.click(toggle);
     expect(document.getElementById(controls!)).toHaveAttribute('hidden');
+  });
+});
+
+describe('the licence line under each option of the base model list', () => {
+  const withContract = (s: Server, contract: unknown) => s.mock.on('GET', '/api/v1/catalog/training-contract', () => contract);
+  const withModels = (s: Server, models: unknown) => s.mock.on('GET', '/api/v1/catalog/training-models', () => models);
+  /** Each option's name and its licence line, in the order the list shows them. */
+  const rows = () =>
+    screen.getAllByRole('option').map((option) => ({
+      name: document.getElementById(option.getAttribute('aria-labelledby') ?? '')?.textContent ?? '',
+      licence: option.querySelector('.select-item-description')?.textContent ?? null,
+    }));
+
+  it('shows every option its licence code as a quiet second line', async () => {
+    await open(server());
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(rows().map((row) => row.licence)).toEqual([
+      'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0',
+      'Apache-2.0', 'Apache-2.0', 'Apache-2.0', 'Apache-2.0',
+      'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0',
+      'Apache-2.0', 'Apache-2.0', 'Apache-2.0', 'Apache-2.0', 'Apache-2.0', 'Apache-2.0',
+      'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0',
+      'AGPL-3.0', 'AGPL-3.0', 'AGPL-3.0',
+      'Apache-2.0', 'Apache-2.0', 'Apache-2.0',
+    ]);
+  });
+
+  it('lets a model\'s own licence win over its family\'s', async () => {
+    const s = server();
+    withModels(s, [...trainingModels, { id: 'own-x', name: 'own-x', family: 'ultralytics.detect', licence: { code: 'MIT-only' } }]);
+    await open(s);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(rows().find((row) => row.name === 'own-x')?.licence).toBe('MIT');
+    expect(rows().find((row) => row.name === 'yolo26n')?.licence).toBe('AGPL-3.0');
+  });
+
+  it('says "Licence not recorded" on every option when no licence is recorded anywhere', async () => {
+    const s = server();
+    withContract(s, { ...contractFixture, families: contractFixture.families.map((family) => ({ ...family, licence: null })) });
+    await open(s);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(rows().map((row) => row.licence)).toEqual(Array(28).fill('Licence not recorded'));
+  });
+
+  it('shows a code that looks like markup as literal text', async () => {
+    const s = server();
+    withModels(s, [...trainingModels, { id: 'markup-x', name: 'markup-x', family: 'ultralytics.detect', licence: { code: '<b>x</b>' } }]);
+    await open(s);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(rows().find((row) => row.name === 'markup-x')?.licence).toBe('<b>x</b>');
+    expect(document.querySelector('.select-content b')).toBeNull();
+  });
+
+  it('shows the line in the flat list too, when one task holds every model', async () => {
+    const s = server();
+    // Only the two detection families, so the contract's single detect task holds every model and the list stays flat.
+    withModels(s, trainingModels.filter((m) => m.family === 'ultralytics.detect' || m.family === 'rfdetr.detect'));
+    await open(s);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Base model' }));
+    expect(screen.queryByRole('group', { name: 'Object detection' })).toBeNull();
+    expect(rows().map((row) => row.licence)).toEqual([...Array(6).fill('AGPL-3.0'), ...Array(4).fill('Apache-2.0')]);
   });
 });
 

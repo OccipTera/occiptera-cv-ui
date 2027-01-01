@@ -34,6 +34,8 @@ import styles from './AnnotatePage.module.css';
 
 const FRAME_STEP_BIG = 10;
 const RATES = [0.5, 1, 1.5, 2] as const;
+/** The id of the "no labels yet" hint, so the disabled Draw box can point at it with aria-describedby. */
+const NO_LABELS_HINT_ID = 'annotate-no-labels-hint';
 /** How often the workspace is read again while the server is still indexing the video. */
 const PENDING_POLL_MS = 3000;
 /** The same while the smooth copy is being made, which takes long: there is no hurry to hear that it is ready. */
@@ -361,7 +363,7 @@ export function AnnotatePage() {
           <div className="panel annotate-canvas-card">
             <div className="canvas-toolbar annotate-canvas-toolbar" role="toolbar" aria-label="Tools">
               <div className="btn-group annotate-mode-group">
-                <IconButton label="Draw box" shortcut="B" pressed={mode === 'draw'} disabled={drawClass === null || !facts || indexing} onClick={() => chooseMode('draw')}>
+                <IconButton label="Draw box" shortcut="B" pressed={mode === 'draw'} disabled={drawClass === null || !facts || indexing} aria-describedby={drawClass === null ? NO_LABELS_HINT_ID : undefined} onClick={() => chooseMode('draw')}>
                   <SquareDashed />
                 </IconButton>
                 <IconButton label="Select" shortcut="V" pressed={mode === 'select'} onClick={() => chooseMode('select')}>
@@ -571,7 +573,13 @@ export function AnnotatePage() {
                 Preparing frame-exact positions…
               </p>
             ) : null}
-            <LabelListbox classes={classes} selected={drawClass} selectedOption={selectedOption} onSelect={(id) => setActiveClass(id)} />
+            {classes.length === 0 ? (
+              <p id={NO_LABELS_HINT_ID} className="empty-hint">
+                No labels yet. Use Add label to create the first one.
+              </p>
+            ) : (
+              <LabelListbox classes={classes} selected={drawClass} selectedOption={selectedOption} onSelect={(id) => setActiveClass(id)} />
+            )}
             {addingLabel ? (
               <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
                 <input aria-label="New label name" placeholder="New label" value={newLabel} autoFocus onChange={(e) => setNewLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addLabel()} style={{ flex: 1, minWidth: 0 }} />

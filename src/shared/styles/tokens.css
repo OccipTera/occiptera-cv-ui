@@ -65,6 +65,13 @@
   --warn-soft: #faf5f0;               /* warn 6% */
   --danger: #c62828;                  /* today's value */
   --danger-soft: #fcf2f2;             /* danger 6% */
+  --outcome-wrong-class: #7c3aed;       /* a box found with the wrong class (evaluation); the fourth outcome beside success, warn and danger */
+  /* The five series colours of the Compare runs page (#265): chart lines and their swatches only, never behind text. */
+  --series-1: #2e73db;                 /* blue */
+  --series-2: #ef6200;                 /* orange */
+  --series-3: #00a383;                 /* green */
+  --series-4: #c08400;                 /* ochre */
+  --series-5: #dd4f93;                 /* pink */
   --canvas: #14152b;                  /* ink */
   --overlay: 0 12px 32px rgba(20, 21, 43, 0.16), 0 2px 6px rgba(20, 21, 43, 0.08);
   --terminal-bg: #0b1023;             /* night */
@@ -135,6 +142,13 @@
   --warn-soft: #272328;               /* warn 12% */
   --danger: #f87171;                  /* today's value */
   --danger-soft: #271c2c;             /* danger 12% */
+  --outcome-wrong-class: #b794f6;       /* the same, on dark */
+  /* The five series colours of the Compare runs page (#265): chart lines and their swatches only, never behind text. */
+  --series-1: #3480f3;                 /* blue */
+  --series-2: #ef6200;                 /* orange */
+  --series-3: #00a888;                 /* green */
+  --series-4: #d28e05;                 /* ochre */
+  --series-5: #e24d8b;                 /* pink */
   --canvas: #0b1023;                  /* night */
   --overlay: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
   --terminal-bg: #0b1023;

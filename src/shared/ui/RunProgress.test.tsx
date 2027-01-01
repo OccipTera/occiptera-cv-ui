@@ -12,7 +12,17 @@ describe('runStatusText', () => {
 
   it('shows no number until one has been reported, and never reaches 100 before the end', () => {
     expect(runStatusText(run({ percent: 0, stage: 'downloading' }))).toBe('Downloading the video…');
+    // The stages of an evaluation (#264).
+    expect(runStatusText(run({ stage: 'cutting', percent: 12 }))).toBe('Preparing frames · 12%');
+    expect(runStatusText(run({ stage: 'predicting', percent: 46 }))).toBe('Predicting · 46%');
+    expect(runStatusText(run({ stage: 'scoring', percent: 80 }))).toBe('Scoring · 80%');
+    expect(runStatusText(run({ stage: 'uploading', percent: 95 }))).toBe('Saving · 95%');
     expect(runStatusText(run({ percent: 100 }))).toBe('Tracking · 99%');
+  });
+
+  it('says picture or video in the downloading line when the page overrides the stage labels', () => {
+    expect(runStatusText(run({ percent: 0, stage: 'downloading' }), undefined, { downloading: 'Downloading the picture' })).toBe('Downloading the picture…');
+    expect(runStatusText(run({ percent: 0, stage: 'downloading' }))).toBe('Downloading the video…');
   });
 
   it('says where a queued run stands', () => {

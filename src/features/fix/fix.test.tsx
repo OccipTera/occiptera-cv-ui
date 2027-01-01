@@ -511,6 +511,39 @@ describe('thumbnails and the picture cache', () => {
 });
 
 describe('re-anchoring from a flagged frame', () => {
+  const reanchorRun = (over: Record<string, unknown>) => ({
+    runId: 'ra-1', jobId: '1001', kind: 'reanchor', state: 'RUNNING', percent: 0, stage: 'tracking', currentFrame: null, totalFrames: null,
+    etaSeconds: null, queuePosition: null, queuedAt: null, startedAt: null, finishedAt: null, error: null, ended: false, cancellable: true, ...over,
+  });
+
+  it('shows a queued re-anchor of the job on any frame, after a reload, and holds back a second start', async () => {
+    const s = server();
+    s.mock.on('GET', '/api/v1/jobs/:id/runs', () => ({ items: [reanchorRun({ state: 'QUEUED', stage: 'queued' })] }));
+    await open(s);
+    const status = await screen.findByRole('status', { name: 'Re-anchor status' });
+    expect(within(status).getByText('Re-anchor')).toBeInTheDocument();
+    expect(within(status).getByText(/Waiting for a machine/)).toBeInTheDocument();
+    expect(within(status).getByText(/Another one can be started when it ends/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    await screen.findByRole('group', { name: 'Frame 0' });
+    expect(screen.getByText('A re-anchor is already running for this job.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Re-annotate from this frame/ })).toBeDisabled();
+    expect(s.reanchors).toHaveLength(0);
+  });
+
+  it('shows the percent and the time left of a running re-anchor, and removes the status when it ends', async () => {
+    const s = server();
+    let ended = false;
+    s.mock.on('GET', '/api/v1/jobs/:id/runs', () => ({
+      items: [ended ? reanchorRun({ state: 'COMPLETED', ended: true, percent: 100 }) : reanchorRun({ percent: 40, etaSeconds: 150, startedAt: '2026-01-01T00:00:00Z' })],
+    }));
+    await open(s);
+    expect(await screen.findByRole('progressbar', { name: 'Re-anchor: Tracking · 40%' })).toHaveAttribute('aria-valuenow', '40');
+    expect(screen.getByText(/3 min left/)).toBeInTheDocument();
+    ended = true;
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Re-anchor status' })).toBeNull(), { timeout: 3000 });
+  });
+
   it('shows what was found, and re-anchors only the objects whose box was moved, in one request', async () => {
     const s = server();
     await open(s);
@@ -541,6 +574,22 @@ describe('re-anchoring from a flagged frame', () => {
     expect((s.reanchors[0]!.items[0] as { bbox: { x1: number } }).bbox.x1).toBe(50);
     // No saved choice: the re-anchor goes to the cloud (no target sent).
     expect(s.reanchors[0]!.target).toBeUndefined();
+  });
+
+  it('explains a refused start (409) by pointing at the re-anchor that is running', async () => {
+    const s = server();
+    s.mock.on('POST', '/api/v1/jobs/:id/reanchors', () => json({ code: 'reanchor.in_progress', detail: 'A re-anchor is already in progress for this job.' }, 409));
+    await open(s);
+    await userEvent.click(screen.getByRole('button', { name: 'Frame 0' }));
+    const editor = await screen.findByRole('group', { name: 'Frame 0' });
+    const svg = within(editor).getByRole('group', { name: 'Boxes on the current frame' });
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 360, right: 640, bottom: 360, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const box = await within(editor).findByRole('button', { name: 'car box' }, { timeout: 3000 }).catch(() => within(editor).getAllByRole('button').find((el) => el.getAttribute('data-object-id') === '1')!);
+    fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(svg, { clientX: 30, clientY: 20, pointerId: 1 });
+    await userEvent.click(screen.getByRole('button', { name: /Re-annotate from this frame/ }));
+    expect(await screen.findByText(/already running for this job\. Its progress is shown above the frames/)).toBeInTheDocument();
   });
 
   it('sends the saved re-anchor target when one is remembered', async () => {

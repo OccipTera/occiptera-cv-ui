@@ -1,0 +1,32 @@
+{
+  "epochs": [
+    { "epoch": 1, "trainLoss": 1.12, "valLoss": 1.26, "top1Accuracy": 0.42 },
+    { "epoch": 2, "trainLoss": 0.78, "valLoss": 0.88, "top1Accuracy": 0.58 },
+    { "epoch": 3, "trainLoss": 0.52, "valLoss": 0.62, "top1Accuracy": 0.68 },
+    { "epoch": 4, "trainLoss": 0.36, "valLoss": 0.47, "top1Accuracy": 0.72 },
+    { "epoch": 5, "trainLoss": 0.27, "valLoss": 0.39, "top1Accuracy": 0.74 }
+  ],
+  "finalMetrics": null,
+  "family": "ultralytics.classify",
+  "bestEpoch": null,
+  "documents": {
+    "crop-summary": {
+      "type": "crop-summary",
+      "version": 1,
+      "classes": ["car", "bus", "truck"],
+      "padding": 0.1,
+      "shape": "square",
+      "minSide": 16,
+      "maxPerObject": 300,
+      "splitBy": "object",
+      "perClass": [
+        { "classId": 0, "trainPictures": 1180, "valPictures": 290, "trainObjects": 4, "valObjects": 1 },
+        { "classId": 1, "trainPictures": 1500, "valPictures": 410, "trainObjects": 6, "valObjects": 2 },
+        { "classId": 2, "trainPictures": 600, "valPictures": 0, "trainObjects": 1, "valObjects": 0 }
+      ],
+      "skipped": { "tooSmall": 37, "degenerate": 0, "noObject": 0 },
+      "thinned": 1460,
+      "classesWithoutValidation": [2]
+    }
+  }
+}

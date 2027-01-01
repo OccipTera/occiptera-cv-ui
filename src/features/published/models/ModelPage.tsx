@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
-import { ChartLine, Database, Download, Ellipsis, FlaskConical, Info, ScanSearch, Tags } from 'lucide-react';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { ChartLine, Database, Download, Ellipsis, Info, ScanSearch, Tags } from 'lucide-react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -15,7 +15,9 @@ import { LazyTrainingResults as TrainingResults } from '@/features/train/results
 import { modelOptions, openLink } from '../queries.ts';
 import { ExportBox } from './ExportBox.tsx';
 import { ModelFileBox } from './ModelFileBox.tsx';
+import { predictionsOptions } from './try/queries.ts';
 import '../DatasetPage.css';
+import './try/TryModelPage.css';
 
 const STATE_STATUS: Record<string, 'ready' | 'failed' | 'stopped'> = { COMPLETED: 'ready', FAILED: 'failed', CANCELLED: 'stopped' };
 const STATE_LABEL: Record<string, string> = { COMPLETED: 'Done', FAILED: 'Failed', CANCELLED: 'Stopped' };
@@ -24,10 +26,21 @@ const STATE_LABEL: Record<string, string> = { COMPLETED: 'Done', FAILED: 'Failed
  * One trained model: its settings in a strip, the explained results panel, what it was trained on, and the weights. What you will
  * be able to do with it next (not built yet) is in the menu beside Download.
  */
+/** The base model as a person reads it: the timm backbones by their published names, any other id as it is. */
+const TIMM_NAMES: Record<string, string> = { 'timm-efficientnet-b0': 'EfficientNet-B0', 'timm-convnext-tiny': 'ConvNeXt-Tiny', 'timm-vit-small': 'ViT-Small' };
+function baseModelName(id: string | null | undefined): string {
+  if (!id) return '–';
+  const name = TIMM_NAMES[id];
+  return name ? `${name} (timm)` : id;
+}
+
 export function ModelPage() {
   const { runId } = useParams({ strict: false }) as { runId: string };
   const api = useApi();
+  const navigate = useNavigate();
   const model = useQuery(modelOptions(api, runId));
+  // Whether the model can be tried now, and its earlier try-outs; the button waits for this answer.
+  const list = useQuery(predictionsOptions(api, runId));
   const contract = useQuery(trainingContractOptions(api)).data;
   // The per-epoch series for the panel; the run is over, so it is read once.
   const run = useQuery(trainingRunOptions(api, runId, false));
@@ -58,9 +71,12 @@ export function ModelPage() {
   // The first task is detection, whose page keeps its original look, so it gets no Task row.
   const taskLabel = familyEntry?.task !== contract?.tasks[0]?.id ? contract?.tasks.find((task) => task.id === familyEntry?.task)?.label : undefined;
   const scorePoint = epochs.find((p) => p.epoch === run.data?.bestEpoch) ?? epochs[epochs.length - 1];
+  // Top-5 is always 100% with five classes or fewer: the Results card says so, so the header leaves it out too.
+  const classCount = run.data?.documents?.['confusion-matrix']?.classes.length ?? run.data?.cropSummary?.classes.length;
   const headlineScores = (familyEntry?.tiles ?? contract?.tiles ?? [])
     .map((tile) => contract?.metrics.find((metric) => metric.id === tileMetric(tile).metric))
     .filter((metric) => metric != null && family != null && metric.families.includes(family))
+    .filter((metric) => !(metric!.id === 'top5Accuracy' && classCount != null && classCount <= 5))
     .slice(0, 2)
     .map((metric) => {
       const value = scorePoint?.values[metric!.id];
@@ -86,23 +102,38 @@ export function ModelPage() {
             </Link>
           </span>
         </div>
-        <div className="ds-actions">
-          <Button variant="primary" icon={<Download />} disabled={!m.hasWeights} busy={download.isPending} onClick={() => download.mutate(m.runId)}>
-            Download weights
-          </Button>
-          <Menu
-            trigger={
-              <IconButton label="More things to do with this model" bordered>
-                <Ellipsis />
-              </IconButton>
-            }
-            items={[
-              { heading: 'Coming soon' },
-              { label: 'Evaluate on another dataset', icon: <FlaskConical />, disabled: true, onSelect: () => undefined },
-              { label: 'Test on a video', icon: <ScanSearch />, disabled: true, onSelect: () => undefined },
-              { label: 'Auto-label new videos', icon: <Tags />, disabled: true, onSelect: () => undefined },
-            ]}
-          />
+        <div className="try-head">
+          <div className="ds-actions">
+            {list.data ? (
+              <Button
+                icon={<ScanSearch />}
+                disabled={!list.data.runnable}
+                aria-describedby={list.data.runnable ? undefined : 'try-why'}
+                onClick={() => void navigate({ to: '/models/$runId/try', params: { runId } })}
+              >
+                Try this model
+              </Button>
+            ) : null}
+            <Button variant="primary" icon={<Download />} disabled={!m.hasWeights} busy={download.isPending} onClick={() => download.mutate(m.runId)}>
+              Download weights
+            </Button>
+            <Menu
+              trigger={
+                <IconButton label="More things to do with this model" bordered>
+                  <Ellipsis />
+                </IconButton>
+              }
+              items={[
+                { heading: 'Coming soon' },
+                { label: 'Auto-label new videos', icon: <Tags />, disabled: true, onSelect: () => undefined },
+              ]}
+            />
+          </div>
+          {list.data && !list.data.runnable ? (
+            <p className="try-why" id="try-why">
+              {list.data.message ?? 'This model cannot be tried yet.'}
+            </p>
+          ) : null}
         </div>
       </header>
 
@@ -145,8 +176,11 @@ export function ModelPage() {
               totalEpochs={settings.epochs ?? epochs.length}
               family={run.data?.family}
               samplePredictions={run.data?.samplePredictions}
+              cropSummary={run.data?.cropSummary}
               sampleMasks={run.data?.sampleMasks}
               sampleMasksListed={run.data?.sampleMasksListed}
+              sampleClasses={run.data?.sampleClasses}
+              sampleClassesListed={run.data?.sampleClassesListed}
               runId={runId}
             />
           </div>
@@ -176,7 +210,7 @@ export function ModelPage() {
             </div>
             <dl className="model-facts">
               <dt>Base model</dt>
-              <dd>{settings.modelId ?? m.modelId ?? '–'}</dd>
+              <dd>{baseModelName(settings.modelId ?? m.modelId)}</dd>
               {taskLabel != null ? (
                 <>
                   <dt>Task</dt>

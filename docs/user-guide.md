@@ -166,14 +166,15 @@ The dataset page shows the dataset and its versions.
 
 ### What you can do with a version
 
-One card per thing you can do. Two work today, four are previews marked
+One card per thing you can do. Four work today, two are previews marked
 **Coming soon** that cannot start anything:
 
 - **Train a model** — fine-tune a YOLO model on this version.
 - **Export** — the version as a zip: YOLO, COCO JSON, Pascal VOC or mask PNGs.
-- **Run a custom script**, **Experiment**, **Reinforcement learning** and **Evaluate a
-  model** — coming soon. Their pages preview what the option will do and what it will need,
-  with Start switched off.
+- **Evaluate a model** — score a trained model on this version and see where it is wrong.
+- **Compare runs** — two to five finished training runs of the version side by side.
+- **Run a custom script** and **Reinforcement learning** — coming soon. Their pages
+  preview what the option will do and what it will need, with Start switched off.
 
 #### Train a model
 
@@ -194,6 +195,30 @@ One card per thing you can do. Two work today, four are previews marked
   VOC** (XML per image) or **Mask PNGs** (one PNG per frame) — and optionally tick **Include
   the frames** to cut the frames out of the video into images.
 - Click **Export**. When it is done, **Download** gives you the zip.
+
+#### Compare runs
+
+- Open **Compare runs** for a version. The page lists the version's finished training runs,
+  oldest first, with a tick box each.
+- Tick two to five of them and press **Compare**. Once you have ticked one, the runs of
+  another task cannot be ticked, and after five the rest are full; the row says why.
+- Each run gets a letter, A to E, oldest first, and a colour of its own. The letter and the
+  colour stay together in the tables and the charts, so colour is never the only cue.
+- **Scores** is one row per score and one column per run. The best value in a row is marked
+  with a trophy and the word "Best"; when two runs tie, both are marked. The validation
+  losses are ranked only when every compared run used the same base model: each framework,
+  and each YOLO generation, computes its loss on its own scale, so the lower number of two
+  different models means nothing. Otherwise the losses are shown unmarked, with the reason.
+- **Settings** is one row per setting, and the rows that differ are highlighted. **Only
+  differences** hides the rows that are the same, and says "These runs used the same
+  settings." when there is nothing to hide.
+- **Curves** draws one chart per kind of curve — loss, precision and recall, accuracy — with
+  one line per run and a control to choose the metric. The run's letter sits at the end of
+  its line.
+- The address holds the choice, so a comparison can be reloaded and bookmarked. **Change
+  runs** goes back to the list with the same runs ticked.
+- A finished run's page links to it: **Compare with other runs** opens the comparison with
+  that run ticked, when the version has another finished run of the same task.
 
 ### The model page
 

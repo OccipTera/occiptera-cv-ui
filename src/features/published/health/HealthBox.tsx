@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Activity, CircleAlert, CircleCheck, ExternalLink, Loader, RotateCw, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Activity, CircleAlert, CircleCheck, ExternalLink, RotateCw, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useApi } from '@/app/services.tsx';
 import { relativeTime } from '@/shared/lib/format.ts';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -11,6 +11,14 @@ import './health.css';
 
 /** "2 h ago", or "just now" in the middle of a sentence. */
 export const ago = (iso: string | null | undefined) => relativeTime(iso).replace(/^Just now$/, 'just now');
+
+/** "40 seconds ago" while a check has just begun (the shared helper says "Just now" under 45 s), then the usual words. */
+export function startedAgo(iso: string, now: number = Date.now()): string {
+  const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
+  if (seconds < 5) return 'just now';
+  if (seconds < 60) return `${seconds} seconds ago`;
+  return relativeTime(iso, now);
+}
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -39,7 +47,6 @@ export function HealthBox({ datasetId, versionId, versionName }: { datasetId: st
   const check = useCheckHealth(datasetId, versionId);
   const data = health.data;
   const report = data?.state === 'ready' ? data.report : null;
-  const first = report?.checks.find((c) => c.status === 'warning');
   const reportLink = (
     <Link to="/datasets/$datasetId/$versionId/health" params={{ datasetId, versionId }} className="btn btn-primary btn-sm">
       <ExternalLink aria-hidden="true" />
@@ -70,12 +77,8 @@ export function HealthBox({ datasetId, versionId, versionName }: { datasetId: st
   } else if (data.state === 'queued' || data.state === 'running') {
     body = (
       <div className="hb-body">
-        <p className="hb-line">
-          <Loader className="hb-spin" aria-hidden="true" />
-          Checking this version...
-        </p>
         <ProgressBar percent={data.percent} label="Checking this version" />
-        {data.startedAt ? <span className="muted">Started {ago(data.startedAt)}</span> : null}
+        {data.startedAt ? <span className="muted">Started {startedAgo(data.startedAt)}</span> : null}
       </div>
     );
   } else if (data.state === 'none') {
@@ -90,13 +93,32 @@ export function HealthBox({ datasetId, versionId, versionName }: { datasetId: st
     const when = <span className="muted">Checked {ago(data.finishedAt ?? report.createdAt)}</span>;
     if (report.summary.warnings > 0) {
       status = countsText(report.summary);
+      const warnings = report.checks.filter((c) => c.status === 'warning');
+      const shown = warnings.slice(0, 5);
+      const hidden = warnings.length - shown.length;
       body = (
         <div className="hb-body">
-          <p className="hb-headline">
-            <TriangleAlert aria-hidden="true" />
-            {first?.title || report.headline?.title || 'This version has warnings'}
-          </p>
-          {first ? (first.reason ? <p className="hb-sentence">{first.reason}</p> : null) : report.headline?.text ? <p className="hb-sentence">{report.headline.text}</p> : null}
+          {shown.length > 0 ? (
+            <ul className="hb-warnings">
+              {shown.map((c, index) => (
+                <li key={`${c.id}-${index}`} className="hb-warning">
+                  <TriangleAlert aria-hidden="true" />
+                  <span className="hb-warning-title">{c.title}</span>
+                  {c.reason ? <span className="hb-warning-reason">{c.reason}</span> : null}
+                </li>
+              ))}
+              {hidden > 0 ? <li className="hb-advice">and {hidden} more in the report</li> : null}
+            </ul>
+          ) : (
+            <>
+              <p className="hb-headline">
+                <TriangleAlert aria-hidden="true" />
+                {report.headline?.title || 'This version has warnings'}
+              </p>
+              {report.headline?.text ? <p className="hb-sentence">{report.headline.text}</p> : null}
+            </>
+          )}
+          <p className="hb-advice">Warnings are advice and do not block training.</p>
           <div className="hb-foot">
             {reportLink}
             {when}

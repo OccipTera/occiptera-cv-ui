@@ -132,6 +132,12 @@ export function ModelFileBox({ runId, enabled, contract, family }: { runId: stri
           </dd>
         )}
       </dl>
+      {licence?.warning ? (
+        <p className="ex-agpl">
+          <TriangleAlert aria-hidden="true" />
+          <span>{licence.warning}</span>
+        </p>
+      ) : null}
       <div className="mf-links">
         {licenceFile ? (
           <button type="button" className="mf-link" disabled={save.isPending} onClick={() => save.mutate(licenceFile.name)}>

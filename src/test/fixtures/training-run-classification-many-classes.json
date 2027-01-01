@@ -1,0 +1,76 @@
+{
+  "epochs": [
+    { "epoch": 1, "trainLoss": 1.12, "valLoss": 1.26, "top1Accuracy": 0.42, "top5Accuracy": 0.8 },
+    { "epoch": 2, "trainLoss": 0.8, "valLoss": 0.9, "top1Accuracy": 0.56, "top5Accuracy": 0.9 },
+    { "epoch": 3, "trainLoss": 0.55, "valLoss": 0.66, "top1Accuracy": 0.67, "top5Accuracy": 0.93 },
+    { "epoch": 4, "trainLoss": 0.38, "valLoss": 0.5, "top1Accuracy": 0.75, "top5Accuracy": 0.95 },
+    { "epoch": 5, "trainLoss": 0.27, "valLoss": 0.4, "top1Accuracy": 0.8, "top5Accuracy": 0.96 },
+    { "epoch": 6, "trainLoss": 0.2, "valLoss": 0.33, "top1Accuracy": 0.84, "top5Accuracy": 0.97 },
+    { "epoch": 7, "trainLoss": 0.16, "valLoss": 0.29, "top1Accuracy": 0.86, "top5Accuracy": 0.97 },
+    { "epoch": 8, "trainLoss": 0.14, "valLoss": 0.26, "top1Accuracy": 0.88, "top5Accuracy": 0.98 },
+    { "epoch": 9, "trainLoss": 0.13, "valLoss": 0.25, "top1Accuracy": 0.89, "top5Accuracy": 0.98 },
+    { "epoch": 10, "trainLoss": 0.12, "valLoss": 0.24, "top1Accuracy": 0.89, "top5Accuracy": 0.98 },
+    { "epoch": 11, "trainLoss": 0.12, "valLoss": 0.24, "top1Accuracy": 0.89, "top5Accuracy": 0.98 },
+    { "epoch": 12, "trainLoss": 0.12, "valLoss": 0.24, "top1Accuracy": 0.89, "top5Accuracy": 0.98 }
+  ],
+  "finalMetrics": {
+    "top1Accuracy": 0.89,
+    "top5Accuracy": 0.98,
+    "valLoss": 0.24
+  },
+  "family": "timm.classify",
+  "bestEpoch": 12,
+  "documents": {
+    "confusion-matrix": {
+      "type": "confusion-matrix",
+      "version": 1,
+      "classes": ["car", "bus", "truck", "van", "motorbike", "bicycle", "pedestrian", "trailer"],
+      "matrix": [
+        [285, 6, 3, 2, 1, 1, 0, 2],
+        [4, 403, 5, 2, 1, 1, 0, 4],
+        [3, 2, 233, 4, 2, 2, 0, 4],
+        [2, 1, 3, 162, 4, 3, 0, 5],
+        [1, 1, 2, 3, 129, 2, 0, 2],
+        [1, 1, 2, 2, 2, 207, 0, 4],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [1, 1, 2, 2, 1, 1, 0, 152]
+      ]
+    },
+    "crop-summary": {
+      "type": "crop-summary",
+      "version": 1,
+      "classes": ["car", "bus", "truck", "van", "motorbike", "bicycle", "pedestrian", "trailer"],
+      "padding": 0.1,
+      "shape": "square",
+      "minSide": 16,
+      "maxPerObject": 300,
+      "splitBy": "object",
+      "perClass": [
+        { "classId": 0, "trainPictures": 1180, "valPictures": 300, "trainObjects": 4, "valObjects": 1 },
+        { "classId": 1, "trainPictures": 1500, "valPictures": 420, "trainObjects": 6, "valObjects": 2 },
+        { "classId": 2, "trainPictures": 960, "valPictures": 250, "trainObjects": 3, "valObjects": 1 },
+        { "classId": 3, "trainPictures": 640, "valPictures": 180, "trainObjects": 3, "valObjects": 1 },
+        { "classId": 4, "trainPictures": 520, "valPictures": 140, "trainObjects": 2, "valObjects": 1 },
+        { "classId": 5, "trainPictures": 810, "valPictures": 220, "trainObjects": 3, "valObjects": 1 },
+        { "classId": 6, "trainPictures": 350, "valPictures": 0, "trainObjects": 1, "valObjects": 0 },
+        { "classId": 7, "trainPictures": 590, "valPictures": 160, "trainObjects": 2, "valObjects": 1 }
+      ],
+      "skipped": { "tooSmall": 21, "degenerate": 0, "noObject": 0 },
+      "thinned": 2310,
+      "classesWithoutValidation": [6]
+    },
+    "sample-classes": {
+      "type": "sample-classes",
+      "version": 1,
+      "classes": ["car", "bus", "truck", "van", "motorbike", "bicycle", "pedestrian", "trailer"],
+      "items": [
+        { "index": 1, "trueClassId": 0, "top": [{ "classId": 0, "confidence": 0.94 }, { "classId": 2, "confidence": 0.04 }, { "classId": 1, "confidence": 0.02 }] },
+        { "index": 2, "trueClassId": 1, "top": [{ "classId": 1, "confidence": 0.97 }, { "classId": 0, "confidence": 0.02 }, { "classId": 7, "confidence": 0.01 }] },
+        { "index": 3, "trueClassId": 4, "top": [{ "classId": 4, "confidence": 0.89 }, { "classId": 5, "confidence": 0.07 }, { "classId": 3, "confidence": 0.04 }] },
+        { "index": 4, "trueClassId": 3, "top": [{ "classId": 0, "confidence": 0.52 }, { "classId": 3, "confidence": 0.44 }, { "classId": 7, "confidence": 0.04 }] },
+        { "index": 5, "trueClassId": 5, "top": [{ "classId": 5, "confidence": 0.88 }, { "classId": 4, "confidence": 0.08 }, { "classId": 1, "confidence": 0.04 }] },
+        { "index": 6, "trueClassId": 7, "top": [{ "classId": 7, "confidence": 0.96 }, { "classId": 2, "confidence": 0.03 }, { "classId": 0, "confidence": 0.01 }] }
+      ]
+    }
+  }
+}

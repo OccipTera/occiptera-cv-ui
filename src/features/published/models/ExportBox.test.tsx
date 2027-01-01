@@ -176,10 +176,11 @@ describe('the export box', () => {
     expect(within(b).getByRole('button', { name: 'Export as ONNX' })).toBeDisabled();
   });
 
-  it('shows the AGPL notice with the licence text when the licence carries a warning', async () => {
-    await renderApp('/models/train-a', setup({ warning: 'AGPL warning' }));
+  it('shows the licence record\'s own warning with the licence text when the licence carries one', async () => {
+    await renderApp('/models/train-a', setup({ warning: 'Pretrained on ImageNet: non-commercial research terms apply.' }));
     const b = await box();
-    expect(await within(b).findByText(/Converted from AGPL-3\.0-only weights: the same licence applies to this file\./)).toBeInTheDocument();
+    expect(await within(b).findByText(/Pretrained on ImageNet: non-commercial research terms apply\./)).toBeInTheDocument();
+    expect(within(b).queryByText(/Converted from/)).not.toBeInTheDocument();
     expect(within(b).getByRole('button', { name: 'Licence text' })).toBeInTheDocument();
   });
 

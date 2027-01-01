@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { ChartLine, ChevronRight, CircleAlert, CircleCheck, CircleStop, Download, Info, Play, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import { ChartLine, ChevronRight, CircleAlert, CircleCheck, CircleStop, Download, Info, Play, SlidersHorizontal, TriangleAlert, Upload } from 'lucide-react';
 import { Field } from '@/shared/ui/Field.tsx';
 import { Select } from '@/shared/ui/Select.tsx';
 import '@/shared/ui/Table.css';
@@ -13,6 +13,7 @@ import { computeKeys, savedTargetsOptions, targetsOptions } from '@/features/com
 import { DEVICE_REFUSAL_CODES, deviceRefusalLine } from '@/features/compute/deviceRefusal.ts';
 import { parseTargetValue, shownTargetFor } from '@/features/compute/types.ts';
 import { libraryKeys } from '@/features/library/queries.ts';
+import { taskOf } from '@/features/published/compare/compare.ts';
 import { Readiness } from '@/features/published/readiness/Readiness.tsx';
 import { datasetOptions, datasetOutputsOptions, datasetVersionOptions, openLink, publishedKeys } from '@/features/published/queries.ts';
 import { usePreferences, useUpdatePreferences, type Preferences } from '@/features/settings/preferences.ts';
@@ -20,11 +21,12 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
+import { useJobRuns } from '@/features/runs/jobRuns.ts';
 import { toast } from '@/shared/ui/toast.ts';
-import { effectiveTier, useTierAllowed } from './entitlement.ts';
+import { effectiveTier, tierHeld, useTierAllowed } from './entitlement.ts';
 import { ModelLicence } from './ModelLicence.tsx';
 import { LazyTrainingResults as TrainingResults } from './results/LazyTrainingResults.tsx';
-import { defaultPreset, parametersForFamily, presetById, relativeTimeLine, trainingContractOptions, type ContractParameter, type ContractPreset } from './contract.ts';
+import { defaultPreset, parametersForFamily, presetById, relativeTimeLine, shortCode, trainingContractOptions, type ContractLicence, type ContractParameter, type ContractPreset } from './contract.ts';
 import { ParameterField } from './ParameterField.tsx';
 import { PresetCards } from './PresetCards.tsx';
 import { earlierValue, isActiveRun, trainingKeys, trainingModelsOptions, trainingRunOptions, trainingRunFrom, validateForm } from './runs.ts';
@@ -80,9 +82,12 @@ export function TrainPage() {
   // The run to show: the one named by `?run=` when it is a train output of this version, else none. An unknown `run` id shows the fresh page.
   const trainOutputs = (outputs ?? []).filter((o) => o.tool === 'train');
   const named = run ? trainOutputs.find((o) => o.outputId === run) ?? null : null;
+  // The dataset's outputs carry no time left; the job's run list does, so read it while the named run is going.
+  const namedActive = Boolean(named && isActiveRun({ status: named.state }));
+  const namedJobRun = useJobRuns(named?.jobId ?? '', namedActive).runs.find((r) => namedActive && r.runId === named?.outputId) ?? null;
   const shown = trainingRunFrom(
     named
-      ? { runId: named.outputId, state: named.state, percent: named.percent ?? 0, modelId: (named.settings as { modelId?: string }).modelId ?? null, error: named.error ?? null, startedAt: named.createdAt ?? null, finishedAt: named.endedAt ?? null }
+      ? { runId: named.outputId, state: named.state, percent: named.percent ?? 0, modelId: (named.settings as { modelId?: string }).modelId ?? null, error: named.error ?? null, startedAt: named.createdAt ?? null, finishedAt: named.endedAt ?? null, etaSeconds: namedJobRun?.etaSeconds ?? null, queuePosition: namedJobRun?.queuePosition ?? null }
       : null,
   );
   // Any active train run on the version: Start stays blocked while one is going, and the fresh page links to it.
@@ -112,6 +117,14 @@ export function TrainPage() {
     const family = contract?.families.find((f) => f.id === m.family);
     return family != null && tierAllowed(effectiveTier(m.tier, family.tier));
   });
+  type Model = (typeof modelList)[number];
+  // The licence a model shows: the model's own when the catalogue overrides it, else its family's, else none.
+  const effectiveLicence = (model: Model | undefined): ContractLicence | null => model?.licence ?? contract?.families.find((family) => family.id === model?.family)?.licence ?? null;
+  // One option of the Base model list: the model's name, and its licence as a quiet second line.
+  const modelOption = (model: Model) => {
+    const licence = effectiveLicence(model);
+    return { value: model.id, label: model.name, description: licence ? shortCode(licence.code) : 'Licence not recorded' };
+  };
   // A model that is now hidden falls back to the first allowed one, so the earlier run's choice and the default are looked up in the filtered list.
   const earlierModel = modelList.find((m) => m.id === earlierSettings.modelId)?.id;
   const chosen = modelId ?? earlierModel ?? modelList[0]?.id ?? '';
@@ -120,20 +133,25 @@ export function TrainPage() {
   const taskGroups = (contract?.tasks ?? [])
     .map((task) => ({
       label: task.label,
-      options: modelList.filter((m) => contract?.families.find((f) => f.id === m.family)?.task === task.id).map((m) => ({ value: m.id, label: m.name })),
+      options: modelList.filter((m) => contract?.families.find((f) => f.id === m.family)?.task === task.id).map(modelOption),
     }))
     .filter((group) => group.options.length > 0);
   // The grouped list is used only when it would show every model in two or more groups; otherwise the plain list.
   const grouped = taskGroups.length > 1 && taskGroups.reduce((count, group) => count + group.options.length, 0) === modelList.length;
   // The field hint is the chosen model's family help, falling back to the plain text when the family has none.
   const chosenFamily = contract?.families.find((f) => f.id === chosenModel?.family);
-  // The licence of the chosen model: the model's own when the catalogue overrides it, else its family's, else none.
-  const chosenLicence = chosenModel?.licence ?? chosenFamily?.licence ?? null;
+  const chosenLicence = effectiveLicence(chosenModel);
   // The first task's family keeps today's plain hint (detection looks as it always did); every other family says what it does.
   const familyHint = chosenFamily && chosenFamily.task !== contract?.tasks[0]?.id ? chosenFamily.help : undefined;
   // With no run yet, a family other than the first task's shows one empty state, not the first family's placeholder tiles and charts; detection looks as it always did.
   const emptyOtherFamily = !shown && familyHint != null;
   const familyParams = parametersForFamily(contract, chosenModel?.family);
+  // The chosen preset with the values the contract overrides for the chosen model's family (the classifiers use image size 224 and batch 64, segmentation batch 8, RF-DETR batch 4).
+  const familyOverrides = selectedPreset?.overrides[chosenModel?.family ?? ''];
+  const effectivePreset: ContractPreset | undefined =
+    selectedPreset && familyOverrides != null && typeof familyOverrides === 'object'
+      ? { ...selectedPreset, values: { ...selectedPreset.values, ...(familyOverrides as ContractPreset['values']) } }
+      : selectedPreset;
   const plainParams = familyParams.filter((parameter) => !parameter.advanced);
   const advancedParams = familyParams.filter((parameter) => parameter.advanced);
   const values: Record<string, string> = {};
@@ -141,16 +159,16 @@ export function TrainPage() {
     values[parameter.id] =
       typed[parameter.id] ??
       (explicitPreset ? undefined : asText(earlierValue(earlierSettings, parameter))) ??
-      asText(selectedPreset?.values[parameter.id]) ??
+      asText(effectivePreset?.values[parameter.id]) ??
       asText(parameter.default) ??
       '';
   }
   const errors = validateForm(values, familyParams);
   // A value that differs from the chosen preset's makes the form "Custom (from …)".
   const isCustom =
-    selectedPreset != null &&
+    effectivePreset != null &&
     familyParams.some((parameter) => {
-      const presetValue = asText(selectedPreset.values[parameter.id]);
+      const presetValue = asText(effectivePreset.values[parameter.id]);
       return presetValue != null && values[parameter.id] !== presetValue;
     });
 
@@ -224,6 +242,21 @@ export function TrainPage() {
     onSuccess: () => void refresh(),
   });
 
+  // A finished model stays out of the Models list until it is published; publishing is one way.
+  const publish = useMutation({
+    mutationFn: async (runId: string) => (await api.POST('/api/v1/training-runs/{run_id}/publish', { params: { path: { run_id: runId } } })).data,
+    onSuccess: async (_data, runId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: trainingKeys.run(runId) }),
+        queryClient.invalidateQueries({ queryKey: libraryKeys.models }),
+        queryClient.invalidateQueries({ queryKey: trainingKeys.models }),
+      ]);
+      toast.success('Model published.', `published-${runId}`);
+    },
+    // The generic error toast comes from the query client; the run is read again so the banner shows what the server holds now.
+    onError: (_error, runId) => void queryClient.invalidateQueries({ queryKey: trainingKeys.run(runId) }),
+  });
+
   const download = useMutation({
     mutationFn: async (runId: string) => {
       const { data } = await api.GET('/api/v1/training-runs/{run_id}/artifacts/model', {
@@ -268,6 +301,10 @@ export function TrainPage() {
     shownStatus === 'COMPLETED' ? 'Done' : shownStatus === 'FAILED' ? 'Failed' : shownStatus === 'CANCELLED' ? 'Stopped' : shownStatus === 'CANCELLING' ? 'Stopping' : shown ? (shownStatus === 'PREPARING' ? 'Preparing' : 'Running') : 'Not started';
   const preparing = shownStatus === 'PREPARING';
   const finished = shownStatus === 'COMPLETED';
+  // The finished banner offers the comparison when the version holds another finished training run of the shown
+  // run's task and a tier the account holds (the task from the output's settings, as the Compare runs page reads it).
+  const shownTask = taskOf(named?.settings);
+  const canCompare = finished && trainOutputs.some((o) => o.outputId !== named?.outputId && o.state.toUpperCase() === 'COMPLETED' && taskOf(o.settings) === shownTask && tierHeld(o.settings, models.data ?? [], contract, tierAllowed));
 
   // Choosing a preset fills every field with its values; the choice is remembered like the other defaults.
   const choosePreset = (id: string) => {
@@ -282,7 +319,7 @@ export function TrainPage() {
       key={parameter.id}
       parameter={parameter}
       value={values[parameter.id] ?? ''}
-      recommended={recommendedText(parameter, selectedPreset)}
+      recommended={recommendedText(parameter, effectivePreset)}
       error={errors[parameter.id]}
       disabled={active}
       onChange={(next) => setTyped((prev) => ({ ...prev, [parameter.id]: next }))}
@@ -335,9 +372,20 @@ export function TrainPage() {
             <Button size="sm" icon={<Download />} disabled={!metrics.data?.modelPath} busy={download.isPending} onClick={() => download.mutate(shown.runId)}>
               Download model
             </Button>
-            <Link to="/models/$runId" params={{ runId: shown.runId }} className="btn btn-primary btn-sm">
-              Open the model
-            </Link>
+            {metrics.data?.published === false ? (
+              <Button variant="primary" size="sm" icon={<Upload />} busy={publish.isPending} onClick={() => publish.mutate(shown.runId)}>
+                Publish
+              </Button>
+            ) : (
+              <Link to="/models/$runId" params={{ runId: shown.runId }} className="btn btn-primary btn-sm">
+                Open the model
+              </Link>
+            )}
+            {canCompare ? (
+              <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId, optionId: 'experiment' }} search={{ pick: shown.runId }} className="btn btn-sm">
+                Compare with other runs
+              </Link>
+            ) : null}
           </span>
         </div>
       ) : shownStatus === 'FAILED' || shownStatus === 'CANCELLED' ? (
@@ -400,7 +448,7 @@ export function TrainPage() {
                 value={chosen}
                 disabled={active || modelList.length === 0}
                 onChange={setModelId}
-                options={modelList.map((m) => ({ value: m.id, label: m.name }))}
+                options={modelList.map(modelOption)}
                 groups={grouped ? taskGroups : undefined}
               />
             </Field>
@@ -460,7 +508,7 @@ export function TrainPage() {
             ) : null}
           </div>
           <div className="box-body">
-            {shown ? <RunProgress run={{ state: shown.status, stage: preparing ? 'preparing' : 'training', percent: shown.percent ?? 0, error: shown.error }} title="Training" /> : emptyOtherFamily ? null : <p className="muted">No run yet. Choose the settings and start training.</p>}
+            {shown ? <RunProgress run={{ state: shown.status, stage: preparing ? 'preparing' : 'training', percent: shown.percent ?? 0, error: shown.error, etaSeconds: shown.etaSeconds, queuePosition: shown.queuePosition, startedAt: shown.startedAt }} title="Training" /> : emptyOtherFamily ? null : <p className="muted">No run yet. Choose the settings and start training.</p>}
             {shown && metrics.data?.placement?.type === 'machine' && metrics.data?.jobId ? (
               <RunPlacementStatus
                 jobId={metrics.data.jobId}
@@ -497,8 +545,11 @@ export function TrainPage() {
               totalEpochs={totalEpochs}
               family={metrics.data?.family}
               samplePredictions={metrics.data?.samplePredictions}
+              cropSummary={metrics.data?.cropSummary}
               sampleMasks={metrics.data?.sampleMasks}
               sampleMasksListed={metrics.data?.sampleMasksListed}
+              sampleClasses={metrics.data?.sampleClasses}
+              sampleClassesListed={metrics.data?.sampleClassesListed}
               runId={shown?.runId ?? ''}
               />
             )}

@@ -1,0 +1,24 @@
+{
+  "type": "prediction",
+  "version": 1,
+  "predictionId": "pr_1123456789abcdef",
+  "task": "detect",
+  "source": "video",
+  "classes": ["person", "forklift", "pallet"],
+  "width": 640,
+  "height": 480,
+  "frames": { "total": 43200, "covered": 18000, "stride": 3 },
+  "settings": { "minConfidence": 0.05, "iou": 0.7, "maxDetections": 100, "imageSize": 640 },
+  "items": [
+    {
+      "frame": 0,
+      "detections": [
+        { "classId": 0, "confidence": 0.87, "box": [0.29, 0.43, 0.36, 0.77] },
+        { "classId": 1, "confidence": 0.93, "box": [0.38, 0.36, 0.6, 0.7] },
+        { "classId": 2, "confidence": 0.81, "box": [0.1, 0.62, 0.26, 0.84] }
+      ]
+    },
+    { "frame": 3, "detections": [{ "classId": 0, "confidence": 0.64, "box": [0.65, 0.33, 0.71, 0.59] }] },
+    { "frame": 6, "detections": [] }
+  ]
+}

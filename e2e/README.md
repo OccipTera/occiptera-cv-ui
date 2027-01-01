@@ -24,10 +24,15 @@ What each script covers:
   (Shift+click ranges, the accept / ignore / not-visible marks that stay on the picture and the strip).
 - `train.mjs`: the Train page layout on a dataset version (no file tree, chart does not overlap the buttons). Also resizes the window (1440, 900, 1600) with the charts showing: each plot keeps the width of its box and stays inside its card, no reload.
 - `core-flow.mjs`: Publish (blocked, then ready, then published as a named dataset: the job stays on Publish and has four steps), the
-  dataset page (class balance, what was made from it, back to the job to fix labels), Use this dataset and the options page with a
-  preview of an option that is not built yet (Start stays off), an option page under its breadcrumb, the Datasets and Models pages,
+  dataset page (class balance, what was made from it, back to the job to fix labels), the options page with the live Compare runs
+  option and the two previews that are not built yet, an option page under its breadcrumb, the Datasets and Models pages,
   the model page, the old `/jobs/<id>/train` address, and the Activity center (running, while you were away, earlier, the seen dot).
   It also saves screenshots in both themes.
+- `compare.mjs`: the Compare runs page (#265): the picker's tick limits and the different-task reason, the empty state, the loading
+  shape, the refused comparison, the comparison itself (the letters, "Best" and ties, "Not comparable", "Not used", the unranked
+  losses, "Only differences" and its same-settings sentence, the legend hiding one chart's lines, the address and a reload,
+  "Change runs" keeping the ticks) and the narrow layout with no sideways scroll, in both themes
+  (`e2e/out/compare-<state>[-dark].png`), for comparing with `docs/design/265-compare-experiments/mocks/`.
 - `health.mjs`: dataset health (#266): the Health box on the dataset page in its five states, the health report in four, Check this version posting once, and Open in Review landing on its frame (`?frame=`, bad values open on frame 0), at 1440x900 and 1440x2300 in both themes (`e2e/out/dataset-health-box-*.png`, `health-report-*.png`), for comparing with `docs/design/266-dataset-health/mocks/`.
 - `readiness.mjs`: the readiness advice (#165): the panel on the dataset page (warnings, single class, nothing flagged), class names and the rare-class mark in Class balance, and the line in the Train form (collapsed, expanded, clean, running), at 1440x900 in both themes (`e2e/out/{dataset,train}-readiness-*.png`), for comparing with `docs/design/165-dataset-readiness/mocks/`.
 - `export-retry.mjs`: the retry copy while a failed export waits for its next attempt (workspace#149): the export page and the dataset page for a `QUEUED`-with-error, `RETRYING`, `FAILED` and plain `QUEUED` export output — "Waiting to retry" with the reason and a locked form, "Failed" with the reason and an open form, "Queued" with neither — at 1440x900 in both themes (`e2e/out/export-retry-*.png`).
@@ -54,6 +59,18 @@ What each script covers:
   (grid, larger view, boxes and labels off, unreadable document, three frames, narrow, phone)
   (`e2e/out/seg-<state>.png`, `e2e/out/seg-<state>-dark.png`), for comparing with
   `docs/design/235-common-training-mechanism/mocks/`.
+- `obb.mjs`: the oriented-box screens (#459) in both themes — the third picker group, the family hint, the licence line with the AGPL
+  warning and "No run yet", and an OBB run's results (four tiles, Loss with Box position / Box angle / Class name, no mask chart,
+  confusion matrix, sample predictions) (`e2e/out/obb-<state>.png`, `-dark.png`), for comparing with
+  `docs/design/239-ultralytics-segment-obb/mocks/`.
+- `model-licence-options.mjs`: the licence line under each option of the Train page's Base model list (workspace#447): every option
+  shows its licence code as a quiet second line, and "Licence not recorded" when no licence is recorded — the phase1 and
+  not-recorded states in both themes at 1440x1330 (`e2e/out/model-licence-*.png`), for comparing with
+  `docs/design/239-ultralytics-segment-obb/mocks/picker-licence-tags-*.png`.
+- `try-model.mjs`: Try a model (#267): the ten mock states in both themes and the two narrow ones at 390 px, one start POST with an
+  Idempotency-Key, the image start's raw bytes, the Confidence slider filtering at once and the download carrying it, polling that
+  stops when the run is over, and a hostile class name drawn as text (`e2e/out/try-model-<state>[-dark|-narrow].png`), for comparing
+  with `docs/design/267-try-a-model/mocks/`.
 - `detection-gate.mjs`: the detection gate (#293): the fresh Train page, the open base-model list and the detection results panel
   with its sample card, written to `$OUT` (default `e2e/out/gate`), so the lead can run it before and after a change and compare the
   PNGs byte for byte; deterministic (frozen clock, reduced motion, charts waited for).

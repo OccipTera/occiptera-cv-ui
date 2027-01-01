@@ -1,5 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import contractFixture from '@/test/fixtures/training-contract.json';
+import modelsFixture from '@/test/fixtures/training-models.json';
 import { mockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 import { OPTIONS } from './registry.ts';
@@ -11,6 +13,8 @@ function server() {
   mock.on('GET', '/api/v1/datasets/:id/versions', () => ({ items: [v2] }));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid', () => v2);
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({ items: [] }));
+  mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
+  mock.on('GET', '/api/v1/catalog/training-models', () => modelsFixture);
   return mock;
 }
 
@@ -19,16 +23,18 @@ describe('the options on the dataset page', () => {
     await renderApp('/datasets/ds_1', server());
     expect(await screen.findByRole('link', { name: 'Train a model on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
     expect(screen.getByRole('link', { name: 'Export on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export');
+    expect(screen.getByRole('link', { name: 'Evaluate a model on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/evaluate-model');
+    expect(screen.getByRole('link', { name: 'Compare runs on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/experiment');
   });
 
-  it('lists the live tools and the four previews as cards, the previews disabled with Coming soon', async () => {
+  it('lists the live tools and the two previews as cards, the previews disabled with Coming soon', async () => {
     await renderApp('/datasets/ds_1', server());
     const use = await screen.findByRole('region', { name: 'Use v2' });
     const work = within(use).getByRole('list', { name: 'Put this version to work' });
-    expect(within(work).getAllByRole('link').map((link) => link.textContent)).toEqual(['Start', 'Export']);
+    expect(within(work).getAllByRole('link').map((link) => link.textContent)).toEqual(['Start', 'Export', 'Start', 'Compare']);
     const tryList = within(use).getByRole('list', { name: 'Try and measure' });
     const previews = within(tryList).getAllByRole('listitem');
-    expect(previews.map((card) => card.querySelector('.opt-card-title')?.textContent)).toEqual(['Run a custom script', 'Experiment', 'Reinforcement learning', 'Evaluate a model']);
+    expect(previews.map((card) => card.querySelector('.opt-card-title')?.textContent)).toEqual(['Run a custom script', 'Reinforcement learning']);
     for (const card of previews) {
       expect(within(card).getByText('Coming soon')).toBeInTheDocument();
       const start = within(card).getByText('Start');
@@ -66,17 +72,12 @@ describe('the options on the dataset page', () => {
     expect(router.state.location.search).toEqual({ version: 'dsv_2' });
   });
 
-  it('shows the preview of a mocked option: heading, what it will need, and a Start that cannot start anything', async () => {
+  it('opens the live Compare runs page for the experiment option, not a preview', async () => {
     const mock = server();
     await renderApp('/datasets/ds_1/dsv_2/experiment', mock);
-    expect(await screen.findByRole('heading', { name: /Experiment/ })).toBeInTheDocument();
-    const panel = screen.getByLabelText('Experiment');
-    const needs = within(panel).getByRole('list');
-    expect(within(needs).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['A recipe', 'One or more settings to vary']);
-    const start = within(panel).getByRole('button', { name: 'Start' });
-    expect(start).toBeDisabled();
-    expect(start).toHaveAttribute('title', 'Coming soon');
-    // A disabled button cannot be clicked, so the only way a POST could appear is if the page started something on its own.
+    expect(await screen.findByText('Two finished runs are needed')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Train a model' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
+    // The page reads the version's runs; it never starts anything on its own.
     await waitFor(() => expect(mock.calls.filter((call) => call.method === 'POST')).toHaveLength(0));
   });
 
@@ -87,8 +88,8 @@ describe('the options on the dataset page', () => {
 });
 
 describe('the options registry', () => {
-  it('has unique ids, and train and export are the live ones', () => {
+  it('has unique ids, and train, export, evaluate-model and experiment are the live ones', () => {
     expect(new Set(OPTIONS.map((option) => option.id)).size).toBe(OPTIONS.length);
-    expect(OPTIONS.filter((option) => option.status === 'live').map((option) => option.id)).toEqual(['train', 'export']);
+    expect(OPTIONS.filter((option) => option.status === 'live').map((option) => option.id)).toEqual(['train', 'export', 'evaluate-model', 'experiment']);
   });
 });

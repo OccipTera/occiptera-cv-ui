@@ -3,6 +3,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { Ban, ChevronLeft, ChevronRight, ChartBar, CircleAlert, CircleCheck, ExternalLink, Info, Loader, RotateCw, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useApi } from '@/app/services.tsx';
+import { CreateJobDialog } from '@/features/jobs/CreateJobDialog.tsx';
 import { Chart } from '@/shared/charts/Chart.tsx';
 import type { BarChartSpec } from '@/shared/charts/spec.ts';
 import { Button } from '@/shared/ui/Button.tsx';
@@ -71,15 +72,15 @@ export function chartSpecs(report: HealthReport): BarChartSpec[] {
     },
     {
       kind: 'bar', title: 'Box size', description: "Share of each split's boxes by box area as a share of the frame (log bins).", categories: boxLabels, details: boxRange,
-      series: SERIES(box(h.boxArea.train), box(h.boxArea.val)), stacked: false, y: 'percent', xLabel: 'Box area, share of the frame',
+      series: SERIES(box(h.boxArea.train), box(h.boxArea.val)), stacked: false, y: 'percent',
     },
     {
       kind: 'bar', title: 'Objects per frame', description: "Share of each split's frames by number of boxes.", categories: objectLabels,
-      series: SERIES(shares(h.objectsPerFrame.train).slice(oLo, oHi), shares(h.objectsPerFrame.val).slice(oLo, oHi)), stacked: false, y: 'percent', xLabel: 'Boxes in the frame',
+      series: SERIES(shares(h.objectsPerFrame.train).slice(oLo, oHi), shares(h.objectsPerFrame.val).slice(oLo, oHi)), stacked: false, y: 'percent',
     },
     {
       kind: 'bar', title: 'Timeline', description: `Kept frames across the video, ${h.timeline.train.length} bins: where train and validation frames sit.`, categories: timelineLabels, details: timelineRange,
-      series: SERIES(h.timeline.train, h.timeline.val), stacked: true, y: 'count', xLabel: 'Frame',
+      series: SERIES(h.timeline.train, h.timeline.val), stacked: true, y: 'count',
     },
   ];
 }
@@ -99,6 +100,19 @@ function countText(check: HealthReport['checks'][number]): string {
   return check.count > 0 ? check.count.toLocaleString('en-US') : '';
 }
 
+/** The unit of each check's count, so the number reads as what it counts; an id the map does not know falls back to "checked". */
+const CHECK_UNITS: Record<string, string> = {
+  masks: 'masks checked',
+  'class-balance': 'classes',
+  'split-tracks': 'tracked objects',
+  'split-neighbours': 'validation frames',
+  'near-duplicates-across': 'validation frames',
+  'near-duplicates-within': 'frames compared',
+  'box-sanity': 'boxes flagged',
+  'tiny-boxes': 'boxes',
+  'empty-frames': 'frames',
+};
+
 function ChecksBox({ report }: { report: HealthReport }) {
   const checks = useMemo(() => [...report.checks].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status)), [report.checks]);
   return (
@@ -116,7 +130,7 @@ function ChecksBox({ report }: { report: HealthReport }) {
               <th>Status</th>
               <th>Check</th>
               <th>Finding</th>
-              <th className="num">Count</th>
+              <th className="num" title="Flagged / checked">Count</th>
             </tr>
           </thead>
           <tbody>
@@ -129,7 +143,15 @@ function ChecksBox({ report }: { report: HealthReport }) {
                   <span className="dt-strong">{check.title}</span>
                 </td>
                 <td className="finding">{check.reason}</td>
-                <td className="num">{countText(check) || <span className="muted">-</span>}</td>
+                <td className="num">
+                  {countText(check) ? (
+                    <>
+                      {countText(check)} <span className="hr-unit">{CHECK_UNITS[check.id] ?? 'checked'}</span>
+                    </>
+                  ) : (
+                    <span className="muted">-</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -170,14 +192,17 @@ function FlaggedBox({ report, jobId }: { report: HealthReport; jobId: string | n
   const at = Math.min(page, pages - 1);
   const shown = rows.slice(at * PAGE_SIZE, (at + 1) * PAGE_SIZE);
   const hidden = report.truncated.flagged;
+  const total = report.flagged.length + hidden;
+  const listed = report.flagged.length.toLocaleString('en-US');
   return (
     <section className="box" aria-label="Flagged frames">
       <div className="box-head">
         <h2 className="box-title">
           <TriangleAlert aria-hidden="true" /> Flagged frames
         </h2>
-        <span className="box-count">{(report.flagged.length + hidden).toLocaleString('en-US')}</span>
+        <span className="box-count">{total.toLocaleString('en-US')}</span>
       </div>
+      {hidden > 0 ? <p className="hr-note">The first {listed} are listed, warnings first.</p> : null}
       {report.flagged.length === 0 ? (
         <p className="box-empty">No frames were flagged.</p>
       ) : (
@@ -192,11 +217,14 @@ function FlaggedBox({ report, jobId }: { report: HealthReport; jobId: string | n
                 setPage(0);
               }}
               segments={[
-                { value: 'all', label: 'All', count: report.flagged.length },
+                { value: 'all', label: 'All', count: total },
                 ...reasons.map((r) => ({ value: `r:${r}`, label: r, count: report.flagged.filter((f) => f.reasons.includes(r)).length })),
               ]}
             />
           </div>
+          <p className="hr-note">
+            <Info aria-hidden="true" />A frame can have several reasons, so the reason counts add up to more than the number of frames.
+          </p>
           <div className="dt-wrap">
             <table className="dt">
               <thead>
@@ -205,9 +233,7 @@ function FlaggedBox({ report, jobId }: { report: HealthReport; jobId: string | n
                   <th>Split</th>
                   <th>Reasons</th>
                   <th>Detail</th>
-                  <th className="actions">
-                    <span className="visually-hidden">Open in Review</span>
-                  </th>
+                  <th className="actions" title="Open in Review" aria-label="Open in Review">Review</th>
                 </tr>
               </thead>
               <tbody>
@@ -257,7 +283,9 @@ function FlaggedBox({ report, jobId }: { report: HealthReport; jobId: string | n
       {hidden > 0 ? (
         <p className="hr-note">
           <Info aria-hidden="true" />
-          {hidden.toLocaleString('en-US')} more flagged frames are not listed.
+          {reason === 'all'
+            ? `${hidden.toLocaleString('en-US')} more flagged frames are not listed.`
+            : `Counts for this reason cover the ${listed} listed frames only. The ${hidden.toLocaleString('en-US')} not listed may carry it too.`}
         </p>
       ) : null}
       <p className="hr-note">
@@ -268,6 +296,23 @@ function FlaggedBox({ report, jobId }: { report: HealthReport; jobId: string | n
   );
 }
 
+function ChartPlaceholder({ title }: { title: string }) {
+  return (
+    <section className="box" aria-label={title}>
+      <div className="box-head">
+        <h2 className="box-title">
+          <ChartBar aria-hidden="true" /> {title}
+        </h2>
+      </div>
+      <div className="hr-chart">
+        <Skeleton shape="lines" count={1} label={`Loading ${title}`} />
+        <Skeleton shape="block" height={190} label={`Loading the ${title} chart`} />
+      </div>
+    </section>
+  );
+}
+
+/** The page's shape while the report loads: the headline, the checks, the four charts and the flagged frames. */
 function Loading() {
   return (
     <>
@@ -285,6 +330,21 @@ function Loading() {
           <Skeleton shape="lines" count={6} label="Loading checks" />
         </div>
       </section>
+      <div className="hr-charts">
+        {['Class balance by split', 'Box size', 'Objects per frame', 'Timeline'].map((title) => (
+          <ChartPlaceholder key={title} title={title} />
+        ))}
+      </div>
+      <section className="box" aria-label="Flagged frames">
+        <div className="box-head">
+          <h2 className="box-title">
+            <TriangleAlert aria-hidden="true" /> Flagged frames
+          </h2>
+        </div>
+        <div className="box-body">
+          <Skeleton shape="lines" count={4} label="Loading flagged frames" />
+        </div>
+      </section>
     </>
   );
 }
@@ -297,6 +357,7 @@ export function HealthPage() {
   const version = useQuery(datasetVersionOptions(api, datasetId, versionId)).data;
   const health = useQuery(versionHealthOptions(api, datasetId, versionId));
   const check = useCheckHealth(datasetId, versionId);
+  const [newJob, setNewJob] = useState(false);
   const data = health.data;
   const report = data?.state === 'ready' ? data.report : null;
   const jobId = !dataset || dataset.jobDeleted ? null : (dataset.sourceJobIds[0] ?? null);
@@ -366,9 +427,12 @@ export function HealthPage() {
             </h2>
             <p>{report.headline.text}</p>
             {report.headline.nextStep ? (
-              <p className="hr-next">
-                <span>Next step:</span> {report.headline.nextStep}
-              </p>
+              <div className="hr-next-row">
+                <p className="hr-next">
+                  <span>Next step:</span> {report.headline.nextStep}
+                </p>
+                <Button size="sm" onClick={() => setNewJob(true)}>Upload a different video</Button>
+              </div>
             ) : null}
           </section>
         ) : null}
@@ -397,6 +461,7 @@ export function HealthPage() {
       <Breadcrumb datasetId={datasetId} versionId={versionId} label="Health" />
       <PageHeader title={`Health of ${name}`} />
       {body}
+      {newJob ? <CreateJobDialog onClose={() => setNewJob(false)} /> : null}
     </section>
   );
 }

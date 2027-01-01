@@ -1,0 +1,65 @@
+/* The Compare runs page (#265): the scores and settings tables, the run headings and the curve cards.
+   Colours come from tokens.css only, including the five series colours; the tables reuse the .dt rules of
+   Table.css, and the rules that beat them carry the .cmp-body prefix so the order of the stylesheets never matters. */
+.cmp-body { display: flex; flex-direction: column; gap: 14px; max-width: 1180px; min-width: 0; --cmp-first: 230px; --cmp-run: 150px; }
+.cmp-body > .box { overflow: hidden; }
+/* Keeps the screen-reader words ("Best", "(differs)") inside the scrolling box, so they cannot widen the page. */
+.cmp-body .dt-wrap { position: relative; }
+
+/* Scores and settings: runs are the columns, the first column stays put when the table scrolls sideways */
+.cmp-table { table-layout: fixed; min-width: calc(var(--cmp-first) + var(--n) * var(--cmp-run)); border-collapse: separate; border-spacing: 0; }
+.cmp-table col:first-child { width: var(--cmp-first); }
+.cmp-body .cmp-table thead th { vertical-align: top; white-space: normal; color: var(--text); padding-top: 9px; padding-bottom: 9px; }
+.cmp-body .cmp-table thead th:first-child { color: var(--muted); vertical-align: bottom; }
+.cmp-body .cmp-table tr > :first-child { position: sticky; left: 0; z-index: 2; padding-left: 14px; border-right: 1px solid var(--border); }
+.cmp-body .cmp-table thead tr > :first-child { z-index: 3; }
+.cmp-body .cmp-table tbody th { position: sticky; background: var(--surface); font-weight: 500; }
+.cmp-body .cmp-table tbody tr:hover th { background: var(--hover); }
+.cmp-body .cmp-table td { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cmp-run { display: grid; gap: 1px; line-height: 1.35; }
+.cmp-run-name { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; min-height: 26px; }
+.cmp-swatch { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.cmp-run-meta { color: var(--muted); font-size: var(--text-xs); font-weight: 400; }
+.cmp-val { display: inline-flex; align-items: center; gap: 6px; }
+.cmp-best { font-weight: 700; }
+.cmp-best svg { width: 13px; height: 13px; flex: none; color: var(--accent-text); }
+.cmp-none { color: var(--faint); font-size: var(--text-xs); }
+.cmp-body .cmp-table tbody tr.cmp-group > th { padding: 8px 14px; height: auto; border-right: 0; background: var(--sunken); position: static; }
+.cmp-group-in { position: sticky; left: 14px; display: inline-flex; flex-wrap: wrap; gap: 2px 10px; max-width: min(100%, calc(100vw - 90px)); font-size: var(--text-xs); }
+.cmp-group-in span { color: var(--muted); font-weight: 400; }
+.cmp-body .cmp-table tbody tr.cmp-differs > th, .cmp-body .cmp-table tbody tr.cmp-differs > td { background: var(--accent-soft); }
+.cmp-body .cmp-table tbody tr.cmp-differs > th { box-shadow: inset 3px 0 0 var(--accent); }
+.cmp-switch { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-xs); color: var(--muted); }
+
+/* Choose runs: the picker table, its ticks, and the reason on a row that cannot be ticked */
+.cmp-line { margin: -4px 0 0; color: var(--muted); font-size: var(--text-sm); }
+.cmp-pick th:first-child, .cmp-pick td:first-child { width: 1%; padding-left: 14px; padding-right: 0; }
+.cmp-pick input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.cmp-hit { display: flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; cursor: pointer; }
+.cmp-pick tr.cmp-on { cursor: pointer; }
+.cmp-pick tr.cmp-on:hover td { background: var(--accent-soft); }
+.cmp-off .cmp-hit { cursor: not-allowed; }
+.cmp-note { margin: 0; padding: 10px 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
+.cmp-pick input:disabled { cursor: not-allowed; }
+.cmp-pick td { height: 48px; }
+.cmp-pick tr.cmp-off td { color: var(--faint); }
+.cmp-pick tr.cmp-off .dt-strong { color: var(--faint); }
+.cmp-reason { display: block; color: var(--muted); font-size: var(--text-xs); }
+
+/* The comparison's loading shape: grey rows where the two tables and the charts will sit */
+.cmp-skel { display: grid; gap: 10px; padding: 14px; }
+.cmp-skel-row { display: grid; grid-template-columns: 230px repeat(3, minmax(0, 1fr)); gap: 24px; }
+
+/* Curves: one card per contract chart, two by two as the results panel lays them out */
+.cmp-curves { display: grid; gap: 10px; }
+.cmp-curves > h2 { margin: 0; }
+.cmp-chart-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.cmp-legend-note { margin: 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }
+
+/* Narrow screens: the tables scroll inside their own box, the first column narrower */
+@media (max-width: 700px) {
+  .cmp-body { --cmp-first: 122px; --cmp-run: 138px; }
+  .cmp-body .cmp-table tr > :first-child { padding-left: 10px; }
+  .cmp-group-in { left: 10px; }
+  .cmp-skel-row { grid-template-columns: 122px repeat(3, minmax(0, 1fr)); }
+}

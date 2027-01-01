@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import ready from '@/test/fixtures/dataset-health-ready.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+import { startedAgo } from './HealthBox.tsx';
 import { healthPolling } from './queries.ts';
 
 const HEALTH = '/api/v1/datasets/ds_1/versions/dsv_3/health';
@@ -24,6 +25,32 @@ const posts = (mock: MockApi) => mock.calls.filter((c) => c.method === 'POST' &&
 
 afterEach(() => {
   healthPolling.ms = 2000;
+});
+
+describe('how long ago a check started', () => {
+  const now = Date.parse('2026-12-22T08:00:00Z');
+  const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000).toISOString();
+  it('counts seconds where the shared helper would say Just now', () => {
+    expect(startedAgo(at(2), now)).toBe('just now');
+    expect(startedAgo(at(40), now)).toBe('40 seconds ago');
+    expect(startedAgo(at(59), now)).toBe('59 seconds ago');
+    expect(startedAgo(at(180), now)).toBe('3 min ago');
+  });
+});
+
+describe('the health report while it loads', () => {
+  it('shows placeholders for the headline, checks, four charts and flagged frames, not the report', async () => {
+    healthPolling.ms = 30;
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => new Promise<never>(() => undefined)));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Health of v3' })).toBeInTheDocument();
+    for (const title of ['Class balance by split', 'Box size', 'Objects per frame', 'Timeline']) {
+      const box = await screen.findByRole('region', { name: title });
+      expect(within(box).getByRole('status', { name: `Loading ${title}` })).toBeInTheDocument();
+    }
+    expect(screen.getByRole('region', { name: 'Flagged frames' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading flagged frames' })).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
 });
 
 describe('the Health box on the dataset page', () => {
@@ -59,12 +86,13 @@ describe('the Health box on the dataset page', () => {
     let reads = 0;
     const mock = server(() => {
       reads += 1;
-      return reads < 3 ? { state: 'running', percent: 46, error: null, startedAt: new Date().toISOString(), finishedAt: null, report: null } : ready;
+      return reads < 3 ? { state: 'running', percent: 46, error: null, startedAt: new Date(Date.now() - 40_000).toISOString(), finishedAt: null, report: null } : ready;
     });
     await renderApp('/datasets/ds_1', mock);
     const box = await screen.findByRole('region', { name: 'Health of the version' });
     expect(await within(box).findByRole('progressbar', { name: 'Checking this version' })).toHaveAttribute('aria-valuenow', '46');
-    expect(within(box).getByText('Checking this version...')).toBeInTheDocument();
+    expect(within(box).queryByText('Checking this version...')).toBeNull();
+    expect(within(box).getByText(/^Started 4\d seconds ago$/)).toBeInTheDocument();
     expect(await within(box).findByText('4 warnings, 3 notes')).toBeInTheDocument();
     const after = mock.callsTo(HEALTH).length;
     await new Promise((resolve) => setTimeout(resolve, 150));
@@ -119,6 +147,50 @@ describe('the Health box on the dataset page', () => {
     expect(screen.queryByRole('region', { name: 'Health of the version' })).not.toBeInTheDocument();
     expect(mock.callsTo(HEALTH)).toHaveLength(0);
   });
+
+  it('lists one warning with its title and reason, and says warnings are advice', async () => {
+    const one = withReport({ checks: [ready.report.checks[1]!] }, { warnings: 1, notes: 0 });
+    await renderApp('/datasets/ds_1', server(() => one));
+    const box = await screen.findByRole('region', { name: 'Health of the version' });
+    expect(await within(box).findByText('1 warning')).toBeInTheDocument();
+    expect(within(box).getByText('Validation next to training')).toBeInTheDocument();
+    expect(within(box).getByText('246 of 248 validation frames have a training frame within 3 frames.')).toBeInTheDocument();
+    expect(within(box).getByText('Warnings are advice and do not block training.')).toBeInTheDocument();
+  });
+
+  it('shows every warning title in the report order, and notes only in the count', async () => {
+    const four = withReport({ checks: ready.report.checks.filter((c) => c.status === 'warning') }, { warnings: 4, notes: 1 });
+    await renderApp('/datasets/ds_1', server(() => four));
+    const box = await screen.findByRole('region', { name: 'Health of the version' });
+    expect(await within(box).findByText('4 warnings, 1 note')).toBeInTheDocument();
+    const titles = within(box).getAllByRole('listitem').map((li) => li.querySelector('.hb-warning-title')?.textContent);
+    expect(titles).toEqual(['Validation next to training', 'Tracks in both splits', 'Near copies across splits', 'Masks']);
+    expect(within(box).queryByText('Near copies within a split')).not.toBeInTheDocument();
+    expect(within(box).queryByText('Tiny boxes')).not.toBeInTheDocument();
+    expect(within(box).queryByText('Frames without boxes')).not.toBeInTheDocument();
+  });
+
+  it('shows no list and no advice line when the report is clean', async () => {
+    const clean = withReport({ headline: null, checks: ready.report.checks.filter((c) => c.status === 'passed') }, { warnings: 0, notes: 0 });
+    await renderApp('/datasets/ds_1', server(() => clean));
+    const box = await screen.findByRole('region', { name: 'Health of the version' });
+    expect(await within(box).findByText('No problems found')).toBeInTheDocument();
+    expect(within(box).queryByText('Warnings are advice and do not block training.')).not.toBeInTheDocument();
+    expect(box.querySelector('.hb-warnings')).toBeNull();
+  });
+
+  it('caps the list at five warnings and says how many are left for the report', async () => {
+    const extra = (id: string, title: string) => ({ ...ready.report.checks[1]!, id, title });
+    const seven = withReport({ checks: [...ready.report.checks.filter((c) => c.status === 'warning'), extra('extra-1', 'Extra one'), extra('extra-2', 'Extra two'), extra('extra-3', 'Extra three')] }, { warnings: 7, notes: 0 });
+    await renderApp('/datasets/ds_1', server(() => seven));
+    const box = await screen.findByRole('region', { name: 'Health of the version' });
+    expect(await within(box).findByText('7 warnings')).toBeInTheDocument();
+    const titles = within(box).getAllByRole('listitem').map((li) => li.querySelector('.hb-warning-title')?.textContent);
+    expect(titles.slice(0, 5)).toEqual(['Validation next to training', 'Tracks in both splits', 'Near copies across splits', 'Masks', 'Extra one']);
+    expect(within(box).getByText('and 2 more in the report')).toBeInTheDocument();
+    expect(within(box).queryByText('Extra two')).not.toBeInTheDocument();
+    expect(within(box).queryByText('Extra three')).not.toBeInTheDocument();
+  });
 });
 
 describe('the health report', () => {
@@ -143,6 +215,26 @@ describe('the health report', () => {
       expect(within(box).getByRole('list', { name: `${title} series` }).textContent).toBe('TrainValidation');
     }
     expect(screen.getByText(/^Checked .* - 1,240 frames - 992 train \/ 248 validation$/)).toBeInTheDocument();
+  });
+
+  it('shows a visible Review heading on the flagged table\'s last column', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => ready));
+    await screen.findAllByRole('table');
+    const header = screen.getByRole('columnheader', { name: 'Open in Review' });
+    expect(header).toHaveAttribute('title', 'Open in Review');
+    expect(header.textContent).toBe('Review');
+  });
+
+  it('shows the unit of each check count, falling back to "checked" for an unknown id', async () => {
+    const extra = withReport({
+      checks: [...ready.report.checks, { id: 'brand-new', title: 'Brand new check', needs: [], status: 'note', reason: 'A check the UI does not know.', nextStep: '', count: 5, total: 10 }],
+    });
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => extra));
+    await screen.findAllByRole('table');
+    const checks = screen.getByRole('region', { name: 'Checks' });
+    const rowOf = (title: string) => within(checks).getByText(title).closest('tr')!;
+    expect(rowOf('Masks').textContent).toContain('17 masks checked');
+    expect(rowOf('Brand new check').textContent).toContain('5 / 10 checked');
   });
 
   it('shows a skipped check with its reason, last', async () => {
@@ -172,6 +264,7 @@ describe('the health report', () => {
   it('filters flagged frames by reason (All is the union), pages by 50 and opens Review on the frame', async () => {
     const { router } = await renderApp('/datasets/ds_1/dsv_3/health', server(() => ready));
     await screen.findAllByRole('table');
+    await screen.findAllByRole('table');
     const box = await screen.findByRole('region', { name: 'Flagged frames' });
     // 68 frames: the frame with two reasons is one row.
     expect(within(box).getByRole('radio', { name: /^All ?68$/ })).toBeInTheDocument();
@@ -190,6 +283,7 @@ describe('the health report', () => {
 
   it('disables Open in Review with its reason when the job was deleted', async () => {
     await renderApp('/datasets/ds_1/dsv_3/health', server(() => ready, { jobDeleted: true }));
+    await screen.findAllByRole('table');
     const box = await screen.findByRole('region', { name: 'Flagged frames' });
     const buttons = within(box).getAllByRole('button', { name: /Open frame \d+ in Review/ });
     expect(buttons.length).toBeGreaterThan(0);
@@ -204,6 +298,32 @@ describe('the health report', () => {
   it('says how many flagged frames the report left out', async () => {
     await renderApp('/datasets/ds_1/dsv_3/health', server(() => withReport({ truncated: { flagged: 40, groups: 0, frameHashes: 0 } })));
     expect(await screen.findByText('40 more flagged frames are not listed.')).toBeInTheDocument();
+  });
+
+  it('agrees on the total, explains the cap and the overlap, and words the cut-off note per filter', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => withReport({ truncated: { flagged: 40, groups: 0, frameHashes: 0 } })));
+    await screen.findAllByRole('table');
+    await screen.findAllByRole('table');
+    const box = await screen.findByRole('region', { name: 'Flagged frames' });
+    expect(box.querySelector('.box-count')).toHaveTextContent('108');
+    expect(within(box).getByRole('radio', { name: /^All ?108$/ })).toBeInTheDocument();
+    expect(within(box).getByText('The first 68 are listed, warnings first.')).toBeInTheDocument();
+    expect(within(box).getByText(/A frame can have several reasons, so the reason counts add up to more than the number of frames\./)).toBeInTheDocument();
+    expect(within(box).getByText('40 more flagged frames are not listed.')).toBeInTheDocument();
+    await userEvent.click(within(box).getByRole('radio', { name: /^Tiny box ?2$/ }));
+    expect(within(box).queryByText('40 more flagged frames are not listed.')).not.toBeInTheDocument();
+    expect(within(box).getByText('Counts for this reason cover the 68 listed frames only. The 40 not listed may carry it too.')).toBeInTheDocument();
+  });
+
+  it('shows no cut-off note under any filter when nothing was left out', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => ready));
+    await screen.findAllByRole('table');
+    await screen.findAllByRole('table');
+    const box = await screen.findByRole('region', { name: 'Flagged frames' });
+    expect(within(box).queryByText(/not listed/)).not.toBeInTheDocument();
+    await userEvent.click(within(box).getByRole('radio', { name: /^Tiny box ?2$/ }));
+    expect(within(box).queryByText(/not listed/)).not.toBeInTheDocument();
+    expect(within(box).queryByText(/listed frames only/)).not.toBeInTheDocument();
   });
 
   it('shows the states that have no report: running, not checked, failed', async () => {
@@ -222,5 +342,26 @@ describe('the health report', () => {
     await renderApp('/datasets/ds_1/dsv_3/health', server(() => ({ state: 'failed', percent: 0, error: 'The health report could not be read. Check again.', startedAt: null, finishedAt: null, report: null })));
     expect(await screen.findByText('The check could not finish: The health report could not be read. Check again.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
+  });
+});
+
+describe('the headline next step', () => {
+  it('offers to upload a different video in place, and closing leaves the report unchanged', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => ready));
+    const headline = await screen.findByRole('region', { name: 'Headline' });
+    const nextStep = ready.report.headline!.nextStep;
+    expect(within(headline).getByText(/Next step:/).parentElement!.textContent).toContain(nextStep);
+    await userEvent.click(within(headline).getByRole('button', { name: 'Upload a different video' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New job' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New job' })).toBeNull());
+    expect(screen.getByRole('heading', { level: 1, name: 'Health of v3' })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Headline' })).getByText(/Next step:/).parentElement!.textContent).toContain(nextStep);
+  });
+
+  it('shows no button when the report has no headline', async () => {
+    await renderApp('/datasets/ds_1/dsv_3/health', server(() => withReport({ headline: null })));
+    await screen.findByRole('region', { name: 'Checks' });
+    expect(screen.queryByRole('button', { name: 'Upload a different video' })).toBeNull();
   });
 });

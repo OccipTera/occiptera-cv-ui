@@ -6,6 +6,7 @@ import {
   createRouter,
   useNavigate,
   Link,
+  Navigate,
   type RouterHistory,
   type RouteComponent,
   redirect,
@@ -25,6 +26,7 @@ import { DatasetPage } from '@/features/published/DatasetPage.tsx';
 import { frameParam } from '@/features/review/frameParam.ts';
 import { HealthPage } from '@/features/published/health/HealthPage.tsx';
 import { ModelPage } from '@/features/published/models/ModelPage.tsx';
+import { TryModelPage } from '@/features/published/models/try/TryModelPage.tsx';
 import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
 import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
 import { ModelsPage } from '@/features/library/ModelsPage.tsx';
@@ -45,12 +47,8 @@ interface RouterContext {
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: AppShell,
-  notFoundComponent: () => (
-    <div style={{ padding: 24 }}>
-      <h2>Page not found</h2>
-      <Link to="/">Back to Home</Link>
-    </div>
-  ),
+  // An unknown URL replaces itself with Home, so Back does not return to the bad address.
+  notFoundComponent: () => <Navigate to="/" replace />,
 });
 
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <ViewSlot><HomePage /></ViewSlot> });
@@ -255,14 +253,19 @@ const useRoute = createRoute({
   },
 });
 
-/** One option on a version (Train, Export, or the preview of one that is not built yet). ?from=<output id> repeats an earlier run's settings; ?run=<output id> shows that training session. */
+/** One option on a version (Train, Export, or the preview of one that is not built yet). ?from=<output id> repeats an earlier run's settings; ?run=<output id> shows that training session; ?evaluation=<evaluation id> shows that evaluation; ?runs=<id>,<id> and ?pick=<id>,<id> are the Compare runs page's choice. */
 const optionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'datasets/$datasetId/$versionId/$optionId',
-  validateSearch: (search: Record<string, unknown>): { from?: string; run?: string } => {
-    const out: { from?: string; run?: string } = {};
-    if (typeof search.from === 'string' && search.from) out.from = search.from;
-    if (typeof search.run === 'string' && search.run) out.run = search.run;
+  validateSearch: (search: Record<string, unknown>): { from?: string; run?: string; evaluation?: string; runs?: string; pick?: string } => {
+    const out: { from?: string; run?: string; evaluation?: string; runs?: string; pick?: string } = {};
+    // The router parses an all-digit value as a number; ids are text, so it is turned back into one.
+    const text = (value: unknown) => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
+    if (text(search.from)) out.from = text(search.from);
+    if (text(search.run)) out.run = text(search.run);
+    if (text(search.evaluation)) out.evaluation = text(search.evaluation);
+    if (text(search.runs)) out.runs = text(search.runs);
+    if (text(search.pick)) out.pick = text(search.pick);
     return out;
   },
   component: OptionRoutePage,
@@ -273,6 +276,19 @@ const modelRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'models/$runId',
   component: () => <ViewSlot><ModelPage /></ViewSlot>,
+});
+
+/** One model's try page (#267): the start part, or the run in ?prediction= (its progress, its reason, or its result). */
+const tryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'models/$runId/try',
+  validateSearch: (search: Record<string, unknown>): { prediction?: string } => {
+    // The router parses an all-digit value as a number; ids are text, so it is turned back into one.
+    const text = (value: unknown) => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
+    const prediction = text(search.prediction);
+    return prediction ? { prediction } : {};
+  },
+  component: () => <ViewSlot><TryModelPage /></ViewSlot>,
 });
 
 /** MSAL finishes the sign-in on this address and then returns the user to the page they asked for. */
@@ -334,6 +350,7 @@ const routeTree = rootRoute.addChildren([
   optionRoute,
   modelsRoute,
   modelRoute,
+  tryRoute,
   settingsRoute,
   machinesRoute,
   callbackRoute,

@@ -23,6 +23,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
   quality: 'Quality check',
   reanchor: 'Re-annotating',
   export: 'Export',
+  evaluation: 'Evaluation',
+  prediction: 'Trying a model',
   publish: 'Publish',
 };
 

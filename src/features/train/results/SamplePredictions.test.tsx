@@ -218,6 +218,17 @@ describe('the sample-masks overlay', () => {
     expect(within(screen.getByRole('region', { name: 'Sample predictions' })).getAllByRole('img')).toHaveLength(6);
   });
 
+  it('draws the outlines of an RF-DETR segmentation run, with numbers-only points and markup in a class name as text', async () => {
+    const fixture = { ...withMasks(masksDocument({ classes: ['<b>x</b>', 'forklift', 'pallet'] })), family: 'rfdetr.segment' };
+    panel({ fixture, mock: linksMock() });
+    const region = await screen.findByRole('region', { name: 'Sample predictions' });
+    const polygons = region.querySelectorAll('svg.res-overlay polygon.res-mask');
+    expect(polygons).toHaveLength(12);
+    for (const polygon of polygons) expect(polygon.getAttribute('points')).toMatch(/^[0-9.,\s]+$/);
+    expect(within(region).getAllByText('<b>x</b> 0.88')).toHaveLength(6);
+    expect(region.querySelector('b')).toBeNull();
+  });
+
   it('refetches the links when a picture fails, as today', async () => {
     const mock = linksMock();
     panel({ fixture: withMasks(masksDocument()), mock });
@@ -225,5 +236,125 @@ describe('the sample-masks overlay', () => {
     expect(pictures).toHaveLength(6);
     fireEvent.error(pictures[0]!);
     await waitFor(() => expect(screen.getAllByRole('img', { name: /Sample prediction \d of 6/ })[0]).toHaveAttribute('src', 'https://img.test/set-2/1.png'));
+  });
+});
+
+describe('the sample-classes captions of a classification run (#241)', () => {
+  /** A run whose metrics carry a sample-classes document with six items, the fourth one a wrong top guess. */
+  const withClasses = (classes: unknown) => ({
+    ...completeFixture,
+    family: 'timm.classify',
+    documents: {
+      ...completeFixture.documents,
+      'sample-predictions': {
+        type: 'sample-predictions',
+        version: 1,
+        items: Array.from({ length: 6 }, (_, i) => ({ index: i + 1, file: `frame-${i + 1}.jpg` })),
+      },
+      'sample-classes': classes,
+    },
+  });
+
+  const classesDocument = (over: Record<string, unknown> = {}) => ({
+    type: 'sample-classes',
+    version: 1,
+    classes: ['car', 'bus', 'truck'],
+    items: [
+      { index: 1, trueClassId: 0, top: [{ classId: 0, confidence: 0.94 }, { classId: 1, confidence: 0.04 }, { classId: 2, confidence: 0.02 }] },
+      { index: 2, trueClassId: 1, top: [{ classId: 1, confidence: 0.97 }, { classId: 0, confidence: 0.02 }, { classId: 2, confidence: 0.01 }] },
+      { index: 3, trueClassId: 0, top: [{ classId: 0, confidence: 0.89 }, { classId: 1, confidence: 0.07 }, { classId: 2, confidence: 0.04 }] },
+      { index: 4, trueClassId: 1, top: [{ classId: 0, confidence: 0.52 }, { classId: 1, confidence: 0.44 }, { classId: 2, confidence: 0.04 }] },
+      { index: 5, trueClassId: 1, top: [{ classId: 1, confidence: 0.88 }, { classId: 2, confidence: 0.08 }, { classId: 0, confidence: 0.04 }] },
+      { index: 6, trueClassId: 0, top: [{ classId: 0, confidence: 0.96 }, { classId: 2, confidence: 0.03 }, { classId: 1, confidence: 0.01 }] },
+    ],
+    ...over,
+  });
+
+  function clsPanel(fixture: unknown, mock: MockApi = mockApi()) {
+    const metrics = parseMetrics(fixture);
+    const api = createApi({ baseUrl: API_BASE, fetch: mock.fetch as typeof fetch });
+    const queryClient = createQueryClient();
+    queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
+    return render(
+      <ServicesProvider services={{ api, config: { apiBaseUrl: API_BASE }, auth: noAuth, session: null }}>
+        <QueryClientProvider client={queryClient}>
+          <TrainingResults
+            contract={contract}
+            epochs={metrics.epochs}
+            bestEpoch={metrics.bestEpoch}
+            documents={metrics.documents}
+            running={false}
+            totalEpochs={25}
+            family={metrics.family}
+            samplePredictions={metrics.samplePredictions}
+            sampleClasses={metrics.sampleClasses}
+            sampleClassesListed={metrics.sampleClassesListed}
+            runId="run-1"
+          />
+        </QueryClientProvider>
+      </ServicesProvider>,
+    );
+  }
+
+  const captions = (region: HTMLElement) => [...region.querySelectorAll<HTMLElement>('.res-cap')];
+  const trueLine = (cap: HTMLElement) => cap.querySelector<HTMLElement>('.res-cap-true')!.textContent;
+  const topLine = (cap: HTMLElement) => cap.querySelector<HTMLElement>('.res-cap-top')!.textContent;
+
+  it('captions each picture with the true class and the best guesses, and marks the wrong top guess', async () => {
+    clsPanel(withClasses(classesDocument()), linksMock());
+    const region = await screen.findByRole('region', { name: 'Sample predictions' });
+    const caps = captions(region);
+    expect(caps).toHaveLength(6);
+    // The right ones: the true class on the first line, the three guesses separated by " · " on the second.
+    expect(trueLine(caps[0]!)).toBe('True: car');
+    expect(topLine(caps[0]!)).toBe('car 94% · bus 4% · truck 2%');
+    expect(trueLine(caps[1]!)).toBe('True: bus');
+    expect(topLine(caps[1]!)).toBe('bus 97% · car 2% · truck 1%');
+    // The wrong one: the mark sits with the word, never colour alone, and the button carries data-wrong.
+    expect(trueLine(caps[3]!)).toContain('True: bus');
+    expect(caps[3]!.querySelector('.res-cap-wrong')).not.toBeNull();
+    expect(caps[3]!.querySelector('.res-cap-wrong')!.textContent).toBe('Wrong');
+    expect(topLine(caps[3]!)).toBe('car 52% · bus 44% · truck 4%');
+    const buttons = within(region).getAllByRole('button');
+    expect(buttons[3]).toHaveAttribute('data-wrong');
+    expect(buttons[0]).not.toHaveAttribute('data-wrong');
+    // The alt text says the true class and the top guess.
+    const pictures = within(region).getAllByRole('img');
+    expect(pictures[0]).toHaveAttribute('alt', 'Sample 1 of 6: true class car, top guess car 94%');
+    expect(pictures[3]).toHaveAttribute('alt', 'Sample 4 of 6: true class bus, top guess car 52%');
+  });
+
+  it('renders a class name that looks like markup as text only', async () => {
+    clsPanel(withClasses(classesDocument({ classes: ['<i>x</i>', 'bus', 'truck'] })), linksMock());
+    const region = await screen.findByRole('region', { name: 'Sample predictions' });
+    expect(trueLine(captions(region)[0]!)).toBe('True: <i>x</i>');
+    // Nothing was injected: no <i> element exists in the card.
+    expect(region.querySelector('i')).toBeNull();
+  });
+
+  it('ignores an item whose picture link is missing', async () => {
+    clsPanel(withClasses(classesDocument()), linksMock(5));
+    const region = await screen.findByRole('region', { name: 'Sample predictions' });
+    expect(captions(region)).toHaveLength(5);
+  });
+
+  it('says the captions could not be read and shows the pictures plain when the document is broken', async () => {
+    clsPanel(withClasses({ type: 'sample-classes', version: 1, classes: ['car'], items: [] }), linksMock());
+    const region = await screen.findByRole('region', { name: 'Sample predictions' });
+    expect(within(region).getByRole('status')).toHaveTextContent('The captions for this run could not be read, so the pictures are shown without them.');
+    expect(captions(region)).toHaveLength(0);
+    // The frames are still there, plain, with today's alt text.
+    expect(within(region).getAllByRole('img')[0]).toHaveAttribute('alt', 'Sample prediction 1 of 6');
+  });
+
+  it('opens the clicked picture larger with the same alt text and the caption', async () => {
+    clsPanel(withClasses(classesDocument()), linksMock());
+    const pictures = await screen.findAllByRole('img', { name: /Sample \d of 6: true class/ });
+    await userEvent.click(pictures[3]!.closest('button')!);
+    const dialog = await screen.findByRole('dialog', { name: 'Sample 4 of 6: true class bus, top guess car 52%' });
+    expect(within(dialog).getByRole('img', { name: 'Sample 4 of 6: true class bus, top guess car 52%' })).toBeInTheDocument();
+    expect(dialog.querySelector('.res-cap .res-cap-true')!.textContent).toContain('True: bus');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
