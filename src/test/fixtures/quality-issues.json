@@ -5,6 +5,16 @@
         "obj1: empty mask"
       ],
       "fileName": "000000.jpg",
+      "findings": [
+        {
+          "code": "other",
+          "id": "000000.1.other.5a995f14",
+          "objectId": 1,
+          "severity": "error",
+          "status": "pending",
+          "text": "obj1: empty mask"
+        }
+      ],
       "frameId": "000000",
       "status": "pending",
       "warnings": []
@@ -14,6 +24,24 @@
         "obj1: large center jump"
       ],
       "fileName": "000020.jpg",
+      "findings": [
+        {
+          "code": "other",
+          "id": "000020.1.other.fd274544",
+          "objectId": 1,
+          "severity": "error",
+          "status": "pending",
+          "text": "obj1: large center jump"
+        },
+        {
+          "code": "other",
+          "id": "000020.f.other.11f6ad8e",
+          "objectId": null,
+          "severity": "warning",
+          "status": "pending",
+          "text": "x"
+        }
+      ],
       "frameId": "000020",
       "status": "pending",
       "warnings": [
