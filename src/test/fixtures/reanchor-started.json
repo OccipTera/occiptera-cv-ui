@@ -4,6 +4,15 @@
   },
   "droppedCorrections": 0,
   "jobId": "1001",
+  "model": "base_plus",
   "operationId": "<operationId>",
+  "place": {
+    "deviceId": null,
+    "deviceName": null,
+    "machineId": null,
+    "machineName": null,
+    "requested": "any",
+    "type": "cloud"
+  },
   "status": "QUEUED"
 }
