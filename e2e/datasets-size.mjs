@@ -1,4 +1,4 @@
-// The Size column of the Datasets page, at 1366x768, light and dark: the three sizes read as
+// The size of a dataset in the preview's fact line, at 1366x768, light and dark: selecting each row reads
 // 1.5 MB, 2.5 GB and —, and the table does not scroll sideways. The API is mocked here (the app's
 // config.json is pointed at http://api.test, which this script answers), so no backend and no
 // sign-in are needed; the app must be running (APP, default http://localhost:5173).
@@ -36,6 +36,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/me/notifications') return json(route, { items: [], unreadCount: 0, nextCursor: null });
   if (p === '/api/v1/me/activity') return json(route, { items: [] });
   if (p === '/api/v1/datasets') return json(route, { items: datasets });
+  if (p === '/api/v1/runs') return json(route, { items: [], nextCursor: null });
   return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
 });
 
@@ -49,16 +50,15 @@ for (const theme of ['light', 'dark']) {
   await page.waitForLoadState('networkidle').catch(() => undefined);
   await page.waitForTimeout(600);
 
-  // The Size cell of each row, found by the position of the Size column header.
-  const headers = await page.locator('table.dt thead th').allTextContents();
-  const size = headers.findIndex((text) => text.trim() === 'Size');
-  expect(size >= 0, `${theme}: no Size column header`);
-  expect(headers[size - 1]?.trim() === 'Frames', `${theme}: the Size header does not come right after Frames`);
-  const rows = page.locator('table.dt tbody tr');
+  // The size of each dataset, read from the preview's fact line after selecting its row.
+  const rows = page.locator('table.ds-table tbody tr');
   expect(await rows.count() === datasets.length, `${theme}: expected ${datasets.length} rows, found ${await rows.count()}`);
+  const fact = () => page.locator('.ds-fact').textContent();
   for (const [index, want] of ['1.5 MB', '2.5 GB', '—'].entries()) {
-    const text = (await rows.nth(index).locator('> *').nth(size).textContent())?.trim();
-    expect(text === want, `${theme}: row ${index + 1} Size cell is "${text}", expected "${want}"`);
+    await rows.nth(index).click();
+    await page.waitForTimeout(150);
+    const text = (await fact())?.trim() ?? '';
+    expect(text.includes(want), `${theme}: row ${index + 1} fact line is "${text}", expected it to carry "${want}"`);
   }
 
   // The table fits the 1366x768 viewport: no sideways scroll.

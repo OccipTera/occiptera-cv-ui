@@ -45,9 +45,10 @@ export function DatasetsPage() {
 
   return (
     <section className="view library-view" aria-label="Datasets">
-      <PageHeader title="Datasets" count={datasets.data?.length}>
+      <PageHeader title="Datasets" count={datasets.data?.length} />
+      <div className="ds-search-row">
         <SearchInput className="datasets-search" aria-label="Search datasets" placeholder="Search by name or video" value={search} onChange={(event) => setSearch(event.target.value)} />
-      </PageHeader>
+      </div>
       {datasets.isPending ? (
         <Skeleton shape="lines" count={4} label="Loading datasets" />
       ) : datasets.isError ? (

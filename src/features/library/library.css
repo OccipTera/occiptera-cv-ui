@@ -3,8 +3,11 @@
 
 /* The Datasets list with its preview beside it (#834): the preview stacks below the table under 1180 px,
    and the Classes and Runs columns go between 1181 and 1340 px, as the approved mock does. */
+.ds-search-row { margin-bottom: var(--space-4); }
 .ds-side { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-4); align-items: start; }
 .ds-table tbody tr { cursor: pointer; }
+/* The mock's rows are 58 px tall, the shared table's are 42. */
+.dt.ds-table tbody th, .dt.ds-table tbody td { height: 58px; }
 .ds-table tbody tr[aria-selected='true'] th,
 .ds-table tbody tr[aria-selected='true'] td { background: var(--accent-soft); }
 .ds-from { display: block; font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -47,4 +50,8 @@
 }
 @media (max-width: 1180px) {
   .ds-side { grid-template-columns: minmax(0, 1fr); }
+}
+/* As the mock does at a phone width: the table keeps its width and scrolls inside its box. */
+@media (max-width: 800px) {
+  .ds-table { min-width: 820px; }
 }

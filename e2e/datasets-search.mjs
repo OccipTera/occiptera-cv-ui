@@ -36,6 +36,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/me/notifications') return json(route, { items: [], unreadCount: 0, nextCursor: null });
   if (p === '/api/v1/me/activity') return json(route, { items: [] });
   if (p === '/api/v1/datasets') return json(route, { items: datasets });
+  if (p === '/api/v1/runs') return json(route, { items: [], nextCursor: null });
   return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
 });
 
@@ -61,6 +62,15 @@ for (const width of [1366, 1440]) {
     // The page does not scroll sideways.
     const scroll = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
     expect(scroll.scrollWidth <= scroll.clientWidth, `${width} ${theme}: the page scrolls sideways (${scroll.scrollWidth} > ${scroll.clientWidth})`);
+
+    // The search narrows the list: every dataset is there at first, and typing keeps only the match.
+    expect(await page.locator('table.ds-table tbody tr').count() === datasets.length, `${width} ${theme}: expected ${datasets.length} rows, found ${await page.locator('table.ds-table tbody tr').count()}`);
+    await page.getByRole('searchbox', { name: 'Search datasets' }).fill('Harbour');
+    await page.waitForTimeout(200);
+    expect(await page.locator('table.ds-table tbody tr').count() === 1, `${width} ${theme}: the search did not narrow the list`);
+    expect((await page.getByRole('complementary', { name: 'Preview' }).textContent()).includes('Harbour boats at dawn footage'), `${width} ${theme}: the preview did not follow the search`);
+    await page.getByRole('searchbox', { name: 'Search datasets' }).fill('');
+    await page.waitForTimeout(200);
 
     await page.screenshot({ path: `e2e/out/datasets-search-${width}-${theme}.png` });
   }
