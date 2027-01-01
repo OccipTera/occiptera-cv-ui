@@ -39,6 +39,11 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
   if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
   if (p === '/api/v1/me/preferences') return json(route, {});
+  if (p === '/api/v1/me/notifications') return json(route, { items: [], unreadCount: 0, nextCursor: null });
+  if (p === '/api/v1/me/activity') return json(route, { items: [] });
+  if (p === '/api/v1/datasets') return json(route, { items: [] });
+  if (p === '/api/v1/models') return json(route, []);
+  if (p === '/api/v1/compute/machines') return json(route, { items: [] });
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/jobs/1001' && m === 'GET') return json(route, workspace, 200, { etag: '"x"' });
@@ -54,8 +59,10 @@ await page.route('http://api.test/**', async (route) => {
     return route.fulfill({ status: 206, headers: { ...headers, 'content-range': `bytes ${start}-${end}/${clip.length}`, 'content-length': String(end - start + 1) }, body: clip.subarray(start, end + 1) });
   }
   if (p === '/api/v1/jobs/1001/annotations' && m === 'PUT') { puts.push(route.request().postDataJSON()); return json(route, fx('annotations-saved.json'), 200, { etag: 'W/"n"' }); }
+  if (p === '/api/v1/me/job-updates') return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: '' });
+  if (p === '/api/v1/jobs/1001/runs') return json(route, { items: [] });
   if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
-  if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);
+  if (p.endsWith('/events')) return json(route, { code: 'http.503' }, 503);
   return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
 });
 

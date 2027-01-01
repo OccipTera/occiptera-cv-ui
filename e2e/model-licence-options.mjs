@@ -102,7 +102,7 @@ async function shots(name) {
 state.notRecorded = false;
 await openList();
 const phase1 = await rows();
-check(phase1.length === 16, `phase1: sixteen options (${phase1.length})`);
+check(phase1.length === 28, `phase1: twenty-eight options (${phase1.length})`);
 check(phase1.every((r) => r.licence != null), 'phase1: every option has a .select-item-description');
 check(phase1.filter((r) => r.name.startsWith('yolo')).every((r) => r.licence === 'AGPL-3.0'), 'phase1: the yolo options say AGPL-3.0');
 check(phase1.filter((r) => r.name.startsWith('rfdetr')).every((r) => r.licence === 'Apache-2.0'), 'phase1: the rfdetr options say Apache-2.0');
@@ -112,7 +112,7 @@ await shots('phase1');
 state.notRecorded = true;
 await openList();
 const missing = await rows();
-check(missing.length === 16, `not-recorded: sixteen options (${missing.length})`);
+check(missing.length === 28, `not-recorded: twenty-eight options (${missing.length})`);
 check(missing.every((r) => r.licence != null), 'not-recorded: every option has a .select-item-description');
 check(missing.filter((r) => r.name.startsWith('yolo') && r.name !== 'yolo26m-seg').every((r) => r.licence === 'AGPL-3.0'), 'not-recorded: the other yolo options say AGPL-3.0');
 check(missing.find((r) => r.name === 'yolo26m-seg')?.licence === 'Licence not recorded', 'not-recorded: yolo26m-seg says Licence not recorded');
