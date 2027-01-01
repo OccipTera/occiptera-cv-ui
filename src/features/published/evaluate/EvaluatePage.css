@@ -97,5 +97,5 @@
 .ev-tool-card[aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
 .ev-tool-card[aria-disabled='true'] { opacity: .55; cursor: not-allowed; }
 .ev-tool-card-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.ev-tool-card-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-xs); }
+.ev-tool-card-sub { color: var(--muted); font-size: var(--text-xs); }
 .ev-tool-note { margin: 0; color: var(--muted); font-size: var(--text-xs); }

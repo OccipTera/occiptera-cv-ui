@@ -52,6 +52,16 @@ const trainingScore = (model: Candidate): string | null => {
   return typeof value === 'number' ? value.toFixed(2) : null;
 };
 
+/** The sub line of an evaluable model's card: the overlap with this version, where and when it trained, its training score and the end of its run id. */
+function trainedLine(model: Candidate): string {
+  const overlap = overlapLine(model);
+  const trainedOn = model.trainedOn.datasetName ? `trained on ${[model.trainedOn.datasetName, model.trainedOn.versionName].filter(Boolean).join(' ')}` : 'trained';
+  const score = trainingScore(model);
+  return [overlap, trainedOn, relativeTime(model.finishedAt), score ? `training mAP50-95 ${score}` : null, `run ${model.runId.length > 8 ? model.runId.slice(-8) : model.runId}`]
+    .filter(Boolean)
+    .join(', ');
+}
+
 /** One model as the step's card: its name, and the overlap with trained date (or the reason it cannot be evaluated). */
 function ModelCard({ model, selected, tabStop, setRef, onPick, sub }: { model: Candidate; selected: boolean; tabStop: boolean; setRef: (node: HTMLElement | null) => void; onPick: () => void; sub: string }) {
   const disabled = !model.evaluable;
@@ -232,7 +242,7 @@ export function EvaluateToolPage() {
                           tabStop={index === selectedIndex}
                           setRef={setModelRef(index)}
                           onPick={() => setPickedRun(model.runId)}
-                          sub={[overlapLine(model), `trained ${relativeTime(model.finishedAt)}`].filter(Boolean).join(', ')}
+                          sub={trainedLine(model)}
                         />
                       ))}
                     </div>

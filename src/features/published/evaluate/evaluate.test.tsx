@@ -248,6 +248,22 @@ describe('the Evaluate a model page: starting', () => {
     expect(rows[0]).not.toBeChecked();
   });
 
+  it('tells two otherwise identical models apart by the end of their run id', async () => {
+    const twins = server({ candidates: { models: [candidate('run_20261224_1e6a9c2f'), candidate('run_20261224_77b0d4e1')], splits: SPLITS } });
+    await renderApp('/tools/evaluate?dataset=ds_1&version=dsv_3', twins);
+    const rows = within(await screen.findByRole('radiogroup', { name: 'Model to evaluate' })).getAllByRole('radio');
+    expect(rows[0]).toHaveTextContent('run 1e6a9c2f');
+    expect(rows[1]).toHaveTextContent('run 77b0d4e1');
+    expect(rows[0]).not.toHaveTextContent('run_20261224');
+  });
+
+  it('names where a model trained and its training score on the card', async () => {
+    await renderApp('/tools/evaluate?dataset=ds_1&version=dsv_3', server());
+    const rows = within(await screen.findByRole('radiogroup', { name: 'Model to evaluate' })).getAllByRole('radio');
+    expect(rows[0]).toHaveTextContent('trained on Parking lot cams v3');
+    expect(rows[0]).toHaveTextContent('training mAP50-95 0.61');
+  });
+
   it('warns when the model trained on the frames being scored, and when the version shares the video', async () => {
     const own = server({ candidates: { models: [candidate('train-a', { sameVersion: true })], splits: SPLITS } });
     await renderApp('/datasets/ds_1/dsv_3/evaluate-model', own);
