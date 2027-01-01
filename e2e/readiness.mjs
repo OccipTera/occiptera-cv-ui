@@ -74,7 +74,7 @@ const visit = async (path, ready) => { await page.goto(APP + path); await page.w
 
 for (const which of ['warnings', 'single-class', 'ok']) {
   state.which = which;
-  await visit('/datasets/ds_1', '.kpis');
+  await visit('/datasets/ds_1?tab=overview', '.kpis');
   if (which === 'ok') {
     check((await page.getByText('Looks ready to train. Checked: frames, validation split and classes.').count()) === 1, 'dataset ok: the quiet line');
     check((await page.locator('.readiness').count()) === 0, 'dataset ok: no panel');

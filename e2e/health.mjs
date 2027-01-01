@@ -97,7 +97,7 @@ const REPORT = { width: 1440, height: 2300 };
 const boxStates = { checking: running, warnings: ready, clean, 'not-checked': none, failed };
 for (const [name, health] of Object.entries(boxStates)) {
   env.health = health;
-  await visit('/datasets/ds_1', '.hb-box .box-head');
+  await visit('/datasets/ds_1?tab=overview', '.hb-box .box-head');
   const box = page.getByRole('region', { name: 'Health of the version' });
   if (name === 'warnings') {
     check((await box.getByText('4 warnings, 3 notes').count()) === 1, 'box warnings: the counts');
@@ -112,7 +112,7 @@ for (const [name, health] of Object.entries(boxStates)) {
 
 // Check this version posts once and the box moves to checking.
 env.health = none; env.posts = 0;
-await visit('/datasets/ds_1', '.hb-box .box-head');
+await visit('/datasets/ds_1?tab=overview', '.hb-box .box-head');
 await page.getByRole('button', { name: 'Check this version' }).click();
 await page.getByRole('progressbar', { name: 'Checking this version' }).waitFor({ timeout: 5000 });
 check(env.posts === 1, 'Check this version: one POST and the box shows checking');

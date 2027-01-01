@@ -84,7 +84,7 @@ for (const which of Object.keys(CASES)) {
   for (const theme of ['light', 'dark']) await shot('export', which, theme);
 
   // The dataset page, with the outputs table scrolled into view.
-  await visit('/datasets/ds_1', 'table.dt');
+  await visit('/datasets/ds_1?tab=overview', 'table.dt');
   await page.locator('table.dt').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   const row = page.locator('table.dt tbody tr').first();

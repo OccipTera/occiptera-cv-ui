@@ -135,7 +135,7 @@ check(state.publishes.length === 1 && state.publishes[0].name === 'first cut' &&
 await page.screenshot({ path: 'e2e/out/publish-published.png' });
 
 // C. Datasets, then the dataset page: the version, what is in it, and what was made from it.
-await page.goto(`${APP}/datasets/ds_1?version=dsv_1`);
+await page.goto(`${APP}/datasets/ds_1?version=dsv_1&tab=overview`);
 await page.getByRole('list', { name: 'Contents of first cut' }).waitFor({ timeout: 8000 });
 check((await page.getByRole('list', { name: 'Class balance' }).count()) === 1, 'the dataset page shows the class balance');
 const made = page.getByRole('region', { name: 'Made from clip' });
@@ -213,7 +213,7 @@ check(true, 'and shows a message, without the panel being open');
 await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
 await page.waitForTimeout(300);
 await page.screenshot({ path: 'e2e/out/activity-dark.png' });
-await page.goto(`${APP}/datasets/ds_1`);
+await page.goto(`${APP}/datasets/ds_1?tab=overview`);
 await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
 await page.getByRole('list', { name: 'Contents of first cut' }).waitFor({ timeout: 8000 });
 await page.screenshot({ path: 'e2e/out/dataset-page-dark.png' });
