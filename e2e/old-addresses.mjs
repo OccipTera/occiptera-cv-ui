@@ -4,8 +4,8 @@
 // One PASS/FAIL line per row; the script exits 0 only when every row passes and no page error was seen.
 // Elements are found by role and name, never by CSS class, so a restyle does not break the check.
 //
-// Every `path:` of src/app/routes.tsx — 23 declarations; the `path: step` one makes two routes (annotate, track),
-// so 24 route paths in all, each with a row below:
+// Every `path:` of src/app/routes.tsx — 26 declarations; the `path: step` one makes two routes (annotate, track),
+// so 27 route paths in all, each with a row below:
 //   /                                      homeRoute      -> row 34 (Home)
 //   jobs                                     jobsRoute      -> rows 13-16 (/jobs and its status filters)
 //   jobs/$jobId                                jobRoute      -> row 1 (its index redirects to the step the job was left on)
@@ -22,7 +22,10 @@
 //   datasets/$datasetId                            datasetRoute     -> rows 18-19 (plain, and with ?version=)
 //   datasets/$datasetId/$versionId/health          healthRoute      -> row 20
 //   datasets/$datasetId/$versionId/use              useRoute         -> row 21 (redirects to /datasets/$d?version=)
-//   datasets/$datasetId/$versionId/$optionId        optionRoute      -> rows 22-29 (train, export, evaluate-model, experiment)
+//   datasets/$datasetId/$versionId/$optionId        optionRoute      -> rows 22-28 (train, export, evaluate-model)
+//   runs                                             runsRoute        -> rows (/runs plain, and with kind/status filters)
+//   runs/compare                                       runsCompareRoute -> row (/runs/compare?dataset=&version=&runs=)
+//   datasets/$datasetId/$versionId/experiment            experimentRedirectRoute -> rows (redirects to /runs or /runs/compare)
 //   models                                         modelsRoute      -> row 30
 //   models/$runId                                   modelRoute       -> row 31
 //   models/$runId/try                                tryRoute         -> rows 32-33 (plain, and with ?prediction=)
@@ -32,9 +35,10 @@
 //   dev/ui                                                   devUiRoute (DEV only) -> row 38
 //   the notFound route goes Home                                -> row 39 (/no/such/page ends at /)
 //
-// The old addresses the redesign READMEs name (all exist today; the "New" ones /tools/… and /runs do not yet, so they are not tested):
+// The old addresses the redesign READMEs name (all exist today; the "New" ones /tools/… and /runs are tested below):
 //   784: /datasets/…/evaluate-model with and without ?evaluation= (rows 26-27), /datasets/…/export (row 25),
-//        /datasets/…/experiment with ?runs= and ?pick= (row 29), /datasets/…/health (row 20)
+//        /datasets/…/experiment with ?runs= and ?pick= (redirects to /runs or /runs/compare), /datasets/…/health (row 20),
+//        /runs and /runs/compare (the new Runs addresses)
 //   786: /datasets/$d/$v/train with ?from= and ?run= (rows 23-24)
 //   788: /jobs, /jobs/$jobId/annotate|track|review, /jobs/$jobId (index), review's filter/frame/publish,
 //        the publish/fix/dataset/train redirects, /jobs?status=progress|completed|draft (rows 2-16)
@@ -99,6 +103,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/jobs/1002/versions' && m === 'GET') return json(route, { items: [], draftChangedSince: false });
   if (p === '/api/v1/jobs/1001/quality-issues' && m === 'GET') return json(route, { items: [], summary: { totalFrames: 90, goodFrames: 90, flaggedFrames: 0 }, total: 0, nextCursor: null });
   if (p === '/api/v1/jobs/1001/runs' && m === 'GET') return json(route, { items: [] });
+  if (p === '/api/v1/runs' && m === 'GET') return json(route, { items: [], nextCursor: null });
   if (p === '/api/v1/jobs/1001/publish-check' && m === 'GET') return json(route, { ready: true, blockers: [] });
   if (p === '/api/v1/jobs/1001/review/frames' && m === 'GET') return json(route, { frames: [] });
   if (p.startsWith('/api/v1/jobs/1001/review/frames/')) return json(route, { frame: Number(p.split('/').pop()), imageUrl: null, boxes: [], overrides: {} });
@@ -161,8 +166,11 @@ const rows = [
   { address: '/datasets/ds_1/dsv_1/export', opensPath: '/datasets/ds_1/dsv_1/export', opensText: 'Export clip v1', keepsSearch: [] },
   { address: '/datasets/ds_1/dsv_1/evaluate-model', opensPath: '/datasets/ds_1/dsv_1/evaluate-model', opensText: 'Evaluate a model on clip v1', keepsSearch: [] },
   { address: '/datasets/ds_1/dsv_1/evaluate-model?evaluation=ev_1', opensPath: '/datasets/ds_1/dsv_1/evaluate-model', opensText: 'Evaluate a model', keepsSearch: ['evaluation=ev_1'] },
-  { address: '/datasets/ds_1/dsv_1/experiment', opensPath: '/datasets/ds_1/dsv_1/experiment', opensText: 'Compare runs', keepsSearch: [] },
-  { address: '/datasets/ds_1/dsv_1/experiment?runs=train-a,train-b&pick=train-a,train-b', opensPath: '/datasets/ds_1/dsv_1/experiment', opensText: 'Compare runs', keepsSearch: ['runs=train-a,train-b', 'pick=train-a,train-b'] },
+  { address: '/datasets/ds_1/dsv_1/experiment', opensPath: '/runs', opensText: 'Runs', keepsSearch: ['kind=training', 'status=finished', 'dataset=ds_1'] },
+  { address: '/datasets/ds_1/dsv_1/experiment?runs=train-a,train-b&pick=train-a,train-b', opensPath: '/runs/compare', opensText: 'Compare runs', keepsSearch: ['dataset=ds_1', 'version=dsv_1', 'runs=train-a,train-b'] },
+  { address: '/runs', opensPath: '/runs', opensText: 'Runs', keepsSearch: [] },
+  { address: '/runs?kind=training&status=failed', opensPath: '/runs', opensText: 'Runs', keepsSearch: ['kind=training', 'status=failed'] },
+  { address: '/runs/compare?dataset=ds_1&version=dsv_1&runs=train-a,train-b', opensPath: '/runs/compare', opensText: 'Compare runs', keepsSearch: ['dataset=ds_1', 'version=dsv_1', 'runs=train-a,train-b'] },
   { address: '/models', opensPath: '/models', opensText: 'Models', keepsSearch: [] },
   { address: '/models/train-1', opensPath: '/models/train-1', opensText: 'yolov8n', keepsSearch: [] },
   { address: '/models/train-1/try', opensPath: '/models/train-1/try', opensText: 'Try this model', keepsSearch: [] },
