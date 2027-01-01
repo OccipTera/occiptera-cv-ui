@@ -198,17 +198,4 @@
   --auth-warn: #ffc53d;
   --auth-warn-bg: #2a2413;
   --auth-warn-line: #5c4a17;
-  --auth-accent: #2e73db;
-  --auth-on-accent: #ffffff;
-  --auth-focus: #5c97ff;
-  --auth-box-cell: #5c97ff;
-  --auth-box-nucleus: #35d3dd;
-  --auth-box-dividing: #ffc53d;
-  --auth-box-label: #0a0f24;
-  --auth-panel: #0d1230;
-  --auth-headline: #ffffff;
-  --auth-subline: #cbd3ea;
-  --auth-fade-strong: rgba(9, 13, 34, 0.94);
-  --auth-fade-mid: rgba(9, 13, 34, 0.62);
-  --auth-fade-none: rgba(9, 13, 34, 0);
 }

@@ -110,6 +110,41 @@ for (const width of [860, 1280, 1440, 1920]) {
   }
 }
 
+// The column sits where the mock's does on every screen: its headings, text, buttons and field, within 1 px.
+const column = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('main h1, main p, main button, main input, main [role="alert"], main img')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((b) => b.width > 0)
+      .map((b) => [b.x, b.y, b.width, b.height].map(Math.round)),
+  );
+const steps = {
+  start: [],
+  email: ['Continue with email'],
+  connecting: ['Continue with GitHub'],
+  cancelled: ['Continue with GitHub', 'Cancel'],
+  linked: [],
+};
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  for (const [state, clicks] of Object.entries(steps)) {
+    const mockPage = await open(width, height, 'light');
+    await mockPage.goto(`${MOCK}?theme=light&state=${state}&via=${state === 'linked' ? 'Google' : 'GitHub'}`);
+    await settle(mockPage);
+    const expected = await column(mockPage);
+    await mockPage.close();
+    const appPage = await open(width, height, 'light');
+    await appPage.goto(`${APP}/e2e/sign-in-harness.html?theme=light&providers=github,google,microsoft${state === 'linked' ? '&linked=1' : ''}`);
+    await settle(appPage);
+    for (const name of clicks) await appPage.getByRole('button', { name }).click();
+    await appPage.waitForTimeout(200);
+    const actual = await column(appPage);
+    await appPage.close();
+    const off =
+      expected.length !== actual.length || expected.some((box, i) => box.some((value, j) => Math.abs(value - actual[i][j]) > 1));
+    if (off) problems.push(`${state} at ${width}: mock ${JSON.stringify(expected)} app ${JSON.stringify(actual)}`);
+  }
+}
+
 // At 390 px the picture is never requested, there is no sideways scroll, and under reduced motion nothing animates.
 const narrow = await open(390, 844, 'light');
 const artwork = [];

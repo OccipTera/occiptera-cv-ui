@@ -162,6 +162,10 @@
   color: var(--auth-muted);
 }
 
+.auth-heading strong {
+  color: var(--auth-text);
+}
+
 .auth-notice {
   display: flex;
   gap: 12px;
@@ -182,6 +186,10 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.auth-stack.auth-close {
+  gap: 8px;
 }
 
 .auth-opt {
@@ -242,7 +250,8 @@
   margin-top: -12px;
 }
 
-.auth-form {
+/* One screen of the column: the column's own gap separates it from the logo, this one its parts. */
+.auth-screen {
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -283,12 +292,6 @@
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-}
-
-.auth-connecting {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
 }
 
 .auth-connecting svg circle {

@@ -163,7 +163,7 @@ export function SignInPage({
       : { title: `Opening ${providerNames[via]}`, text: `Approve the sign-in on the ${providerNames[via]} page. You will come back to OccipLab Home.` };
 
   const startContent = (
-    <>
+    <div className="auth-screen">
       <div className="auth-heading">
         <h1 ref={headingRef} tabIndex={-1}>
           Sign in to OccipLab
@@ -197,11 +197,11 @@ export function SignInPage({
       <button type="button" className="auth-link-btn auth-tight" onClick={() => setScreen('email')}>
         Continue with email
       </button>
-    </>
+    </div>
   );
 
   const emailContent = (
-    <form className="auth-form" onSubmit={submitEmail}>
+    <form className="auth-screen" onSubmit={submitEmail}>
       <div className="auth-heading">
         <h1 ref={headingRef} tabIndex={-1}>
           Continue with email
@@ -235,7 +235,7 @@ export function SignInPage({
   );
 
   const connectingContent = (
-    <div className="auth-connecting" role="status">
+    <div className="auth-screen auth-connecting" role="status">
       <svg className="auth-spin" width="32" height="32" viewBox="0 0 32 32" fill="none" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
         <circle cx="16" cy="16" r="13" />
         <path d="M16 3a13 13 0 0 1 13 13" />
@@ -253,7 +253,7 @@ export function SignInPage({
   );
 
   const linkedContent = linked ? (
-    <div className="auth-linked">
+    <div className="auth-screen">
       <div className="auth-heading">
         <h1 ref={headingRef} tabIndex={-1}>
           You already have an account
@@ -263,7 +263,7 @@ export function SignInPage({
           same jobs, datasets and models.
         </p>
       </div>
-      <div className="auth-stack">
+      <div className="auth-stack auth-close">
         <button type="button" className="auth-opt" onClick={() => choose(linked.provider)}>
           <span className="auth-opt-icon">
             <ProviderIcon provider={linked.provider} />
