@@ -74,6 +74,9 @@ What each script covers:
 - `detection-gate.mjs`: the detection gate (#293): the fresh Train page, the open base-model list and the detection results panel
   with its sample card, written to `$OUT` (default `e2e/out/gate`), so the lead can run it before and after a change and compare the
   PNGs byte for byte; deterministic (frozen clock, reduced motion, charts waited for).
+- `old-addresses.mjs`: every address of the app (workspace#818): each route of `src/app/routes.tsx` and each old address the redesign
+  READMEs keep (784, 786, 788, 790, 792) — one table row per address, checking the final pathname, a heading or role+name, and the
+  search values that must survive; an unknown address ends at Home, a locked job's page redirects to its furthest unlocked step.
 
 In CI (`.github/workflows/ci.yml`, job `web-e2e`) the same scripts run against the dev server with the runner's Chrome
 (`CHROME=/usr/bin/google-chrome`, `CI=true` adds `--no-sandbox`). Software rendering there is slower than a desktop GPU, so
