@@ -24,6 +24,7 @@ function ToolCard({ tool, pins }: { tool: Tool; pins: PinnedTools }) {
           <button
             type="button"
             className="pin-btn"
+            disabled={pins.loading}
             aria-pressed={pins.isPinned(tool.id)}
             aria-label={pins.isPinned(tool.id) ? `Unpin ${tool.title}` : `Pin ${tool.title} to the side panel`}
             onClick={() => (pins.isPinned(tool.id) ? pins.unpin(tool.id) : pins.pin(tool.id))}

@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { usePreferences, useUpdatePreferences } from '@/features/settings/preferences.ts';
+import { useQuery } from '@tanstack/react-query';
+import { useApi } from '@/app/services.tsx';
+import { preferencesOptions, useUpdatePreferences } from '@/features/settings/preferences.ts';
 import type { ToolId } from './registry.ts';
 
 /** At most three tools sit under the Tools line of the side panel. */
@@ -22,11 +24,15 @@ export interface PinnedTools {
   refusal: ToolId | undefined;
   /** True while the last save failed; the mutation rolls the pins back. */
   saveFailed: boolean;
+  /** True until the saved pins have arrived; pinning waits, so a saved choice is never overwritten by the default. */
+  loading: boolean;
 }
 
 /** The pins, saved in the person's preferences; optimistic, rolled back when the server refuses. */
 export function usePinnedTools(): PinnedTools {
-  const prefs = usePreferences();
+  const query = useQuery(preferencesOptions(useApi()));
+  const prefs = query.data ?? {};
+  const loading = !query.isSuccess;
   const update = useUpdatePreferences();
   const [refusal, setRefusal] = useState<ToolId | undefined>(undefined);
   const saved = prefs.pinnedTools;
@@ -34,7 +40,7 @@ export function usePinnedTools(): PinnedTools {
   const atLimit = pinned.length >= MAX_PINS;
 
   const pin = (id: ToolId) => {
-    if (pinned.includes(id)) return;
+    if (loading || pinned.includes(id)) return;
     if (atLimit) {
       setRefusal(id);
       return;
@@ -44,9 +50,10 @@ export function usePinnedTools(): PinnedTools {
   };
 
   const unpin = (id: ToolId) => {
+    if (loading) return;
     setRefusal(undefined);
     update.mutate({ pinnedTools: pinned.filter((one) => one !== id) });
   };
 
-  return { pinned, isPinned: (id) => pinned.includes(id), pin, unpin, atLimit, refusal, saveFailed: update.isError };
+  return { pinned, isPinned: (id) => pinned.includes(id), pin, unpin, atLimit, refusal, saveFailed: update.isError, loading };
 }
