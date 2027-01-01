@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runLink, type RunRef } from './runLinks.ts';
+import { runAgainLink, runLink, type RunRef } from './runLinks.ts';
 
 const ref = (over: Partial<RunRef> = {}): RunRef => ({ kind: 'tracking', jobId: '2', runId: 'r1', ...over });
 
@@ -57,5 +57,53 @@ describe('runLink', () => {
     expect(runLink(ref({ kind: 'publish', jobId: '2' }))).toEqual({ to: '/jobs/$jobId/track', params: { jobId: '2' } });
     expect(runLink(ref({ kind: 'training', datasetId: 'ds_1', jobId: '2' }))).toEqual({ to: '/jobs/$jobId/track', params: { jobId: '2' } });
     expect(runLink(ref({ kind: 'tracking', jobId: '' }))).toEqual({ to: '/models' });
+  });
+});
+
+describe('runAgainLink', () => {
+  it('starts tracking, re-annotation and a quality check on the job’s track step', () => {
+    expect(runAgainLink(ref({ kind: 'tracking', jobId: '2' }))).toEqual({ to: '/jobs/$jobId/track', params: { jobId: '2' } });
+    expect(runAgainLink(ref({ kind: 'reanchor', jobId: '2' }))).toEqual({ to: '/jobs/$jobId/track', params: { jobId: '2' } });
+    expect(runAgainLink(ref({ kind: 'quality', jobId: '2' }))).toEqual({ to: '/jobs/$jobId/track', params: { jobId: '2' } });
+    // With no job there is nothing to start from.
+    expect(runAgainLink(ref({ kind: 'tracking', jobId: '' }))).toBeNull();
+  });
+
+  it('starts a try-out or a model export on the models list', () => {
+    expect(runAgainLink(ref({ kind: 'prediction' }))).toEqual({ to: '/models' });
+    expect(runAgainLink(ref({ kind: 'model-export' }))).toEqual({ to: '/models' });
+  });
+
+  it('starts training on the version’s train option, naming the session with ?from=', () => {
+    expect(runAgainLink(ref({ kind: 'training', datasetId: 'ds_1', versionId: 'dsv_1', runId: 'r1', trainingRunId: 'tr1' }))).toEqual({
+      to: '/datasets/$datasetId/$versionId/$optionId',
+      params: { datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'train' },
+      search: { from: 'tr1' },
+    });
+    // With no training run id the run id stands in.
+    expect(runAgainLink(ref({ kind: 'training', datasetId: 'ds_1', versionId: 'dsv_1' }))).toEqual({
+      to: '/datasets/$datasetId/$versionId/$optionId',
+      params: { datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'train' },
+      search: { from: 'r1' },
+    });
+    // Without the dataset or the version there is nothing to start from.
+    expect(runAgainLink(ref({ kind: 'training', datasetId: 'ds_1', jobId: '2' }))).toBeNull();
+  });
+
+  it('starts an export or an evaluation on the version’s option', () => {
+    expect(runAgainLink(ref({ kind: 'export', datasetId: 'ds_1', versionId: 'dsv_1' }))).toEqual({
+      to: '/datasets/$datasetId/$versionId/$optionId',
+      params: { datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'export' },
+    });
+    expect(runAgainLink(ref({ kind: 'evaluation', datasetId: 'ds_1', versionId: 'dsv_1' }))).toEqual({
+      to: '/datasets/$datasetId/$versionId/$optionId',
+      params: { datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'evaluate-model' },
+    });
+    expect(runAgainLink(ref({ kind: 'export', jobId: '2' }))).toBeNull();
+  });
+
+  it('has no Run again for a kind that is not one of the eight', () => {
+    expect(runAgainLink(ref({ kind: 'publish', datasetId: 'ds_1', versionId: 'dsv_1' }))).toBeNull();
+    expect(runAgainLink(ref({ kind: 'something-new' }))).toBeNull();
   });
 });
