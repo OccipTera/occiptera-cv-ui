@@ -29,7 +29,7 @@ const fx = (name) => JSON.parse(fs.readFileSync(new URL(name, FIX), 'utf8'));
 const clip = fs.readFileSync(new URL('./media/clip.webm', import.meta.url));
 const picture = fs.readFileSync(new URL('./media/frame.png', import.meta.url));
 const contract = fx('training-contract.json');
-const APP = process.env.APP ?? 'http://localhost:5174';
+const APP = process.env.APP ?? 'http://localhost:5173';
 
 // The mock's state: what the server knows, moved on by the person's actions and by the runs' own clocks.
 const state = {
@@ -370,9 +370,9 @@ await publishDialog.waitFor({ state: 'detached', timeout: 15000 }).catch(() => u
 // 8. Training: the Datasets page leads to the Train page, and the run finishes.
 await page.getByRole('link', { name: 'Datasets', exact: true }).first().click();
 await page.waitForURL('**/datasets', { timeout: 15000 });
-await page.getByRole('link', { name: 'clip', exact: true }).first().click();
+await page.getByRole('main').getByRole('link', { name: 'clip', exact: true }).first().click();
 await page.waitForURL('**/datasets/ds_1**', { timeout: 15000 });
-await page.getByRole('link', { name: /^Train a model on/ }).first().click();
+await page.getByRole('main').getByRole('link', { name: /^Train a model on/ }).first().click();
 await page.waitForURL('**/datasets/ds_1/dsv_1/train**', { timeout: 15000 });
 check(page.url().includes('/datasets/ds_1/dsv_1/train'), 'the address is the Train page');
 const startButton = page.getByRole('button', { name: 'Start training' });
