@@ -23,6 +23,7 @@ import { MyMachinesPage } from '@/features/compute/MyMachinesPage.tsx';
 import { ReviewPage } from '@/features/review/ReviewStep.tsx';
 import { markJobOpening } from '@/features/workspace/jobLoading.ts';
 import { DatasetPage } from '@/features/published/DatasetPage.tsx';
+import { parseDatasetSearch } from '@/features/published/images/search.ts';
 import { frameParam } from '@/features/review/frameParam.ts';
 import { HealthPage } from '@/features/published/health/HealthPage.tsx';
 import { ModelPage } from '@/features/published/models/ModelPage.tsx';
@@ -280,12 +281,11 @@ const experimentRedirectRoute = createRoute({
   },
 });
 
-/** One published dataset, opened on the version in ?version= (else its newest ready one). */
+/** One published dataset, opened on the version in ?version= (else its newest ready one); the tab and the Images filters live in the address too. */
 const datasetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'datasets/$datasetId',
-  validateSearch: (search: Record<string, unknown>): { version?: string } =>
-    typeof search.version === 'string' && search.version ? { version: search.version } : {},
+  validateSearch: (search: Record<string, unknown>) => parseDatasetSearch(search),
   component: () => <ViewSlot><DatasetPage /></ViewSlot>,
 });
 

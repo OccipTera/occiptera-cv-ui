@@ -1,0 +1,32 @@
+/** The dataset page's address: the chosen version, the open tab, and the Images filters (the gallery itself is Q218). */
+export interface DatasetSearch {
+  version?: string;
+  tab?: 'images' | 'overview';
+  split?: 'train' | 'val';
+  cls?: string;
+  finding?: string;
+  every?: 'all';
+  labels?: 'off';
+  frame?: number;
+}
+
+/** The router parses an all-digit value as a number; ids are text, so it is turned back into one. */
+const text = (value: unknown) => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
+
+/** Keeps each address value only when the page understands it; anything else is dropped. */
+export function parseDatasetSearch(search: Record<string, unknown>): DatasetSearch {
+  const out: DatasetSearch = {};
+  const version = text(search.version);
+  if (version) out.version = version;
+  if (search.tab === 'images' || search.tab === 'overview') out.tab = search.tab;
+  if (search.split === 'train' || search.split === 'val') out.split = search.split;
+  const cls = text(search.cls);
+  if (cls) out.cls = cls;
+  const finding = text(search.finding);
+  if (finding) out.finding = finding;
+  if (search.every === 'all') out.every = 'all';
+  if (search.labels === 'off') out.labels = 'off';
+  const frame = typeof search.frame === 'number' && Number.isInteger(search.frame) && search.frame >= 0 ? search.frame : /^\d+$/.test(text(search.frame)) ? Number(search.frame) : undefined;
+  if (frame !== undefined) out.frame = frame;
+  return out;
+}
