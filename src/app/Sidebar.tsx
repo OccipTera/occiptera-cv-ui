@@ -1,9 +1,12 @@
 import { Link, useRouterState } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, CircleHelp, Search, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { UserMenu } from '@/features/auth/UserMenu.tsx';
+import { activityCenterOptions } from '@/features/activity/queries.ts';
 import { BrandLogo } from '@/shared/ui/BrandLogo.tsx';
 import { Tooltip } from '@/shared/ui/Tooltip.tsx';
+import { useApi } from '@/app/services.tsx';
 import { useFrame } from './frame.tsx';
 import { PANEL_ENTRIES, type PanelEntry } from './panelEntries.ts';
 import { latestHookFor, useMachinesOnline } from './useLatest.ts';
@@ -98,9 +101,37 @@ function ResourceLine({ entry, open, current }: { entry: PanelEntry; open: boole
   );
 }
 
+/** Runs: how many runs are active now, with a blue dot only while one is; collapsed, the dot sits on the icon. */
+function RunsLine({ entry, open, current }: { entry: PanelEntry; open: boolean; current: boolean }) {
+  const api = useApi();
+  const activity = useQuery(activityCenterOptions(api));
+  const count = activity.data?.items?.length ?? 0;
+  const { Icon, label, link } = entry;
+  return (
+    <WithTip open={open} label={count > 0 ? `${label}, ${count} active` : label}>
+      <Link {...link} className={`side-item${current ? ' on' : ''}`} aria-label={label} aria-current={current ? 'page' : undefined}>
+        <Icon aria-hidden="true" />
+        {open ? (
+          <>
+            <span className="side-label">{label}</span>
+            {count > 0 ? (
+              <span className="side-status">
+                <span className="side-dot side-dot-blue" aria-hidden="true" />
+                {count} active
+              </span>
+            ) : null}
+          </>
+        ) : count > 0 ? (
+          <span className="side-dot side-dot-corner" role="img" aria-label={`${count} active`} />
+        ) : null}
+      </Link>
+    </WithTip>
+  );
+}
+
 /**
  * The side panel: the logo, Search, then the lines of PANEL_ENTRIES (Home; Jobs, Datasets and Models with their latest items;
- * Linked Resources), and at the foot Help, Settings and the account. Open it is 252 px wide; collapsed it is icons with tooltips.
+ * Runs; Linked Resources), and at the foot Help, Settings and the account. Open it is 252 px wide; collapsed it is icons with tooltips.
  */
 export function Sidebar({ onSettings, onHelp, onSearch }: { onSettings: () => void; onHelp: () => void; onSearch: () => void }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -137,6 +168,8 @@ export function Sidebar({ onSettings, onHelp, onSearch }: { onSettings: () => vo
                 <StageGroup entry={entry} open={open} current={current} />
               ) : entry.kind === 'resource' ? (
                 <ResourceLine entry={entry} open={open} current={current} />
+              ) : entry.id === 'runs' ? (
+                <RunsLine entry={entry} open={open} current={current} />
               ) : (
                 <PageLine entry={entry} open={open} current={current} />
               )}

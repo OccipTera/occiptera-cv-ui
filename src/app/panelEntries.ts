@@ -1,4 +1,4 @@
-import { Boxes, Clapperboard, Database, House, Monitor } from 'lucide-react';
+import { Activity, Boxes, Clapperboard, Database, House, Monitor } from 'lucide-react';
 import type { LinkProps } from '@tanstack/react-router';
 import type { ComponentType } from 'react';
 
@@ -39,6 +39,8 @@ export const PANEL_ENTRIES: PanelEntry[] = [
   { id: 'jobs', label: 'Jobs', Icon: Clapperboard, link: { to: '/jobs', search: { status: 'all', q: '' } }, match: (p) => p === '/jobs' || p.startsWith('/jobs/'), kind: 'stage', section: 'stages' },
   { id: 'datasets', label: 'Datasets', Icon: Database, link: { to: '/datasets' }, match: (p) => p.startsWith('/datasets'), kind: 'stage', section: 'stages' },
   { id: 'models', label: 'Models', Icon: Boxes, link: { to: '/models' }, match: (p) => p.startsWith('/models'), kind: 'stage', section: 'stages' },
+  // Runs is a page of its own; the line carries the number of active runs (Sidebar draws it).
+  { id: 'runs', label: 'Runs', Icon: Activity, link: { to: '/runs', search: { kind: '', dataset: '', status: '' } }, match: (p) => p === '/runs' || p.startsWith('/runs/'), kind: 'page', section: 'more' },
   // Linked Resources is a page of its own; its address stays /settings/machines so old links keep working.
   { id: 'resources', label: 'Linked Resources', Icon: Monitor, link: { to: '/settings/machines' }, match: (p) => p.startsWith('/settings/machines'), kind: 'resource', section: 'more' },
 ];

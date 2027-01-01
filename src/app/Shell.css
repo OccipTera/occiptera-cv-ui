@@ -42,6 +42,7 @@
 .side-count { margin-right: 26px; color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .side-status { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--text-xs); font-weight: 400; }
 .side-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--success); }
+.side-dot-blue { background: var(--blue); }
 .side-dot-corner { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border: 2px solid var(--rail-bg); box-sizing: content-box; margin: -2px; }
 
 .side-search {
