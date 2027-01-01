@@ -11,7 +11,7 @@ frozen.
 
 - Open the app. If sign-in is enabled, choose Google, Microsoft, Facebook or email on the
   sign-in page. When you are signed in, the account menu in the top bar has **Sign out**.
-- On the home page, click **+ New job** (or drop a video on the "Upload a new video" card).
+- On **Home**, click **+ New job** (or drop a video on the "Upload a new video" card).
 - In the **Create job** dialog:
   - **Labels**: click **+ Add label** for each kind of object you want to track, and give each
     label a name. Each label gets its own colour.
@@ -20,6 +20,36 @@ frozen.
   - Click **Create & start**. The video uploads with a progress bar; if the upload fails, the
     job is kept and **Try again** resumes it.
 - When the upload is checked, the job opens on the Annotate step.
+
+## Home and the side panel
+
+The side panel at the left is on every page. From the top: **Search** (Ctrl K), **Home**, then
+**Jobs**, **Datasets** and **Models**, each with its count and its three latest items (click the
+arrow to fold a group), **Linked Resources** with how many of your machines are online, and at
+the bottom **Help**, **Settings** and your account. The button in the header collapses the panel
+to icons; the app remembers your choice.
+
+**Home** shows, top to bottom:
+
+- **Jobs, Datasets and Models** in one row, each with its count and a link to its page.
+- **Runs**: the **Running** tab lists all work in progress (tracking, training, exports and so on)
+  with progress, elapsed time and where it runs (the cloud GPU or one of your machines), an
+  **Open** link and, when the work can be stopped, a **Stop** button. The **Recent** tab lists
+  what finished or failed lately; every row opens its job or model. With nothing running the card
+  opens on Recent.
+- **Compute**: the cloud GPU and each linked machine, online or offline (with when it was last
+  seen), its GPUs, free memory and the work it is doing now.
+- **Continue working**: an upload tile (click it or drop a video on it) and your latest jobs. Each
+  job shows its three steps, Annotate, Track and Review, and one button for the next step.
+- **Latest datasets** and **Latest models**, with links to the full lists.
+
+## Linked Resources
+
+**Linked Resources** (in the side panel; the address is `/settings/machines`) lists the computers
+with an NVIDIA GPU that you have linked to run your tracking, re-anchoring and training. The page
+explains what a machine needs and how your data is handled, lets you add, rename and remove a
+machine, and shows the state of each one. On the Track, Fix and Train pages you can choose to run
+on one of them instead of the cloud; Home's Compute card shows what each is doing.
 
 ## Step 1 — Annotate
 
@@ -141,7 +171,7 @@ This screen shows what a published version will contain and what still stands in
 
 ## The Datasets pages
 
-The **Datasets** page in the sidebar lists every dataset you have published, across all your
+The **Datasets** page in the side panel lists every dataset you have published, across all your
 jobs: the name, the newest version, the job it came from, the frames, the classes and what
 has been made from it. A row opens the dataset's page.
 
@@ -222,7 +252,7 @@ One card per thing you can do. Four work today, two are previews marked
 
 ### The model page
 
-The **Models** page in the sidebar lists every trained model with what it was trained on and
+The **Models** page in the side panel lists every trained model with what it was trained on and
 its score; a row opens the model's page. The page shows:
 
 - **Trained on**: the dataset and version it was trained on (a link to them), and the
@@ -253,16 +283,15 @@ its score; a row opens the model's page. The page shows:
 - **Delete a job that has published data.** The confirmation keeps the job's datasets and
   models by default (a copy of the video is kept so they keep working); tick "Also delete
   its published datasets and models" to remove them too.
-- **Find something that finished while you were away.** The **Activity** button in the top bar
-  is always there. A dot means something ended since you last looked; the panel shows
-  **Running** (with progress and a Stop button for tracking and training), **While you were
-  away** (what ended after you last opened it) and **Earlier** (the rest of this week). Each
-  entry has an **Open** link to the page that owns the work.
+- **Find something that finished while you were away.** On **Home**, the **Runs** card has
+  a **Running** tab (progress, elapsed time, where each run works, **Open**, and **Stop** for
+  tracking, training and evaluation) and a **Recent** tab with the latest finished, failed and
+  stopped runs. Each row has an **Open** link to the page that owns the work, failed runs included.
 
 ## The libraries
 
-- **Datasets** (in the sidebar): every dataset you have published, across all your jobs, with
+- **Datasets** (in the side panel): every dataset you have published, across all your jobs, with
   its newest version, the job it came from and how much has been made from it. A row opens
   the dataset's page.
-- **Models** (in the sidebar): every trained model, with the dataset version it was trained
+- **Models** (in the side panel): every trained model, with the dataset version it was trained
   on and its score. A row opens the model's page.
