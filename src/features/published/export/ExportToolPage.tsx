@@ -49,6 +49,8 @@ export function ExportToolPage() {
   const datasets = useQuery(libraryDatasetsOptions(api));
   const chosen = datasetId ? (datasets.data ?? []).find((d) => d.datasetId === datasetId) ?? null : null;
   const versions = useQuery({ ...datasetVersionsOptions(api, datasetId), enabled: Boolean(datasetId) });
+  const versionsLoading = versions.isPending && Boolean(datasetId);
+  const versionsError = versions.isError;
   const readyVersions = (versions.data?.items ?? []).filter((v) => v.state === 'ready');
   const selected = readyVersions.find((v) => v.versionId === versionId) ?? null;
 
@@ -159,7 +161,11 @@ export function ExportToolPage() {
             linkFor={(d) => ({ to: '/tools/export', search: { dataset: d.datasetId, version: d.newestVersion?.versionId ?? '', ...(from ? { from } : {}) } })}
             warnings={warnings}
             healthLink={selected ? { to: '/datasets/$datasetId/$versionId/health', params: { datasetId, versionId: selected.versionId } } : { to: '/datasets/$datasetId', params: { datasetId } }}
+            versionsLoading={versions.isPending && Boolean(datasetId)}
+            versionsError={versions.isError}
+            onRetryVersions={() => void versions.refetch()}
           />
+          {versionsLoading || versionsError ? null : (
           <section className="train-step-card" aria-label="Format">
             <div className="train-step-head">
               <span className="train-step-num" aria-hidden="true">
@@ -198,6 +204,7 @@ export function ExportToolPage() {
               </label>
             </div>
           </section>
+          )}
           {versionId ? (
             <section className="train-step-card" aria-label="Latest export">
               <div className="train-step-head">

@@ -33,7 +33,7 @@ function exportOutput(id: string, over: Record<string, unknown> = {}) {
  * The mock server for the Export tool page: the datasets list, the dataset's versions, the version's outputs,
  * its health and the start call. The start call records the body and the Idempotency-Key it was sent with.
  */
-function server(opts: { outputs?: Record<string, unknown[]>; datasets?: Array<Record<string, unknown>>; versions?: Array<Record<string, unknown>>; failDatasets?: boolean } = {}) {
+function server(opts: { outputs?: Record<string, unknown[]>; datasets?: Array<Record<string, unknown>>; versions?: Array<Record<string, unknown>>; failDatasets?: boolean; failVersionsOnce?: boolean; versionsPending?: boolean } = {}) {
   const mock = mockApi();
   const started: Array<{ body: { format: string; includeFrames: boolean } | null; idempotencyKey: string | null }> = [];
   mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
@@ -42,7 +42,13 @@ function server(opts: { outputs?: Record<string, unknown[]>; datasets?: Array<Re
   mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
   mock.on('GET', '/api/v1/catalog/training-models', () => modelsFixture);
   mock.on('GET', '/api/v1/datasets', () => (opts.failDatasets ? json({ code: 'http.500', detail: 'boom' }, 500) : { items: opts.datasets ?? [dataset()] }));
-  mock.on('GET', '/api/v1/datasets/:id/versions', () => ({ items: opts.versions ?? [version(2), version(1)] }));
+  let versionReads = 0;
+  mock.on('GET', '/api/v1/datasets/:id/versions', () => {
+    versionReads += 1;
+    if (opts.failVersionsOnce && versionReads === 1) return json({ code: 'http.500', detail: 'boom' }, 500);
+    if (opts.versionsPending) return new Promise(() => undefined);
+    return { items: opts.versions ?? [version(2), version(1)] };
+  });
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', (_request, params) => ({ items: opts.outputs?.[params.vid!] ?? [] }));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid/health', () => ({ state: 'ready', report: { summary: { warnings: 4 } } }));
   mock.on('POST', '/api/v1/datasets/:id/versions/:vid/exports', async (request) => {
@@ -171,6 +177,19 @@ describe('the Export tool page with no dataset chosen', () => {
     await renderApp('/tools/export?dataset=ds_1', server({ versions: [version(1, { state: 'processing' })] }));
     expect(await screen.findByText('No version is ready yet')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
+  });
+
+  it('waits behind a skeleton while the versions load, and says so with Retry when they fail', async () => {
+    const pending = await renderApp('/tools/export?dataset=ds_1', server({ versionsPending: true }));
+    expect(await screen.findByRole('status', { name: 'Loading the versions' })).toBeInTheDocument();
+    expect(screen.queryByText('No version is ready yet')).not.toBeInTheDocument();
+    pending.unmount();
+    const failing = server({ failVersionsOnce: true });
+    await renderApp('/tools/export?dataset=ds_1', failing);
+    // The app-wide error toast is also a role="alert"; the step's own alert is the one holding the sentence.
+    expect((await screen.findByText('The versions could not be loaded.')).closest('[role="alert"]')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Export', exact: true })).toBeEnabled());
   });
 
   it('the old export address redirects to the tool page, keeping the dataset, version and from', async () => {

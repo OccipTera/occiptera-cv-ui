@@ -1,8 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { type ComponentProps } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+import { type DatasetItem } from './DatasetPicker.tsx';
+import { ToolDatasetStep } from './ToolDatasetStep.tsx';
 
 /** The preferences endpoint, stateful: GET returns what the last PATCH stored. */
 interface Server {
@@ -100,5 +104,42 @@ describe('the Tools page', () => {
     const alerts = await screen.findAllByRole('alert');
     expect(alerts.some((alert) => alert.textContent === 'Could not save the pins.')).toBe(true);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Pin Evaluate a model to the side panel' })).toHaveAttribute('aria-pressed', 'false'));
+  });
+});
+
+describe('the tool dataset step', () => {
+  type StepProps = ComponentProps<typeof ToolDatasetStep>;
+  const chosen = { datasetId: 'ds_1', name: 'Street', frameCount: 120, classCounts: { '0': 50 }, sizeBytes: null } as DatasetItem;
+
+  /** The step on its own, on a router of one (the links need one); `over` picks the state under test. */
+  function renderStep(over: Partial<StepProps> = {}) {
+    const props: StepProps = { chosen: null, versions: [], versionId: '', onVersion: () => undefined, onChange: () => undefined, linkFor: () => ({ to: '/' }), warnings: undefined, healthLink: { to: '/' }, ...over };
+    const root = createRootRoute({ component: () => <ToolDatasetStep {...props} /> });
+    const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
+    return render(<RouterProvider router={router} />);
+  }
+
+  it('waits behind a skeleton while the versions load', async () => {
+    renderStep({ chosen, versionsLoading: true });
+    expect(await screen.findByRole('status', { name: 'Loading the versions' })).toBeInTheDocument();
+    expect(screen.queryByText('No version is ready yet')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Version' })).not.toBeInTheDocument();
+  });
+
+  it('shows the alert when the versions fail, and Retry calls the handler', async () => {
+    const retry = vi.fn();
+    renderStep({ chosen, versionsError: true, onRetryVersions: retry });
+    expect(await screen.findByRole('alert')).toHaveTextContent('The versions could not be loaded.');
+    expect(screen.queryByText('No version is ready yet')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the version select and the fact line as before', async () => {
+    renderStep({ chosen, versions: [{ versionId: 'dsv_1', name: 'v1', state: 'ready', frameCount: 120, classCounts: { '0': 50 } }], versionId: 'dsv_1' });
+    expect(await screen.findByRole('combobox', { name: 'Version' })).toBeInTheDocument();
+    expect(screen.queryByText('No version is ready yet')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('120 images, 1 class')).toBeInTheDocument();
   });
 });

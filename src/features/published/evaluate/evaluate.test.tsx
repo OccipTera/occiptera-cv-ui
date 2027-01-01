@@ -91,7 +91,7 @@ function evaluation(over: Record<string, unknown> = {}) {
   };
 }
 
-type Opts = { candidates?: unknown | Promise<unknown>; evaluations?: Array<Record<string, unknown>>; get?: () => Record<string, unknown>; jobDeleted?: boolean; start?: (body: unknown) => Response | unknown };
+type Opts = { candidates?: unknown | Promise<unknown>; evaluations?: Array<Record<string, unknown>>; get?: () => Record<string, unknown>; jobDeleted?: boolean; start?: (body: unknown) => Response | unknown; versions?: unknown | Promise<unknown>; failVersionsOnce?: boolean };
 
 /** The dataset as the library list carries it, so the tool page's first step can name it. */
 const datasetItem = {
@@ -107,7 +107,12 @@ function server(opts: Opts = {}) {
   mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
   // The Evaluate tool's dataset step and its recent-evaluations card.
   mock.on('GET', '/api/v1/datasets', () => ({ items: [datasetItem] }));
-  mock.on('GET', '/api/v1/datasets/:id/versions', () => ({ items: [version] }));
+  let versionReads = 0;
+  mock.on('GET', '/api/v1/datasets/:id/versions', () => {
+    versionReads += 1;
+    if (opts.failVersionsOnce && versionReads === 1) return json({ code: 'http.500', detail: 'boom' }, 500);
+    return opts.versions ?? { items: [version] };
+  });
   mock.on('GET', '/api/v1/runs', () => ({ items: [], nextCursor: null }));
   mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
   mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Parking lot cams', sourceJobIds: ['1001'], jobDeleted: opts.jobDeleted ?? false }));
@@ -150,6 +155,19 @@ describe('the Evaluate a model page: starting', () => {
     await renderApp('/datasets/ds_1/dsv_3/evaluate-model', server({ candidates: never }));
     expect(await screen.findByRole('status', { name: 'Loading your models' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start evaluation' })).toBeDisabled();
+  });
+
+  it('waits behind a skeleton while the versions load, and says so with Retry when they fail', async () => {
+    const pending = await renderApp('/tools/evaluate?dataset=ds_1', server({ versions: new Promise(() => undefined) }));
+    expect(await screen.findByRole('status', { name: 'Loading the versions' })).toBeInTheDocument();
+    expect(screen.queryByText('No version is ready yet')).not.toBeInTheDocument();
+    pending.unmount();
+    const failing = server({ failVersionsOnce: true });
+    await renderApp('/tools/evaluate?dataset=ds_1', failing);
+    // The app-wide error toast is also a role="alert"; the step's own alert is the one holding the sentence.
+    expect((await screen.findByText('The versions could not be loaded.')).closest('[role="alert"]')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('radiogroup', { name: 'Model to evaluate' })).toBeInTheDocument();
   });
 
   it('says there is no trained model yet and points to Train', async () => {

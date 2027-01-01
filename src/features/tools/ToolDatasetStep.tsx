@@ -2,6 +2,7 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { Image as ImageIcon, TriangleAlert } from 'lucide-react';
 import { formatBytes } from '@/features/dataset/datasetQueries.ts';
 import { Select } from '@/shared/ui/Select.tsx';
+import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { DatasetPicker, type DatasetItem } from './DatasetPicker.tsx';
 import './tools.css';
 
@@ -31,6 +32,12 @@ interface Props {
   warnings: number | undefined;
   /** The health report of the chosen version. */
   healthLink: LinkProps;
+  /** The chosen dataset's versions are on their way: the select waits behind a skeleton. */
+  versionsLoading?: boolean;
+  /** The chosen dataset's versions could not be loaded: the select becomes an alert with Retry. */
+  versionsError?: boolean;
+  /** Asks for the versions again (the Retry of the error alert). */
+  onRetryVersions?: () => void;
 }
 
 /** "<n> images, <k> classes, <size>", from the chosen version when there is one, else the dataset. */
@@ -44,7 +51,7 @@ function factLine(src: { frameCount?: number; classCounts?: Record<string, numbe
  * The first step of a tool page: the searchable list while no dataset is chosen, and the chosen dataset with its
  * version select, its fact line, its health and a Change button once one is.
  */
-export function ToolDatasetStep({ chosen, versions, versionId, onVersion, onChange, linkFor, warnings, healthLink }: Props) {
+export function ToolDatasetStep({ chosen, versions, versionId, onVersion, onChange, linkFor, warnings, healthLink, versionsLoading, versionsError, onRetryVersions }: Props) {
   if (!chosen) {
     return (
       <section className="train-step-card" aria-label="Dataset">
@@ -74,7 +81,16 @@ export function ToolDatasetStep({ chosen, versions, versionId, onVersion, onChan
         <div className="tool-ds-chosen-text">
           <div className="tool-ds-chosen-name">
             <span className="train-ds-name">{chosen.name}</span>
-            {versions.length > 0 ? (
+            {versionsLoading ? (
+              <Skeleton shape="lines" count={2} label="Loading the versions" />
+            ) : versionsError ? (
+              <div className="train-step-error" role="alert">
+                <p>The versions could not be loaded.</p>
+                <button type="button" className="btn btn-sm" onClick={onRetryVersions}>
+                  Retry
+                </button>
+              </div>
+            ) : versions.length > 0 ? (
               <Select aria-label="Version" value={selected?.versionId ?? ''} onChange={onVersion} options={versions.map((v) => ({ value: v.versionId, label: v.name ?? v.versionId }))} />
             ) : (
               <span className="muted">No version is ready yet</span>
