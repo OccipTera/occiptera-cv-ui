@@ -52,7 +52,8 @@ function mockExport(page, { datasets = datasetsFixture, failDatasets = false, de
     if (p === '/api/v1/catalog/training-contract') return json(route, { tasks: [], families: [] });
     if (p === '/api/v1/catalog/training-models') return json(route, []);
     if (p === '/api/v1/models') return json(route, []);
-    if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);
+    // The live streams are served as empty 200 event-streams (as e2e/tools.mjs does): a 503 here would log a console error on every page load.
+    if (p.endsWith('/events') || p.endsWith('/job-updates')) return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: '' });
     return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
   });
 }
@@ -60,7 +61,7 @@ function mockExport(page, { datasets = datasetsFixture, failDatasets = false, de
 const browser = await launch();
 const problems = [];
 
-async function shoot({ width = 1440, height = 1130, theme = 'light', path = '/tools/export', quiet = false, ...opts } = {}) {
+async function shoot({ width = 1440, height = 1130, theme = 'light', path = '/tools/export', quiet = false, waitNetwork = true, ...opts } = {}) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
   page.on('console', (m) => m.type() === 'error' && !quiet && problems.push('console: ' + m.text()));
@@ -69,8 +70,11 @@ async function shoot({ width = 1440, height = 1130, theme = 'light', path = '/to
   mockExport(page, opts);
   await page.emulateMedia({ colorScheme: theme });
   await page.goto(`${APP}${path}`);
-  await page.waitForLoadState('networkidle').catch(() => undefined);
-  await page.waitForTimeout(400);
+  // The loading state is watched while the datasets request is still pending, so it must not wait for the network to go idle.
+  if (waitNetwork) {
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+    await page.waitForTimeout(400);
+  }
   return page;
 }
 
@@ -85,7 +89,8 @@ const check = (name, ok, detail) => {
   check('list shows the two ready rows as links', (await page.locator('a.train-ds-row').count()) === 2, `found ${await page.locator('a.train-ds-row').count()}`);
   check('the processing row is shown but not a link', (await page.locator('.train-ds-row-off').count()) === 1, 'the processing row is missing');
   check('start is off with no dataset', await page.getByRole('button', { name: 'Export', exact: true }).isDisabled(), 'the start is enabled');
-  check('the summary says to choose a dataset', (await page.getByRole('region', { name: 'Summary' }).getByText('Choose a dataset').count()) === 1, 'the summary line is missing');
+  // Exact, so it matches the summary's "Choose a dataset" row and not the start hint "Choose a dataset first."
+  check('the summary says to choose a dataset', (await page.getByRole('region', { name: 'Summary' }).getByText('Choose a dataset', { exact: true }).count()) === 1, 'the summary line is missing');
   check('the format step is inert', await page.getByRole('radio', { name: /YOLO/ }).isDisabled(), 'the formats are enabled');
   await page.getByRole('searchbox', { name: 'Search datasets' }).fill('acceptance');
   await page.waitForTimeout(150);
@@ -106,7 +111,7 @@ for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
       check('the health warnings show with See health', (await page.getByText('4 warnings').count()) === 1 && (await page.getByRole('link', { name: 'See health' }).count()) === 1, 'the health line is missing');
       check('the summary rows are filled', (await page.getByRole('region', { name: 'Summary' }).getByText('segment_sample_DATA v2').count()) === 1, 'the dataset row is missing');
       check('the start is on with a version chosen', await page.getByRole('button', { name: 'Export', exact: true }).isEnabled(), 'the start is disabled');
-      check('the hint is the mock's one', (await page.getByText('The file appears in Runs when it is ready.').count()) === 1, 'the hint is missing');
+      check('the hint is the mock one', (await page.getByText('The file appears in Runs when it is ready.').count()) === 1, 'the hint is missing');
       check('the recent exports card offers All runs', (await page.getByRole('region', { name: 'Recent exports' }).getByRole('link', { name: 'All runs' }).count()) === 1, 'the link is missing');
     }
     await page.close();
@@ -135,8 +140,8 @@ for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
 {
   const page = await shoot({ path: '/tools/export?dataset=ds_1&version=dsv_2&from=exp_old', outputs: [exportOutput({ outputId: 'exp_new', settings: { format: 'voc', includeFrames: true } }), exportOutput({ outputId: 'exp_old', settings: { format: 'coco', includeFrames: false } })] });
   await page.getByRole('radio', { name: /COCO JSON/ }).waitFor();
-  check('the ?from= output's format is checked', await page.getByRole('radio', { name: /COCO JSON/ }).isChecked(), 'the format is not the ?from= one');
-  check('the ?from= output's frames are not', !(await page.getByRole('checkbox', { name: 'Include the images cut from the video' }).isChecked()), 'the checkbox is checked');
+  check('the ?from= output format is checked', await page.getByRole('radio', { name: /COCO JSON/ }).isChecked(), 'the format is not the ?from= one');
+  check('the ?from= output frames are not', !(await page.getByRole('checkbox', { name: 'Include the images cut from the video' }).isChecked()), 'the checkbox is checked');
   await page.close();
 }
 
@@ -173,7 +178,7 @@ for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
 
 // (f) the loading and the failing states of the first step.
 {
-  const page = await shoot({ delayDatasets: 2000 });
+  const page = await shoot({ delayDatasets: 2000, waitNetwork: false });
   await page.getByRole('status', { name: 'Loading datasets' }).waitFor();
   for (const theme of ['light', 'dark']) {
     for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
@@ -186,7 +191,8 @@ for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
   await page.close();
 }
 {
-  const page = await shoot({ failDatasets: true });
+  // quiet: the failing datasets request is the state under test, so its console errors are expected noise (as e2e/tools.mjs does).
+  const page = await shoot({ failDatasets: true, quiet: true });
   await page.locator('.train-step-error[role="alert"]').waitFor();
   check('the failing list says so with Retry', (await page.getByRole('button', { name: 'Retry' }).count()) === 1, 'the retry is missing');
   for (const theme of ['light', 'dark']) {
