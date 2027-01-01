@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { formatBytes } from '@/features/dataset/datasetQueries.ts';
 import { relativeTime } from '@/shared/lib/format.ts';
-import { Boxes, Download, ExternalLink } from 'lucide-react';
+import { Boxes, Download, ExternalLink, GitCompare } from 'lucide-react';
 import { EmptyState } from '@/shared/ui/EmptyState.tsx';
 import { SearchInput } from '@/shared/ui/Field.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
@@ -113,6 +113,17 @@ export function ModelsPage() {
                     <Tooltip content="Open">
                       <Link to="/models/$runId" params={{ runId: m.runId }} aria-label="Open" className="icon-btn icon-btn-sm">
                         <ExternalLink />
+                      </Link>
+                    </Tooltip>
+                    <Tooltip content="Compare runs">
+                      <Link
+                        to="/datasets/$datasetId/$versionId/$optionId"
+                        params={{ datasetId: m.datasetId, versionId: m.versionId, optionId: 'experiment' }}
+                        search={{ pick: m.runId }}
+                        aria-label={`Compare runs of ${m.modelId ?? 'model'} on ${m.datasetName} ${m.versionName}`}
+                        className="icon-btn icon-btn-sm"
+                      >
+                        <GitCompare />
                       </Link>
                     </Tooltip>
                     <IconButton label="Download" size="sm" disabled={download.isPending && download.variables === m.runId} onClick={() => download.mutate(m.runId)}>

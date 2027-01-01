@@ -4,6 +4,8 @@ import { CircleAlert, GitCompare } from 'lucide-react';
 import { useMemo } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { presetById, trainingContractOptions, type TrainingContract } from '@/features/train/contract.ts';
+import { libraryModelsOptions } from '@/features/library/queries.ts';
+import { modelScore } from '@/features/library/modelScore.ts';
 import { tierHeld, useTierAllowed } from '@/features/train/entitlement.ts';
 import { earlierValue, trainingModelsOptions } from '@/features/train/runs.ts';
 import { isApiError } from '@/shared/api/problem.ts';
@@ -91,6 +93,7 @@ export function ComparePage() {
   const contract = useQuery(trainingContractOptions(api)).data;
   const models = useQuery(trainingModelsOptions(api)).data;
   const outputs = useQuery(datasetOutputsOptions(api, datasetId, versionId)).data?.items;
+  const library = useQuery(libraryModelsOptions(api)).data;
   const version = useQuery(datasetVersionOptions(api, datasetId, versionId)).data;
   const tierAllowed = useTierAllowed();
   const runIds = parseRunIds(search.runs);
@@ -99,6 +102,8 @@ export function ComparePage() {
   // The version's finished training runs, oldest first, of the tiers the account holds: a run whose model the
   // catalogue does not name has an unknown tier, which the API counts as licensed, so it stays hidden (#242).
   const candidates = useMemo<PickerRun[]>(() => {
+    // The scores come from the Models list, by run id; the output's own model run id is the fallback.
+    const scoreByRun = new Map((library ?? []).map((row) => [row.runId, modelScore(row.finalMetrics)]));
     const modelsById = new Map((models ?? []).map((model) => [model.id, model]));
     return (outputs ?? [])
       .filter((output) => output.tool === 'train' && output.state.toUpperCase() === 'COMPLETED')
@@ -114,9 +119,10 @@ export function ComparePage() {
           task: contract?.tasks.find((candidate) => candidate.id === task)?.label ?? task,
           settings: settingsLine(contract, output.settings ?? {}),
           finished: dateTime(output.endedAt),
+          score: scoreByRun.get(output.outputId) ?? scoreByRun.get(output.result?.modelRunId ?? '') ?? null,
         };
       });
-  }, [outputs, models, contract, tierAllowed]);
+  }, [outputs, models, library, contract, tierAllowed]);
 
   const modelNames = useMemo(() => Object.fromEntries((models ?? []).map((model) => [model.id, model.name])), [models]);
   const toOption = (optionId: string, query: { runs?: string; pick?: string }) =>

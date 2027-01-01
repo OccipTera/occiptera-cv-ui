@@ -123,6 +123,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/jobs/1001/runs') return json(route, { items: [] });
   if (p === '/api/v1/datasets/ds_1') return json(route, { datasetId: 'ds_1', name: 'Parking lot cams', sourceJobIds: ['1001'], jobDeleted: false, versionCount: 1 });
   if (p === '/api/v1/datasets/ds_1/versions/dsv_3') return json(route, { versionId: 'dsv_3', jobId: '1001', datasetId: 'ds_1', number: 3, name: 'v3', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } });
+  if (p === '/api/v1/models') return json(route, [{ runId: 'train-a', finalMetrics: { map50: 0.71 } }]);
   if (p === '/api/v1/datasets/ds_1/versions/dsv_3/outputs') return json(route, { items: state.outputs });
   if (p === '/api/v1/datasets/ds_1/versions/dsv_3/training-comparison') {
     if (state.delay) await new Promise((r) => setTimeout(r, state.delay));
@@ -166,6 +167,10 @@ check((await page.getByText('3 runs chosen').count()) === 1, 'pick: the live reg
 const classifyRow = page.locator('.cmp-pick tbody tr', { hasText: 'Image classification' });
 check(await classifyRow.locator('input').isDisabled(), 'pick: the run of another task cannot be ticked once one is');
 check((await classifyRow.locator('.cmp-reason').textContent()) === 'Different task: Image classification', 'pick: the row says why (' + (await classifyRow.locator('.cmp-reason').textContent()) + ')');
+await page.locator('.cmp-pick tbody tr').nth(3).locator('td').nth(1).click();
+check((await boxes().nth(3).isChecked()), 'pick: a click on the row ticks it');
+await page.locator('.cmp-pick tbody tr').nth(3).locator('td').nth(1).click();
+check(!(await boxes().nth(3).isChecked()), 'pick: a second click unticks it');
 await shot('pick');
 
 // The fifth tick fills the comparison: the sixth run is full, with its reason on the row.
