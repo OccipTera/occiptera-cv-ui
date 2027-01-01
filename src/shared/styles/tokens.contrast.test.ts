@@ -152,12 +152,14 @@ describe('the OccipLab palette, neutral scheme (#782)', () => {
   });
 
   it('gives the sign-in page its own --auth-* tokens with the values it was approved with', () => {
-    expect(light['--auth-bg']).toBe('#ffffff');
-    expect(light['--auth-accent']).toBe('#2e73db');
-    expect(light['--auth-text']).toBe('#14152b');
-    expect(dark['--auth-bg']).toBe('#0b1023');
-    expect(dark['--auth-surface']).toBe('#14192c');
-    expect(dark['--auth-accent-text']).toBe('#5a97f4');
+    const authLight = declarations(css.match(/:root,\s*\[data-theme='light'\]\s*\{([^}]*--auth-bg[^}]*)\}/)![1]!);
+    const authDark = declarations(css.match(/\[data-theme='dark'\]\s*\{([^}]*--auth-bg[^}]*)\}/)![1]!);
+    expect(authLight['--auth-bg']).toBe('#ffffff');
+    expect(authLight['--auth-accent']).toBe('#2e73db');
+    expect(authLight['--auth-text']).toBe('#14152b');
+    expect(authDark['--auth-bg']).toBe('#0b1023');
+    expect(authDark['--auth-field']).toBe('#14192c');
+    expect(authDark['--auth-link']).toBe('#7fb0ff');
   });
 
   it('the light theme text pairs clear 4.5:1', () => {

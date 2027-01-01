@@ -88,23 +88,6 @@
   --shade-3: 0 6px 18px rgba(0, 0, 0, 0.14);
   --overlay: 0 16px 44px rgba(20, 22, 30, 0.18), 0 2px 6px rgba(20, 22, 30, 0.08);
 
-  /* The sign-in page keeps the values it was approved with (#780); app.css applies them under .auth-view. */
-  --auth-bg: #ffffff;
-  --auth-surface: #ffffff;
-  --auth-sunken: #f3f3f8;
-  --auth-hover: #f6f6f7;
-  --auth-border: #e3e3e6;
-  --auth-border-strong: #c7c7cc;
-  --auth-text: #14152b;
-  --auth-muted: #565766;
-  --auth-faint: #696977;
-  --auth-accent: #2e73db;
-  --auth-accent-hover: #2563c8;
-  --auth-accent-soft: #eff5fe;
-  --auth-accent-text: #2a68cf;
-  --auth-blue: #2e73db;         /* the focus ring of the sign-in page was the button blue */
-  --auth-card-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
-  --auth-overlay: 0 12px 32px rgba(20, 21, 43, 0.16), 0 2px 6px rgba(20, 21, 43, 0.08);
 
   /* Old names (aliases) that app.css and some pages still read. */
   --accent-bg: rgba(53, 99, 240, 0.1);
@@ -180,22 +163,44 @@
   --shade-3: 0 6px 18px rgba(0, 0, 0, 0.5);
   --overlay: 0 16px 44px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
 
-  --auth-bg: #0b1023;
-  --auth-surface: #14192c;
-  --auth-sunken: #0b1023;
-  --auth-hover: #1b2032;
-  --auth-border: #272b3d;
-  --auth-border-strong: #434656;
-  --auth-text: #f3f3f8;
-  --auth-muted: #a9aab4;
-  --auth-faint: #8b8d98;
-  --auth-accent: #2e73db;
-  --auth-accent-hover: #2563c8;
-  --auth-accent-soft: #101d3c;
-  --auth-accent-text: #5a97f4;
-  --auth-blue: #2e73db;         /* the focus ring of the sign-in page was the button blue */
-  --auth-card-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
-  --auth-overlay: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
-
   --accent-bg: rgba(99, 135, 255, 0.18);
+}
+
+/* The sign-in page (#780): the approved mock's own colours, as --auth-* tokens. The page is styled only by these. */
+:root,
+[data-theme='light'] {
+  --auth-bg: #ffffff;
+  --auth-field: #ffffff;
+  --auth-text: #14152b;
+  --auth-muted: #555b6e;
+  --auth-line: #cdd2de;
+  --auth-link: #2563c9;
+  --auth-warn: #9a5b00;
+  --auth-warn-bg: #fff7e3;
+  --auth-warn-line: #ebcf8b;
+  --auth-accent: #2e73db;
+  --auth-on-accent: #ffffff;
+  --auth-focus: #5c97ff;
+  --auth-box-cell: #5c97ff;
+  --auth-box-nucleus: #35d3dd;
+  --auth-box-dividing: #ffc53d;
+  --auth-box-label: #0a0f24;
+  --auth-panel: #0d1230;
+  --auth-headline: #ffffff;
+  --auth-subline: #cbd3ea;
+  --auth-fade-strong: rgba(9, 13, 34, 0.94);
+  --auth-fade-mid: rgba(9, 13, 34, 0.62);
+  --auth-fade-none: rgba(9, 13, 34, 0);
+}
+
+[data-theme='dark'] {
+  --auth-bg: #0b1023;
+  --auth-field: #14192c;
+  --auth-text: #f3f5fb;
+  --auth-muted: #a6aec2;
+  --auth-line: #343b55;
+  --auth-link: #7fb0ff;
+  --auth-warn: #ffc53d;
+  --auth-warn-bg: #2a2413;
+  --auth-warn-line: #5c4a17;
 }

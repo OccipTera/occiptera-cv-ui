@@ -9,8 +9,8 @@ frozen.
 
 ## Sign in and create a job
 
-- Open the app. If sign-in is enabled, click **Sign in** on the sign-in page. When you are
-  signed in, the account menu in the top bar has **Sign out**.
+- Open the app. If sign-in is enabled, choose Google, Microsoft, Facebook or email on the
+  sign-in page. When you are signed in, the account menu in the top bar has **Sign out**.
 - On the home page, click **+ New job** (or drop a video on the "Upload a new video" card).
 - In the **Create job** dialog:
   - **Labels**: click **+ Add label** for each kind of object you want to track, and give each

@@ -17,6 +17,8 @@ const DATA_COLOURS: Record<string, string[]> = {
   'features/settings/SettingsPanel.tsx': ['#3b82f6'],
   'features/library/DatasetsPage.tsx': ['#e2557a', '#4f8ef7', '#8bc34a'],
   'shared/charts/echartsOption.ts': ['#888888'],
+  // The sign-in providers' own logo colours.
+  'features/auth/SignInPage.tsx': ['#ea4335', '#4285f4', '#fbbc05', '#34a853', '#f25022', '#7fba00', '#00a4ef', '#ffb900', '#1877f2', '#fff'],
 };
 
 function walk(dir: string): string[] {

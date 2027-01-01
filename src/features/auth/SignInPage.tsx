@@ -1,6 +1,72 @@
-import { useState } from 'react';
-import { Button } from '@/shared/ui/Button.tsx';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BrandLogo } from '@/shared/ui/BrandLogo.tsx';
+import cellsArtwork from './cells-artwork.jpg';
+import './SignInPage.css';
+
+export type Provider = 'github' | 'google' | 'microsoft' | 'facebook';
+
+export interface SignInChoice {
+  via: Provider | 'email';
+  email?: string;
+}
+
+type Screen = 'start' | 'email' | 'connecting' | 'cancelled' | 'linked';
+
+const providerNames: Record<Provider, string> = {
+  github: 'GitHub',
+  google: 'Google',
+  microsoft: 'Microsoft',
+  facebook: 'Facebook',
+};
+
+const defaultProviders: Provider[] = ['google', 'microsoft', 'facebook'];
+
+/** The seven boxes of the picture, in the mock's order; the label tag and its text follow the box's geometry. */
+const boxes = [
+  { label: 'cell', colour: 'var(--auth-box-cell)', x: 1396, y: 631, w: 355, h: 333, delay: '0.50s' },
+  { label: 'dividing', colour: 'var(--auth-box-dividing)', x: 487, y: 531, w: 112, h: 89, delay: '0.78s' },
+  { label: 'cell', colour: 'var(--auth-box-cell)', x: 1092, y: 344, w: 248, h: 252, delay: '1.06s' },
+  { label: 'nucleus', colour: 'var(--auth-box-nucleus)', x: 748, y: 720, w: 96, h: 109, delay: '1.34s' },
+  { label: 'dividing', colour: 'var(--auth-box-dividing)', x: 1064, y: 716, w: 85, h: 93, delay: '1.62s' },
+  { label: 'cell', colour: 'var(--auth-box-cell)', x: 80, y: 270, w: 286, h: 221, delay: '1.90s' },
+  { label: 'cell', colour: 'var(--auth-box-cell)', x: 1014, y: 1152, w: 274, h: 296, delay: '2.18s' },
+];
+
+function ProviderIcon({ provider }: { provider: Provider }) {
+  if (provider === 'github') {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+      </svg>
+    );
+  }
+  if (provider === 'google') {
+    return (
+      <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+      </svg>
+    );
+  }
+  if (provider === 'microsoft') {
+    return (
+      <svg width="20" height="20" viewBox="0 0 21 21" aria-hidden="true">
+        <rect x="0" y="0" width="10" height="10" fill="#F25022" />
+        <rect x="11" y="0" width="10" height="10" fill="#7FBA00" />
+        <rect x="0" y="11" width="10" height="10" fill="#00A4EF" />
+        <rect x="11" y="11" width="10" height="10" fill="#FFB900" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="12" fill="#1877F2" />
+      <path fill="#fff" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8.2v3h2.5V21z" />
+    </svg>
+  );
+}
 
 /** The theme to paint before the app (and its preferences) have loaded: this browser's last choice, else the device's. */
 export function startingTheme(): 'light' | 'dark' {
@@ -14,56 +80,262 @@ export function startingTheme(): 'light' | 'dark' {
 }
 
 /**
- * The page a visitor sees before signing in: the brand, what the product does, and the ways in.
- * Google and Facebook go through the same Entra sign-in (the provider is chosen on its page).
+ * The page a visitor sees before signing in: the brand, the picture of the work, and the ways in
+ * (the providers the deployment lists, plus email). The approved mock (#780) is the source of every size and colour.
  */
-export function SignInPage({ onSignIn }: { onSignIn: () => Promise<void> }) {
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+export function SignInPage({
+  onSignIn,
+  providers = defaultProviders,
+  failed,
+  linked,
+  termsUrl,
+  privacyUrl,
+}: {
+  onSignIn: (choice: SignInChoice) => Promise<void>;
+  providers?: Provider[];
+  failed?: Provider | 'email';
+  linked?: { email: string; provider: Provider };
+  termsUrl?: string;
+  privacyUrl?: string;
+}) {
+  const [screen, setScreen] = useState<Screen>(linked ? 'linked' : failed ? 'cancelled' : 'start');
+  const [via, setVia] = useState<Provider | 'email'>(failed ?? 'email');
+  const [wide, setWide] = useState(() => (typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 860px)').matches : true));
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const firstRender = useRef(true);
 
-  async function go() {
-    setBusy(true);
-    setError(null);
+  // The picture is only rendered from 860 px up, so the image is never requested on a phone.
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(min-width: 860px)');
+    const onChange = (event: MediaQueryListEvent) => setWide(event.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  // The browser's Back button can restore the page on Connecting; return to Start.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setScreen((current) => (current === 'connecting' ? 'start' : current));
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
+
+  // When the screen changes, focus moves to its heading, or to the email field on the Email screen.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    if (screen === 'email') emailRef.current?.focus();
+    else headingRef.current?.focus();
+  }, [screen]);
+
+  async function begin(choice: SignInChoice) {
     try {
-      await onSignIn();
+      await onSignIn(choice);
     } catch (cause) {
-      setBusy(false);
-      setError(cause instanceof Error ? cause.message : 'Sign-in could not start.');
+      console.error(cause);
+      setScreen('cancelled');
     }
   }
 
+  function choose(provider: Provider) {
+    setVia(provider);
+    setScreen('connecting');
+    void begin({ via: provider });
+  }
+
+  function submitEmail(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = String(new FormData(event.currentTarget).get('email') ?? '');
+    setVia('email');
+    setScreen('connecting');
+    void begin({ via: 'email', email });
+  }
+
+  const viaName = via === 'email' ? 'email' : providerNames[via];
+  const connecting =
+    via === 'email'
+      ? { title: 'Checking your email', text: 'This only takes a moment.' }
+      : { title: `Opening ${providerNames[via]}`, text: `Approve the sign-in on the ${providerNames[via]} page. You will come back to OccipLab Home.` };
+
+  const startContent = (
+    <div className="auth-screen">
+      <div className="auth-heading">
+        <h1 ref={headingRef} tabIndex={-1}>
+          Sign in to OccipLab
+        </h1>
+        <p>New here? Continue below and we'll create your account.</p>
+      </div>
+      {screen === 'cancelled' ? (
+        <div className="auth-notice" role="alert">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7.5v5.5M12 16.5v.1" />
+          </svg>
+          <span>Sign-in with {viaName} didn't finish. Try again or choose another option.</span>
+        </div>
+      ) : null}
+      <div className="auth-stack">
+        {providers.map((provider) => (
+          <button key={provider} type="button" className="auth-opt" onClick={() => choose(provider)}>
+            <span className="auth-opt-icon">
+              <ProviderIcon provider={provider} />
+            </span>
+            Continue with {providerNames[provider]}
+          </button>
+        ))}
+      </div>
+      <div className="auth-or">
+        <span />
+        or
+        <span />
+      </div>
+      <button type="button" className="auth-link-btn auth-tight" onClick={() => setScreen('email')}>
+        Continue with email
+      </button>
+    </div>
+  );
+
+  const emailContent = (
+    <form className="auth-screen" onSubmit={submitEmail}>
+      <div className="auth-heading">
+        <h1 ref={headingRef} tabIndex={-1}>
+          Continue with email
+        </h1>
+        <p>We'll sign you in, or set up an account if you're new.</p>
+      </div>
+      <div className="auth-field">
+        <label className="auth-field-label" htmlFor="signin-email">
+          Work or personal email
+        </label>
+        <input
+          ref={emailRef}
+          id="signin-email"
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+          placeholder="you@example.com"
+          className="auth-input"
+        />
+      </div>
+      <div className="auth-field">
+        <button type="submit" className="auth-submit">
+          Continue
+        </button>
+        <button type="button" className="auth-link-btn" onClick={() => setScreen('start')}>
+          Back to all options
+        </button>
+      </div>
+    </form>
+  );
+
+  const connectingContent = (
+    <div className="auth-screen auth-connecting" role="status">
+      <svg className="auth-spin" width="32" height="32" viewBox="0 0 32 32" fill="none" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+        <circle cx="16" cy="16" r="13" />
+        <path d="M16 3a13 13 0 0 1 13 13" />
+      </svg>
+      <div className="auth-heading">
+        <h1 ref={headingRef} tabIndex={-1}>
+          {connecting.title}
+        </h1>
+        <p>{connecting.text}</p>
+      </div>
+      <button type="button" className="auth-opt" onClick={() => setScreen('cancelled')}>
+        Cancel
+      </button>
+    </div>
+  );
+
+  const linkedContent = linked ? (
+    <div className="auth-screen">
+      <div className="auth-heading">
+        <h1 ref={headingRef} tabIndex={-1}>
+          You already have an account
+        </h1>
+        <p>
+          <strong>{linked.email}</strong> signs in with {providerNames[linked.provider]}. Continue with {providerNames[linked.provider]} to open the
+          same jobs, datasets and models.
+        </p>
+      </div>
+      <div className="auth-stack auth-close">
+        <button type="button" className="auth-opt" onClick={() => choose(linked.provider)}>
+          <span className="auth-opt-icon">
+            <ProviderIcon provider={linked.provider} />
+          </span>
+          Continue with {providerNames[linked.provider]}
+        </button>
+        <button type="button" className="auth-link-btn" onClick={() => setScreen('start')}>
+          Use a different account
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div className="auth-view">
-      <div className="auth-card">
-        <h1 className="auth-title">
+      {wide ? (
+        <section className="auth-picture" aria-label="About OccipLab">
+          <div className="auth-drift">
+            <img
+              src={cellsArtwork}
+              alt="Fluorescence-style image of cells with bounding boxes around cells, a nucleus and dividing cells"
+            />
+            <svg viewBox="0 0 1800 1875" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+              {boxes.map((box) => (
+                <g key={`${box.x}-${box.y}`} className="auth-box" style={{ animationDelay: box.delay }}>
+                  <rect x={box.x} y={box.y} width={box.w} height={box.h} fill={box.colour} fillOpacity="0.07" stroke={box.colour} strokeWidth="3" />
+                  <rect x={box.x - 1.5} y={box.y - 42} width={box.label === 'cell' ? 72 : 130} height="42" fill={box.colour} />
+                  <text x={box.x + 9} y={box.y - 12} fontSize="30" fontWeight="600" fill="var(--auth-box-label)">
+                    {box.label}
+                  </text>
+                </g>
+              ))}
+            </svg>
+          </div>
+          <div className="auth-fade" aria-hidden="true" />
+          <div className="auth-headline">
+            <p>Build vision models from your own data.</p>
+            <p>From raw video to a trained model, in one place.</p>
+          </div>
+        </section>
+      ) : null}
+      <main className="auth-main">
+        <div aria-hidden="true" />
+        <div className="auth-column">
           <BrandLogo className="auth-logo" alt="OccipLab" />
-        </h1>
-        <p className="auth-subtitle">Turn sparse object prompts into dense, reviewable video datasets.</p>
-        {error ? (
-          <div className="auth-error" role="alert">
-            {error}
-          </div>
+          {screen === 'start' || screen === 'cancelled'
+            ? startContent
+            : screen === 'email'
+              ? emailContent
+              : screen === 'connecting'
+                ? connectingContent
+                : linkedContent}
+        </div>
+        {termsUrl || privacyUrl ? (
+          <p className="auth-terms">
+            By continuing you agree to the{' '}
+            {termsUrl && privacyUrl ? (
+              <>
+                <a href={termsUrl}>Terms</a> and <a href={privacyUrl}>Privacy Policy</a>.
+              </>
+            ) : termsUrl ? (
+              <>
+                <a href={termsUrl}>Terms</a>.
+              </>
+            ) : (
+              <>
+                <a href={privacyUrl}>Privacy Policy</a>.
+              </>
+            )}
+          </p>
         ) : null}
-        <div className="auth-actions">
-          <Button variant="primary" className="auth-btn" busy={busy} onClick={() => void go()}>
-            Sign in
-          </Button>
-          <Button variant="ghost" className="auth-btn" disabled={busy} onClick={() => void go()}>
-            Create account
-          </Button>
-        </div>
-        <div className="auth-social">
-          <span className="auth-social-label">or continue with</span>
-          <div className="auth-social-buttons">
-            <Button variant="outline" className="auth-social-btn" disabled={busy} onClick={() => void go()}>
-              Google
-            </Button>
-            <Button variant="outline" className="auth-social-btn" disabled={busy} onClick={() => void go()}>
-              Facebook
-            </Button>
-          </div>
-        </div>
-      </div>
+      </main>
     </div>
   );
 }
