@@ -93,3 +93,18 @@ describe('the api client', () => {
     expect(expired).toBe(true);
   });
 });
+
+describe('Retry-After', () => {
+  it('keeps the wait the server asked for on the ApiError, in seconds or as a date', async () => {
+    server.use(
+      http.get(`${base}/api/v1/jobs/1`, () => HttpResponse.json({ status: 503, code: 'images.building', title: 'Busy' }, { status: 503, headers: { 'Retry-After': '3', 'content-type': 'application/problem+json' } })),
+      http.get(`${base}/api/v1/jobs/2`, () => HttpResponse.json({ status: 503, code: 'x', title: 'Busy' }, { status: 503, headers: { 'content-type': 'application/problem+json' } })),
+    );
+    const api = createApi({ baseUrl: base });
+    const first = await api.GET('/api/v1/jobs/{job_id}', { params: { path: { job_id: '1' } } }).catch((e) => e);
+    expect(first).toBeInstanceOf(ApiError);
+    expect((first as ApiError).retryAfterMs).toBe(3000);
+    const second = await api.GET('/api/v1/jobs/{job_id}', { params: { path: { job_id: '2' } } }).catch((e) => e);
+    expect((second as ApiError).retryAfterMs).toBeUndefined();
+  });
+});

@@ -66,7 +66,7 @@ const machines = [
 ];
 
 /** The mocked API: everything Home and the frame ask for, and nothing that fails, so the console stays clean. */
-function mockHome(page, { jobs = jobCards, datasets: ds = datasets, models: ms = models, activity: act = activity, runs: runItems = runs, machines: mach = machines, posts = [] } = {}) {
+function mockHome(page, { jobs = jobCards, datasets: ds = datasets, models: ms = models, activity: act = activity, runs: runItems = runs, machines: mach = machines, posts = [], modelsDelayMs = 0, down = { datasets: false, models: false } } = {}) {
   return page.route('http://api.test/**', async (route) => {
     const url = new URL(route.request().url());
     const p = url.pathname;
@@ -86,8 +86,11 @@ function mockHome(page, { jobs = jobCards, datasets: ds = datasets, models: ms =
     }
     if (p === '/api/v1/me/job-updates') return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: '' });
     if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: jobs, total: jobs.length, nextCursor: null, stats: { jobs: jobs.length, objectsLabeled: jobs.reduce((sum, card) => sum + card.objectsCount, 0), framesReviewed: 0 } });
-    if (p === '/api/v1/datasets') return json(route, { items: ds });
-    if (p === '/api/v1/models') return json(route, ms);
+    if (p === '/api/v1/datasets') return down.datasets ? json(route, { code: 'http.400', title: 'Down', status: 400 }, 400) : json(route, { items: ds });
+    if (p === '/api/v1/models') {
+      if (modelsDelayMs) await new Promise((resolve) => setTimeout(resolve, modelsDelayMs));
+      return down.models ? json(route, { code: 'http.400', title: 'Down', status: 400 }, 400) : json(route, ms);
+    }
     return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
   });
 }
@@ -98,7 +101,7 @@ const problems = [];
 async function shoot(name, { width, height, theme, empty = false, ...mockOpts }) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-  page.on('console', (m) => m.type() === 'error' && problems.push('console: ' + m.text()));
+  page.on('console', (m) => m.type() === 'error' && problems.push('console: ' + m.text() + ' ' + (m.location().url ?? '')));
   await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
   await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
   await mockHome(page, empty ? { jobs: [], datasets: [], models: [], activity: [], runs: [], machines: [] } : mockOpts);
@@ -208,6 +211,75 @@ await shoot('home-empty-light', { width: 1440, height: 1130, theme: 'light', emp
   }
   check('tab reaches the tabs', seen.some((s) => s.startsWith('BUTTON') && /Running 3/.test(s)) && seen.some((s) => s.startsWith('BUTTON') && /^BUTTON\|.*\|Recent/.test(s)), `walk: ${seen.slice(0, 20).join(' ; ')}`);
   check('tab reaches row links', seen.some((s) => s.startsWith('A|') && /24541-343454486/.test(s)), `walk: ${seen.slice(0, 20).join(' ; ')}`);
+  await page.close();
+}
+
+// A job ready to publish: all three steps done, and the button publishes.
+for (const theme of ['light', 'dark']) {
+  const ready = { ...jobCards[3], jobId: '1006', name: 'GAT Sky Lift', step: 'ready_to_publish', published: null };
+  const page = await shoot(`home-ready-${theme}`, { width: 1440, height: 900, theme, jobs: [ready, ...jobCards.slice(0, 3)] });
+  const card = page.getByRole('article', { name: 'GAT Sky Lift' });
+  check('ready steps', (await card.getByText('done').count()) === 3, 'three steps are not all done');
+  check('ready button', (await card.getByRole('button', { name: 'Publish dataset' }).count()) === 1, 'Publish dataset is missing');
+  await page.screenshot({ path: `e2e/out/home-ready-${theme}.png` });
+  if (theme === 'light') {
+    await card.getByRole('button', { name: 'Publish dataset' }).click();
+    await page.waitForURL(/\/jobs\/1006\/review\?publish=true/, { timeout: 5000 }).catch(() => problems.push('Publish dataset did not open Review with the dialog: ' + page.url()));
+  }
+  await page.waitForTimeout(500);
+  // The job's own pages are not mocked here; what they could not read is not Home's problem.
+  for (let i = problems.length - 1; i >= 0; i--) if (problems[i].includes('/api/v1/jobs/1006')) problems.splice(i, 1);
+  await page.close();
+}
+
+// While the models load, Home does not say there are none; a failed list says so with Retry, at 1440, 1280 and 390, in both themes.
+for (const theme of ['light', 'dark']) {
+  for (const [width, height] of [[1440, 900], [1280, 900], [390, 844]]) {
+    const page = await browser.newPage({ viewport: { width, height } });
+    page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+    await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
+    await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
+    await mockHome(page, { modelsDelayMs: 2500, down: { datasets: true, models: false } });
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto(`${APP}/`);
+    await page.getByRole('region', { name: 'Latest models' }).waitFor();
+    await page.waitForTimeout(900);
+    const models = page.getByRole('region', { name: 'Latest models' });
+    check(`loading ${width} ${theme}`, (await models.getByText('Train a model from a dataset to see it here.').count()) === 0, 'says "no models" while loading');
+    const datasets = page.getByRole('region', { name: 'Latest datasets' });
+    check(`datasets failed ${width} ${theme}`, (await datasets.getByRole('button', { name: 'Retry' }).count()) === 1, 'no Retry on the failed datasets card');
+    await page.locator('.home-duo').screenshot({ path: `e2e/out/home-loading-${width}-${theme}.png` });
+    await page.waitForTimeout(2200);
+    check(`models after load ${width} ${theme}`, (await models.getByRole('link', { name: 'yolo26n' }).count()) === 1, 'models did not appear');
+    await page.close();
+  }
+}
+
+// Bell off for a kind: no browser popup for it when the tab is hidden; a kind that wants it still pops.
+{
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.addInitScript(() => {
+    localStorage.setItem('onboarding_done', '1');
+    localStorage.setItem('cvf.notifyWhenHidden', '1');
+    window.__popups = [];
+    window.Notification = class { static permission = 'granted'; constructor(t) { window.__popups.push(t); } };
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+  });
+  await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
+  await mockHome(page, {});
+  const wire = (n) => `id: ${n.id}-0\nevent: update\ndata: ${JSON.stringify({ kind: 'notification', notification: { level: 'success', body: '', createdAt: new Date().toISOString(), readAt: null, source: {}, ...n } })}\n\n`;
+  const muted = `id: m-0\nevent: update\ndata: ${JSON.stringify({ kind: 'notification.muted', type: 'tracking.completed', source: {} })}\n\n`;
+  let opened = 0;
+  await page.route('http://api.test/api/v1/me/preferences', (r) => json(r, { notifications: { tracking: { bell: false, browser: true } } }));
+  await page.route('http://api.test/api/v1/me/job-updates', (r) => {
+    opened += 1;
+    const body = opened === 1 ? '' : wire({ id: 'a', type: 'tracking.completed', title: 'Bell off' }) + muted + wire({ id: 'b', type: 'publish.completed', title: 'Wanted' });
+    return r.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body });
+  });
+  await page.goto(`${APP}/`);
+  await page.waitForTimeout(6000);
+  const popups = await page.evaluate(() => window.__popups);
+  check('bell-off popups', !popups.includes('Bell off'), `popups: ${popups.join(', ')}`);
   await page.close();
 }
 

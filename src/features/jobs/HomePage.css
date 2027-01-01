@@ -113,3 +113,6 @@
   .home-jobs { grid-template-columns: minmax(0, 1fr); }
   .home-scr .dt { min-width: 560px; }
 }
+.home-list-failed p {
+  margin: 0 0 10px;
+}

@@ -2,6 +2,7 @@ import { QueryClient, type InfiniteData } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { activityKey } from '@/features/jobs/activity.ts';
 import { jobKeys } from '@/features/jobs/queries.ts';
+import { libraryKeys } from '@/features/library/queries.ts';
 import { notificationsKey, type Notification } from '@/features/notifications/queries.ts';
 import { followJobUpdates, parseCardUpdate, parseKind } from './jobUpdates.ts';
 
@@ -62,6 +63,12 @@ describe('parsing the other kinds of stream event', () => {
     expect(parseKind(JSON.stringify({ kind: 'activity.changed' }))).toEqual({ kind: 'activity.changed' });
   });
 
+  it('accepts a muted notification with its type and source', () => {
+    const parsed = parseKind(JSON.stringify({ kind: 'notification.muted', type: 'publish.completed', source: { jobId: '1', datasetId: 'ds_1' } }));
+    expect(parsed).toEqual({ kind: 'notification.muted', type: 'publish.completed', source: { jobId: '1', datasetId: 'ds_1' } });
+    expect(parseKind(JSON.stringify({ kind: 'notification.muted' }))).toBeNull();
+  });
+
   it('rejects a notification without its id, type or title', () => {
     expect(parseKind(JSON.stringify({ kind: 'notification', notification: { type: 'x', title: 'y' } }))).toBeNull();
     expect(parseKind(JSON.stringify({ kind: 'notification', notification: { id: 'n', title: 'y' } }))).toBeNull();
@@ -101,6 +108,29 @@ describe('following the job-updates stream', () => {
     const page = client.getQueryData<{ pages: Array<{ items: Notification[]; unreadCount: number }> }>(notificationsKey)?.pages[0];
     expect(page?.items.map((n) => n.id)).toEqual(['n1', 'old']);
     expect(page?.unreadCount).toBe(1);
+  });
+
+  it('re-reads the data of a muted publish without adding anything to the panel', async () => {
+    const client = new QueryClient();
+    const keys: Array<readonly unknown[]> = [];
+    const controller = new AbortController();
+    client.invalidateQueries = (async (options) => {
+      keys.push(options?.queryKey ?? []);
+      if (keys.length >= 4) controller.abort();
+    }) as typeof client.invalidateQueries;
+    const frame = JSON.stringify({ kind: 'notification.muted', type: 'publish.completed', source: { jobId: '7', datasetId: 'ds_1' } });
+    await followJobUpdates({
+      baseUrl: 'http://api.test',
+      auth: { getToken: async () => null },
+      queryClient: client,
+      signal: controller.signal,
+      fetch: (async () => sse(`id: 1-0\nevent: update\ndata: ${frame}\n\n`)) as typeof fetch,
+      reconnectMs: 5,
+    });
+    controller.abort();
+    expect(keys).toContainEqual(libraryKeys.datasets);
+    expect(keys).toContainEqual(['datasets']);
+    expect(keys).not.toContainEqual(notificationsKey);
   });
 
   it('re-reads what is running when the stream says it changed', async () => {

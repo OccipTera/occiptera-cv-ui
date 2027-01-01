@@ -12,7 +12,7 @@ export interface HomeStepView {
   state: HomeStepState;
 }
 
-export type HomeStepEntry = '/jobs/$jobId/annotate' | '/jobs/$jobId/track' | '/jobs/$jobId/review';
+export type HomeStepEntry = '/jobs/$jobId/annotate' | '/jobs/$jobId/track' | '/jobs/$jobId/review' | '/jobs/$jobId/publish';
 
 export interface HomeStepPlan {
   steps: HomeStepView[];
@@ -33,13 +33,13 @@ const ENTRIES: Record<HomeStepName, HomeStepEntry> = {
 const BUTTONS: Record<HomeStepName, string> = { annotate: 'Start annotating', track: 'View tracking', review: 'Continue review' };
 
 /** Which of the API's `step` words mean the next step is Annotate, Track or Review; `published` means all three are done. */
-const NEXT_OF: Record<string, HomeStepName | 'done'> = {
+const NEXT_OF: Record<string, HomeStepName | 'publish' | 'done'> = {
   needs_video: 'annotate',
   needs_boxes: 'annotate',
   ready_to_track: 'track',
   tracking: 'track',
   to_review: 'review',
-  ready_to_publish: 'review',
+  ready_to_publish: 'publish',
   published: 'done',
 };
 
@@ -51,11 +51,14 @@ export function homeStepPlan(step: string | null | undefined): HomeStepPlan | nu
   if (step == null) return null;
   const next = NEXT_OF[step];
   if (next === undefined) return null;
-  const at = next === 'done' ? ORDER.length : ORDER.indexOf(next);
+  // Publish is not a step of the strip: a job ready to publish has all three done, and its button publishes.
+  const at = next === 'done' || next === 'publish' ? ORDER.length : ORDER.indexOf(next);
   const steps: HomeStepView[] = ORDER.map((name, index) => ({
     name,
     label: LABELS[name],
     state: index < at ? 'done' : index === at ? 'next' : 'todo',
   }));
-  return { steps, next: next === 'done' ? null : { label: BUTTONS[next], to: ENTRIES[next] } };
+  if (next === 'done') return { steps, next: null };
+  if (next === 'publish') return { steps, next: { label: 'Publish dataset', to: '/jobs/$jobId/publish' } };
+  return { steps, next: { label: BUTTONS[next], to: ENTRIES[next] } };
 }

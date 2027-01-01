@@ -24,11 +24,17 @@ describe('the steps of a job card', () => {
   });
 
   it('puts Review next for a job to review or ready to publish', () => {
-    for (const step of ['to_review', 'ready_to_publish']) {
+    for (const step of ['to_review']) {
       const plan = homeStepPlan(step);
       expect(states(plan)).toEqual(['done', 'done', 'next']);
       expect(plan?.next).toEqual({ label: 'Continue review', to: '/jobs/$jobId/review' });
     }
+  });
+
+  it('marks all three steps done and offers Publish dataset for a job ready to publish', () => {
+    const plan = homeStepPlan('ready_to_publish');
+    expect(states(plan)).toEqual(['done', 'done', 'done']);
+    expect(plan?.next).toEqual({ label: 'Publish dataset', to: '/jobs/$jobId/publish' });
   });
 
   it('marks every step done, with no button, for a published job', () => {

@@ -3,6 +3,8 @@ import type { components } from '@/shared/api/schema';
 import { formatBytes } from '@/features/dataset/datasetQueries.ts';
 import { DEFAULT_PALETTE } from '@/shared/lib/color.ts';
 import { hexColor, relativeTime } from '@/shared/lib/format.ts';
+import { Button } from '@/shared/ui/Button.tsx';
+import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import '@/shared/ui/Table.css';
 import { modelScore } from '../library/modelScore.ts';
 
@@ -33,7 +35,43 @@ function sourceOf(dataset: Dataset): string {
 }
 
 /** The newest datasets and the newest models, side by side: one table each, scrolling sideways in its own box on a narrow screen. */
-export function HomeLibrary({ datasets, models }: { datasets: Dataset[]; models: Model[] }) {
+/** Where one of the two lists stands: still loading, failed (with a way to ask again), or loaded. */
+export interface ListState {
+  loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
+}
+
+const READY: ListState = { loading: false, failed: false, onRetry: () => undefined };
+
+/** What stands in for a list that is loading or could not be loaded: never the "nothing here yet" text, which is only true for a list that loaded empty. */
+function Unready({ state, what }: { state: ListState; what: string }) {
+  if (state.failed) {
+    return (
+      <div role="alert" className="box-empty home-list-failed">
+        <p>{what} could not be loaded.</p>
+        <Button onClick={state.onRetry}>Retry</Button>
+      </div>
+    );
+  }
+  return (
+    <div className="box-empty">
+      <Skeleton shape="lines" count={3} label={`Loading ${what.toLowerCase()}`} />
+    </div>
+  );
+}
+
+export function HomeLibrary({
+  datasets,
+  models,
+  datasetsState = READY,
+  modelsState = READY,
+}: {
+  datasets: Dataset[];
+  models: Model[];
+  datasetsState?: ListState;
+  modelsState?: ListState;
+}) {
   return (
     <div className="home-duo">
       <section className="box" aria-label="Latest datasets">
@@ -43,7 +81,9 @@ export function HomeLibrary({ datasets, models }: { datasets: Dataset[]; models:
             All datasets
           </Link>
         </div>
-        {datasets.length === 0 ? (
+        {datasetsState.loading || (datasetsState.failed && datasets.length === 0) ? (
+          <Unready state={datasetsState} what="Datasets" />
+        ) : datasets.length === 0 ? (
           <p className="box-empty">Publish a job to make your first dataset.</p>
         ) : (
           <div className="home-scr">
@@ -91,7 +131,9 @@ export function HomeLibrary({ datasets, models }: { datasets: Dataset[]; models:
             All models
           </Link>
         </div>
-        {models.length === 0 ? (
+        {modelsState.loading || (modelsState.failed && models.length === 0) ? (
+          <Unready state={modelsState} what="Models" />
+        ) : models.length === 0 ? (
           <p className="box-empty">Train a model from a dataset to see it here.</p>
         ) : (
           <div className="home-scr">
