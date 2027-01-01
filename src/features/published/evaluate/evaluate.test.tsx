@@ -275,12 +275,13 @@ describe('the Evaluate a model page: starting', () => {
     await screen.findByRole('radiogroup', { name: 'Model to evaluate' });
     expect(screen.queryByText(/so the scores will look better than they are/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: /Training/ }));
-    expect(await screen.findByText('The model trained on these frames, so the scores will look better than they are.')).toBeInTheDocument();
+    const notes = await screen.findAllByRole('status');
+    expect(notes.some((note) => note.textContent === 'The model trained on these frames, so the scores will look better than they are.')).toBe(true);
   });
 
   it('shows the same-video note for another version of the video the model trained on', async () => {
     await renderApp('/datasets/ds_1/dsv_3/evaluate-model', server({ candidates: { models: [candidate('train-a', { sameVideo: true })], splits: SPLITS } }));
-    expect(await screen.findByText(/This version comes from the same video the model trained on/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole('status').some((note) => note.textContent?.includes('This version comes from the same video the model trained on'))).toBe(true));
   });
 
   it('starts the evaluation with the pick, the split and one Idempotency-Key, and goes to Runs', async () => {

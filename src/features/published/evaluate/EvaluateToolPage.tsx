@@ -284,7 +284,12 @@ export function EvaluateToolPage() {
                         </button>
                       ))}
                     </div>
-                    {note ? <p className="ev-tool-note">{note}</p> : null}
+                    {note ? (
+                      <p className="ev-note" role="status">
+                        <TriangleAlert aria-hidden="true" />
+                        {note}
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
