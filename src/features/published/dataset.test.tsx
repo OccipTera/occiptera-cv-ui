@@ -33,6 +33,7 @@ function server(opts: { versions?: unknown[]; outputs?: Record<string, unknown[]
   mock.on('GET', '/api/v1/datasets/:id/versions', () => ({ items: versions }));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid', (_request, params) => versions.find((v) => v.versionId === params.vid) ?? json({ code: 'version.not_found' }, 404));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', (_request, params) => ({ items: opts.outputs?.[params.vid!] ?? [] }));
+  mock.on('GET', '/api/v1/datasets/:id/versions/:vid/images', () => ({ items: [], total: 0, nextCursor: null, filters: { splits: {}, classes: [], findings: { checked: true, message: null, truncated: false, items: [] } }, frame: { width: 320, height: 180 }, pictures: { available: true, message: null, reason: null }, indexTruncated: false, skippedFiles: 0, skippedLines: 0 }));
   return mock;
 }
 
@@ -386,7 +387,7 @@ describe('the tabs and the header of the dataset page', () => {
     const { router } = await renderApp('/datasets/ds_1', server());
     expect(await screen.findByRole('tab', { name: /Images/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: /Images/ })).toHaveTextContent('240');
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('Images come next.');
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('This version has no images.');
     expect(screen.queryByRole('list', { name: 'Contents of v2' })).toBeNull();
     expect(router.state.location.search).toEqual({});
   });
