@@ -4,10 +4,12 @@
       "activity": [],
       "createdAt": "2026-11-14T00:00:00+00:00",
       "draft": false,
+      "flaggedPending": 0,
       "jobId": "1001",
       "name": "clip-1001",
       "objectsCount": 0,
       "status": "COMPLETED",
+      "step": "needs_boxes",
       "thumbnailUrl": "/api/v1/jobs/1001/thumbnail",
       "videoFile": "clip-1001.mp4"
     },
@@ -15,6 +17,7 @@
       "activity": [],
       "createdAt": "2026-11-14T00:00:00+00:00",
       "draft": false,
+      "flaggedPending": 0,
       "jobId": "1002",
       "live": {
         "currentFrame": 126,
@@ -25,6 +28,7 @@
       "name": "clip-1002",
       "objectsCount": 0,
       "status": "TRACKING",
+      "step": "needs_boxes",
       "thumbnailUrl": "/api/v1/jobs/1002/thumbnail",
       "videoFile": "clip-1002.mp4"
     },
@@ -32,10 +36,12 @@
       "activity": [],
       "createdAt": "2026-11-14T00:00:00+00:00",
       "draft": true,
+      "flaggedPending": 0,
       "jobId": "1003",
       "name": "clip-1003",
       "objectsCount": 0,
       "status": "QUEUED",
+      "step": "needs_boxes",
       "thumbnailUrl": "/api/v1/jobs/1003/thumbnail",
       "videoFile": "clip-1003.mp4"
     }
