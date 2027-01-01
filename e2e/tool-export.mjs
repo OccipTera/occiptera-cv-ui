@@ -26,7 +26,8 @@ const version = (number) => ({ versionId: `dsv_${number}`, jobId: '1003', datase
 const exportOutput = (over = {}) => ({ outputId: 'exp_1', tool: 'export', kind: 'export', jobId: '1003', versionId: 'dsv_2', settings: { format: 'yolo', includeFrames: false }, state: 'COMPLETED', percent: 100, createdAt: '2026-12-20T00:00:00Z', endedAt: '2026-12-20T00:05:00Z', error: null, result: { downloadPath: '/api/v1/datasets/ds_1/exports/exp_1/download' }, ...over });
 
 /** The mocked API: everything the shell and the page ask for; `opts` picks the state of the outputs and the datasets. */
-function mockExport(page, { datasets = datasetsFixture, failDatasets = false, delayDatasets = 0, outputs = [] } = {}) {
+function mockExport(page, { datasets = datasetsFixture, failDatasets = false, delayDatasets = 0, failVersions = 0, outputs = [] } = {}) {
+  let versionReads = 0;
   return page.route('http://api.test/**', async (route) => {
     const url = new URL(route.request().url());
     const p = url.pathname;
@@ -45,7 +46,12 @@ function mockExport(page, { datasets = datasetsFixture, failDatasets = false, de
       if (delayDatasets) await new Promise((resolve) => setTimeout(resolve, delayDatasets));
       return json(route, { items: datasets });
     }
-    if (p === '/api/v1/datasets/ds_1/versions') return json(route, { items: [version(2), version(1)] });
+    if (p === '/api/v1/datasets/ds_1/versions') {
+      versionReads += 1;
+      // The app retries a 500 twice, so the failing state needs the first three reads to fail before Retry can bring the page back.
+      if (versionReads <= failVersions) return json(route, { code: 'http.500', detail: 'boom' }, 500);
+      return json(route, { items: [version(2), version(1)] });
+    }
     if (p === '/api/v1/datasets/ds_1/versions/dsv_2/outputs') return json(route, { items: outputs });
     if (p === '/api/v1/datasets/ds_1/versions/dsv_2/health') return json(route, { state: 'ready', report: { summary: { warnings: 4 } } });
     if (p === '/api/v1/runs' && m === 'GET') return json(route, { items: [], nextCursor: null });
@@ -221,6 +227,26 @@ for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
   const page = await shoot({ datasets: [] });
   await page.getByText('Publish a job to make your first dataset.').waitFor();
   await page.screenshot({ path: 'e2e/out/tool-export-empty-light-1440.png' });
+  await page.close();
+}
+
+// (i) the versions request failing: the step says so with Retry, and Retry brings the page back.
+{
+  // quiet: the failing versions request is the state under test, so its console errors are expected noise.
+  const page = await shoot({ path: '/tools/export?dataset=ds_1&version=dsv_2', failVersions: 3, quiet: true });
+  await page.locator('.train-step-error[role="alert"]').waitFor();
+  check('the failing versions show the alert with Retry', (await page.getByRole('button', { name: 'Retry' }).count()) === 1, 'the retry is missing');
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByRole('radio', { name: /YOLO/ }).waitFor();
+  check('Retry brings the page back', await page.getByRole('button', { name: 'Export', exact: true }).isEnabled(), 'the start is disabled');
+  for (const theme of ['light', 'dark']) {
+    for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: theme });
+      await page.waitForTimeout(100);
+      await page.screenshot({ path: `e2e/out/tool-export-versions-error-${theme}-${width}.png` });
+    }
+  }
   await page.close();
 }
 

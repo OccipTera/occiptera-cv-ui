@@ -30,7 +30,8 @@ const cand = (runId, over = {}) => ({ runId, baseModel: 'yolo26s', family: 'ultr
 const SPLITS = [{ id: 'val', label: 'Validation', help: '', frames: 92 }, { id: 'train', label: 'Training', help: '', frames: 400 }, { id: 'all', label: 'All frames', help: '', frames: 492 }];
 const candidatesFixture = {
   models: [
-    cand('train-a', { sameVideo: true }),
+    // A run id longer than eight characters, so the card's "run " piece shows its last eight and not the whole id.
+    cand('run_20261224_1e6a9c2f', { sameVideo: true }),
     cand('train-b', { baseModel: 'yolo26n', finishedAt: '2026-12-09T12:00:00+00:00', finalMetrics: { map5095: 0.57 }, classes: { model: 4, shared: 2, modelOnly: ['bus'], versionOnly: ['truck', 'bike'] } }),
     cand('train-c', { baseModel: 'yolo26n-seg', task: 'segment', placement: 'cloud', evaluable: false, disabledReason: 'family', disabledMessage: 'Evaluating segmentation models comes later.', finalMetrics: { map5095: 0.49 } }),
     cand('train-d', { baseModel: 'rfdetr-base', placement: 'cloud', evaluable: false, disabledReason: 'family', disabledMessage: 'This kind of model cannot be evaluated yet.', finalMetrics: { map5095: 0.66 } }),
@@ -40,7 +41,8 @@ const candidatesFixture = {
 };
 
 /** The mocked API: everything the shell and the page ask for; `opts` picks the state of the candidates and the datasets. */
-function mockEvaluate(page, { datasets = datasetsFixture, candidates = candidatesFixture, delayCandidates = 0, failCandidates = false, postEvaluation = null } = {}) {
+function mockEvaluate(page, { datasets = datasetsFixture, candidates = candidatesFixture, delayCandidates = 0, failCandidates = false, failVersions = 0, postEvaluation = null } = {}) {
+  let versionReads = 0;
   return page.route('http://api.test/**', async (route) => {
     const url = new URL(route.request().url());
     const p = url.pathname;
@@ -55,7 +57,12 @@ function mockEvaluate(page, { datasets = datasetsFixture, candidates = candidate
     if (p === '/api/v1/compute/machines') return json(route, { items: [] });
     if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
     if (p === '/api/v1/datasets') return json(route, { items: datasets });
-    if (p === '/api/v1/datasets/ds_1/versions') return json(route, { items: [version(2), version(1)] });
+    if (p === '/api/v1/datasets/ds_1/versions') {
+      versionReads += 1;
+      // The app retries a 500 twice, so the failing state needs the first three reads to fail before Retry can bring the page back.
+      if (versionReads <= failVersions) return json(route, { code: 'http.500', detail: 'boom' }, 500);
+      return json(route, { items: [version(2), version(1)] });
+    }
     if (p === '/api/v1/datasets/ds_1/versions/dsv_2/health') return json(route, { state: 'ready', report: { summary: { warnings: 4 } } });
     if (p === '/api/v1/datasets/ds_1/versions/dsv_2/evaluations/candidates') {
       if (delayCandidates) await new Promise((resolve) => setTimeout(resolve, delayCandidates));
@@ -139,9 +146,11 @@ for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
       check('the first evaluable model is chosen', await page.getByRole('radio', { name: /yolo26s/ }).first().isChecked(), 'the first model is not checked');
       const overlapSub = (await (await page.getByRole('radio', { name: /yolo26n/ }).first()).locator('.ev-tool-card-sub').textContent()) ?? '';
       check('the overlap line is on the card', overlapSub.includes('2 of 4 classes match'), 'the overlap line is missing');
+      const runSub = (await (await page.getByRole('radio', { name: /yolo26s/ }).first()).locator('.ev-tool-card-sub').textContent()) ?? '';
+      check('the card sub line ends with the run id', runSub.includes('run 1e6a9c2f') && !runSub.includes('run_20261224'), `sub is ${runSub}`);
       check('the listed note is there', (await page.getByText('Models with no class in common with this dataset are listed as unavailable.').count()) === 1, 'the note is missing');
       check('the image-set cards carry the counts', (await page.getByRole('radiogroup', { name: 'Images to score' }).getByRole('radio').count()) === 3, 'the image cards are missing');
-      check('the same-video note shows under the image sets', (await page.getByText('This version comes from the same video the model trained on').count()) === 1, 'the note is missing');
+      check('the same-video note shows under the image sets', (await page.locator('p.ev-note[role="status"]', { hasText: 'This version comes from the same video the model trained on' }).count()) === 1, 'the note is missing');
       check('the summary rows are filled', (await page.getByRole('region', { name: 'Summary' }).getByText('segment_sample_DATA v2').count()) === 1, 'the dataset row is missing');
       check('the summary names the model with its training score', (await page.getByRole('region', { name: 'Summary' }).getByText('yolo26s, training mAP50-95 0.61').count()) === 1, 'the model row is missing');
       check('the summary says where the pick runs', (await page.getByRole('region', { name: 'Summary' }).getByText('Your machine').count()) === 1, 'the runs-on row is missing');
@@ -167,7 +176,7 @@ for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
   check('the 409 shows as an alert', (await page.getByRole('alert').getByText('An evaluation is already running.').count()) === 1, 'the alert is missing');
   check('start posts once', posts.length === 1, `posted ${posts.length} times`);
   check('the post carries an Idempotency-Key', posts[0]?.key !== '', 'no key');
-  check('the post carries the model and the split', posts[0]?.body?.modelRunId === 'train-a' && posts[0]?.body?.split === 'val', `body is ${JSON.stringify(posts[0]?.body)}`);
+  check('the post carries the model and the split', posts[0]?.body?.modelRunId === 'run_20261224_1e6a9c2f' && posts[0]?.body?.split === 'val', `body is ${JSON.stringify(posts[0]?.body)}`);
   check('the start is usable again after the refusal', await page.getByRole('button', { name: 'Start evaluation', exact: true }).isEnabled(), 'the start is disabled');
   for (const theme of ['light', 'dark']) {
     for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
@@ -226,7 +235,27 @@ for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
   await page.close();
 }
 
-// (g) the old start address ends here, keeping the dataset, the version and the from.
+// (g) the versions request failing: the step says so with Retry, and Retry brings the page back.
+{
+  // quiet: the failing versions request is the state under test, so its console errors are expected noise.
+  const page = await shoot({ path: '/tools/evaluate?dataset=ds_1&version=dsv_2', failVersions: 3, quiet: true });
+  await page.locator('.train-step-error[role="alert"]').waitFor();
+  check('the failing versions show the alert with Retry', (await page.getByRole('button', { name: 'Retry' }).count()) === 1, 'the retry is missing');
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByRole('radiogroup', { name: 'Model to evaluate' }).waitFor();
+  check('Retry brings the page back', (await page.getByRole('radiogroup', { name: 'Model to evaluate' }).getByRole('radio').count()) === 2, 'the models are missing');
+  for (const theme of ['light', 'dark']) {
+    for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: theme });
+      await page.waitForTimeout(100);
+      await page.screenshot({ path: `e2e/out/tool-evaluate-versions-error-${theme}-${width}.png` });
+    }
+  }
+  await page.close();
+}
+
+// (h) the old start address ends here, keeping the dataset, the version and the from.
 {
   const page = await shoot({ path: '/datasets/ds_1/dsv_2/evaluate-model?from=ev_old' });
   await page.waitForFunction(() => location.pathname === '/tools/evaluate', undefined, { timeout: 10000 });
