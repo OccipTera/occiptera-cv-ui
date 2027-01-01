@@ -109,7 +109,11 @@ describe('the Tools page', () => {
 
 describe('the tool dataset step', () => {
   type StepProps = ComponentProps<typeof ToolDatasetStep>;
-  const chosen = { datasetId: 'ds_1', name: 'Street', frameCount: 120, classCounts: { '0': 50 }, sizeBytes: null } as DatasetItem;
+  const chosen: DatasetItem = {
+    datasetId: 'ds_1', name: 'Street', createdAt: '2026-11-18T10:00:00+00:00', updatedAt: '2026-11-18T10:00:00+00:00',
+    sourceJobIds: ['1001'], sourceVideo: null, jobDeleted: false, jobName: null, versionCount: 1,
+    frameCount: 120, classCounts: { '0': 50 }, classColors: {}, outputsCount: 0, sizeBytes: null, newestVersion: undefined,
+  };
 
   /** The step on its own, on a router of one (the links need one); `over` picks the state under test. */
   function renderStep(over: Partial<StepProps> = {}) {

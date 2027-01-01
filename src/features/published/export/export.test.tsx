@@ -189,7 +189,7 @@ describe('the Export tool page with no dataset chosen', () => {
     // The app-wide error toast is also a role="alert"; the step's own alert is the one holding the sentence.
     expect((await screen.findByText('The versions could not be loaded.')).closest('[role="alert"]')).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Export', exact: true })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled());
   });
 
   it('the old export address redirects to the tool page, keeping the dataset, version and from', async () => {
