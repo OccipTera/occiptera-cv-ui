@@ -92,6 +92,10 @@
 .app-header-title-slot, .app-header-action-slot, .app-header-hold { display: contents; }
 .app-header-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; letter-spacing: 0; }
 h1.app-header-title:focus { outline: none; }
+/* The trail before a page's title (Tools / Train a model): a small link and a separator, both muted. */
+.app-header-trail { color: var(--muted); font-size: 15px; text-decoration: none; }
+.app-header-trail:hover { text-decoration: underline; }
+.app-header-trail-sep { color: var(--muted); }
 .app-header-count { color: var(--faint); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .app-header-right { display: flex; align-items: center; gap: 8px; }
 .app-header .icon-btn { color: var(--muted); }

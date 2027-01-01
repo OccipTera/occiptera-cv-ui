@@ -21,6 +21,8 @@ export interface LiveTool extends ToolBase {
   status: 'live';
   /** Where the tool opens now; the next piece of work may move it. */
   link: LinkProps;
+  /** The short name the side panel's pin row shows; the title when left out. */
+  panelLabel?: string;
 }
 
 export interface SoonTool extends ToolBase {
@@ -53,7 +55,8 @@ export const TOOLS: readonly Tool[] = [
     group: 'dataset',
     icon: BrainCircuit,
     status: 'live',
-    // The next brief builds the real page at this address; until then it is a placeholder.
+    panelLabel: 'Train',
+    // The dataset step at this address asks for the dataset, then opens the Train page for it.
     link: { to: '/tools/train' },
   },
   {
@@ -64,6 +67,7 @@ export const TOOLS: readonly Tool[] = [
     group: 'dataset',
     icon: Gauge,
     status: 'live',
+    panelLabel: 'Evaluate',
     // The dataset page holds its start until the Evaluate and Export piece moves it here.
     link: { to: '/datasets' },
   },

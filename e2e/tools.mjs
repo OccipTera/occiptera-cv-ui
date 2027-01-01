@@ -2,7 +2,8 @@
 // the search, the palette hits, in light and dark at 1440, 1280 and 390.
 // The API is mocked in this file; /api/v1/me/preferences is stateful (GET returns what the last PATCH stored),
 // so a second browser context sharing the store proves the pins survive a reload in another browser.
-// Files land in e2e/out/tools-*.png.
+// Files land in e2e/out/tools-*.png; the final set is copied to e2e/out/833-screens/.
+import fs from 'node:fs';
 import { launch } from './browser.mjs';
 
 const APP = process.env.APP ?? 'http://localhost:5173';
@@ -13,8 +14,15 @@ const json = (route, body, status = 200, headers = {}) =>
 /** The saved pins, shared by every page and context in this run: GET returns what the last PATCH stored. */
 let prefsStore = {};
 
+/** The datasets the Train dataset step lists: two ready, one still processing (the shape of e2e/runs.mjs). */
+const datasetsFixture = [
+  { datasetId: 'ds_1', name: 'segment_sample_DATA', createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-20T00:00:00Z', sourceJobIds: ['1003'], sourceVideo: 'witcher.mp4', jobDeleted: false, jobName: 'test_with_multi', versionCount: 1, frameCount: 492, classCounts: { car: 400, person: 92 }, classColors: {}, outputsCount: 1, sizeBytes: 1572864, newestVersion: { versionId: 'dsv_1', jobId: '1003', datasetId: 'ds_1', number: 1, name: 'v1', notes: '', createdAt: '2026-12-20T00:00:00Z', source: 'draft', state: 'ready', error: null, frameCount: 492, classCounts: { car: 400 }, split: { train: 400, val: 92 }, sizeBytes: 1572864 } },
+  { datasetId: 'ds_2', name: 'test_with_multi', createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-20T00:00:00Z', sourceJobIds: ['1005'], sourceVideo: 'acceptance.mp4', jobDeleted: false, jobName: 'acceptance-583-publish', versionCount: 1, frameCount: 419, classCounts: { car: 250 }, classColors: {}, outputsCount: 1, sizeBytes: 2097152, newestVersion: { versionId: 'dsv_2', jobId: '1005', datasetId: 'ds_2', number: 1, name: 'v1', notes: '', createdAt: '2026-12-20T00:00:00Z', source: 'draft', state: 'ready', error: null, frameCount: 419, classCounts: { car: 250 }, split: { train: 350, val: 69 }, sizeBytes: 2097152 } },
+  { datasetId: 'ds_3', name: 'processing_data', createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-20T00:00:00Z', sourceJobIds: [], sourceVideo: null, jobDeleted: false, jobName: null, versionCount: 1, frameCount: 100, classCounts: { car: 50 }, classColors: {}, outputsCount: 0, sizeBytes: 0, newestVersion: { versionId: 'dsv_3', jobId: null, datasetId: 'ds_3', number: 1, name: 'v1', notes: '', createdAt: '2026-12-20T00:00:00Z', source: 'draft', state: 'processing', error: null, frameCount: 100, classCounts: { car: 50 }, split: null, sizeBytes: 0 } },
+];
+
 /** The mocked API: everything the shell asks for on load, and the stateful preferences. */
-function mockTools(page, { failGet = false, failPatch = false } = {}) {
+function mockTools(page, { failGet = false, failPatch = false, datasets = [], failDatasets = false, delayDatasets = 0 } = {}) {
   return page.route('http://api.test/**', async (route) => {
     const url = new URL(route.request().url());
     const p = url.pathname;
@@ -36,7 +44,11 @@ function mockTools(page, { failGet = false, failPatch = false } = {}) {
     if (p === '/api/v1/me/activity') return json(route, { items: [] });
     if (p === '/api/v1/compute/machines') return json(route, { items: [] });
     if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
-    if (p === '/api/v1/datasets') return json(route, { items: [] });
+    if (p === '/api/v1/datasets') {
+      if (failDatasets) return json(route, { code: 'http.500', detail: 'boom' }, 500);
+      if (delayDatasets) await new Promise((resolve) => setTimeout(resolve, delayDatasets));
+      return json(route, { items: datasets });
+    }
     if (p === '/api/v1/models') return json(route, []);
     if (p === '/api/v1/me/job-updates') return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: '' });
     return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
@@ -46,13 +58,13 @@ function mockTools(page, { failGet = false, failPatch = false } = {}) {
 const browser = await launch();
 const problems = [];
 
-async function shoot({ owner = browser, width = 1440, height = 1130, theme = 'light', path = '/tools', failGet = false, failPatch = false, quiet = false } = {}) {
+async function shoot({ owner = browser, width = 1440, height = 1130, theme = 'light', path = '/tools', failGet = false, failPatch = false, quiet = false, datasets = [], failDatasets = false, delayDatasets = 0 } = {}) {
   const page = await owner.newPage({ viewport: { width, height } });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
   page.on('console', (m) => m.type() === 'error' && !quiet && problems.push('console: ' + m.text()));
   await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
   await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
-  mockTools(page, { failGet, failPatch });
+  mockTools(page, { failGet, failPatch, datasets, failDatasets, delayDatasets });
   await page.emulateMedia({ colorScheme: theme });
   await page.goto(`${APP}${path}`);
   await page.waitForLoadState('networkidle').catch(() => undefined);
@@ -170,7 +182,8 @@ const check = (name, ok, detail) => {
   const page = await shoot({ owner: context });
   const pins = page.locator('.side-pins');
   const text = (await pins.textContent()) ?? '';
-  check('new context shows the saved pins', text.includes('Train a model') && text.includes('Evaluate a model') && text.includes('Try a model'), `pins are ${text}`);
+  // The mock's panel names the Train and Evaluate pins with their short names; Try keeps its title.
+  check('new context shows the saved pins', text.includes('Train') && text.includes('Evaluate') && text.includes('Try a model'), `pins are ${text}`);
   check('new context shows the Try pin pressed', (await page.getByRole('button', { name: 'Unpin Try a model' }).getAttribute('aria-pressed')) === 'true', 'the Try pin is not pressed');
   await context.close();
 }
@@ -213,6 +226,76 @@ const check = (name, ok, detail) => {
   check('tab reaches every pin button', pinButtons.length === 5, `found ${pinButtons.length}: ${pinButtons.join(' ; ')}`);
   check('focus ring visible', seen.some((s) => s.endsWith('|outline')), 'no focused element showed an outline');
   await page.close();
+}
+
+// The Tools page dark at 1280 and 390 (the light ones are made above).
+{
+  const page = await shoot({ width: 1280, height: 1000, theme: 'dark' });
+  await page.screenshot({ path: 'e2e/out/tools-1280-dark.png' });
+  await page.close();
+}
+{
+  const page = await shoot({ width: 390, height: 844, theme: 'dark' });
+  await page.screenshot({ path: 'e2e/out/tools-390-dark.png' });
+  await page.close();
+}
+
+// The Train dataset step at /tools/train: the list, the search, the not-ready row, Enter opens the Train page.
+{
+  const page = await shoot({ path: '/tools/train', datasets: datasetsFixture, quiet: true });
+  await page.waitForSelector('a.train-ds-row');
+  check('train step lists the two ready rows as links', (await page.locator('a.train-ds-row').count()) === 2, `found ${await page.locator('a.train-ds-row').count()}`);
+  check('the processing row is shown but not a link', (await page.locator('.train-ds-row-off').count()) === 1, 'the processing row is missing');
+  check('the processing row says why', (await page.getByText('Not ready: processing').count()) === 1, 'the reason is missing');
+  await page.getByRole('searchbox', { name: 'Search datasets' }).fill('acceptance');
+  await page.waitForTimeout(150);
+  check('search narrows the list', (await page.locator('a.train-ds-row').count()) === 1, `found ${await page.locator('a.train-ds-row').count()}`);
+  await page.getByRole('searchbox', { name: 'Search datasets' }).fill('');
+  await page.waitForTimeout(150);
+  await page.locator('a.train-ds-row').first().focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => location.pathname === '/datasets/ds_1/dsv_1/train');
+  check('enter on a ready row opens the Train page', page.url().includes('/datasets/ds_1/dsv_1/train'), `url is ${page.url()}`);
+  check('the Train page has its breadcrumb', (await page.locator('.tool-breadcrumb').count()) >= 1, 'the breadcrumb is missing');
+  await page.close();
+}
+
+// The dataset step at each size in both themes.
+for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
+  for (const theme of ['light', 'dark']) {
+    const page = await shoot({ width, height, theme, path: '/tools/train', datasets: datasetsFixture, quiet: true });
+    await page.waitForSelector('a.train-ds-row');
+    await page.screenshot({ path: `e2e/out/tools-train-${width}-${theme}.png` });
+    await page.close();
+  }
+}
+
+// The empty, failing and loading states of the dataset step.
+{
+  const page = await shoot({ path: '/tools/train', datasets: [], quiet: true });
+  await page.getByText('Publish a job to make your first dataset.').waitFor();
+  await page.screenshot({ path: 'e2e/out/tools-train-empty.png' });
+  await page.close();
+}
+{
+  const page = await shoot({ path: '/tools/train', failDatasets: true, quiet: true });
+  await page.locator('.train-step-error[role="alert"]').waitFor();
+  await page.screenshot({ path: 'e2e/out/tools-train-error.png' });
+  await page.close();
+}
+{
+  const page = await shoot({ path: '/tools/train', delayDatasets: 2000, quiet: true });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'e2e/out/tools-train-loading.png' });
+  await page.close();
+}
+
+// Copy the final set to e2e/out/833-screens/ (git-ignored).
+fs.mkdirSync('e2e/out/833-screens', { recursive: true });
+for (const f of fs.readdirSync('e2e/out')) {
+  if (/^tools-(1440|1280|390)-(light|dark)\.png$/.test(f) || /^tools-train-(1440|1280|390)-(light|dark)\.png$/.test(f) || /^tools-train-(empty|error|loading)\.png$/.test(f)) {
+    fs.copyFileSync(`e2e/out/${f}`, `e2e/out/833-screens/${f}`);
+  }
 }
 
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');

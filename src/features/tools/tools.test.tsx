@@ -50,7 +50,8 @@ describe('the Tools page', () => {
     expect(screen.getByRole('button', { name: 'Pin Evaluate a model to the side panel' })).toHaveAttribute('aria-pressed', 'false');
     const pins = panel().querySelector('.side-pins');
     expect(pins).not.toBeNull();
-    expect(within(pins as HTMLElement).getByRole('link', { name: /Train a model/ })).toBeInTheDocument();
+    // The mock's panel names the Train and Evaluate pins with their short names.
+    expect(within(pins as HTMLElement).getByRole('link', { name: 'Train' })).toBeInTheDocument();
     // Nothing was saved: the default is not a choice yet.
     expect(s.patches).toHaveLength(0);
   });

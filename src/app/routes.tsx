@@ -33,6 +33,7 @@ import { ModelsPage } from '@/features/library/ModelsPage.tsx';
 import { RunsPage } from '@/features/runs/RunsPage.tsx';
 import { parseRunsSearch } from '@/features/runs/runsList.ts';
 import { ToolsPage } from '@/features/tools/ToolsPage.tsx';
+import { TrainDatasetStep } from '@/features/tools/TrainDatasetStep.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
 import { JobLayout, JobLoading } from '@/features/workspace/JobLayout.tsx';
 import { readLastStep } from '@/features/workspace/lastStep.ts';
@@ -241,11 +242,11 @@ const toolsRoute = createRoute({
   component: () => <ViewSlot><ToolsPage /></ViewSlot>,
 });
 
-/** The Train tool's dataset step; the next brief builds the real page here. */
+/** The Train tool's dataset step: a searchable list of datasets; choosing a ready one opens the Train page for it. */
 const toolsTrainRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'tools/train',
-  component: () => <ViewSlot><p>Choose a dataset.</p></ViewSlot>,
+  component: () => <ViewSlot><TrainDatasetStep /></ViewSlot>,
 });
 
 /** Every run in one table; the filters (kind, dataset, status) and the ticked runs (pick) live in the address. */

@@ -18,7 +18,7 @@ export function PinnedTools({ open }: { open: boolean }) {
         if (!tool || tool.status !== 'live') return null;
         return (
           <Link key={id} {...tool.link} className="side-sub">
-            <span className="side-sub-name">{tool.title}</span>
+            <span className="side-sub-name">{tool.panelLabel ?? tool.title}</span>
             <Pin aria-hidden="true" className="side-sub-pin" />
           </Link>
         );
