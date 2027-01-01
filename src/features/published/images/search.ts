@@ -1,7 +1,7 @@
 /** The dataset page's address: the chosen version, the open tab, and the Images filters (the gallery itself is Q218). */
 export interface DatasetSearch {
   version?: string;
-  tab?: 'images' | 'overview';
+  tab?: 'images' | 'health' | 'overview';
   split?: 'train' | 'val';
   cls?: string;
   finding?: string;
@@ -18,7 +18,7 @@ export function parseDatasetSearch(search: Record<string, unknown>): DatasetSear
   const out: DatasetSearch = {};
   const version = text(search.version);
   if (version) out.version = version;
-  if (search.tab === 'images' || search.tab === 'overview') out.tab = search.tab;
+  if (search.tab === 'images' || search.tab === 'health' || search.tab === 'overview') out.tab = search.tab;
   if (search.split === 'train' || search.split === 'val') out.split = search.split;
   // The class id is a number in the address; anything that is not all digits is dropped, never sent as NaN.
   const cls = text(search.cls);

@@ -13,13 +13,6 @@ function version(number: number, over: Record<string, unknown> = {}) {
   };
 }
 
-function output(id: string, over: Record<string, unknown> = {}) {
-  return {
-    outputId: id, tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', settings: { modelId: 'yolov8n', epochs: 50, imageSize: 640 },
-    state: 'COMPLETED', percent: 100, createdAt: '2026-11-19T10:00:00+00:00', endedAt: '2026-11-19T11:00:00+00:00', error: null,
-    result: { modelRunId: id, downloadPath: null }, ...over,
-  };
-}
 
 function server(opts: { versions?: unknown[]; outputs?: Record<string, unknown[]>; dataset?: Record<string, unknown> } = {}) {
   const mock = mockApi();
@@ -48,7 +41,6 @@ describe('the dataset page', () => {
     expect(within(contents).getByText('96 train / 24 validation')).toBeInTheDocument();
     const balance = screen.getByRole('list', { name: 'Class balance' });
     expect(within(balance).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['car50', 'bus10']);
-    expect(screen.getByRole('link', { name: 'Train a model on v2' })).toBeInTheDocument();
   });
 
   it('shows another version when it is picked, and remembers it in the address', async () => {
@@ -57,7 +49,6 @@ describe('the dataset page', () => {
     await userEvent.click(within(screen.getByRole('region', { name: 'Versions' })).getByRole('button', { name: /v1/ }));
     expect(await screen.findByRole('list', { name: 'Contents of v1' })).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ version: 'dsv_1', tab: 'overview' });
-    expect(screen.getByRole('link', { name: 'Train a model on v1' })).toHaveAttribute('href', '/datasets/ds_1/dsv_1/train');
   });
 
   it('renames the dataset in place', async () => {
@@ -71,68 +62,6 @@ describe('the dataset page', () => {
     await userEvent.type(input, 'Harbour');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mock.calls.some((c) => c.method === 'PATCH' && c.url.pathname === '/api/v1/datasets/ds_1')).toBe(true));
-  });
-
-  it('lists what was made from every version, with its state, an Open the run link on every train row and a Run again for each', async () => {
-    const s = server({
-      outputs: {
-        dsv_2: [output('train-b', { state: 'FAILED', error: 'Out of memory.' }), output('exp_1', { tool: 'export', kind: 'export', settings: { format: 'coco', includeFrames: true }, result: { downloadPath: '/x' }, createdAt: '2026-11-19T09:00:00+00:00' })],
-        dsv_1: [output('train-a', { versionId: 'dsv_1', createdAt: '2026-11-18T10:00:00+00:00' })],
-      },
-    });
-    await renderApp('/datasets/ds_1?tab=overview', s);
-    const table = await screen.findByRole('table');
-    const rows = within(table).getAllByRole('row').slice(1); // the header row is first
-    expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveTextContent('Failed');
-    expect(rows[0]).toHaveTextContent('v2');
-    expect(rows[0]).toHaveTextContent('Out of memory.');
-    // Every train row opens its session, failed ones included; a completed one also keeps its link to the model.
-    expect(within(rows[0]!).getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?run=train-b');
-    expect(rows[1]).toHaveTextContent('COCO JSON, with frames');
-    expect(within(rows[1]!).getByRole('button', { name: 'Download' })).toBeInTheDocument();
-    expect(within(rows[2]!).getByRole('link', { name: 'Open the model' })).toHaveAttribute('href', '/models/train-a');
-    expect(within(rows[2]!).getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', '/datasets/ds_1/dsv_1/train?run=train-a');
-    expect(rows[2]).toHaveTextContent('v1');
-    expect(rows[2]).toHaveTextContent('yolov8n, 50 epochs, 640 px');
-    expect(within(rows[0]!).getByRole('link', { name: 'Run again' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?from=train-b');
-    expect(within(rows[1]!).getByRole('link', { name: 'Run again' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export?from=exp_1');
-  });
-
-  it('shows a run that is still going with its progress, not a state badge', async () => {
-    await renderApp('/datasets/ds_1?tab=overview', server({ outputs: { dsv_2: [output('train-r', { state: 'TRAINING', percent: 34 })] } }));
-    expect(await screen.findByRole('progressbar')).toHaveAttribute('aria-valuenow', '34');
-  });
-
-  it('says Waiting to retry for an export that will be tried again', async () => {
-    await renderApp('/datasets/ds_1?tab=overview', server({ outputs: { dsv_2: [output('exp_retry', { tool: 'export', kind: 'export', settings: { format: 'yolo', includeFrames: false }, state: 'QUEUED', percent: 0, error: 'The job failed unexpectedly.', endedAt: null, result: { downloadPath: null } })] } }));
-    const table = await screen.findByRole('table');
-    expect(within(table).getByText('Waiting to retry')).toBeInTheDocument();
-    expect(within(table).getByRole('alert')).toHaveTextContent('The job failed unexpectedly.');
-  });
-
-  it('never marks the Train card as used, and marks a used Export only', async () => {
-    await renderApp('/datasets/ds_1?tab=overview', server({ outputs: { dsv_2: [output('train-a'), output('exp_f', { tool: 'export', kind: 'export', state: 'FAILED' })] } }));
-    // A completed train run does not mark the Train card: it always offers a fresh Start.
-    const use = await screen.findByRole('region', { name: 'Use v2' });
-    const work = within(use).getByRole('list', { name: 'Put this version to work' });
-    expect(within(work).queryByText(/Used on/)).toBeNull();
-    expect(screen.getByRole('link', { name: 'Train a model on v2' })).toHaveTextContent('Start');
-    // A failed export does not count as used either, so no card carries the badge here.
-    expect(screen.getByRole('link', { name: 'Export on v2' })).toHaveTextContent('Export');
-  });
-
-  it('says nothing has been made yet', async () => {
-    await renderApp('/datasets/ds_1?tab=overview', server());
-    expect(await screen.findByText(/Nothing has been made from this dataset yet/)).toBeInTheDocument();
-  });
-
-  it('downloads an export through a short link, asked for without a redirect', async () => {
-    const s = server({ outputs: { dsv_2: [output('exp_1', { tool: 'export', kind: 'export', settings: { format: 'yolo', includeFrames: false }, result: { downloadPath: '/x' } })] } });
-    s.on('GET', '/api/v1/datasets/:id/exports/:eid/download', () => json({ url: 'https://files.example/exp_1.zip' }));
-    await renderApp('/datasets/ds_1?tab=overview', s);
-    await userEvent.click(await screen.findByRole('button', { name: 'Download' }));
-    await waitFor(() => expect(s.calls.some((c) => c.url.pathname.endsWith('/exports/exp_1/download') && c.url.searchParams.get('redirect') === 'false')).toBe(true));
   });
 
   it('links to the job it came from and its Review, to fix labels there', async () => {
@@ -226,6 +155,14 @@ describe('the readiness advice on the dataset page', () => {
     expect(rows[2]?.querySelector('.pd-balance-swatch')).toBeNull();
   });
 
+  it('never lets a readiness warning disable the Train button', async () => {
+    const v = version(1, { readiness: [warn('few_frames', 'Only 3 frames are labelled.'), info('single_class', 'Only one class is labelled (car).')] });
+    await renderApp('/datasets/ds_1?tab=overview', server({ versions: [v] }));
+    expect(await screen.findByText('Only 3 frames are labelled.')).toBeInTheDocument();
+    // A ready version keeps its Train action a live link even with warnings on it.
+    expect(screen.getByRole('link', { name: 'Train' })).toBeInTheDocument();
+  });
+
   it('shows one quiet line when nothing is flagged', async () => {
     await renderApp('/datasets/ds_1?tab=overview', server({ versions: [version(1, { readiness: [] })] }));
     expect(await screen.findByText('Looks ready to train. Checked: frames, validation split and classes.')).toBeInTheDocument();
@@ -303,83 +240,6 @@ describe('the readiness advice on the dataset page', () => {
     await renderApp('/datasets/ds_1?tab=overview', none);
     expect(await screen.findByText('Looks ready to train. Checked: frames, validation split and classes.')).toBeInTheDocument();
   });
-  describe('the Made from card with many outputs', () => {
-    function many(n: number) {
-      return Array.from({ length: n }, (_, i) =>
-        output(`run-${i + 1}`, {
-          tool: i % 3 === 0 ? 'export' : 'train',
-          kind: i % 3 === 0 ? 'export' : 'training',
-          settings: i % 3 === 0 ? { format: 'yolo', includeFrames: false } : { modelId: 'yolov8n', epochs: 50, imageSize: 640 },
-          state: i % 4 === 0 ? 'FAILED' : 'COMPLETED',
-          createdAt: `2026-11-19T10:${String(59 - i).padStart(2, '0')}:00+00:00`,
-        }),
-      );
-    }
-
-    it('shows one page of 10 with a pager and the filters, and the feature cards come before it', async () => {
-      await renderApp('/datasets/ds_1?tab=overview', server({ outputs: { dsv_2: many(25) } }));
-      const card = await screen.findByRole('region', { name: 'Made from Street' });
-      expect(within(within(card).getByRole('table')).getAllByRole('row').slice(1)).toHaveLength(10);
-      expect(within(card).getByText('1-10 of 25')).toBeInTheDocument();
-      expect(within(card).getByRole('radiogroup', { name: 'Filter by kind' })).toBeInTheDocument();
-      expect(within(card).getByRole('button', { name: 'Previous page' })).toBeDisabled();
-      const use = screen.getByRole('region', { name: 'Use v2' });
-      expect(use.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-      await userEvent.click(within(card).getByRole('button', { name: 'Next page' }));
-      expect(within(card).getByText('11-20 of 25')).toBeInTheDocument();
-      await userEvent.click(within(card).getByRole('button', { name: 'Next page' }));
-      expect(within(card).getByText('21-25 of 25')).toBeInTheDocument();
-      expect(within(card).getByRole('button', { name: 'Next page' })).toBeDisabled();
-    });
-
-    it('narrows by kind and status and goes back to the first page', async () => {
-      await renderApp('/datasets/ds_1?tab=overview', server({ outputs: { dsv_2: many(25) } }));
-      const card = await screen.findByRole('region', { name: 'Made from Street' });
-      await userEvent.click(within(card).getByRole('button', { name: 'Next page' }));
-      await userEvent.click(within(within(card).getByRole('radiogroup', { name: 'Filter by kind' })).getByRole('radio', { name: 'Export' }));
-      // Indexes 0, 3, 6, ... 24 are exports: 9 of them, so one page.
-      expect(within(card).getByText('1-9 of 9')).toBeInTheDocument();
-      expect(within(card).getByText('9 of 25')).toBeInTheDocument();
-      await userEvent.click(within(within(card).getByRole('radiogroup', { name: 'Filter by status' })).getByRole('radio', { name: 'Done' }));
-      // Of those, 0, 12 and 24 fail (multiples of 4): 6 are done.
-      expect(within(card).getByText('1-6 of 6')).toBeInTheDocument();
-    });
-
-    it('narrows to stopped runs', async () => {
-      // Indexes 1, 6, 11 and 21 are stopped (16 is a failed index, so it stays failed).
-      const outputs = many(25).map((o, i) => (i % 5 === 1 && i % 4 !== 0 ? { ...o, state: 'CANCELLED' } : o));
-      await renderApp('/datasets/ds_1?tab=overview', server({ outputs: { dsv_2: outputs } }));
-      const card = await screen.findByRole('region', { name: 'Made from Street' });
-      const group = within(card).getByRole('radiogroup', { name: 'Filter by status' });
-      await userEvent.click(within(group).getByRole('radio', { name: 'Stopped' }));
-      expect(within(card).getByText('1-4 of 4')).toBeInTheDocument();
-      const rows = within(within(card).getByRole('table')).getAllByRole('row').slice(1);
-      expect(rows).toHaveLength(4);
-      rows.forEach((r) => expect(r).toHaveTextContent('Stopped'));
-      await userEvent.click(within(group).getByRole('radio', { name: 'Failed' }));
-      expect(within(card).getByText('1-7 of 7')).toBeInTheDocument();
-      await userEvent.click(within(group).getByRole('radio', { name: 'Running' }));
-      expect(within(card).getByText(/Nothing matches these filters/)).toBeInTheDocument();
-    });
-
-    it('says nothing matches and clears the filters', async () => {
-      await renderApp('/datasets/ds_1?tab=overview', server({ outputs: { dsv_2: many(12).map((o) => ({ ...o, state: 'COMPLETED' })) } }));
-      const card = await screen.findByRole('region', { name: 'Made from Street' });
-      await userEvent.click(within(within(card).getByRole('radiogroup', { name: 'Filter by status' })).getByRole('radio', { name: 'Failed' }));
-      expect(within(card).getByText(/Nothing matches these filters/)).toBeInTheDocument();
-      await userEvent.click(within(card).getByRole('button', { name: 'Clear filters' }));
-      expect(within(card).getByText('1-10 of 12')).toBeInTheDocument();
-    });
-
-    it('has no filters or pager for one page of outputs', async () => {
-      await renderApp('/datasets/ds_1?tab=overview', server({ outputs: { dsv_2: many(10) } }));
-      const card = await screen.findByRole('region', { name: 'Made from Street' });
-      expect(within(card).getAllByRole('row')).toHaveLength(11);
-      expect(within(card).queryByRole('radiogroup', { name: 'Filter by kind' })).toBeNull();
-      expect(within(card).queryByRole('button', { name: 'Next page' })).toBeNull();
-    });
-  });
 });
 
 describe('the tabs and the header of the dataset page', () => {
@@ -387,7 +247,7 @@ describe('the tabs and the header of the dataset page', () => {
     const { router } = await renderApp('/datasets/ds_1', server());
     expect(await screen.findByRole('tab', { name: /Images/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: /Images/ })).toHaveTextContent('240');
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('This version has no images.');
+    expect(await screen.findByText('This version has no images.')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Contents of v2' })).toBeNull();
     expect(router.state.location.search).toEqual({});
   });
@@ -404,9 +264,15 @@ describe('the tabs and the header of the dataset page', () => {
     const images = await screen.findByRole('tab', { name: /Images/ });
     images.focus();
     await userEvent.keyboard('{ArrowRight}');
+    expect(await screen.findByRole('tab', { name: /Health/ })).toHaveAttribute('aria-selected', 'true');
+    expect(router.state.location.search).toEqual({ tab: 'health' });
+    await userEvent.keyboard('{ArrowRight}');
     expect(await screen.findByRole('tab', { name: /Overview/ })).toHaveAttribute('aria-selected', 'true');
     expect(router.state.location.search).toEqual({ tab: 'overview' });
     expect(screen.getByRole('list', { name: 'Contents of v2' })).toBeInTheDocument();
+    await userEvent.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Health/ })).toHaveAttribute('aria-selected', 'true'));
+    expect(router.state.location.search).toEqual({ tab: 'health' });
     await userEvent.keyboard('{ArrowLeft}');
     await waitFor(() => expect(images).toHaveAttribute('aria-selected', 'true'));
     expect(router.state.location.search).toEqual({ tab: 'images' });

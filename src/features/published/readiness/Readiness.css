@@ -18,6 +18,20 @@
 /* Nothing to flag: one quiet line, no box. */
 .readiness-ok { display: flex; align-items: center; gap: 8px; margin: 0; padding: 2px 4px; color: var(--muted); font-size: var(--text-sm); }
 .readiness-ok svg { width: 16px; height: 16px; color: var(--success); flex: none; }
+/* The Health tab of the dataset page shows each readiness warning as its own card (#836). */
+.readiness-cards { display: grid; gap: 10px; }
+.readiness-card { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 16px; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface); }
+.readiness-card-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 8px; background: var(--sunken); color: var(--warn); }
+.readiness-card-icon svg { width: 18px; height: 18px; }
+.readiness-card[data-severity="info"] .readiness-card-icon { color: var(--muted); }
+.readiness-card-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.readiness-card-reason { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.readiness-card-next { margin: 0; font-size: var(--text-sm); color: var(--muted); }
+/* On a phone the card stacks: the button below the text, not squeezing it. */
+@media (max-width: 700px) {
+  .readiness-card { flex-direction: column; align-items: stretch; }
+  .readiness-card .btn { align-self: flex-start; }
+}
 /* The compact line in the Train form. */
 .readiness-line { display: grid; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--warn-soft); }
 .readiness-line-row { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); font-weight: 500; color: var(--warn); }

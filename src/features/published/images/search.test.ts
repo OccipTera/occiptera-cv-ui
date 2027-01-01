@@ -8,8 +8,11 @@ describe('parseDatasetSearch', () => {
     ).toEqual({ version: 'dsv_1', tab: 'overview', split: 'train', cls: '3', finding: 'tiny', every: 'all', labels: 'off', frame: 12 });
   });
 
-  it('keeps the tab only when it is one of the two', () => {
+  it('keeps the tab only when it is one of the three', () => {
     expect(parseDatasetSearch({ tab: 'images' })).toEqual({ tab: 'images' });
+    expect(parseDatasetSearch({ tab: 'health' })).toEqual({ tab: 'health' });
+    expect(parseDatasetSearch({ tab: 'overview' })).toEqual({ tab: 'overview' });
+    expect(parseDatasetSearch({ tab: 'runs' })).toEqual({});
     expect(parseDatasetSearch({ tab: 'nonsense' })).toEqual({});
     expect(parseDatasetSearch({})).toEqual({});
   });

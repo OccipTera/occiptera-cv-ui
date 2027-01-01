@@ -25,7 +25,6 @@ import { markJobOpening } from '@/features/workspace/jobLoading.ts';
 import { DatasetPage } from '@/features/published/DatasetPage.tsx';
 import { parseDatasetSearch } from '@/features/published/images/search.ts';
 import { frameParam } from '@/features/review/frameParam.ts';
-import { HealthPage } from '@/features/published/health/HealthPage.tsx';
 import { ModelPage } from '@/features/published/models/ModelPage.tsx';
 import { TryModelPage } from '@/features/published/models/try/TryModelPage.tsx';
 import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
@@ -289,11 +288,13 @@ const datasetRoute = createRoute({
   component: () => <ViewSlot><DatasetPage /></ViewSlot>,
 });
 
-/** The health report of one version. Declared before the option route, which would take `health` for an option name. */
+/** The health report of one version is a tab of the dataset page now; the old address opens it on that tab. */
 const healthRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'datasets/$datasetId/$versionId/health',
-  component: () => <ViewSlot><HealthPage /></ViewSlot>,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/datasets/$datasetId', params: { datasetId: params.datasetId }, search: { version: params.versionId, tab: 'health' } });
+  },
 });
 
 /** The options are on the dataset page now; this old address opens it on that version. */

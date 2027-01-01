@@ -84,6 +84,10 @@ for (const which of ['warnings', 'single-class', 'ok']) {
   }
   if (which === 'warnings') check((await page.getByRole('img', { name: 'Too few boxes' }).count()) === 1 && (await page.getByText('pallet').first().count()) === 1, 'dataset warnings: pallet is named and marked');
   if (which === 'single-class') check((await page.locator('.pd-balance-name').first().textContent()) === '0', 'dataset single-class: the class shown is named "0"');
+  // The Health tab shows the same warnings as cards.
+  await visit('/datasets/ds_1?tab=health', '.ds-tab[aria-selected="true"]');
+  check((await page.locator('.readiness-card').count()) === (which === 'ok' ? 0 : 2), `health ${which}: the warnings as cards`);
+  if (which !== 'ok') check((await page.getByRole('link', { name: 'Fix labels in the job' }).count()) === 2, `health ${which}: each card links to the job`);
   for (const theme of ['light', 'dark']) await shot('dataset', which, theme);
 }
 
