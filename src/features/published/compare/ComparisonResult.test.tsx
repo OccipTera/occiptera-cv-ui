@@ -36,6 +36,14 @@ function row(table: HTMLElement, label: string): HTMLElement {
 }
 
 describe('the comparison result view', () => {
+  it('explains "(changed)" under the settings table only when a run changed its preset', () => {
+    const changed = render(<ComparisonResult comparison={comparison({ runs: [{ settings: { preset: 'balanced', presetChanged: true } }] })} contract={contract} modelNames={NAMES} />);
+    expect(screen.getByText(/^\(changed\): the run started from this preset/)).toBeInTheDocument();
+    changed.unmount();
+    render(<ComparisonResult comparison={comparison({ runs: [{ settings: { preset: 'balanced', presetChanged: false } }, { settings: { preset: 'balanced', presetChanged: false } }, { settings: { preset: 'balanced', presetChanged: false } }] })} contract={contract} modelNames={NAMES} />);
+    expect(screen.queryByText(/^\(changed\): the run started/)).not.toBeInTheDocument();
+  });
+
   it('marks the best score cell with the word Best for screen readers, and ranks the losses when the base models match', () => {
     const { container } = render(<ComparisonResult comparison={comparison()} contract={contract} modelNames={NAMES} />);
     const table = screen.getByRole('table', { name: 'Scores' });

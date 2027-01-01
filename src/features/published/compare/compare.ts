@@ -124,12 +124,16 @@ function settingRow(label: string, cells: string[]): SettingRow {
   return { label, cells, differs: new Set(cells).size > 1 };
 }
 
+/** The tag a preset cell carries when the run changed the preset's settings, and what it means. */
+export const CHANGED_TAG = ' (changed)';
+export const CHANGED_NOTE = '(changed): the run started from this preset and its settings were then edited. Rows marked differs show what differs.';
+
 /** The preset cell of a run: the preset's label, or its id, or "Not recorded", marked changed when the run changed it. */
 function presetText(contract: TrainingContract, run: CompareRun): string {
   const id = run.settings?.preset;
   const preset = presetById(contract, id == null ? null : String(id));
   let text = preset?.label ?? (id == null ? NOT_RECORDED : String(id));
-  if (run.settings?.presetChanged === true) text += ' (changed)';
+  if (run.settings?.presetChanged === true) text += CHANGED_TAG;
   return text;
 }
 

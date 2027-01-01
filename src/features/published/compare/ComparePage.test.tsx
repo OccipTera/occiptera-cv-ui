@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
 import contractFixture from '@/test/fixtures/training-contract.json';
@@ -28,6 +28,7 @@ function output(runId: string, over: Record<string, unknown> = {}) {
 interface Opts {
   outputs?: unknown[];
   models?: unknown[];
+  library?: unknown[];
   comparison?: () => unknown;
 }
 
@@ -36,6 +37,7 @@ function server(opts: Opts = {}) {
   mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
   mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
   mock.on('GET', '/api/v1/catalog/training-models', () => opts.models ?? modelsFixture);
+  mock.on('GET', '/api/v1/models', () => opts.library ?? []);
   mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Parking lot cams', sourceJobIds: ['1001'], jobDeleted: false }));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid', () => version);
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({ items: opts.outputs ?? [] }));
@@ -69,6 +71,40 @@ describe('the Compare runs page: choosing runs', () => {
     expect(screen.getByText('1 run chosen')).toBeInTheDocument();
     await tick(/Choose yolo26s finished 20 Dec/);
     expect(screen.getByText('2 runs chosen')).toBeInTheDocument();
+  });
+
+  it('names the button for one run in the singular', async () => {
+    await renderApp(open('?pick=train-a'), server({ outputs: [output('train-a'), output('train-b')] }));
+    expect(await screen.findByRole('button', { name: 'Compare 1 run' })).toBeDisabled();
+  });
+
+  it('shows each run\'s score from the Models list, marks the best, and reads no score as a dash', async () => {
+    const outputs = [output('train-a'), output('train-b', { result: { modelRunId: 'lib-b' } }), output('train-c')];
+    const library = [{ runId: 'train-a', finalMetrics: { map50: 0.5 } }, { runId: 'lib-b', finalMetrics: { map50: 0.8 } }];
+    await renderApp(open(), server({ outputs, library }));
+    const rows = (await screen.findAllByRole('row')).slice(1);
+    expect(rows[0]).toHaveTextContent('0.50');
+    expect(rows[0]).not.toHaveTextContent('Best');
+    expect(rows[1]).toHaveTextContent('0.80');
+    expect(rows[1]).toHaveTextContent('Best');
+    expect(rows[2]).toHaveTextContent('–');
+  });
+
+  it('ticks and unticks a run when its row is clicked, and leaves a disabled row alone', async () => {
+    const outputs = [output('train-a'), output('train-b', { settings: { modelId: 'yolo26s', task: 'classify' } })];
+    await renderApp(open(), server({ outputs }));
+    const rows = (await screen.findAllByRole('row')).slice(1);
+    const [first, second] = [rows[0]!, rows[1]!];
+    await userEvent.click(within(first).getByText('yolo26s'));
+    expect(within(first).getByRole('checkbox')).toBeChecked();
+    expect(second).toHaveTextContent('Different task');
+    await userEvent.click(within(second).getByText('yolo26s'));
+    expect(within(second).getByRole('checkbox')).not.toBeChecked();
+    await userEvent.click(within(first).getByRole('checkbox'));
+    expect(within(first).getByRole('checkbox')).not.toBeChecked();
+    await userEvent.click(within(first).getByText('yolo26s'));
+    await userEvent.click(within(first).getByText('yolo26s'));
+    expect(within(first).getByRole('checkbox')).not.toBeChecked();
   });
 
   it('enables Compare with two ticks and puts the runs, oldest first, in the address', async () => {

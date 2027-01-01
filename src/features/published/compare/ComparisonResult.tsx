@@ -6,7 +6,7 @@ import { useHiddenSeries } from '@/shared/charts/ChartLegend.tsx';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { Switch } from '@/shared/ui/Switch.tsx';
 import { dateTime, SPLIT_LABEL } from '../evaluate/format.ts';
-import { chartCards, letters, scoreRows, settingRows, type CompareChartCard, type CompareRun, type ScoreRow, type SettingRow } from './compare.ts';
+import { CHANGED_NOTE, CHANGED_TAG, chartCards, letters, scoreRows, settingRows, type CompareChartCard, type CompareRun, type ScoreRow, type SettingRow } from './compare.ts';
 import type { Comparison } from './queries.ts';
 import './ComparePage.css';
 
@@ -151,7 +151,9 @@ function SettingsTable({ rows, runs, lettersOf, nameOf }: { rows: SettingRow[]; 
                     {row.differs ? <span className="visually-hidden"> (differs)</span> : null}
                   </th>
                   {row.cells.map((cell, cellIndex) => (
-                    <td key={cellIndex}>{cell === 'Not used' ? <span className="cmp-none">Not used</span> : cell}</td>
+                    <td key={cellIndex} title={cell.endsWith(CHANGED_TAG) ? CHANGED_NOTE : undefined}>
+                      {cell === 'Not used' ? <span className="cmp-none">Not used</span> : cell}
+                    </td>
                   ))}
                 </tr>
               ))}
@@ -159,6 +161,7 @@ function SettingsTable({ rows, runs, lettersOf, nameOf }: { rows: SettingRow[]; 
           </table>
         </div>
       )}
+      {shown.some((row) => row.cells.some((cell) => cell.endsWith(CHANGED_TAG))) ? <p className="cmp-note">{CHANGED_NOTE}</p> : null}
     </section>
   );
 }

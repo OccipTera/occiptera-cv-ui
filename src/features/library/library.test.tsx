@@ -158,6 +158,7 @@ describe('the Models library', () => {
     expect(within(rows[0]!).getByRole('link', { name: 'yolov8n' })).toHaveAttribute('href', '/models/train-a');
     expect(within(rows[0]!).getByRole('link', { name: 'street v2' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_2');
     expect(within(rows[0]!).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/models/train-a');
+    expect(within(rows[0]!).getByRole('link', { name: 'Compare runs of yolov8n on street v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/experiment?pick=train-a');
   });
 
   it('shows each model size in a readable unit, and a dash when the size is not known', async () => {
