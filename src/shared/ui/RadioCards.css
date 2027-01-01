@@ -14,7 +14,7 @@
   cursor: pointer;
 }
 .radio-card[data-state='checked'] { border-color: var(--accent); background: var(--accent-soft); }
-.radio-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.radio-card:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .radio-card:disabled { opacity: 0.5; cursor: not-allowed; }
 .radio-card-dot { width: 16px; height: 16px; margin-top: 1px; border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--surface); }
 .radio-card[data-state='checked'] .radio-card-dot { border: 5px solid var(--accent); }

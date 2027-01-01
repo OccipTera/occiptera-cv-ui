@@ -8,11 +8,11 @@
 .res-box[data-outcome='false-alarm'], .res-label[data-outcome='false-alarm'] { --c: var(--danger); }
 .res-box[data-outcome='wrong-class'], .res-label[data-outcome='wrong-class'] { --c: var(--outcome-wrong-class); }
 .res-box[data-outcome] { stroke: var(--c); }
-.res-label[data-outcome] { --ct: #fff; font-size: 9px; line-height: 12px; font-weight: 700; padding: 0 3px; border-radius: 2px; }
-.res-label[data-outcome='missed'] { --ct: #1a1206; }
-.res-label[data-outcome='found'] { --ct: #fff; }
+.res-label[data-outcome] { --ct: var(--on-media); font-size: 9px; line-height: 12px; font-weight: 700; padding: 0 3px; border-radius: 2px; }
+.res-label[data-outcome='missed'] { --ct: var(--media-ink); }
+.res-label[data-outcome='found'] { --ct: var(--on-media); }
 /* On dark the outcome fills are light, so their labels take the night ink (white would not reach 4.5:1 on them). */
-[data-theme='dark'] .res-label[data-outcome] { --ct: #0b1023; }
+[data-theme='dark'] .res-label[data-outcome] { --ct: var(--media-ink); }
 
 /* The plain overlay rules, moved verbatim from features/train/results/TrainingResults.css: the overlay draws them wherever
    it is used. The later, longer selectors that override them (.res-sample-large-wrap .res-label, .ev-large .res-label)

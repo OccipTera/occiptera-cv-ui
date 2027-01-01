@@ -23,36 +23,206 @@ function jobMock() {
 
 beforeEach(() => window.localStorage.clear());
 
-describe('the icon rail', () => {
-  it('links Home, Datasets and Models, and offers Settings and Help as buttons', async () => {
+const panel = () => screen.getByRole('complementary', { name: 'Navigation' });
+
+function machines(items: Array<Record<string, unknown>>) {
+  const mock = server();
+  mock.on('GET', '/api/v1/compute/machines', () => ({ items }));
+  return mock;
+}
+
+const machine = (over: Record<string, unknown> = {}) => ({ machineId: 'm1', name: 'DESKTOP-1', os: 'windows', connectorVersion: '1.0', online: true, status: 'online', gpus: [], ...over });
+
+describe('the side panel', () => {
+  it('lists Search, Home, Jobs, Datasets, Models and Linked Resources, with Help, Settings and the account at the foot', async () => {
     await renderApp('/', server());
-    const rail = screen.getByRole('complementary', { name: 'Navigation' });
-    expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
-    expect(within(rail).getByRole('link', { name: 'Datasets' })).toHaveAttribute('href', '/datasets');
-    expect(within(rail).getByRole('link', { name: 'Models' })).toHaveAttribute('href', '/models');
-    expect(within(rail).getByRole('button', { name: 'Settings' })).toBeInTheDocument();
-    expect(within(rail).getByRole('button', { name: 'Help' })).toBeInTheDocument();
-    // All jobs are reached from Home; the rail has no Jobs link and no Search or New job button.
-    expect(screen.queryByRole('link', { name: 'Jobs' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'New job' })).toBeNull();
+    const nav = within(panel());
+    expect(nav.getByRole('button', { name: 'Search' })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(nav.getByRole('link', { name: 'Jobs' })).toHaveAttribute('href', '/jobs?status=all&q=');
+    expect(nav.getByRole('link', { name: 'Datasets' })).toHaveAttribute('href', '/datasets');
+    expect(nav.getByRole('link', { name: 'Models' })).toHaveAttribute('href', '/models');
+    expect(nav.getByRole('link', { name: 'Linked Resources' })).toHaveAttribute('href', '/settings/machines');
+    expect(nav.getByRole('button', { name: 'Help' })).toBeInTheDocument();
+    expect(nav.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
+    expect(await nav.findByRole('button', { name: 'Account: Test User' })).toBeInTheDocument();
+    // Tools and Runs are not built yet.
+    expect(nav.queryByRole('link', { name: 'Tools' })).toBeNull();
+    expect(nav.queryByRole('link', { name: 'Runs' })).toBeNull();
   });
 
-  it('has no theme switch: the theme lives in the account menu', async () => {
+  it('has no theme switch of its own: the theme lives in the account menu', async () => {
     await renderApp('/', server());
-    const rail = screen.getByRole('complementary', { name: 'Navigation' });
-    expect(within(rail).queryByRole('button', { name: /theme/i })).toBeNull();
+    expect(within(panel()).queryByRole('button', { name: /theme/i })).toBeNull();
   });
 
-  it('marks Home as the current page on /jobs', async () => {
+  it('marks Jobs on /jobs and Home on the home page, never both', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
+    const { router } = await renderApp('/jobs', mock);
+    const nav = within(panel());
+    expect(nav.getByRole('link', { name: 'Jobs' })).toHaveAttribute('aria-current', 'page');
+    expect(nav.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
+    await router.navigate({ to: '/' });
+    await waitFor(() => expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page'));
+    expect(nav.getByRole('link', { name: 'Jobs' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks Jobs, not Home, on a job page', async () => {
+    await renderApp('/jobs/1001/annotate', jobMock());
+    await screen.findByRole('button', { name: 'Expand backend output' });
+    expect(within(panel()).getByRole('link', { name: 'Jobs' })).toHaveAttribute('aria-current', 'page');
+    expect(within(panel()).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks Linked Resources on its own address', async () => {
+    await renderApp('/settings/machines', machines([]));
+    expect(within(panel()).getByRole('link', { name: 'Linked Resources' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('shows the count of each group and its three latest items, and folds them', async () => {
+    const mock = server();
+    mock.on('GET', '/api/v1/jobs', () => ({
+      items: ['a', 'b', 'c', 'd'].map((name, i) => ({ jobId: String(i + 1), name, status: 'COMPLETED', draft: i === 1, objectsCount: 0, live: null })),
+      total: 17,
+      nextCursor: null,
+    }));
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [{ datasetId: 'ds_1', name: 'Street cars', newestVersion: { name: 'v2' } }] }));
+    mock.on('GET', '/api/v1/models', () => [{ runId: 'r1', modelId: 'yolo26n', datasetName: 'Street cars', versionName: 'v1', finalMetrics: { map50: 0.891 } }]);
+    await renderApp('/', mock);
+    const nav = within(panel());
+    const jobs = await nav.findByRole('list', { name: 'Latest jobs' });
+    // Three of the four, with what the list says for certain: Draft for a draft, nothing for the rest.
+    expect(within(jobs).getAllByRole('link').map((l) => l.textContent)).toEqual(['a', 'bDraft', 'c']);
+    expect(nav.getByRole('link', { name: 'Jobs' })).toHaveTextContent('17');
+    expect(within(await nav.findByRole('list', { name: 'Latest datasets' })).getByRole('link')).toHaveTextContent('Street carsv2');
+    expect(within(await nav.findByRole('list', { name: 'Latest models' })).getByRole('link')).toHaveTextContent('yolo26n0.89');
+    const fold = nav.getByRole('button', { name: 'Show or hide latest jobs' });
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(fold);
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    expect(nav.queryByRole('list', { name: 'Latest jobs' })).toBeNull();
+    // The other groups stay as they were.
+    expect(nav.getByRole('list', { name: 'Latest datasets' })).toBeInTheDocument();
+  });
+
+  it('shows the Linked Resources dot only while a machine is online', async () => {
+    const online = await renderApp('/', machines([machine(), machine({ machineId: 'm2', online: false })]));
+    const line = () => within(panel()).getByRole('link', { name: 'Linked Resources' });
+    expect(await within(line()).findByText('1 online')).toBeInTheDocument();
+    expect(line().querySelector('.side-dot')).not.toBeNull();
+    online.unmount();
+    const offline = machines([machine({ online: false })]);
+    await renderApp('/', offline);
+    await waitFor(() => expect(offline.callsTo('/api/v1/compute/machines').length).toBeGreaterThan(0));
+    expect(line().querySelector('.side-dot')).toBeNull();
+    expect(line()).not.toHaveTextContent('online');
+  });
+
+  it('opens Search from the panel', async () => {
+    await renderApp('/', server());
+    await userEvent.click(within(panel()).getByRole('button', { name: 'Search' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Search' })).toHaveFocus();
+  });
+
+  it('opens the guided tour from Help', async () => {
+    await renderApp('/', server());
+    await userEvent.click(within(panel()).getByRole('button', { name: 'Help' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('goes to Settings from its button, and marks it', async () => {
+    const { router } = await renderApp('/', server());
+    await userEvent.click(within(panel()).getByRole('button', { name: 'Settings' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+    expect(within(panel()).getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+describe('open and collapsed', () => {
+  it('starts open and shows the labels, the logo and the collapse button', async () => {
+    await renderApp('/', server());
+    expect(panel()).not.toHaveClass('collapsed');
+    expect(within(panel()).getByText('Linked Resources')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Collapse the side panel' })).toBeInTheDocument();
+  });
+
+  it('collapses to icons, remembers the choice, and gives each icon a tooltip', async () => {
+    const first = await renderApp('/', server());
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse the side panel' }));
+    expect(panel()).toHaveClass('collapsed');
+    expect(window.localStorage.getItem('cvf.sidePanel')).toBe('collapsed');
+    expect(within(panel()).queryByText('Linked Resources')).toBeNull();
+    // Every icon still has its name, and shows it on hover.
+    await userEvent.hover(within(panel()).getByRole('link', { name: 'Datasets' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Datasets');
+    first.unmount();
+    // A new visit opens as it was left.
+    await renderApp('/', server());
+    expect(panel()).toHaveClass('collapsed');
+    await userEvent.click(screen.getByRole('button', { name: 'Expand the side panel' }));
+    expect(panel()).not.toHaveClass('collapsed');
+    expect(window.localStorage.getItem('cvf.sidePanel')).toBe('open');
+  });
+
+  it('starts collapsed on Annotate and on Review without changing what is remembered', async () => {
+    await renderApp('/jobs/1001/annotate', jobMock());
+    await screen.findByRole('button', { name: 'Expand backend output' });
+    expect(panel()).toHaveClass('collapsed');
+    expect(window.localStorage.getItem('cvf.sidePanel')).toBeNull();
+    // Opening it there lasts for that page only.
+    await userEvent.click(screen.getByRole('button', { name: 'Expand the side panel' }));
+    expect(panel()).not.toHaveClass('collapsed');
+    expect(window.localStorage.getItem('cvf.sidePanel')).toBeNull();
+  });
+
+  it('starts collapsed when the window is under 1000 px wide', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes('max-width: 999px'), media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+    try {
+      await renderApp('/', server());
+      expect(panel()).toHaveClass('collapsed');
+      expect(window.localStorage.getItem('cvf.sidePanel')).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+});
+
+describe('the header', () => {
+  it('holds the page name as the one h1, beside the notifications and the page action', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs', () => ({ items: [], total: 0, nextCursor: null }));
     await renderApp('/jobs', mock);
-    const rail = screen.getByRole('complementary', { name: 'Navigation' });
-    expect(within(rail).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
-    expect(within(rail).getByRole('link', { name: 'Datasets' })).not.toHaveAttribute('aria-current');
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Jobs' });
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const header = heading.closest('header')!;
+    expect(header).toHaveClass('app-header');
+    expect(within(header).getByRole('button', { name: 'New job' })).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: /Notifications/ })).toBeInTheDocument();
   });
 
+  it('names a job page after the job, as its h1', async () => {
+    await renderApp('/jobs/1001/annotate', jobMock());
+    const heading = await screen.findByRole('heading', { level: 1, name: 'street' });
+    expect(heading.closest('header')).toHaveClass('app-header');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+
+  it('names Home from the address, and Settings', async () => {
+    await renderApp('/', server());
+    expect(document.querySelector('.app-header .app-header-title')).toHaveTextContent('Home');
+  });
+
+  it('has the page in a sheet: the main landmark', async () => {
+    await renderApp('/', server());
+    expect(screen.getByRole('main')).toHaveClass('app-main');
+  });
+});
+
+describe('the account and notifications', () => {
   it('shows the unread count on the Notifications button in the top bar', async () => {
     await renderApp(
       '/',
@@ -103,22 +273,17 @@ describe('the icon rail', () => {
     });
     await renderApp('/', mock);
     const account = await screen.findByRole('button', { name: 'Account: Test User' });
-    // The button is the avatar alone: no name and no arrow.
-    expect(account).toHaveTextContent(/^TU$/);
-    expect(account.querySelector('svg')).toBeNull();
+    // Open, the panel's account button shows the avatar and the name.
+    expect(account).toHaveTextContent('TU');
+    expect(account).toHaveTextContent('Test User');
     await userEvent.click(account);
-    expect(screen.getByText('Test User')).toBeInTheDocument();
+    // The menu keeps everything it had, including matching the device.
+    expect(await screen.findByRole('menuitem', { name: 'Match my device' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Light' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Profile' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Dark' }));
     await waitFor(() => expect(patches).toEqual([{ theme: 'dark' }]));
   });
-
-  it('navigates to the Settings page when its button is pressed', async () => {
-    const { router } = await renderApp('/', server());
-    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
-  });
-
 });
 
 describe('the output bar on a job page', () => {

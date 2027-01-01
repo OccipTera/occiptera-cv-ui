@@ -12,13 +12,13 @@
 }
 .switch[data-state='checked'] { background: var(--accent); }
 .switch:disabled { opacity: 0.5; cursor: not-allowed; }
-.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .switch-thumb {
   display: block;
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--on-accent);
   transform: translateX(2px);
   transition: transform 0.12s;
 }

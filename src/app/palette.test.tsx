@@ -30,7 +30,10 @@ describe('the search palette', () => {
   it('opens with Ctrl K, lists pages, jobs, datasets and models, and closes with Escape', async () => {
     const dialog = await openPalette();
     const list = within(dialog).getByRole('listbox', { name: 'Results' });
-    expect(within(list).getByRole('option', { name: /Overview/ })).toBeInTheDocument();
+    // Home, where it said Overview, and Linked Resources, which has its own place in the panel.
+    expect(within(list).getByRole('option', { name: /^Home$/ })).toBeInTheDocument();
+    expect(within(list).queryByRole('option', { name: /Overview/ })).toBeNull();
+    expect(within(list).getByRole('option', { name: /Linked Resources/ })).toBeInTheDocument();
     expect(within(list).getByRole('option', { name: /Street cars #1001/ })).toBeInTheDocument();
     expect(within(list).getByRole('option', { name: /^Street cars v1$/ })).toBeInTheDocument();
     expect(within(list).getByRole('option', { name: /Warehouse/ })).toBeInTheDocument();

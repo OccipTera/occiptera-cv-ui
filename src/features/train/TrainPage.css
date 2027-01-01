@@ -12,7 +12,7 @@
 .licence-line .licence-text b { font-weight: 600; color: var(--text); }
 .licence-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--accent-text); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; border-radius: var(--r-control); white-space: nowrap; }
 .licence-toggle:hover { text-decoration: underline; }
-.licence-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.licence-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .licence-toggle svg { width: 14px; height: 14px; transition: transform 0.12s; }
 .licence-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 .licence-details { display: grid; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--sunken); font-size: var(--text-sm); }
@@ -36,7 +36,7 @@
 .advanced { border: 1px solid var(--border); border-radius: var(--r-panel); }
 .advanced > summary { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; list-style: none; cursor: pointer; font-size: var(--text-sm); font-weight: 600; border-radius: var(--r-panel); }
 .advanced > summary::-webkit-details-marker { display: none; }
-.advanced > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.advanced > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .advanced > summary svg { width: 16px; height: 16px; color: var(--muted); transition: transform 0.12s; }
 .advanced[open] > summary svg { transform: rotate(90deg); }
 .advanced > summary .muted { font-weight: 400; font-size: var(--text-xs); }

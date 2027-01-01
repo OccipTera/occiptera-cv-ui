@@ -37,14 +37,18 @@ export function MyMachinesPage() {
         <span aria-hidden="true"> / </span>
         <span aria-current="page">Linked Resources</span>
       </nav>
-      <PageHeader title="Linked Resources" count={items.length || undefined}>
-        {/* With no machine the empty state carries the one Add button (as drawn); the header's is for the list. */}
-        {items.length > 0 ? (
-          <Button variant="primary" icon={<Plus />} onClick={() => setAdding(true)}>
-            Add a machine
-          </Button>
-        ) : null}
-      </PageHeader>
+      {/* With no machine the empty state carries the one Add button (as drawn); the header's is for the list. */}
+      <PageHeader
+        title="Linked Resources"
+        count={items.length || undefined}
+        primary={
+          items.length > 0 ? (
+            <Button variant="primary" icon={<Plus />} onClick={() => setAdding(true)}>
+              Add a machine
+            </Button>
+          ) : null
+        }
+      />
       {empty ? null : (
         <p className="muted machines-intro">
           Computers with an NVIDIA GPU that can run your tracking, re-anchoring and training. Results land in the app exactly as if the cloud had run them.

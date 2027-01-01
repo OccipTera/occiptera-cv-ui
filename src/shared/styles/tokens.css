@@ -1,69 +1,78 @@
-/* The OccipLab palette (#232), revision 3: the owner's colour scheme, with the owner's blue as the one accent in both themes.
-   This file is the single source of the app's colours: main.tsx loads it, then global.css, then app.css, and app.css declares no
-   colour custom property of its own (one source). The connector's Themes/Light.xaml and Dark.xaml mirror the semantic tokens one brush per
-   token, and the site uses the same values (site-palette.css).
+/* The OccipLab palette (#802, #782): neutral greys, and the blue inside the logo as the one accent.
+   This file is the single source of the app's colours: main.tsx loads it, then global.css, then app.css, and no other file writes a
+   colour (src/shared/styles/noColourOutside.test.ts checks it, with a short list of data colours). The connector's Themes/Light.xaml
+   and Dark.xaml mirror the semantic tokens, one brush per token.
 
-   Rules (README, "Palette"):
-   - The brand colour is the owner's blue swatch #3480F3 (sampled from the swatch the owner attached on 2026-12-21); the withdrawn accent
-     hues have no role left in the app and the connector.
-   - Buttons are the same blue in both themes. White text on the swatch itself is 3.80:1 (below 4.5:1), so the button blue is the closest
-     slightly darker blue of the same hue that passes: #2E73DB (white 4.57:1; hover #2563C8, 5.68:1). Link and accent text is #2A68CF on
-     light (5.28 on white, 4.77 on paper) and #5A97F4 on dark (6.44 on night, 5.95 on the surface).
-   - Text #14152B / #F3F3F8, backgrounds #FFFFFF / #0B1023, amber #FFD84D, orange #FF6A00 and the amber gradient are the scheme's.
-   - Roles the scheme does not cover (surface steps, borders, secondary text, soft backgrounds) are TINTS: a scheme colour mixed into the
-     scheme background at the percentage in the comment.
-   - Success, warning and danger are not in the scheme. They keep the app's current values; only their soft backgrounds are tints. */
+   The values are the Colours table of docs/design/782-home-and-side-panel/README.md. The mock names them --frame, --page, --card,
+   --fill, --line, --line2, --ink, --mut, --bar, --btn, --btnh, --act, --gfx, --soft, --hov and --sel; the app keeps its own names:
+   --rail-bg (frame), --bg (page), --surface (card), --sunken (fill), --border, --border-strong, --text, --muted, --bar, --accent (btn),
+   --accent-hover, --accent-text (act), --blue (gfx), --accent-soft, --hover, --rail-active-bg (sel).
+
+   Rules:
+   - The accent is used only for the main button, links, the current item, live progress and the focus ring.
+   - Green, amber and red mean only good, warning and failed, and keep the app's current values.
+   - Tokens the mock does not name are neutral: no navy is left from the old scheme.
+   - The sign-in page keeps the values it was approved with (#780) in its own --auth-* tokens, applied in app.css under .auth-view. */
 
 :root,
 [data-theme='light'],
 [data-theme='dark'] {
-  /* Brand primitives, the same in both themes. */
-  --brand-blue: #3480f3;        /* the owner's swatch (centre); graphics, the gradient band */
-  --brand-blue-button: #2e73db; /* the swatch's hue, slightly darker, so white text passes 4.5:1 (4.57); button fill, both themes */
-  --brand-amber: #ffd84d;       /* the logo square's amber; "Lab" / "Tera" on dark */
+  /* Brand primitives, the same in both themes. The logo is not recoloured. */
+  --brand-blue: #3480f3;        /* the sign-in page's glow and band only */
+  --brand-amber: #ffd84d;       /* the logo square's amber */
   --brand-orange: #ff6a00;
-  --brand-gradient: linear-gradient(63deg, #3673fa, #3480f3, #328dee);   /* the swatch as sampled: start, centre, end */
+  --brand-gradient: linear-gradient(63deg, #3673fa, #3480f3, #328dee);   /* the sign-in card's band */
   --brand-accent-gradient: linear-gradient(135deg, #ffd84d, #ff6a00);    /* the logo square */
-  /* Name text and backgrounds. */
-  --brand-ink: #14152b;         /* "Occip", light */
-  --brand-paper: #f3f3f8;       /* "Occip", dark */
-  --brand-night: #0b1023;       /* dark background */
-  --brand-white: #ffffff;       /* light background */
+  --brand-ink: #17181c;         /* text on amber */
+  --on-accent: #ffffff;
+  /* Drawn on pictures and video, in both themes. */
+  --on-media: #ffffff;
+  --media-ink: #0f1012;
+  --media-black: #000000;
+  --media-track: rgba(255, 255, 255, 0.25);
+  --on-media-soft: rgba(255, 255, 255, 0.18);
+  /* The output terminal is dark in both themes. */
+  --terminal-bg: #0f1012;
+  --terminal-text: #f1f2f4;
+  --terminal-muted: #9598a3;
+  --terminal-info: #8fa8ff;
+  --terminal-success: #4ade80;
+  --terminal-warn: #f6b14f;
+  --terminal-danger: #f87171;
 }
 
 :root,
 [data-theme='light'] {
   color-scheme: light;
-  --rail-bg: #14152b;                 /* ink: the logos' own pairing of ink and amber */
-  --rail-border: #14152b;
-  --rail-icon: #f3f3f8;               /* paper */
-  --rail-hover: rgba(255, 255, 255, 0.08);
-  --rail-active-bg: #2c2c40;          /* white 10% into ink */
-  --rail-active-text: #ffffff;
-  --rail-mark: #ffd84d;               /* amber */
-  --rail-focus: #ffffff;
+  --rail-bg: #f1f2f4;                 /* frame: the side panel and the header, one surface */
+  --rail-border: #f1f2f4;             /* no line between the panel and the page's frame */
+  --rail-icon: #5b5d66;               /* muted */
+  --rail-hover: rgba(23, 24, 28, 0.055);
+  --rail-active-bg: rgba(23, 24, 28, 0.085);
+  --rail-active-text: #17181c;        /* ink; the icon of the current item is --accent-text */
+  --rail-focus: #3d6bff;
 
-  --bg: #ffffff;                      /* light background */
-  --surface: #ffffff;
-  --sunken: #f3f3f8;                  /* paper */
-  --hover: #f6f6f7;                   /* ink 4% into white */
-  --border: #e3e3e6;                  /* ink 12% */
-  --border-strong: #c7c7cc;           /* ink 24% */
-  --text: #14152b;                    /* ink */
-  --muted: #565766;                   /* ink 72% */
-  --faint: #696977;                   /* ink 64% */
-  --accent: #2e73db;                  /* button blue: buttons, checked controls, focus ring (white 4.57) */
-  --accent-hover: #2563c8;            /* button blue 12% darker (white 5.68) */
-  --accent-soft: #eff5fe;             /* swatch 8% into white */
-  --accent-text: #2a68cf;             /* links and accent text: 5.28 on white, 4.77 on paper */
-  --on-accent: #ffffff;
+  --bg: #fafafb;                      /* page */
+  --surface: #ffffff;                 /* card */
+  --sunken: #ecedf0;                  /* fill: bar tracks and icon squares */
+  --hover: rgba(23, 24, 28, 0.055);
+  --border: #e2e3e7;
+  --border-strong: #cdcfd6;
+  --text: #17181c;
+  --muted: #5b5d66;
+  --faint: #656770;
+  --bar: #6f727d;                     /* finished scores and memory */
+  --accent: #3563f0;                  /* the main button, white text (5.1) */
+  --accent-hover: #2950d6;
+  --accent-soft: #edf1ff;
+  --accent-text: #2f58de;             /* links and the current icon */
   --amber: #ffd84d;                   /* brand amber: graphics, or behind ink text */
-  --blue: #3480f3;                    /* the owner's swatch: graphics only */
-  --success: #15803d;                 /* today's value */
+  --blue: #3d6bff;                    /* live progress and the focus ring */
+  --success: #15803d;
   --success-soft: #f1f7f3;            /* success 6% */
-  --warn: #b45309;                    /* today's value */
+  --warn: #b45309;
   --warn-soft: #faf5f0;               /* warn 6% */
-  --danger: #c62828;                  /* today's value */
+  --danger: #c62828;
   --danger-soft: #fcf2f2;             /* danger 6% */
   --outcome-wrong-class: #7c3aed;       /* a box found with the wrong class (evaluation); the fourth outcome beside success, warn and danger */
   /* The five series colours of the Compare runs page (#265): chart lines and their swatches only, never behind text. */
@@ -72,13 +81,16 @@
   --series-3: #00a383;                 /* green */
   --series-4: #c08400;                 /* ochre */
   --series-5: #dd4f93;                 /* pink */
-  --canvas: #14152b;                  /* ink */
-  --overlay: 0 12px 32px rgba(20, 21, 43, 0.16), 0 2px 6px rgba(20, 21, 43, 0.08);
-  --terminal-bg: #0b1023;             /* night */
-  --terminal-text: #f3f3f8;           /* paper */
+  --canvas: #0f1012;
+  --scrim: rgba(0, 0, 0, 0.5);
+  --shade-1: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --shade-2: 0 2px 10px rgba(0, 0, 0, 0.08);
+  --shade-3: 0 6px 18px rgba(0, 0, 0, 0.14);
+  --overlay: 0 16px 44px rgba(20, 22, 30, 0.18), 0 2px 6px rgba(20, 22, 30, 0.08);
+
 
   /* Old names (aliases) that app.css and some pages still read. */
-  --accent-bg: rgba(52, 128, 243, 0.1);
+  --accent-bg: rgba(53, 99, 240, 0.1);
   --bg-elevated: var(--surface);
   --bg-sunken: var(--sunken);
   --text-muted: var(--muted);
@@ -104,61 +116,54 @@
   --control-h: 30px;
   --control-h-sm: 26px;
   --page-pad: 20px;
-  --card-surface: var(--surface);
-  --card-glow: 0 0 0 1px var(--border);
-  --card-glow-hover: 0 0 0 1px var(--border-strong);
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --rail-bg: #14192c;                 /* paper 4% into night (the raised surface) */
-  --rail-border: #272b3d;             /* paper 12% */
-  --rail-icon: #a9aab4;               /* paper 68% */
-  --rail-hover: rgba(243, 243, 248, 0.07);
-  --rail-active-bg: #182544;          /* swatch 12% into the surface */
-  --rail-active-text: #5a97f4;        /* accent text */
-  --rail-mark: #ffd84d;               /* amber */
-  --rail-focus: #f3f3f8;
+  --rail-bg: #0f1012;
+  --rail-border: #0f1012;
+  --rail-icon: #a3a5ae;
+  --rail-hover: rgba(255, 255, 255, 0.055);
+  --rail-active-bg: rgba(255, 255, 255, 0.1);
+  --rail-active-text: #f1f2f4;
+  --rail-focus: #6387ff;
 
-  --bg: #0b1023;                      /* dark background */
-  --surface: #14192c;                 /* paper 4% */
-  --sunken: #0b1023;                  /* night */
-  --hover: #1b2032;                   /* paper 7% */
-  --border: #272b3d;                  /* paper 12% */
-  --border-strong: #434656;           /* paper 24% */
-  --text: #f3f3f8;                    /* paper */
-  --muted: #a9aab4;                   /* paper 68% */
-  --faint: #8b8d98;                   /* paper 55% */
-  --accent: #2e73db;                  /* the same button blue as light */
-  --accent-hover: #2563c8;
-  --accent-soft: #101d3c;             /* swatch 12% into night */
-  --accent-text: #5a97f4;             /* paper 20% into the swatch: 6.44 on night, 5.95 on the surface */
-  --on-accent: #ffffff;
+  --bg: #17181c;
+  --surface: #1e2025;
+  --sunken: #2b2d34;
+  --hover: rgba(255, 255, 255, 0.055);
+  --border: #2c2e35;
+  --border-strong: #42454f;
+  --text: #f1f2f4;
+  --muted: #a3a5ae;
+  --faint: #9b9da7;
+  --bar: #9598a3;
+  --accent: #3563f0;
+  --accent-hover: #2950d6;
+  --accent-soft: #232b47;
+  --accent-text: #8fa8ff;
   --amber: #ffd84d;
-  --blue: #3480f3;                    /* the owner's swatch: graphics only */
-  --success: #4ade80;                 /* today's value */
-  --success-soft: #13292e;            /* success 12% */
-  --warn: #f6b14f;                    /* today's value */
-  --warn-soft: #272328;               /* warn 12% */
-  --danger: #f87171;                  /* today's value */
-  --danger-soft: #271c2c;             /* danger 12% */
+  --blue: #6387ff;
+  --success: #4ade80;
+  --success-soft: #233730;            /* success 12% into the card */
+  --warn: #f6b14f;
+  --warn-soft: #38312a;               /* warn 12% */
+  --danger: #f87171;
+  --danger-soft: #382a2e;             /* danger 12% */
   --outcome-wrong-class: #b794f6;       /* the same, on dark */
-  /* The five series colours of the Compare runs page (#265): chart lines and their swatches only, never behind text. */
   --series-1: #3480f3;                 /* blue */
   --series-2: #ef6200;                 /* orange */
   --series-3: #00a888;                 /* green */
   --series-4: #d28e05;                 /* ochre */
   --series-5: #e24d8b;                 /* pink */
-  --canvas: #0b1023;                  /* night */
-  --overlay: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
-  --terminal-bg: #0b1023;
-  --terminal-text: #f3f3f8;
+  --canvas: #0f1012;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shade-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shade-2: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shade-3: 0 6px 18px rgba(0, 0, 0, 0.5);
+  --overlay: 0 16px 44px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
 
-  --accent-bg: rgba(52, 128, 243, 0.16);
-  --bg-elevated: var(--surface);
-  --bg-sunken: var(--sunken);
-  --text-muted: var(--muted);
-  --shadow: var(--overlay);
+  --accent-bg: rgba(99, 135, 255, 0.18);
 }
 
 /* The sign-in page (#780): the approved mock's own colours, as --auth-* tokens. The page is styled only by these. */

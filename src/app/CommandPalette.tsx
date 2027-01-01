@@ -1,12 +1,13 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { Boxes, Clapperboard, CornerDownLeft, Database, LayoutDashboard, Search, Settings } from 'lucide-react';
+import { useNavigate, type NavigateOptions } from '@tanstack/react-router';
+import { Boxes, Clapperboard, CornerDownLeft, Database, Search, Settings } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { jobsListOptions } from '@/features/jobs/queries.ts';
 import { libraryDatasetsOptions, libraryModelsOptions } from '@/features/library/queries.ts';
 import { jobDisplayName } from '@/shared/lib/format.ts';
+import { PANEL_ENTRIES } from './panelEntries.ts';
 import './Shell.css';
 
 interface Hit {
@@ -39,10 +40,8 @@ export function CommandPalette({ open, onOpenChange, onSettings }: { open: boole
 
   const hits = useMemo<Hit[]>(() => {
     const pages: Hit[] = ([
-      { id: 'p-overview', group: 'Go to', label: 'Overview', icon: <LayoutDashboard />, go: () => void navigate({ to: '/' }) },
-      { id: 'p-jobs', group: 'Go to', label: 'Jobs', icon: <Clapperboard />, go: () => void navigate({ to: '/jobs', search: { status: 'all', q: '' } }) },
-      { id: 'p-datasets', group: 'Go to', label: 'Datasets', icon: <Database />, go: () => void navigate({ to: '/datasets' }) },
-      { id: 'p-models', group: 'Go to', label: 'Models', icon: <Boxes />, go: () => void navigate({ to: '/models' }) },
+      // The pages of the side panel, from its one list, then Settings.
+      ...PANEL_ENTRIES.map((entry) => ({ id: `p-${entry.id}`, group: 'Go to', label: entry.label, icon: <entry.Icon />, go: () => void navigate(entry.link as NavigateOptions) })),
       { id: 'p-settings', group: 'Go to', label: 'Settings', icon: <Settings />, go: onSettings },
     ] as Hit[]).filter((hit) => !needle || hit.label.toLowerCase().includes(needle));
     const jobHits: Hit[] = (jobs.data?.pages[0]?.items ?? []).map((card) => ({
