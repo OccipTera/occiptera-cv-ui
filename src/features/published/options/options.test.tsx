@@ -20,14 +20,14 @@ function server() {
 
 describe('the options on the dataset page', () => {
   it('links Train and Export to their pages for the chosen version', async () => {
-    await renderApp('/datasets/ds_1', server());
+    await renderApp('/datasets/ds_1?tab=overview', server());
     expect(await screen.findByRole('link', { name: 'Train a model on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
     expect(screen.getByRole('link', { name: 'Export on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export');
     expect(screen.getByRole('link', { name: 'Evaluate a model on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/evaluate-model');
   });
 
   it('lists the live tools and the two previews as cards, the previews disabled with Coming soon', async () => {
-    await renderApp('/datasets/ds_1', server());
+    await renderApp('/datasets/ds_1?tab=overview', server());
     const use = await screen.findByRole('region', { name: 'Use v2' });
     const work = within(use).getByRole('list', { name: 'Put this version to work' });
     expect(within(work).getAllByRole('link').map((link) => link.textContent)).toEqual(['Start', 'Export', 'Start']);
@@ -50,7 +50,7 @@ describe('the options on the dataset page', () => {
         { outputId: 'exp-a', tool: 'export', kind: 'export', jobId: '1001', versionId: 'dsv_2', settings: { format: 'yolo', includeFrames: false }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-19T09:00:00+00:00', endedAt: '2026-11-19T09:30:00+00:00', error: null, result: { downloadPath: '/x' } },
       ],
     }));
-    await renderApp('/datasets/ds_1', mock);
+    await renderApp('/datasets/ds_1?tab=overview', mock);
     const use = await screen.findByRole('region', { name: 'Use v2' });
     const work = within(use).getByRole('list', { name: 'Put this version to work' });
     // The Train card always starts a fresh session: no "Used on" badge, and the link says Start.
@@ -66,7 +66,7 @@ describe('the options on the dataset page', () => {
 
   it('opens the dataset on that version when the old Use address is visited', async () => {
     const { router } = await renderApp('/datasets/ds_1/dsv_2/use', server());
-    await screen.findByRole('list', { name: 'Contents of v2' });
+    await screen.findByRole('tab', { name: /Images/ });
     expect(router.state.location.pathname).toBe('/datasets/ds_1');
     expect(router.state.location.search).toEqual({ version: 'dsv_2' });
   });

@@ -543,7 +543,7 @@ describe('the Evaluate a model page: the rest of the app', () => {
         { outputId: 'ev_0123456789abcdef', tool: 'evaluate', kind: 'evaluation', jobId: '1001', versionId: 'dsv_3', settings: { modelRunId: 'train-a', split: 'val', baseModel: 'yolo26s' }, state: 'COMPLETED', percent: 100, createdAt: '2026-12-22T14:08:00+00:00', endedAt: '2026-12-22T14:12:00+00:00', error: null, result: { evaluationId: 'ev_0123456789abcdef' } },
       ],
     }));
-    await renderApp('/datasets/ds_1', mock);
+    await renderApp('/datasets/ds_1?tab=overview', mock);
     const made = await screen.findByRole('region', { name: /Made from/ });
     expect(await within(made).findByText('Evaluate a model')).toBeInTheDocument();
     expect(within(made).getByText('yolo26s, Validation')).toBeInTheDocument();
