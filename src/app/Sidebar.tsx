@@ -109,7 +109,7 @@ function RunsLine({ entry, open, current }: { entry: PanelEntry; open: boolean; 
   const { Icon, label, link } = entry;
   return (
     <WithTip open={open} label={count > 0 ? `${label}, ${count} active` : label}>
-      <Link {...link} className={`side-item${current ? ' on' : ''}`} aria-label={label} aria-current={current ? 'page' : undefined}>
+      <Link {...link} className={`side-item${current ? ' on' : ''}`} aria-label={open ? undefined : (count > 0 ? `${label}, ${count} active` : label)} aria-current={current ? 'page' : undefined}>
         <Icon aria-hidden="true" />
         {open ? (
           <>

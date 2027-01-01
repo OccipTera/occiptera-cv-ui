@@ -258,7 +258,7 @@ describe('the panel Runs line', () => {
   it('shows the number of active runs, and no badge when none are', async () => {
     const active = fixture.slice(0, 3);
     const busy = await renderApp('/runs', server({ activity: active }));
-    const line = () => within(screen.getByRole('complementary', { name: 'Navigation' })).getByRole('link', { name: 'Runs' });
+    const line = () => within(screen.getByRole('complementary', { name: 'Navigation' })).getByRole('link', { name: /^Runs/ });
     expect(await within(line()).findByText('3 active')).toBeInTheDocument();
     expect(line()).toHaveAttribute('aria-current', 'page');
     busy.unmount();

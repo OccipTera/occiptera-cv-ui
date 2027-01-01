@@ -5,7 +5,7 @@ import { BrainCircuit, FileCode, Gauge, Package, RefreshCcwDot, type LucideIcon 
  * work; the rest are previews that cannot start anything. A real option replaces a mock by changing its entry to `live` and adding its page to
  * `OptionRoutePage.tsx`.
  */
-export type OptionId = 'train' | 'export' | 'custom-script' | 'experiment' | 'reinforcement-learning' | 'evaluate-model';
+export type OptionId = 'train' | 'export' | 'custom-script' | 'reinforcement-learning' | 'evaluate-model';
 
 interface DatasetOption {
   id: OptionId;

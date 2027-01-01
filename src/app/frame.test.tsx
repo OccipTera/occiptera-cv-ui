@@ -48,14 +48,14 @@ describe('the side panel', () => {
     expect(await nav.findByRole('button', { name: 'Account: Test User' })).toBeInTheDocument();
     // Tools is not built yet; Runs is, between Models and Linked Resources.
     expect(nav.queryByRole('link', { name: 'Tools' })).toBeNull();
-    expect(nav.getByRole('link', { name: 'Runs' })).toHaveAttribute('href', expect.stringContaining('/runs'));
+    expect(nav.getByRole('link', { name: /^Runs/ })).toHaveAttribute('href', expect.stringContaining('/runs'));
   });
 
   it('shows the number of active runs on the Runs line, and no badge when none are', async () => {
     const mock = server();
     mock.on('GET', '/api/v1/me/activity', () => ({ items: [{ kind: 'tracking' }, { kind: 'training' }, { kind: 'export' }] }));
     const busy = await renderApp('/', mock);
-    const line = () => within(panel()).getByRole('link', { name: 'Runs' });
+    const line = () => within(panel()).getByRole('link', { name: /^Runs/ });
     expect(await within(line()).findByText('3 active')).toBeInTheDocument();
     expect(line()).not.toHaveAttribute('aria-current');
     busy.unmount();
