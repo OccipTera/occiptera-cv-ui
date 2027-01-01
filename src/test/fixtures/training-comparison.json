@@ -148,7 +148,9 @@
       "family": "ultralytics.detect",
       "finishedAt": "2026-11-19T11:00:00+00:00",
       "modelId": "yolov8n",
+      "name": "yolov8n-1",
       "runId": "train-a",
+      "runNumber": 1,
       "settings": {
         "family": "ultralytics.detect",
         "task": "detect"
@@ -302,7 +304,9 @@
       "family": "ultralytics.detect",
       "finishedAt": "2026-11-19T13:00:00+00:00",
       "modelId": "yolov8n",
+      "name": "yolov8n-2",
       "runId": "train-b",
+      "runNumber": 2,
       "settings": {
         "family": "ultralytics.detect",
         "task": "detect"
