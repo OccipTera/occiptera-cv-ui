@@ -8,13 +8,20 @@ describe('parseDatasetSearch', () => {
     ).toEqual({ version: 'dsv_1', tab: 'overview', split: 'train', cls: '3', finding: 'tiny', every: 'all', labels: 'off', frame: 12 });
   });
 
-  it('keeps the tab only when it is one of the three', () => {
+  it('keeps the tab only when it is one of the four', () => {
     expect(parseDatasetSearch({ tab: 'images' })).toEqual({ tab: 'images' });
     expect(parseDatasetSearch({ tab: 'health' })).toEqual({ tab: 'health' });
+    expect(parseDatasetSearch({ tab: 'runs' })).toEqual({ tab: 'runs' });
     expect(parseDatasetSearch({ tab: 'overview' })).toEqual({ tab: 'overview' });
-    expect(parseDatasetSearch({ tab: 'runs' })).toEqual({});
     expect(parseDatasetSearch({ tab: 'nonsense' })).toEqual({});
     expect(parseDatasetSearch({})).toEqual({});
+  });
+
+  it('keeps the ticked runs as the safe ids, each once', () => {
+    expect(parseDatasetSearch({ pick: 'tr-a,tr-b' })).toEqual({ pick: 'tr-a,tr-b' });
+    expect(parseDatasetSearch({ pick: 'tr-a,tr-a' })).toEqual({ pick: 'tr-a' });
+    expect(parseDatasetSearch({ pick: 'bad id' })).toEqual({});
+    expect(parseDatasetSearch({ pick: '' })).toEqual({});
   });
 
   it('keeps split, every and labels only when they are the one value each', () => {

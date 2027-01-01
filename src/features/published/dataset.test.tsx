@@ -13,6 +13,17 @@ function version(number: number, over: Record<string, unknown> = {}) {
   };
 }
 
+/** A finished training run of the dataset, as the runs list carries it: the comparison can tick it. */
+function trainRun(trainingRunId: string, over: Record<string, unknown> = {}) {
+  return {
+    runId: trainingRunId, jobId: '1001', jobName: 'yolo26n', kind: 'training', state: 'COMPLETED', percent: 100, stage: null, error: null, ended: true, cancellable: false, title: '',
+    datasetId: 'ds_1', datasetName: 'Street', versionId: 'dsv_1', versionName: 'v1', task: 'detect', score: 0.5, scoreName: 'mAP50-95',
+    placement: null, trainingRunId, evaluationId: null, exportId: null, predictionId: null,
+    startedAt: '2026-12-20T12:00:00Z', finishedAt: '2026-12-20T12:00:00Z', queuedAt: null, currentFrame: null, totalFrames: null, queuePosition: null,
+    ...over,
+  };
+}
+
 
 function server(opts: { versions?: unknown[]; outputs?: Record<string, unknown[]>; dataset?: Record<string, unknown> } = {}) {
   const mock = mockApi();
@@ -267,9 +278,15 @@ describe('the tabs and the header of the dataset page', () => {
     expect(await screen.findByRole('tab', { name: /Health/ })).toHaveAttribute('aria-selected', 'true');
     expect(router.state.location.search).toEqual({ tab: 'health' });
     await userEvent.keyboard('{ArrowRight}');
+    expect(await screen.findByRole('tab', { name: /Runs/ })).toHaveAttribute('aria-selected', 'true');
+    expect(router.state.location.search).toEqual({ tab: 'runs' });
+    await userEvent.keyboard('{ArrowRight}');
     expect(await screen.findByRole('tab', { name: /Overview/ })).toHaveAttribute('aria-selected', 'true');
     expect(router.state.location.search).toEqual({ tab: 'overview' });
     expect(screen.getByRole('list', { name: 'Contents of v2' })).toBeInTheDocument();
+    await userEvent.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Runs/ })).toHaveAttribute('aria-selected', 'true'));
+    expect(router.state.location.search).toEqual({ tab: 'runs' });
     await userEvent.keyboard('{ArrowLeft}');
     await waitFor(() => expect(screen.getByRole('tab', { name: /Health/ })).toHaveAttribute('aria-selected', 'true'));
     expect(router.state.location.search).toEqual({ tab: 'health' });
@@ -323,6 +340,55 @@ describe('the tabs and the header of the dataset page', () => {
     await userEvent.click(within(screen.getByRole('region', { name: 'Versions' })).getByRole('button', { name: /v1/ }));
     expect(await screen.findByRole('list', { name: 'Contents of v1' })).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ version: 'dsv_1', tab: 'overview', every: 'all', labels: 'off' });
+  });
+});
+
+describe('the Runs tab of the dataset page', () => {
+  it('tab=runs opens the tab, the table asks for this dataset only, and the link carries the same filter', async () => {
+    const mock = server();
+    mock.on('GET', '/api/v1/runs', () => ({ items: [trainRun('tr-a'), trainRun('tr-b')], nextCursor: null }));
+    await renderApp('/datasets/ds_1?tab=runs', mock);
+    expect(await screen.findByRole('tab', { name: /Runs/ })).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(mock.callsTo('/api/v1/runs').length).toBeGreaterThan(0));
+    const asked = mock.callsTo('/api/v1/runs')[0]!.url.searchParams;
+    expect(asked.get('datasetId')).toBe('ds_1');
+    expect(asked.get('version')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open in Runs' })).toHaveAttribute('href', '/runs?dataset=ds_1');
+    // The table lists the dataset's runs and hides the Dataset column.
+    expect(screen.queryByRole('columnheader', { name: 'Dataset' })).toBeNull();
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(1);
+  });
+
+  it('the tab label carries the count only when the API sends no next page', async () => {
+    const whole = server();
+    whole.on('GET', '/api/v1/runs', () => ({ items: [trainRun('tr-a')], nextCursor: null }));
+    const first = await renderApp('/datasets/ds_1?tab=runs', whole);
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Runs/ })).toHaveTextContent('Runs1'));
+    first.unmount();
+
+    const more = server();
+    more.on('GET', '/api/v1/runs', () => ({ items: [trainRun('tr-a')], nextCursor: 'c2' }));
+    await renderApp('/datasets/ds_1?tab=runs', more);
+    await waitFor(() => expect(screen.getByRole('tab', { name: /^Runs$/ })).toBeInTheDocument());
+  });
+
+  it('the ticks live in the address as pick and the Compare button opens the comparison', async () => {
+    const mock = server();
+    mock.on('GET', '/api/v1/runs', () => ({ items: [trainRun('tr-a'), trainRun('tr-b')], nextCursor: null }));
+    const { router } = await renderApp('/datasets/ds_1?tab=runs', mock);
+    const boxes = await screen.findAllByRole('checkbox');
+    await userEvent.click(boxes[0]!);
+    await userEvent.click(boxes[1]!);
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'runs', pick: 'tr-a,tr-b' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Compare' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/runs/compare'));
+  });
+
+  it('the empty state says no runs yet and points at training', async () => {
+    const mock = server();
+    mock.on('GET', '/api/v1/runs', () => ({ items: [], nextCursor: null }));
+    await renderApp('/datasets/ds_1?tab=runs', mock);
+    expect(await screen.findByText(/No runs yet\./)).toBeInTheDocument();
   });
 });
 

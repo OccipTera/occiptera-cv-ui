@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleAlert, CircleCheck, Download, ExternalLink, RotateCw, Square } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { activityLabel } from '@/features/jobs/activity.ts';
 import { QueryFailed, RunNameCell } from '@/features/jobs/RunsCard.tsx';
@@ -44,6 +44,8 @@ export interface RunsTableProps {
   filters?: RunsFilters;
   /** Clears the filters; shown on the "no runs match" empty state. */
   onClearFilters?: () => void;
+  /** The heading a page puts inside the table's box (the dataset page's "Runs on this dataset" and its link); the /runs page leaves it out. */
+  header?: ReactNode;
 }
 
 /** A finished export's file: the API hands back a short-lived url, and the anchor download saves it. */
@@ -126,7 +128,7 @@ function OpenButton({ run }: { run: HomeRun }) {
  * One table of every run: the filters live in the address and the list reads them; live updates come from the
  * `activity.changed` event (the query key starts with `['activity', 'runs']`), and paging is the cursor the API sends.
  */
-export function RunsTable({ api, datasetId, filters, onClearFilters, selection }: RunsTableProps) {
+export function RunsTable({ api, datasetId, filters, onClearFilters, selection, header }: RunsTableProps) {
   const effective: RunsFilters = { ...(filters ?? EMPTY_FILTERS), dataset: datasetId ?? filters?.dataset ?? '' };
   const query = useInfiniteQuery(runsListOptions(api, effective));
   const cancel = useCancelRun();
@@ -152,7 +154,8 @@ export function RunsTable({ api, datasetId, filters, onClearFilters, selection }
   if (query.isError) return <QueryFailed text="The runs could not be loaded." onRetry={() => void query.refetch()} />;
 
   if (rows.length === 0) {
-    return filtersActive(effective) ? (
+    // The dataset page scopes the list to one dataset, so its empty state is the "no runs yet" one, not the filters one.
+    return filtersActive(effective) && datasetId === undefined ? (
       <div className="runs-empty">
         <p>No runs match these filters</p>
         {onClearFilters ? <Button onClick={onClearFilters}>Clear filters</Button> : null}
@@ -174,6 +177,7 @@ export function RunsTable({ api, datasetId, filters, onClearFilters, selection }
   return (
     <>
       <section className="box runs-box">
+        {header ? <div className="box-head">{header}</div> : null}
         <div className="home-scr runs-scr">
           <table className={`dt runs-table${datasetId ? ' runs-table--no-dataset' : ''}${selection ? ' runs-table--ticks' : ''}`} aria-label="Runs">
             <thead>

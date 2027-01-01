@@ -119,6 +119,8 @@ function mockApi(page, { failImages = 0, emptyImages = false, pictures, jobDelet
       });
     }
     if (p === '/api/v1/datasets/ds_1/versions') return json(route, { items: VERSIONS, nextCursor: null });
+    // The Runs tab's count asks for the dataset's runs on every tab; an empty list keeps the console quiet.
+    if (p === '/api/v1/runs') return json(route, { items: [], nextCursor: null });
     if (/^\/api\/v1\/datasets\/ds_1\/versions\/[^/]+\/health$/.test(p)) return json(route, { state: 'none', percent: 0 });
     if (/^\/api\/v1\/datasets\/ds_1\/versions\/[^/]+\/outputs$/.test(p)) return json(route, { items: [], nextCursor: null });
     if (/^\/api\/v1\/datasets\/ds_1\/versions\/[^/]+\/images$/.test(p)) {

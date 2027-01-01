@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { ChartBar, Clapperboard, Ellipsis, GitCommitVertical, Pencil, TriangleAlert } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent } from 'react';
@@ -13,6 +13,8 @@ import './DatasetPage.css';
 import { Select } from '@/shared/ui/Select.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
+import { parsePickIds } from '@/features/runs/comparable.ts';
+import { runsListOptions } from '@/features/runs/runsList.ts';
 import { Breadcrumb } from './Breadcrumb.tsx';
 import { HealthTab } from './health/HealthTab.tsx';
 import { versionHealthOptions } from './health/queries.ts';
@@ -20,6 +22,7 @@ import { ImagesTab, versionStateText } from './images/ImagesTab.tsx';
 import type { DatasetSearch } from './images/search.ts';
 import { Readiness } from './readiness/Readiness.tsx';
 import { datasetOptions, datasetVersionsOptions } from './queries.ts';
+import { RunsTab } from './runs-tab/RunsTab.tsx';
 
 function splitText(split: Record<string, unknown>): string {
   const train = Number(split.train ?? 0);
@@ -28,8 +31,8 @@ function splitText(split: Record<string, unknown>): string {
 }
 
 type Tab = NonNullable<DatasetSearch['tab']>;
-/** The tabs in order; the Runs tab joins between Health and Overview in the next brief. */
-const TABS: Tab[] = ['images', 'health', 'overview'];
+/** The tabs in order: the Runs tab sits between Health and Overview. */
+const TABS: Tab[] = ['images', 'health', 'runs', 'overview'];
 
 /** One row per class, its bar as long as its share of the largest class. Rows named by a rare-class warning are marked. */
 function ClassBalance({ counts, names, colors, rareIds }: { counts: Record<string, number>; names?: Record<string, string | null> | null; colors?: Record<string, string> | null; rareIds: Set<string> }) {
@@ -78,10 +81,24 @@ export function DatasetPage() {
   const selected = items.find((v) => v.versionId === search.version) ?? items.find((v) => v.state === 'ready') ?? items[0] ?? null;
   // The selected version's health, for the readiness line: the same key as the Health box, so the query is shared.
   const health = useQuery(versionHealthOptions(api, datasetId, selected?.state === 'ready' ? selected.versionId : ''));
+  // The Runs tab's count: the same key as the table's list, so the query is shared; the number shows only when the API sends no next page.
+  const runsList = useInfiniteQuery(runsListOptions(api, { kind: [], dataset: datasetId, status: '' }));
+  const pages = runsList.data?.pages;
+  const runsCount = pages && pages.length === 1 && pages[0] && !pages[0].nextCursor ? pages[0].items.length : undefined;
+  // The ticked runs live in the address as `pick`, as on /runs, so Back and reload keep them.
+  const picked = parsePickIds(search.pick);
+  const setPicks = (next: string[]) =>
+    void navigate({
+      to: '/datasets/$datasetId',
+      params: { datasetId },
+      search: (prev: DatasetSearch) => ({ ...prev, pick: next.length > 0 ? next.join(',') : undefined }),
+      replace: true,
+    });
 
   const [renaming, setRenaming] = useState<string | null>(null);
   const imagesTabRef = useRef<HTMLButtonElement>(null);
   const healthTabRef = useRef<HTMLButtonElement>(null);
+  const runsTabRef = useRef<HTMLButtonElement>(null);
   const overviewTabRef = useRef<HTMLButtonElement>(null);
   const rename = useMutation({
     mutationFn: async (name: string) =>
@@ -122,7 +139,7 @@ export function DatasetPage() {
     if (next === tab) return;
     void navigate({ to: '/datasets/$datasetId', params: { datasetId }, search: (prev: DatasetSearch) => ({ ...prev, tab: next }) });
   };
-  const tabRef = (which: Tab) => (which === 'images' ? imagesTabRef : which === 'health' ? healthTabRef : overviewTabRef);
+  const tabRef = (which: Tab) => (which === 'images' ? imagesTabRef : which === 'health' ? healthTabRef : which === 'runs' ? runsTabRef : overviewTabRef);
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
     event.preventDefault();
@@ -260,6 +277,20 @@ export function DatasetPage() {
           type="button"
           role="tab"
           className="ds-tab"
+          id="ds-tab-runs"
+          aria-selected={tab === 'runs'}
+          aria-controls="ds-panel"
+          tabIndex={tab === 'runs' ? 0 : -1}
+          ref={runsTabRef}
+          onClick={() => selectTab('runs')}
+          onKeyDown={onTabKey}
+        >
+          Runs{runsCount !== undefined ? <span className="num">{runsCount}</span> : null}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="ds-tab"
           id="ds-tab-overview"
           aria-selected={tab === 'overview'}
           aria-controls="ds-panel"
@@ -284,6 +315,8 @@ export function DatasetPage() {
           ) : (
             <p className="box-empty">{versionStateText(selected)}</p>
           )
+        ) : tab === 'runs' ? (
+          <RunsTab datasetId={datasetId} selection={{ selected: picked, onToggle: (runId) => setPicks(picked.includes(runId) ? picked.filter((one) => one !== runId) : [...picked, runId]), onClear: () => setPicks([]) }} />
         ) : (
           <>
             {selected ? (
