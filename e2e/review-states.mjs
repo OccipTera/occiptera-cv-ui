@@ -184,7 +184,7 @@ for (const theme of ['light', 'dark']) {
   for (const [name, options] of uploadStates) {
     const page = await openPage(theme, { picture: 'ok', tooLarge: options.tooLarge });
     await page.goto(`${APP}/`, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('heading', { level: 1, name: 'Video annotation projects' }).waitFor({ state: 'visible', timeout: 8000 });
+    await page.getByRole('heading', { level: 1, name: 'Home' }).waitFor({ state: 'visible', timeout: 8000 });
     await page.getByRole('button', { name: 'New job' }).click();
     await page.getByRole('dialog', { name: 'New job' }).waitFor({ state: 'visible', timeout: 8000 });
     await page.getByLabel('Job name').fill('Test job');

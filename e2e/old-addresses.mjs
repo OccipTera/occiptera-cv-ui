@@ -167,14 +167,14 @@ const rows = [
   { address: '/models/train-1', opensPath: '/models/train-1', opensText: 'yolov8n', keepsSearch: [] },
   { address: '/models/train-1/try', opensPath: '/models/train-1/try', opensText: 'Try this model', keepsSearch: [] },
   { address: '/models/train-1/try?prediction=pr_1', opensPath: '/models/train-1/try', opensText: 'Try this model', keepsSearch: ['prediction=pr_1'] },
-  { address: '/', opensPath: '/', opensText: 'Video annotation projects', keepsSearch: [] },
+  { address: '/', opensPath: '/', opensText: 'Continue working', keepsSearch: [] },
   // The callback address is replaced by the return-to page before the router starts; with no sign-in pending that is Home.
-  { address: '/auth/callback', opensPath: '/', opensText: 'Video annotation projects', keepsSearch: [] },
+  { address: '/auth/callback', opensPath: '/', opensText: 'Continue working', keepsSearch: [] },
   { address: '/settings', opensPath: '/settings', opensText: 'Settings', keepsSearch: [] },
   { address: '/settings/machines', opensPath: '/settings/machines', opensText: 'Linked Resources', keepsSearch: [] },
   { address: '/dev/ui', opensPath: '/dev/ui', opensText: 'UI gallery', keepsSearch: [] },
   // An unknown address ends at Home, so Back does not return to the bad address.
-  { address: '/no/such/page', opensPath: '/', opensText: 'Video annotation projects', keepsSearch: [] },
+  { address: '/no/such/page', opensPath: '/', opensText: 'Continue working', keepsSearch: [] },
 ];
 
 for (const row of rows) {
