@@ -91,9 +91,9 @@ for (const which of ['warnings', 'single-class', 'ok']) {
 state.which = 'warnings';
 await visit('/datasets/ds_1/dsv_1/train'.replace('dsv_1', VERSIONS.warnings.versionId), '.train-layout');
 check((await page.locator('.train-setup').first().evaluate((el) => el.firstElementChild.classList.contains('readiness-line'))), 'train: the line is the first thing in Setup');
-check((await page.getByRole('button', { name: 'Show' }).getAttribute('aria-expanded')) === 'false', 'train: collapsed by default');
+check((await page.getByRole('button', { name: 'Show', exact: true }).getAttribute('aria-expanded')) === 'false', 'train: collapsed by default');
 for (const theme of ['light', 'dark']) await shot('train', 'collapsed', theme);
-await page.getByRole('button', { name: 'Show' }).click();
+await page.getByRole('button', { name: 'Show', exact: true }).click();
 check((await page.locator('.readiness-line .readiness-item').count()) === 2, 'train: Show lists the items');
 check((await page.getByRole('button', { name: 'Start training' }).isEnabled()), 'train: Start training stays enabled with warnings showing');
 for (const theme of ['light', 'dark']) await shot('train', 'expanded', theme);
@@ -103,10 +103,10 @@ check((await page.locator('.readiness-line').count()) === 0, 'train: no line whe
 for (const theme of ['light', 'dark']) await shot('train', 'clean', theme);
 state.which = 'warnings'; state.running = true;
 await visit('/datasets/ds_1/dsv_1/train?run=run-1', '.train-layout');
-await page.getByRole('button', { name: 'Show' }).click();
+await page.getByRole('button', { name: 'Show', exact: true }).click();
 check((await page.locator('.readiness-line .readiness-item').count()) === 2 && (await page.locator('.train-setup[data-locked]').count()) === 1, 'train running: the line stays readable while the form is locked');
-await page.getByRole('button', { name: 'Hide' }).click(); // the mock train-readiness-running shows the line collapsed
-check((await page.getByRole('button', { name: 'Show' }).getAttribute('aria-expanded')) === 'false', 'train running: collapsed for the screenshots');
+await page.getByRole('button', { name: 'Hide', exact: true }).click(); // the mock train-readiness-running shows the line collapsed
+check((await page.getByRole('button', { name: 'Show', exact: true }).getAttribute('aria-expanded')) === 'false', 'train running: collapsed for the screenshots');
 for (const theme of ['light', 'dark']) await shot('train', 'running', theme);
 
 check(problems.length === 0, 'no page errors ' + problems.join('; '));

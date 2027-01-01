@@ -10,7 +10,7 @@
     "test": "vitest run",
     "lint": "eslint src",
     "gen:api": "npx --yes openapi-typescript@7.9.1 contracts/openapi.v1.json -o src/shared/api/schema.d.ts",
-    "e2e": "node e2e/annotate.mjs && node e2e/annotate.mjs 1500x950 && node e2e/flow.mjs && node e2e/lifecycle.mjs && node e2e/review-fix.mjs && node e2e/train.mjs && node e2e/terminal.mjs && node e2e/cards.mjs && node e2e/core-flow.mjs && node e2e/compute.mjs && node e2e/datasets-size.mjs && node e2e/old-addresses.mjs && node e2e/whole-flow.mjs"
+    "e2e": "node e2e/annotate.mjs && node e2e/annotate.mjs 1500x950 && node e2e/flow.mjs && node e2e/lifecycle.mjs && node e2e/review-fix.mjs && node e2e/train.mjs && node e2e/terminal.mjs && node e2e/cards.mjs && node e2e/core-flow.mjs && node e2e/compute.mjs && node e2e/datasets-size.mjs && node e2e/old-addresses.mjs && node e2e/whole-flow.mjs && node e2e/background-upload.mjs && node e2e/classification.mjs && node e2e/compare.mjs && node e2e/datasets-search.mjs && node e2e/detection-gate.mjs && node e2e/evaluate.mjs && node e2e/export-retry.mjs && node e2e/frame.mjs && node e2e/gpu-pick.mjs && node e2e/health.mjs && node e2e/home.mjs && node e2e/job-name.mjs && node e2e/licence.mjs && node e2e/machines-gpu-off.mjs && node e2e/model-export.mjs && node e2e/model-licence-options.mjs && node e2e/obb.mjs && node e2e/player-states.mjs && node e2e/readiness.mjs && node e2e/review-states.mjs && node e2e/segmentation.mjs && node e2e/sign-in.mjs && node e2e/signin.mjs && node e2e/step-bar.mjs && node e2e/try-model.mjs && node e2e/upload.mjs && node e2e/uploads-indicator.mjs"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.30.0",

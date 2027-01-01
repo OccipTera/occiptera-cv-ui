@@ -84,7 +84,7 @@ const RESULT = {
   'result-mismatch': ev({ placement: 'machine', model: { ...ev().model, baseModel: 'yolo26n', runId: 'train-b' }, classes: ['car', 'person', 'bus', 'truck', 'bike'], document: doc({ mismatch: true }) }),
 };
 const WANT = {
-  'start-loading': ['Evaluate a model on Parking lot cams v3'],
+  'start-loading': ['Parking lot cams', 'Evaluate a model'],
   'start-empty': ['You have no trained model yet.', 'Train a model on this version'],
   'start-list': ['4 of 4 classes match', '2 of 4 classes match. Not in this version: bus. Only in this version: truck, bike.', 'Evaluating segmentation models comes later.', 'Earlier evaluations on this version'],
   'start-limit': ['An evaluation is already running.'],

@@ -60,6 +60,9 @@ await page.route('http://api.test/**', async (route) => {
       : { outputId: 'run-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: 'timm-convnext-tiny' }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-14T10:00:00+00:00', endedAt: '2026-11-14T10:30:00+00:00', error: null, result: { modelRunId: 'run-1' } };
     return json(route, { items: [run1] });
   }
+  if (p === '/api/v1/datasets') return json(route, { items: [] });
+  if (p === '/api/v1/models') return json(route, []);
+  if (p === '/api/v1/training-runs/run-1/predictions') return json(route, { runnable: false, items: [] });
   if (p === '/api/v1/compute/targets') return json(route, { default: 'cloud', targets: [{ type: 'cloud', available: true }] });
   if (p === '/api/v1/compute/machines') return json(route, { items: [] });
   if (p === '/api/v1/catalog/training-models') return json(route, fx('training-models.json'));
