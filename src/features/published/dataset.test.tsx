@@ -94,7 +94,7 @@ describe('the dataset page', () => {
     expect(rows[2]).toHaveTextContent('v1');
     expect(rows[2]).toHaveTextContent('yolov8n, 50 epochs, 640 px');
     expect(within(rows[0]!).getByRole('link', { name: 'Run again' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?from=train-b');
-    expect(within(rows[1]!).getByRole('link', { name: 'Run again' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export?from=exp_1');
+    expect(within(rows[1]!).getByRole('link', { name: 'Run again' })).toHaveAttribute('href', '/tools/export?dataset=ds_1&version=dsv_2&from=exp_1');
   });
 
   it('shows a run that is still going with its progress, not a state badge', async () => {

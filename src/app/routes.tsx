@@ -28,6 +28,7 @@ import { HealthPage } from '@/features/published/health/HealthPage.tsx';
 import { ModelPage } from '@/features/published/models/ModelPage.tsx';
 import { TryModelPage } from '@/features/published/models/try/TryModelPage.tsx';
 import { OptionRoutePage } from '@/features/published/OptionRoutePage.tsx';
+import { ExportToolPage } from '@/features/published/export/ExportToolPage.tsx';
 import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
 import { ModelsPage } from '@/features/library/ModelsPage.tsx';
 import { RunsPage } from '@/features/runs/RunsPage.tsx';
@@ -249,6 +250,22 @@ const toolsTrainRoute = createRoute({
   component: () => <ViewSlot><TrainDatasetStep /></ViewSlot>,
 });
 
+/** The Export tool: the dataset step, the format step, the summary and the recent exports; the old dataset-page address redirects here. */
+const toolsExportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'tools/export',
+  validateSearch: (search: Record<string, unknown>): { dataset?: string; version?: string; from?: string } => {
+    const out: { dataset?: string; version?: string; from?: string } = {};
+    // The router parses an all-digit value as a number; ids are text, so it is turned back into one.
+    const text = (value: unknown) => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
+    if (text(search.dataset)) out.dataset = text(search.dataset);
+    if (text(search.version)) out.version = text(search.version);
+    if (text(search.from)) out.from = text(search.from);
+    return out;
+  },
+  component: () => <ViewSlot><ExportToolPage /></ViewSlot>,
+});
+
 /** Every run in one table; the filters (kind, dataset, status) and the ticked runs (pick) live in the address. */
 const runsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -336,6 +353,10 @@ const optionRoute = createRoute({
     if (text(search.pick)) out.pick = text(search.pick);
     return out;
   },
+  // The Export tool moved to /tools/export; the old address keeps its dataset, version and from.
+  beforeLoad: ({ params, search }) => {
+    if (params.optionId === 'export') throw redirect({ to: '/tools/export', search: { dataset: params.datasetId, version: params.versionId, ...(search.from ? { from: search.from } : {}) } });
+  },
   component: OptionRoutePage,
 });
 
@@ -420,6 +441,7 @@ const routeTree = rootRoute.addChildren([
   modelsRoute,
   toolsRoute,
   toolsTrainRoute,
+  toolsExportRoute,
   runsRoute,
   runsCompareRoute,
   modelRoute,

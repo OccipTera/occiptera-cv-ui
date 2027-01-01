@@ -41,10 +41,10 @@ describe('runLink', () => {
     });
   });
 
-  it('opens an export on the version’s export option and an evaluation on its evaluate-model option', () => {
+  it('opens an export on the Export tool and an evaluation on its evaluate-model option', () => {
     expect(runLink(ref({ kind: 'export', datasetId: 'ds_1', versionId: 'dsv_1' }))).toEqual({
-      to: '/datasets/$datasetId/$versionId/$optionId',
-      params: { datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'export' },
+      to: '/tools/export',
+      search: { dataset: 'ds_1', version: 'dsv_1' },
     });
     expect(runLink(ref({ kind: 'evaluation', datasetId: 'ds_1', versionId: 'dsv_1', evaluationId: 'ev1' }))).toEqual({
       to: '/datasets/$datasetId/$versionId/$optionId',
@@ -92,8 +92,8 @@ describe('runAgainLink', () => {
 
   it('starts an export or an evaluation on the version’s option', () => {
     expect(runAgainLink(ref({ kind: 'export', datasetId: 'ds_1', versionId: 'dsv_1' }))).toEqual({
-      to: '/datasets/$datasetId/$versionId/$optionId',
-      params: { datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'export' },
+      to: '/tools/export',
+      search: { dataset: 'ds_1', version: 'dsv_1' },
     });
     expect(runAgainLink(ref({ kind: 'evaluation', datasetId: 'ds_1', versionId: 'dsv_1' }))).toEqual({
       to: '/datasets/$datasetId/$versionId/$optionId',

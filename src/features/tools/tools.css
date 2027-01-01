@@ -67,3 +67,39 @@ a.train-ds-row:focus-visible { outline: 2px solid var(--rail-focus); outline-off
   .train-ds-text { grid-row: 1; grid-column: 2; }
   .train-ds-right { grid-row: 2; grid-column: 2; }
 }
+
+/* The tool pages' shared layout (#837): the steps column beside the summary column, the recent-runs card under both. */
+.tool-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-4); align-items: start; }
+@media (max-width: 1180px) { .tool-layout { grid-template-columns: minmax(0, 1fr); } }
+.tool-layout-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.tool-layout-side { min-width: 0; }
+.tool-summary-body { display: flex; flex-direction: column; gap: var(--space-3); padding: 14px 16px 16px; }
+.tool-summary-rows { margin: 0; display: flex; flex-direction: column; gap: 10px; font-size: var(--text-sm); }
+.tool-summary-row { display: flex; justify-content: space-between; gap: 16px; }
+.tool-summary-row dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.tool-summary-start { width: 100%; height: 36px; }
+.tool-summary-hint { margin: 0; font-size: var(--text-xs); }
+.tool-recent { margin-top: var(--space-4); }
+/* The runs table sits inside the recent card, so its own box adds no second border. */
+.tool-recent .runs-box { border: 0; border-radius: 0; background: transparent; }
+.tool-recent .runs-shown { padding: 0 16px 10px; }
+
+/* The format step's body; the latest-export card's body is the app's .export-tool-body with this padding. */
+.tool-format-body { display: flex; flex-direction: column; gap: var(--space-3); padding: 16px; }
+.tool-latest-body { padding: 14px 16px 16px; }
+
+/* The chosen dataset in a tool page's first step: the picture, the name and its version, the fact line, the health, Change. */
+.tool-ds-chosen { display: flex; align-items: center; gap: 16px; padding: 16px; }
+.tool-ds-chosen-pic { width: 104px; }
+.tool-ds-chosen-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.tool-ds-chosen-name { display: flex; align-items: center; gap: 10px; }
+.tool-ds-chosen-name .train-ds-name { flex: 1; }
+.tool-ds-chosen-name .select-trigger { height: 28px; }
+.tool-ds-fact { margin: 0; }
+.tool-ds-health { display: flex; align-items: center; gap: 12px; font-size: var(--text-sm); }
+.tool-ds-warnings { display: inline-flex; align-items: center; gap: 6px; color: var(--warn); }
+.tool-ds-warnings svg { width: 14px; height: 14px; stroke-width: 1.75; }
+@media (max-width: 800px) {
+  .tool-ds-chosen { flex-wrap: wrap; }
+  .tool-ds-chosen-pic { width: 100%; aspect-ratio: 16 / 5; }
+}
