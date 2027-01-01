@@ -77,6 +77,9 @@ What each script covers:
 - `old-addresses.mjs`: every address of the app (workspace#818): each route of `src/app/routes.tsx` and each old address the redesign
   READMEs keep (784, 786, 788, 790, 792) — one table row per address, checking the final pathname, a heading or role+name, and the
   search values that must survive; an unknown address ends at Home, a locked job's page redirects to its furthest unlocked step.
+- `whole-flow.mjs`: the whole path in one browser script (workspace#818): a new video becomes a job, a box is drawn on the canvas,
+  tracking runs, a flagged frame is accepted, a version is published, a model is trained and the model is tried on an image — one
+  stateful mocked API that moves on as the person acts, steps reached through the app's own buttons and links, found by role and name.
 
 In CI (`.github/workflows/ci.yml`, job `web-e2e`) the same scripts run against the dev server with the runner's Chrome
 (`CHROME=/usr/bin/google-chrome`, `CI=true` adds `--no-sandbox`). Software rendering there is slower than a desktop GPU, so
