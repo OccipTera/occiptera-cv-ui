@@ -428,17 +428,22 @@ describe('the overview page', () => {
     return mock;
   }
 
-  it('shows the figures, the recent jobs cards and what is running', async () => {
+  it('shows the stage strip, the continue working cards and what is running', async () => {
     await renderApp('/', homeServer());
-    expect(await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
 
-    const figures = screen.getByRole('list', { name: 'Figures' });
-    expect(within(figures).getByText('Jobs')).toBeInTheDocument();
-    expect(within(figures).getByText('Objects labeled')).toBeInTheDocument();
-    expect(within(figures).getByText('Frames reviewed')).toBeInTheDocument();
+    const stages = screen.getByRole('navigation', { name: 'Stages' });
+    expect(within(stages).getByRole('link', { name: /Jobs/ })).toHaveAttribute('href', '/jobs?status=all&q=');
+    expect(within(stages).getByRole('link', { name: /Datasets/ })).toHaveAttribute('href', '/datasets');
+    expect(within(stages).getByRole('link', { name: /Models/ })).toHaveAttribute('href', '/models');
+    // Each cell carries its count and, when the API gives one, its small line of real data.
+    expect(within(stages).getByText('2')).toBeInTheDocument();
+    expect(stages).toHaveTextContent('12 objects labeled');
+    expect(stages).toHaveTextContent('240 frames');
+    expect(stages).toHaveTextContent('Newest: yolov8n');
 
-    const recent = screen.getByRole('region', { name: 'Recent jobs' });
-    const viewAll = within(recent).getByRole('link', { name: 'View all jobs' });
+    const recent = screen.getByRole('region', { name: 'Continue working' });
+    const viewAll = within(recent).getByRole('link', { name: 'All jobs' });
     expect(viewAll.getAttribute('href')).toMatch(/^\/jobs/);
     expect(within(recent).getByRole('button', { name: 'Upload a new video' })).toBeInTheDocument();
     expect(within(recent).getByRole('article', { name: 'Street cars' })).toBeInTheDocument();
@@ -501,16 +506,16 @@ describe('the overview page', () => {
     expect(within(models).getByRole('cell', { name: 'Top-1 accuracy 0.92' })).toBeInTheDocument();
   });
 
-  it('opens the job from a card in Recent jobs', async () => {
+  it('opens the job from a card in Continue working', async () => {
     const { router } = await renderApp('/', homeServer());
-    const recent = await screen.findByRole('region', { name: 'Recent jobs' });
+    const recent = await screen.findByRole('region', { name: 'Continue working' });
     await userEvent.click(within(recent).getByRole('article', { name: 'Street cars' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1/annotate'));
   });
 
   it('opens the New job dialog from the upload tile and from the page header', async () => {
     await renderApp('/', homeServer());
-    const recent = await screen.findByRole('region', { name: 'Recent jobs' });
+    const recent = await screen.findByRole('region', { name: 'Continue working' });
     await userEvent.click(within(recent).getByRole('button', { name: 'Upload a new video' }));
     expect(await screen.findByRole('dialog', { name: 'New job' })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
@@ -550,11 +555,87 @@ describe('the overview page', () => {
   it('keeps the upload tile and the New job button when there are no jobs', async () => {
     const mock = mockApi();
     await renderApp('/', mock);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' })).toBeInTheDocument();
-    const recent = screen.getByRole('region', { name: 'Recent jobs' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+    const recent = screen.getByRole('region', { name: 'Continue working' });
     expect(within(recent).getByRole('button', { name: 'Upload a new video' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New job' })).toBeInTheDocument();
     expect(within(recent).queryByRole('article')).toBeNull();
+  });
+});
+
+describe('the home page job cards', () => {
+  /** Home with the given job cards and nothing else in the lists: no running work, no datasets, no models. */
+  function homeWithCards(cards: unknown[]) {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', (request) => {
+      const params = new URL(request.url).searchParams;
+      if (params.get('status') === 'progress' && params.get('limit') === '10') return { items: [], total: 0, nextCursor: null };
+      return { items: cards, total: cards.length, nextCursor: null, stats: { jobs: cards.length, objectsLabeled: 0, framesReviewed: 0 } };
+    });
+    mock.on('GET', '/api/v1/me/activity', () => ({ items: [] }));
+    mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
+    mock.on('GET', '/api/v1/models', () => []);
+    return mock;
+  }
+
+  it('marks the three steps done, next and not yet in words, and offers a button for the next step', async () => {
+    await renderApp(
+      '/',
+      homeWithCards([
+        card({ jobId: '1', name: 'tracking job', status: 'TRACKING', step: 'tracking', live: { percent: 42, stage: 'tracking' } }),
+        card({ jobId: '2', name: 'draft job', status: 'DRAFT', draft: true, step: 'needs_boxes' }),
+        card({ jobId: '3', name: 'published job', status: 'COMPLETED', step: 'published' }),
+        card({ jobId: '4', name: 'stepless job', status: 'COMPLETED' }),
+      ]),
+    );
+    const recent = await screen.findByRole('region', { name: 'Continue working' });
+
+    const tracking = within(recent).getByRole('article', { name: 'tracking job' });
+    expect(within(tracking).getByText('Annotate')).toBeInTheDocument();
+    expect(within(tracking).getByText('done')).toBeInTheDocument();
+    expect(within(tracking).getByText('next')).toBeInTheDocument();
+    expect(within(tracking).getByText('not yet')).toBeInTheDocument();
+    expect(within(tracking).getByRole('button', { name: 'View tracking' })).toBeInTheDocument();
+
+    const draft = within(recent).getByRole('article', { name: 'draft job' });
+    expect(within(draft).getByText('Annotate')).toBeInTheDocument();
+    expect(within(draft).getByText('next')).toBeInTheDocument();
+    expect(within(draft).getByRole('button', { name: 'Start annotating' })).toBeInTheDocument();
+
+    const published = within(recent).getByRole('article', { name: 'published job' });
+    expect(within(published).getAllByText('done')).toHaveLength(3);
+    expect(within(published).queryByRole('button', { name: /View tracking|Start annotating|Continue review/ })).toBeNull();
+
+    // A card with no step shows its status and no steps: it guesses nothing.
+    const stepless = within(recent).getByRole('article', { name: 'stepless job' });
+    expect(within(stepless).getByText('Ready')).toBeInTheDocument();
+    expect(within(stepless).queryByText('Annotate')).toBeNull();
+  });
+
+  it('opens the next step from the button, by mouse and by keyboard', async () => {
+    const { router } = await renderApp('/', homeWithCards([card({ jobId: '5', name: 'to review', status: 'COMPLETED', step: 'to_review' })]));
+    const recent = await screen.findByRole('region', { name: 'Continue working' });
+    const article = within(recent).getByRole('article', { name: 'to review' });
+    const button = within(article).getByRole('button', { name: 'Continue review' });
+    await userEvent.click(button);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/5/review'));
+    await router.navigate({ to: '/' });
+    const again = within(await screen.findByRole('region', { name: 'Continue working' })).getByRole('button', { name: 'Continue review' });
+    again.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/5/review'));
+  });
+
+  it('says what to do when the account has nothing yet', async () => {
+    await renderApp('/', homeWithCards([]));
+    expect(await screen.findByText('Publish a job to make your first dataset.')).toBeInTheDocument();
+    expect(screen.getByText('Train a model from a dataset to see it here.')).toBeInTheDocument();
+    const stages = screen.getByRole('navigation', { name: 'Stages' });
+    // The counts are there; the small lines are left out because there is nothing to say.
+    expect(stages).toHaveTextContent('0Jobs');
+    expect(stages).not.toHaveTextContent('frames');
+    expect(screen.getByRole('region', { name: 'Continue working' })).toBeInTheDocument();
   });
 });
 

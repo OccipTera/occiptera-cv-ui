@@ -100,7 +100,7 @@ describe('the upload hints and the limits', () => {
     mock.on('GET', '/api/v1/models', () => []);
     mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
     await renderApp('/', mock);
-    await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' });
+    await screen.findByRole('heading', { level: 1, name: 'Home' });
     expect(screen.getByText('MP4, MOV or WebM, up to 20 GB. Tested up to 60 minutes at 4K, 60 fps.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'New job' }));
     const dialog = await screen.findByRole('dialog', { name: 'New job' });
@@ -116,7 +116,7 @@ describe('the upload hints and the limits', () => {
     mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
     mock.on('GET', '/api/v1/models', () => []);
     await renderApp('/', mock);
-    await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' });
+    await screen.findByRole('heading', { level: 1, name: 'Home' });
     await userEvent.click(screen.getByRole('button', { name: 'New job' }));
     await screen.findByRole('dialog', { name: 'New job' });
     await userEvent.type(screen.getByLabelText('Job name'), 'Test job');
@@ -146,7 +146,7 @@ describe('the upload hints and the limits', () => {
     mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
     mock.on('GET', '/api/v1/models', () => []);
     await renderApp('/', mock);
-    await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' });
+    await screen.findByRole('heading', { level: 1, name: 'Home' });
     await userEvent.click(screen.getByRole('button', { name: 'New job' }));
     await screen.findByRole('dialog', { name: 'New job' });
     await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
@@ -537,7 +537,7 @@ describe('creating a job', () => {
     home.on('GET', '/api/v1/models', () => []);
     home.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
     await renderApp('/', home);
-    await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' });
+    await screen.findByRole('heading', { level: 1, name: 'Home' });
     await userEvent.click(screen.getByRole('button', { name: 'New job' }));
     const homeDialog = await screen.findByRole('dialog', { name: 'New job' });
     expect(fireEvent.drop(within(homeDialog).getByRole('heading', { name: 'New job' }), dropData)).toBe(false);
@@ -769,7 +769,7 @@ describe('leaving the New job dialog', () => {
     window.history.replaceState(null, '', '/');
     const history = createBrowserHistory();
     const { router } = await renderApp('/', mock, {}, history);
-    await screen.findByRole('heading', { level: 1, name: 'Video annotation projects' });
+    await screen.findByRole('heading', { level: 1, name: 'Home' });
     await act(() => router.navigate({ to: '/jobs' }));
     await userEvent.click(screen.getByRole('button', { name: 'New job' }));
     await screen.findByRole('dialog', { name: 'New job' });
