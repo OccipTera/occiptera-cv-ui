@@ -7,9 +7,6 @@ type Dataset = components['schemas']['DatasetView'];
 type Health = components['schemas']['DatasetHealthSummary'];
 type VersionImage = components['schemas']['VersionImage'];
 
-/** The fallback colours for classes the job has no colour of its own, in the order the bars take them. */
-export const MIX_COLORS = ['var(--accent)', 'var(--brand-orange)', 'var(--amber)', '#e2557a', '#4f8ef7', '#8bc34a'];
-
 /** The health of a dataset in words: the warning count, "Passed", or "Not checked". Words always, never colour alone. */
 export function healthWords(health: Health | null | undefined): { tone: 'warn' | 'ok' | 'muted'; text: string } {
   if (health == null) return { tone: 'muted', text: 'Not checked' };
@@ -38,10 +35,10 @@ export function factLine(dataset: Dataset): string {
   return `${dataset.frameCount} images, ${classes} class${classes === 1 ? '' : 'es'}, ${size}`;
 }
 
-/** The classes of a dataset as rows, largest first, each with the colour its bar wears. */
-export function classRows(dataset: Dataset): { name: string; count: number; color: string }[] {
+/** The classes of a dataset as rows, largest first, each with the colour its bar wears. `palette` is the fallback for classes the job has no colour of its own. */
+export function classRows(dataset: Dataset, palette: readonly string[]): { name: string; count: number; color: string }[] {
   const counts = Object.entries(dataset.classCounts ?? {}).sort((a, b) => b[1] - a[1]);
-  return counts.map(([name, count], index) => ({ name, count, color: hexColor(dataset.classColors?.[name]) ?? MIX_COLORS[index % MIX_COLORS.length]! }));
+  return counts.map(([name, count], index) => ({ name, count, color: hexColor(dataset.classColors?.[name]) ?? palette[index % palette.length]! }));
 }
 
 /** The four pictures the preview shows, as the list carries them. */
@@ -50,8 +47,8 @@ export function samplePictures(dataset: Dataset): VersionImage[] {
 }
 
 /** The colour of a class's boxes on a picture: the job's own when it is a plain hex, else the fallback palette. */
-export function boxColor(className: string | null | undefined, classId: number, colors?: Record<string, string> | null): string {
-  return (className != null ? hexColor(colors?.[className]) : null) ?? MIX_COLORS[classId % MIX_COLORS.length]!;
+export function boxColor(className: string | null | undefined, classId: number, colors: Record<string, string> | null | undefined, palette: readonly string[]): string {
+  return (className != null ? hexColor(colors?.[className]) : null) ?? palette[classId % palette.length]!;
 }
 
 /** The right-hand words of a latest-run row: its score when it has one, its progress while it runs, its status otherwise. */

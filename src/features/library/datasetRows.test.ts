@@ -3,13 +3,15 @@ import { runItemSchema, type HomeRun } from '@/features/jobs/homeRuns.ts';
 import type { components } from '@/shared/api/schema';
 import { boxColor, classRows, factLine, fromLine, healthWords, noPicturesReason, runRightText, samplePictures, trainTarget } from './datasetRows.ts';
 
+const PALETTE = ['var(--accent)', '#e2557a', '#4f8ef7'];
+
 type Dataset = components['schemas']['DatasetView'];
 
 function dataset(over: Record<string, unknown>): Dataset {
   return {
     datasetId: 'ds_1', name: 'street', createdAt: '2026-11-10T10:00:00+00:00', updatedAt: '2026-11-18T10:00:00+00:00', sourceJobIds: ['1001'],
     sourceVideo: 'street.mp4', jobDeleted: false, versionCount: 2, frameCount: 240, classCounts: { '0': 10, '1': 4 }, outputsCount: 3,
-    newestVersion: { versionId: 'dsv_2', jobId: '1001', datasetId: 'ds_1', number: 2, name: 'v2', state: 'ready', createdAt: '2026-11-18T10:00:00+00:00' },
+    newestVersion: { versionId: 'dsv_2', jobId: '1001', datasetId: 'ds_1', number: 2, name: 'v2', state: 'ready', createdAt: '2026-11-18T10:00:00+00:00', frameCount: 240, notes: '', source: 'draft' },
     ...over,
   } as Dataset;
 }
@@ -45,7 +47,7 @@ describe('the dataset row helpers', () => {
   });
 
   it('orders the classes largest first and colours them from the job, falling back to the palette', () => {
-    const rows = classRows(dataset({ classCounts: { car: 4, truck: 9, boat: 1 }, classColors: { truck: '#22c55e' } }));
+    const rows = classRows(dataset({ classCounts: { car: 4, truck: 9, boat: 1 }, classColors: { truck: '#22c55e' } }), PALETTE);
     expect(rows.map((row) => row.name)).toEqual(['truck', 'car', 'boat']);
     expect(rows[0]!.color).toBe('#22c55e');
     expect(rows[1]!.color).toBeTruthy();
@@ -58,9 +60,9 @@ describe('the dataset row helpers', () => {
   });
 
   it('colours a box by the class name when the job has a colour, else by its id', () => {
-    expect(boxColor('car', 0, { car: '#ef4444' })).toBe('#ef4444');
-    expect(boxColor('car', 1, null)).toBeTruthy();
-    expect(boxColor(null, 0, null)).toBeTruthy();
+    expect(boxColor('car', 0, { car: '#ef4444' }, PALETTE)).toBe('#ef4444');
+    expect(boxColor('car', 1, null, PALETTE)).toBeTruthy();
+    expect(boxColor(null, 0, null, PALETTE)).toBeTruthy();
   });
 
   it('puts the score, the progress or the status on the right of a latest-run row', () => {
@@ -72,7 +74,7 @@ describe('the dataset row helpers', () => {
 
   it('gives the Train link its version, or the reason it is off', () => {
     expect(trainTarget(dataset({}))).toEqual({ versionId: 'dsv_2', reason: '' });
-    expect(trainTarget(dataset({ newestVersion: { versionId: 'dsv_3', jobId: '1001', datasetId: 'ds_1', number: 3, name: 'v3', state: 'publishing', createdAt: '2026-11-19T10:00:00+00:00' } }))).toEqual({ versionId: 'dsv_3', reason: 'The newest version is publishing.' });
+    expect(trainTarget(dataset({ newestVersion: { versionId: 'dsv_3', jobId: '1001', datasetId: 'ds_1', number: 3, name: 'v3', state: 'publishing', createdAt: '2026-11-19T10:00:00+00:00', frameCount: 0, notes: '', source: 'draft' } }))).toEqual({ versionId: 'dsv_3', reason: 'The newest version is publishing.' });
     expect(trainTarget(dataset({ newestVersion: null })).reason).toBe('There is no version yet.');
   });
 });
