@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in to OccipLab (approved mockup)</title>
+<!-- The approved mockup as one plain page. Markup, sizes, colours and timings are the approved ones.
+     Open it in a browser: mockup.html?theme=light|dark&screen=start|email|connecting|cancelled|linked&via=GitHub|Google|Microsoft|email
+     It is a reference to build from, not code to ship: see README.md. -->
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:#2E73DB}
+.opt:hover{border-color:#2E73DB !important}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #5C97FF;outline-offset:2px}
+.box{animation:boxin .5s ease-out both}
+.drift{animation:drift 48s ease-in-out infinite alternate}
+.spin{animation:spin 1s linear infinite}
+@keyframes boxin{from{opacity:0}}
+@keyframes drift{from{transform:scale(1.01)}to{transform:scale(1.05)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.box,.drift,.spin{animation:none}}
+:root{--bg: #FFFFFF; --field: #FFFFFF; --ink: #14152B; --muted: #555B6E; --line: #CDD2DE; --link: #2563C9; --warn: #9A5B00; --warnBg: #FFF7E3; --warnLine: #EBCF8B;}
+:root[data-theme="dark"]{--bg: #0B1023; --field: #14192C; --ink: #F3F5FB; --muted: #A6AEC2; --line: #343B55; --link: #7FB0FF; --warn: #FFC53D; --warnBg: #2A2413; --warnLine: #5C4A17;}
+.when{display:contents}
+.when[hidden]{display:none}
+@media (max-width:859.98px){.when[data-when="wide"]{display:none}}
+</style>
+</head>
+<body>
+<div style="display: flex; width: 100%; min-height: 100vh; box-sizing: border-box; background: var(--bg); color: var(--ink); font-family: 'Segoe UI', system-ui, -apple-system, 'Open Sans', sans-serif">
+<div class="when" data-when="wide">
+<section aria-label="About OccipLab" style="position: relative; flex: 1 1 60%; min-width: 0; overflow: hidden; background: #0D1230">
+<div class="drift" style="position: absolute; inset: 0; transform-origin: 60% 40%">
+<img src="./cells-artwork.jpg" alt="Fluorescence-style image of cells with bounding boxes around cells, a nucleus and dividing cells" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0%">
+<svg viewBox="0 0 1800 1875" preserveAspectRatio="xMidYMin slice" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%"><g class="box" style="animation-delay: 0.50s"><rect x="1396" y="631" width="355" height="333" fill="#5C97FF" fill-opacity="0.07" stroke="#5C97FF" stroke-width="3"></rect><rect x="1394.5" y="589" width="72" height="42" fill="#5C97FF"></rect><text x="1405" y="619" font-size="30" font-weight="600" fill="#0A0F24">cell</text></g><g class="box" style="animation-delay: 0.78s"><rect x="487" y="531" width="112" height="89" fill="#FFC53D" fill-opacity="0.07" stroke="#FFC53D" stroke-width="3"></rect><rect x="485.5" y="489" width="130" height="42" fill="#FFC53D"></rect><text x="496" y="519" font-size="30" font-weight="600" fill="#0A0F24">dividing</text></g><g class="box" style="animation-delay: 1.06s"><rect x="1092" y="344" width="248" height="252" fill="#5C97FF" fill-opacity="0.07" stroke="#5C97FF" stroke-width="3"></rect><rect x="1090.5" y="302" width="72" height="42" fill="#5C97FF"></rect><text x="1101" y="332" font-size="30" font-weight="600" fill="#0A0F24">cell</text></g><g class="box" style="animation-delay: 1.34s"><rect x="748" y="720" width="96" height="109" fill="#35D3DD" fill-opacity="0.07" stroke="#35D3DD" stroke-width="3"></rect><rect x="746.5" y="678" width="130" height="42" fill="#35D3DD"></rect><text x="757" y="708" font-size="30" font-weight="600" fill="#0A0F24">nucleus</text></g><g class="box" style="animation-delay: 1.62s"><rect x="1064" y="716" width="85" height="93" fill="#FFC53D" fill-opacity="0.07" stroke="#FFC53D" stroke-width="3"></rect><rect x="1062.5" y="674" width="130" height="42" fill="#FFC53D"></rect><text x="1073" y="704" font-size="30" font-weight="600" fill="#0A0F24">dividing</text></g><g class="box" style="animation-delay: 1.90s"><rect x="80" y="270" width="286" height="221" fill="#5C97FF" fill-opacity="0.07" stroke="#5C97FF" stroke-width="3"></rect><rect x="78.5" y="228" width="72" height="42" fill="#5C97FF"></rect><text x="89" y="258" font-size="30" font-weight="600" fill="#0A0F24">cell</text></g><g class="box" style="animation-delay: 2.18s"><rect x="1014" y="1152" width="274" height="296" fill="#5C97FF" fill-opacity="0.07" stroke="#5C97FF" stroke-width="3"></rect><rect x="1012.5" y="1110" width="72" height="42" fill="#5C97FF"></rect><text x="1023" y="1140" font-size="30" font-weight="600" fill="#0A0F24">cell</text></g></svg>
+</div>
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 46%; background: linear-gradient(to top, rgba(9,13,34,0.94) 12%, rgba(9,13,34,0.62) 52%, rgba(9,13,34,0))"></div>
+<div style="position: absolute; left: 48px; bottom: 48px; max-width: 480px; display: flex; flex-direction: column; gap: 12px; color: #FFFFFF">
+<p style="margin: 0; font-size: 38px; line-height: 1.12; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance">Build vision models from your own data.</p>
+<p style="margin: 0; font-size: 17px; line-height: 1.5; color: #CBD3EA">From raw video to a trained model, in one place.</p>
+</div>
+</section>
+</div>
+<main style="flex: 1 1 40%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 32px; box-sizing: border-box; padding: 40px 24px 28px">
+<div aria-hidden="true"></div>
+<div style="width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 32px">
+<div class="when" data-when="isLight"><img src="../../../public/occiplab-logo-light-bg.svg" alt="OccipLab" style="width: 168px; height: 62px; object-fit: contain; object-position: 0% 50%"></div>
+<div class="when" data-when="isDark"><img src="../../../public/occiplab-logo-dark-bg.svg" alt="OccipLab" style="width: 168px; height: 62px; object-fit: contain; object-position: 0% 50%"></div>
+<div class="when" data-when="isStart">
+<div style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em">Sign in to OccipLab</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted)">New here? Continue below and we'll create your account.</p>
+</div>
+<div class="when" data-when="isCancelled">
+<div role="alert" style="display: flex; gap: 12px; padding: 12px 14px; border: 1px solid var(--warnLine); border-radius: 6px; background: var(--warnBg); font-size: 14px; line-height: 1.45">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="stroke: var(--warn); flex: none"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5M12 16.5v.1"></path></svg>
+<span>Sign-in with <span data-text="via"></span> didn't finish. Try again or choose another option.</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<button type="button" class="opt" data-do="goGitHub" style="position: relative; width: 100%; min-height: 46px; padding: 0 48px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer"><span style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"></path></svg></span>Continue with GitHub</button>
+<button type="button" class="opt" data-do="goGoogle" style="position: relative; width: 100%; min-height: 46px; padding: 0 48px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer"><span style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path></svg></span>Continue with Google</button>
+<button type="button" class="opt" data-do="goMicrosoft" style="position: relative; width: 100%; min-height: 46px; padding: 0 48px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer"><span style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex"><svg width="20" height="20" viewBox="0 0 21 21" aria-hidden="true"><rect x="0" y="0" width="10" height="10" fill="#F25022"></rect><rect x="11" y="0" width="10" height="10" fill="#7FBA00"></rect><rect x="0" y="11" width="10" height="10" fill="#00A4EF"></rect><rect x="11" y="11" width="10" height="10" fill="#FFB900"></rect></svg></span>Continue with Microsoft</button>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--muted)"><span style="flex: 1; height: 1px; background: var(--line)"></span>or<span style="flex: 1; height: 1px; background: var(--line)"></span></div>
+<button type="button" data-do="goEmail" style="min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--link); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: -12px">Continue with email</button>
+</div>
+</div>
+<div class="when" data-when="isEmail">
+<form data-do="submitEmail" style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em">Continue with email</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted)">We'll sign you in, or set up an account if you're new.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="signin-email" style="font-size: 14px; font-weight: 600">Work or personal email</label>
+<input id="signin-email" type="email" required="" autocomplete="email" placeholder="you@example.com" style="width: 100%; min-height: 46px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; font-size: 16px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<button type="submit" style="width: 100%; min-height: 46px; border: 0; border-radius: 6px; background: #2E73DB; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Continue</button>
+<button type="button" data-do="goStart" style="min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--link); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Back to all options</button>
+</div>
+</form>
+</div>
+<div class="when" data-when="isConnecting">
+<div role="status" style="display: flex; flex-direction: column; gap: 24px">
+<svg class="spin" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="16" cy="16" r="13" style="stroke: var(--line)"></circle><path d="M16 3a13 13 0 0 1 13 13" stroke="#2E73DB"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em"><span data-text="connectTitle"></span></h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted)"><span data-text="connectText"></span></p>
+</div>
+<button type="button" class="opt" data-do="cancel" style="position: relative; width: 100%; min-height: 46px; padding: 0 48px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Cancel</button>
+</div>
+</div>
+<div class="when" data-when="isLinked">
+<div style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em">You already have an account</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted)"><strong style="color: var(--ink)">alex@example.com</strong> signs in with Google. Continue with Google to open the same jobs, datasets and models.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<button type="button" class="opt" data-do="goGoogle" style="position: relative; width: 100%; min-height: 46px; padding: 0 48px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer"><span style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); display: flex"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path></svg></span>Continue with Google</button>
+<button type="button" data-do="goStart" style="min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--link); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Use a different account</button>
+</div>
+</div>
+</div>
+</div>
+<p style="margin: 0; max-width: 360px; font-size: 13px; line-height: 1.5; text-align: center; color: var(--muted)">By continuing you agree to the <a href="#terms">Terms</a> and <a href="#privacy">Privacy Policy</a>.</p>
+</main>
+</div>
+<script>
+const query = new URLSearchParams(location.search);
+const dark = query.get('theme') === 'dark';
+document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+const state = { screen: query.get('screen') ?? 'start', via: query.get('via') ?? 'GitHub' };
+
+function render() {
+  const { screen, via } = state;
+  const mail = via === 'email';
+  const when = {
+    wide: true, isLight: !dark, isDark: dark,
+    isStart: screen === 'start' || screen === 'cancelled',
+    isCancelled: screen === 'cancelled',
+    isEmail: screen === 'email',
+    isConnecting: screen === 'connecting',
+    isLinked: screen === 'linked',
+  };
+  const text = {
+    via,
+    connectTitle: mail ? 'Checking your email' : 'Opening ' + via,
+    connectText: mail ? 'This only takes a moment.' : 'Approve the sign-in on the ' + via + ' page. You will come back to OccipLab Home.',
+  };
+  for (const el of document.querySelectorAll('[data-when]')) el.hidden = !when[el.dataset.when];
+  for (const el of document.querySelectorAll('[data-text]')) el.textContent = text[el.dataset.text];
+}
+
+const go = (screen, via) => () => { state.screen = screen; if (via) state.via = via; render(); };
+const actions = {
+  goGitHub: go('connecting', 'GitHub'), goGoogle: go('connecting', 'Google'), goMicrosoft: go('connecting', 'Microsoft'),
+  goEmail: go('email'), goStart: go('start'), cancel: go('cancelled'), submitEmail: go('connecting', 'email'),
+};
+for (const el of document.querySelectorAll('[data-do]')) {
+  el.addEventListener(el.tagName === 'FORM' ? 'submit' : 'click', (event) => { event.preventDefault(); actions[el.dataset.do](); });
+}
+render();
+</script>
+</body>
+</html>
