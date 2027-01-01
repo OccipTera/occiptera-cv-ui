@@ -22,6 +22,7 @@ export type RunTarget =
   | { to: '/datasets/$datasetId'; params: { datasetId: string }; search?: { version?: string } }
   | { to: '/datasets/$datasetId/$versionId/$optionId'; params: { datasetId: string; versionId: string; optionId: string }; search?: { run?: string; evaluation?: string; from?: string } }
   | { to: '/tools/export'; params?: Record<string, never>; search?: { dataset?: string; version?: string } }
+  | { to: '/tools/evaluate'; params?: Record<string, never>; search?: { dataset?: string; version?: string } }
   | { to: '/models'; params?: Record<string, never>; search?: Record<string, never> }
   | { to: '/jobs/$jobId/review'; params: { jobId: string }; search?: Record<string, never> }
   | { to: '/jobs/$jobId/track'; params: { jobId: string }; search?: Record<string, never> };
@@ -69,7 +70,7 @@ export function runAgainLink(run: RunRef): RunTarget | null {
   }
   if (kind === 'evaluation') {
     if (!run.datasetId || !run.versionId) return null;
-    return { to: '/datasets/$datasetId/$versionId/$optionId', params: { datasetId: run.datasetId, versionId: run.versionId, optionId: 'evaluate-model' } };
+    return { to: '/tools/evaluate', search: { dataset: run.datasetId, version: run.versionId } };
   }
   return null;
 }

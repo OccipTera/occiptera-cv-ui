@@ -79,18 +79,24 @@ const toTool =
       )
     ) : null;
 
-/** An evaluation opens its result on the Evaluate page; one with no evaluation id opens the page's start part. */
+/** An evaluation opens its result on the Evaluate page; one with no evaluation id opens the Evaluate tool's start part. */
 const toEvaluation: Open = (s, children, onClick) =>
   s.datasetId && s.versionId ? (
-    <Link
-      to="/datasets/$datasetId/$versionId/$optionId"
-      params={{ datasetId: s.datasetId, versionId: s.versionId, optionId: 'evaluate-model' }}
-      {...(s.evaluationId ? { search: { evaluation: s.evaluationId } } : {})}
-      onClick={onClick}
-      className="notification-main"
-    >
-      {children}
-    </Link>
+    s.evaluationId ? (
+      <Link
+        to="/datasets/$datasetId/$versionId/$optionId"
+        params={{ datasetId: s.datasetId, versionId: s.versionId, optionId: 'evaluate-model' }}
+        search={{ evaluation: s.evaluationId }}
+        onClick={onClick}
+        className="notification-main"
+      >
+        {children}
+      </Link>
+    ) : (
+      <Link to="/tools/evaluate" search={{ dataset: s.datasetId, version: s.versionId }} onClick={onClick} className="notification-main">
+        {children}
+      </Link>
+    )
   ) : null;
 
 /** A try-out opens its result on the model's try page; one with no run id opens nowhere. */

@@ -93,12 +93,22 @@ function evaluation(over: Record<string, unknown> = {}) {
 
 type Opts = { candidates?: unknown | Promise<unknown>; evaluations?: Array<Record<string, unknown>>; get?: () => Record<string, unknown>; jobDeleted?: boolean; start?: (body: unknown) => Response | unknown };
 
+/** The dataset as the library list carries it, so the tool page's first step can name it. */
+const datasetItem = {
+  datasetId: 'ds_1', name: 'Parking lot cams', createdAt: '2026-11-18T10:00:00+00:00', updatedAt: '2026-11-18T10:00:00+00:00', sourceJobIds: ['1001'],
+  sourceVideo: 'lot.mp4', jobDeleted: false, versionCount: 1, newestVersion: version, frameCount: 3200, classCounts: { '0': 50 }, outputsCount: 0, sizeBytes: 1572864,
+};
+
 function server(opts: Opts = {}) {
   const mock = mockApi();
   const started: Array<{ body: { modelRunId: string; split: string }; key: string | null }> = [];
   const posts = { cancel: 0, reviewOpened: 0 };
   const frameCalls = { n: 0 };
   mock.on('GET', '/api/v1/me/notifications', () => ({ items: [], unreadCount: 0, nextCursor: null }));
+  // The Evaluate tool's dataset step and its recent-evaluations card.
+  mock.on('GET', '/api/v1/datasets', () => ({ items: [datasetItem] }));
+  mock.on('GET', '/api/v1/datasets/:id/versions', () => ({ items: [version] }));
+  mock.on('GET', '/api/v1/runs', () => ({ items: [], nextCursor: null }));
   mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
   mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Parking lot cams', sourceJobIds: ['1001'], jobDeleted: opts.jobDeleted ?? false }));
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid', () => version);
@@ -135,11 +145,11 @@ function server(opts: Opts = {}) {
 const open = (id = 'ev_0123456789abcdef') => `/datasets/ds_1/dsv_3/evaluate-model?evaluation=${id}`;
 
 describe('the Evaluate a model page: starting', () => {
-  it('shows placeholders while the models load and keeps Evaluate off', async () => {
+  it('shows placeholders while the models load and keeps Start evaluation off', async () => {
     const never = new Promise(() => undefined);
     await renderApp('/datasets/ds_1/dsv_3/evaluate-model', server({ candidates: never }));
     expect(await screen.findByRole('status', { name: 'Loading your models' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Evaluate' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Start evaluation' })).toBeDisabled();
   });
 
   it('says there is no trained model yet and points to Train', async () => {
@@ -148,37 +158,38 @@ describe('the Evaluate a model page: starting', () => {
     expect(screen.getByRole('link', { name: 'Train a model on this version' })).toHaveAttribute('href', '/datasets/ds_1/dsv_3/train');
   });
 
-  it('lists the models with where they run and how their classes meet the version, disabled ones with the API reason', async () => {
+  it('lists the models with how their classes meet the version, disabled ones with the API reason, and the summary with where the pick runs', async () => {
     await renderApp('/datasets/ds_1/dsv_3/evaluate-model', server({ evaluations: [evaluation(), evaluation({ evaluationId: 'ev_aaaaaaaaaaaaaaaa', state: 'FAILED', model: { ...evaluation().model, baseModel: 'yolo26n' }, split: 'all' })] }));
     const group = await screen.findByRole('radiogroup', { name: 'Model to evaluate' });
     const rows = within(group).getAllByRole('radio');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toBeChecked();
     expect(rows[0]).toHaveTextContent('yolo26s');
-    expect(rows[0]).toHaveTextContent(/trained on Parking lot cams v3, 18 Dec, \d\d:\d\d, training mAP50-95 0\.61, run train-a/);
-    expect(rows[0]).toHaveTextContent('Your machine');
-    expect(rows[0]).toHaveTextContent('4 of 4 classes match');
+    expect(rows[0]).toHaveTextContent(/4 of 4 classes match, trained .+/);
     expect(rows[1]).toHaveTextContent('2 of 4 classes match. Not in this version: bus. Only in this version: truck, bike.');
     // The models that cannot be evaluated sit behind one button, outside the radiogroup, with the API reason.
     await userEvent.click(screen.getByRole('button', { name: 'Show 2 models that cannot be evaluated' }));
     const blocked = within(screen.getByRole('list', { name: 'Models that cannot be evaluated' })).getAllByRole('listitem');
     expect(blocked).toHaveLength(2);
     expect(blocked[0]).toHaveAttribute('aria-disabled', 'true');
-    expect(blocked[0]).toHaveTextContent('Cloud GPU');
     expect(blocked[0]).toHaveTextContent('This model was trained in the cloud and cannot be evaluated yet.');
     expect(blocked[1]).toHaveTextContent('This kind of model cannot be evaluated yet.');
-    // A disabled row cannot be picked.
+    // A disabled card cannot be picked.
     await userEvent.click(blocked[0]!);
     expect(rows[0]).toBeChecked();
-    // The split control carries the counts; Evaluate is the one primary button.
-    const split = screen.getByRole('radiogroup', { name: 'Frames to score' });
-    expect(within(split).getByRole('radio', { name: /Validation/ })).toHaveTextContent('640 frames');
-    expect(within(split).getByRole('radio', { name: /All frames/ })).toHaveTextContent('3,200');
-    expect(screen.getByRole('button', { name: 'Evaluate' })).toBeEnabled();
-    // Earlier evaluations on this version.
-    const earlier = screen.getByRole('region', { name: 'Earlier evaluations on this version' });
-    expect(within(earlier).getAllByRole('row')).toHaveLength(3);
-    expect(within(earlier).getAllByRole('link', { name: /Open the evaluation/ })[0]).toHaveAttribute('href', expect.stringContaining('evaluation=ev_0123456789abcdef'));
+    // The image-set cards carry the counts; Start evaluation is the one primary button.
+    const split = screen.getByRole('radiogroup', { name: 'Images to score' });
+    expect(within(split).getByRole('radio', { name: /Validation/ })).toHaveTextContent('640 images');
+    expect(within(split).getByRole('radio', { name: /All/ })).toHaveTextContent('3,200 images');
+    expect(screen.getByRole('button', { name: 'Start evaluation' })).toBeEnabled();
+    // The summary names the dataset and its version, the model with its training score, the image set and where it runs.
+    const summary = screen.getByRole('region', { name: 'Summary' });
+    expect(summary).toHaveTextContent('Parking lot cams v3');
+    expect(summary).toHaveTextContent('yolo26s, training mAP50-95 0.61');
+    expect(summary).toHaveTextContent('Your machine');
+    // The recent evaluations card offers the whole list.
+    const recent = screen.getByRole('region', { name: 'Recent evaluations' });
+    expect(within(recent).getByRole('link', { name: 'All runs' })).toHaveAttribute('href', '/runs?kind=evaluation');
   });
 
   it('moves the pick with the arrow keys over the models that can be evaluated', async () => {
@@ -226,13 +237,15 @@ describe('the Evaluate a model page: starting', () => {
     expect(within(screen.getByRole('list', { name: 'Models that cannot be evaluated' })).getAllByRole('listitem')).toHaveLength(2);
   });
 
-  it('tells two otherwise identical models apart by the end of their run id', async () => {
+  it('shows one card per evaluable model and picks the one that is clicked', async () => {
     const twins = server({ candidates: { models: [candidate('run_20261224_1e6a9c2f'), candidate('run_20261224_77b0d4e1')], splits: SPLITS } });
     await renderApp('/datasets/ds_1/dsv_3/evaluate-model', twins);
     const rows = within(await screen.findByRole('radiogroup', { name: 'Model to evaluate' })).getAllByRole('radio');
-    expect(rows[0]).toHaveTextContent('run 1e6a9c2f');
-    expect(rows[1]).toHaveTextContent('run 77b0d4e1');
-    expect(rows[0]).not.toHaveTextContent('run_20261224');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toBeChecked();
+    await userEvent.click(rows[1]!);
+    expect(rows[1]).toBeChecked();
+    expect(rows[0]).not.toBeChecked();
   });
 
   it('warns when the model trained on the frames being scored, and when the version shares the video', async () => {
@@ -249,35 +262,35 @@ describe('the Evaluate a model page: starting', () => {
     expect(await screen.findByText(/This version comes from the same video the model trained on/)).toBeInTheDocument();
   });
 
-  it('starts the evaluation with the pick, the split and one Idempotency-Key, and opens it', async () => {
+  it('starts the evaluation with the pick, the split and one Idempotency-Key, and goes to Runs', async () => {
     const mock = server({ get: () => evaluation({ state: 'QUEUED', percent: 0, placement: 'cloud', document: null }) });
     const { router } = await renderApp('/datasets/ds_1/dsv_3/evaluate-model', mock);
     await screen.findByRole('radiogroup', { name: 'Model to evaluate' });
     await userEvent.click(screen.getAllByRole('radio', { name: /yolo26n/ })[0]!);
     await userEvent.click(screen.getByRole('radio', { name: /Training/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Evaluate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start evaluation' }));
     await waitFor(() => expect(mock.started).toHaveLength(1));
     expect(mock.started[0]!.body).toEqual({ modelRunId: 'train-b', split: 'train' });
     expect(mock.started[0]!.key).toBeTruthy();
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ evaluation: 'ev_0123456789abcdef' }));
-    expect(await screen.findByText('Waiting for a GPU worker')).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/runs'));
+    expect(router.state.location.search).toMatchObject({ kind: 'evaluation', dataset: 'ds_1' });
   });
 
   it('shows the API message under the button when a start is refused (an evaluation is already running)', async () => {
     const mock = server({ start: () => json({ code: 'http.409', detail: 'An evaluation is already running.' }, 409) });
     await renderApp('/datasets/ds_1/dsv_3/evaluate-model', mock);
     await screen.findByRole('radiogroup', { name: 'Model to evaluate' });
-    await userEvent.click(screen.getByRole('button', { name: 'Evaluate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start evaluation' }));
     expect((await screen.findByText('An evaluation is already running.')).closest('[role="alert"]')).not.toBeNull();
     // Still on the start part, and the button is usable again for a new attempt.
-    expect(screen.getByRole('button', { name: 'Evaluate' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Start evaluation' })).toBeEnabled();
   });
 
   it('shows a rate-limit refusal as the API words it', async () => {
     const mock = server({ start: () => json({ code: 'http.429', detail: 'Too many evaluations started in a minute.' }, 429) });
     await renderApp('/datasets/ds_1/dsv_3/evaluate-model', mock);
     await screen.findByRole('radiogroup', { name: 'Model to evaluate' });
-    await userEvent.click(screen.getByRole('button', { name: 'Evaluate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Start evaluation' }));
     expect((await screen.findByText('Too many evaluations started in a minute.')).closest('[role="alert"]')).not.toBeNull();
   });
 
@@ -362,7 +375,7 @@ describe('the Evaluate a model page: one evaluation', () => {
     expect(screen.getByText('Precision and recall are measured at 42% confidence, where this model scores best.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'yolo26s on Parking lot cams v3 · Validation · 640 frames' })).toBeInTheDocument();
     expect(screen.getByText(/^Started 22 Dec, \d\d:08 · Evaluated on your machine$/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Evaluate another model' })).toHaveAttribute('href', '/datasets/ds_1/dsv_3/evaluate-model');
+    expect(screen.getByRole('link', { name: 'Evaluate another model' })).toHaveAttribute('href', '/tools/evaluate?dataset=ds_1&version=dsv_3');
     // Weakest class first: bike has the lowest mAP50-95.
     const table = within(screen.getByRole('region', { name: 'Scores by class' })).getByRole('table');
     const rows = within(table).getAllByRole('row').slice(1);
