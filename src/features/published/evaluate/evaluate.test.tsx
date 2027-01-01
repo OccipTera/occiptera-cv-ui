@@ -576,7 +576,7 @@ describe('the Evaluate a model page: one evaluation', () => {
     mock.on('GET', '/api/v1/datasets/:id/versions/:vid/evaluations/:eid', () => json({ code: 'http.404', detail: 'Evaluation not found.' }, 404));
     await renderApp(open('ev_ffffffffffffffff'), mock);
     expect(await screen.findByText(/This evaluation was not found/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'All evaluations' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'All evaluations' })).toHaveAttribute('href', '/runs?kind=evaluation&dataset=ds_1');
   });
 });
 

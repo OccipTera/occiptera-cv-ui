@@ -195,7 +195,7 @@ export function EvaluationResult({ datasetId, versionId, evaluationId }: { datas
   const versionName = [dataset?.name, version?.name].filter(Boolean).join(' ');
   const jobId = dataset?.jobDeleted ? null : (version?.jobId ?? dataset?.sourceJobIds?.[0] ?? null);
   const startPage = (
-    <Link to="/tools/evaluate" search={{ dataset: datasetId, version: versionId }} className="ev-link">
+    <Link to="/runs" search={{ kind: 'evaluation', dataset: datasetId }} className="ev-link">
       All evaluations
     </Link>
   );
