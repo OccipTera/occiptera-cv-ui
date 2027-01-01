@@ -24,11 +24,11 @@ describe('focus on navigation', () => {
     await waitFor(() => expect(document.activeElement).toBe(overviewHeading));
   });
 
-  it('marks the active rail link with aria-current', async () => {
+  it('marks the active side panel link with aria-current', async () => {
     await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
-    const homeLink = await screen.findByRole('link', { name: 'Home' });
-    expect(homeLink).toHaveAttribute('aria-current', 'page');
-    const datasetsLink = screen.getByRole('link', { name: 'Datasets' });
-    expect(datasetsLink).not.toHaveAttribute('aria-current');
+    const jobsLink = await screen.findByRole('link', { name: 'Jobs' });
+    expect(jobsLink).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Datasets' })).not.toHaveAttribute('aria-current');
   });
 });

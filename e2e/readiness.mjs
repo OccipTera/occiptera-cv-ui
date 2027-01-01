@@ -66,7 +66,7 @@ const shot = async (kind, state, theme) => {
   // Switch the way a user's system does, so the app's theme store follows and the logo changes with it.
   await page.emulateMedia({ colorScheme: theme });
   await page.waitForTimeout(300);
-  const logo = (await page.locator('img.topbar-logo').getAttribute('src')) ?? '';
+  const logo = (await page.locator('img.side-logo-image:visible').getAttribute('src')) ?? '';
   check(logo.endsWith(theme === 'dark' ? 'logo-dark-bg.svg' : 'logo-light-bg.svg'), `${kind} ${state} ${theme}: the ${theme} logo`);
   await page.screenshot({ path: `e2e/out/${kind}-readiness-${state}${theme === 'dark' ? '-dark' : ''}.png` });
 };

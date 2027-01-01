@@ -23,12 +23,12 @@ export type MenuEntry = MenuItem | MenuHeading | null;
  * A list of occasional actions behind a trigger (usually an IconButton "More actions"). Opens with click, Enter or Space, moves with
  * the arrow keys, closes with Escape and returns focus to the trigger.
  */
-export function Menu({ trigger, items, align = 'end' }: { trigger: ReactNode; items: MenuEntry[]; align?: 'start' | 'end' }) {
+export function Menu({ trigger, items, align = 'end', side }: { trigger: ReactNode; items: MenuEntry[]; align?: 'start' | 'end'; side?: 'top' | 'bottom' }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" align={align} sideOffset={6}>
+        <DropdownMenu.Content className="menu" align={align} {...(side ? { side } : {})} sideOffset={6}>
           {items.map((item, index) =>
             item === null ? (
               <DropdownMenu.Separator key={`sep-${index}`} className="menu-separator" />

@@ -1,4 +1,4 @@
-import { Outlet, useNavigate } from '@tanstack/react-router';
+import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { SessionExpiredDialog } from '@/features/auth/SessionExpiredDialog.tsx';
 import { ThemeApplier } from '@/features/settings/ThemeApplier.tsx';
@@ -9,15 +9,23 @@ import { ToastViewport } from '@/shared/ui/ToastViewport.tsx';
 import { useFocusOnNavigation } from '@/shared/a11y/useFocusOnNavigation.ts';
 import { CommandPalette } from './CommandPalette.tsx';
 import { Sidebar } from './Sidebar.tsx';
-import { Topbar } from './Topbar.tsx';
+import { Header } from './Header.tsx';
+import { FrameProvider, useFrameSlots } from './frame.tsx';
+import { usePanel } from './usePanel.ts';
 
-/** The frame around every page: the top bar (logo, connection, Activity, account), and under it the icon rail and the page. Ctrl K opens search. */
+/**
+ * The frame around every page: the side panel (full height, with the logo) and the header beside it are one surface, and the page
+ * sits in it as a rounded sheet. Ctrl K opens search.
+ */
 export function AppShell() {
   const [tour, setTour] = useState(false);
   const navigate = useNavigate();
   const openSettings = () => void navigate({ to: '/settings' });
   const [search, setSearch] = useState(false);
   useFocusOnNavigation();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const panel = usePanel(path);
+  const slots = useFrameSlots();
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -32,22 +40,24 @@ export function AppShell() {
 
   return (
     <TooltipProvider>
-      <div className="app-shell">
-        <Topbar />
-        <div className="app-body">
-          <Sidebar onSettings={openSettings} onHelp={() => setTour(true)} />
-          <div className="app-main">
-            <ErrorBoundary>
-              <Outlet />
-            </ErrorBoundary>
+      <FrameProvider slots={slots} panelOpen={panel.open} togglePanel={panel.toggle}>
+        <div className="app-shell">
+          <Sidebar onSettings={openSettings} onHelp={() => setTour(true)} onSearch={() => setSearch(true)} />
+          <div className="app-column">
+            <Header />
+            <main className="app-main" id="main">
+              <ErrorBoundary>
+                <Outlet />
+              </ErrorBoundary>
+            </main>
           </div>
-        </div>
-        <CommandPalette open={search} onOpenChange={setSearch} onSettings={openSettings} />
-        {tour ? <Onboarding onClose={() => setTour(false)} /> : null}
-        <ThemeApplier />
-        <ToastViewport />
-        <SessionExpiredDialog />
-      </div>
+          <CommandPalette open={search} onOpenChange={setSearch} onSettings={openSettings} />
+          {tour ? <Onboarding onClose={() => setTour(false)} /> : null}
+          <ThemeApplier />
+          <ToastViewport />
+          <SessionExpiredDialog />
+          </div>
+      </FrameProvider>
     </TooltipProvider>
   );
 }

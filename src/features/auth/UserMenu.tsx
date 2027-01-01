@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, LogOut, Monitor, Moon, Sun, User } from 'lucide-react';
+import { Check, Ellipsis, LogOut, Monitor, Moon, Sun, User } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { useFrame } from '@/app/frame.tsx';
 import { useApi, useServices } from '@/app/services.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { usePreferences, useUpdatePreferences } from '@/features/settings/preferences.ts';
@@ -28,6 +29,7 @@ export function UserMenu() {
   const [editing, setEditing] = useState(false);
   const theme = usePreferences().theme ?? 'system';
   const savePreference = useUpdatePreferences();
+  const open = useFrame()?.panelOpen ?? true;
 
   if (me.isError) {
     return (
@@ -47,12 +49,19 @@ export function UserMenu() {
   return (
     <>
       <Menu
-        align="end"
+        align="start"
+        side="top"
         trigger={
-          <button type="button" className="topbar-pill account-pill" aria-label={`Account: ${me.data.displayName}`}>
+          <button type="button" className="side-item side-account" aria-label={`Account: ${me.data.displayName}`} title={open ? undefined : me.data.displayName}>
             <span className="avatar" aria-hidden="true">
               {initials(me.data.displayName)}
             </span>
+            {open ? (
+              <>
+                <span className="side-label">{me.data.displayName}</span>
+                <Ellipsis aria-hidden="true" />
+              </>
+            ) : null}
           </button>
         }
         items={[
