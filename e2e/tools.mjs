@@ -1,0 +1,220 @@
+// Screenshots and checks of the Tools page (#833): the one list of tools, its pins in the side panel,
+// the search, the palette hits, in light and dark at 1440, 1280 and 390.
+// The API is mocked in this file; /api/v1/me/preferences is stateful (GET returns what the last PATCH stored),
+// so a second browser context sharing the store proves the pins survive a reload in another browser.
+// Files land in e2e/out/tools-*.png.
+import { launch } from './browser.mjs';
+
+const APP = process.env.APP ?? 'http://localhost:5173';
+
+const json = (route, body, status = 200, headers = {}) =>
+  route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
+
+/** The saved pins, shared by every page and context in this run: GET returns what the last PATCH stored. */
+let prefsStore = {};
+
+/** The mocked API: everything the shell asks for on load, and the stateful preferences. */
+function mockTools(page, { failGet = false, failPatch = false } = {}) {
+  return page.route('http://api.test/**', async (route) => {
+    const url = new URL(route.request().url());
+    const p = url.pathname;
+    const m = route.request().method();
+    if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    if (p === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
+    if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
+    if (p === '/api/v1/me/preferences') {
+      if (m === 'GET') return failGet ? json(route, { code: 'http.500', detail: 'boom' }, 500) : json(route, prefsStore);
+      if (m === 'PATCH') {
+        const body = route.request().postDataJSON();
+        if (failPatch) return json(route, { code: 'validation.failed', detail: 'No.' }, 422);
+        prefsStore = { ...prefsStore, ...body };
+        return json(route, prefsStore);
+      }
+    }
+    if (p === '/health/ready') return json(route, { status: 'ready' });
+    if (p === '/api/v1/me/notifications') return json(route, { items: [], unreadCount: 0, nextCursor: null });
+    if (p === '/api/v1/me/activity') return json(route, { items: [] });
+    if (p === '/api/v1/compute/machines') return json(route, { items: [] });
+    if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
+    if (p === '/api/v1/datasets') return json(route, { items: [] });
+    if (p === '/api/v1/models') return json(route, []);
+    if (p === '/api/v1/me/job-updates') return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: '' });
+    return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
+  });
+}
+
+const browser = await launch();
+const problems = [];
+
+async function shoot({ owner = browser, width = 1440, height = 1130, theme = 'light', path = '/tools', failGet = false, failPatch = false, quiet = false } = {}) {
+  const page = await owner.newPage({ viewport: { width, height } });
+  page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+  page.on('console', (m) => m.type() === 'error' && !quiet && problems.push('console: ' + m.text()));
+  await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
+  await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
+  mockTools(page, { failGet, failPatch });
+  await page.emulateMedia({ colorScheme: theme });
+  await page.goto(`${APP}${path}`);
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await page.waitForTimeout(400);
+  return page;
+}
+
+const check = (name, ok, detail) => {
+  if (!ok) problems.push(`${name}: ${detail}`);
+};
+
+// (a) the five live cards and the three coming-soon ones; the soon ones have no Open link and no pin button.
+{
+  const page = await shoot({});
+  check('five live cards', (await page.locator('.tool-card:not(.tool-card-soon)').count()) === 5, `found ${await page.locator('.tool-card:not(.tool-card-soon)').count()}`);
+  check('three soon cards', (await page.locator('.tool-card-soon').count()) === 3, `found ${await page.locator('.tool-card-soon').count()}`);
+  check('soon cards have no Open link', (await page.locator('.tool-card-soon a').count()) === 0, 'a soon card links');
+  check('soon cards have no pin button', (await page.locator('.tool-card-soon button').count()) === 0, 'a soon card pins');
+  for (const heading of ['From a dataset', 'From a model', 'From finished runs', 'Coming soon']) {
+    check(`group ${heading}`, (await page.getByRole('heading', { level: 2, name: heading }).count()) === 1, 'the heading is missing');
+  }
+  // (b) Train is pinned with nothing saved, and the panel shows it under Tools.
+  check('train pinned by default', (await page.getByRole('button', { name: 'Unpin Train a model' }).getAttribute('aria-pressed')) === 'true', 'the Train pin is not pressed');
+  const pins = page.locator('.side-pins');
+  check('panel shows the Train pin', (await pins.count()) === 1 && ((await pins.textContent()) ?? '').includes('Train'), `pins are ${await pins.count()}`);
+  await page.screenshot({ path: 'e2e/out/tools-1440-light.png' });
+  await page.screenshot({ path: 'e2e/out/tools-soon-pins-light.png' });
+
+  // (c) pin Evaluate and Export; the fourth pin (Try) shows the refusal and the saved list is unchanged; unpin one and Try pins.
+  await page.getByRole('button', { name: 'Pin Evaluate a model to the side panel' }).click();
+  await page.getByRole('button', { name: 'Pin Export to the side panel' }).click();
+  await page.getByRole('button', { name: 'Pin Try a model to the side panel' }).click();
+  await page.waitForTimeout(200);
+  const refusal = page.getByRole('status');
+  check('fourth pin refused with the reason', (await refusal.count()) === 1 && ((await refusal.textContent()) ?? '').includes('Three tools are pinned. Unpin one to pin another.'), `status is ${await refusal.count()}`);
+  check('saved list unchanged by the refusal', JSON.stringify(prefsStore.pinnedTools) === JSON.stringify(['train', 'evaluate', 'export']), `saved are ${JSON.stringify(prefsStore.pinnedTools)}`);
+  await page.screenshot({ path: 'e2e/out/tools-refusal-light.png' });
+  await page.getByRole('button', { name: 'Unpin Export' }).click();
+  await page.getByRole('button', { name: 'Pin Try a model to the side panel' }).click();
+  await page.waitForTimeout(200);
+  check('try pins after an unpin', JSON.stringify(prefsStore.pinnedTools) === JSON.stringify(['train', 'evaluate', 'try']), `saved are ${JSON.stringify(prefsStore.pinnedTools)}`);
+
+  // (g) the search box filters; a nonsense search shows the empty state.
+  await page.getByRole('searchbox', { name: 'Search tools' }).fill('notebook');
+  await page.waitForTimeout(100);
+  check('search filters', (await page.locator('.tool-card').count()) === 1, `found ${await page.locator('.tool-card').count()} cards for "notebook"`);
+  await page.getByRole('searchbox', { name: 'Search tools' }).fill('zzz');
+  await page.waitForTimeout(100);
+  check('nonsense search empty state', (await page.getByText(/No tool matches/).count()) === 1, 'the empty state is missing');
+  await page.screenshot({ path: 'e2e/out/tools-empty-search-light.png' });
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await page.waitForTimeout(100);
+  check('clear search brings the cards back', (await page.locator('.tool-card').count()) === 8, `found ${await page.locator('.tool-card').count()} cards`);
+
+  // (h) Ctrl K then "train" shows a hit "Train a model" under "Tools" and Enter opens /tools/train.
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: 'Search' }).fill('train');
+  await page.waitForTimeout(200);
+  const dialog = page.getByRole('dialog');
+  check('palette shows the tool hit', (await dialog.getByRole('option', { name: /Train a model/ }).count()) === 1, 'the hit is missing');
+  check('palette groups it under Tools', ((await dialog.locator('.palette-group').allTextContents()).includes('Tools')), `groups are ${(await dialog.locator('.palette-group').allTextContents()).join(',')}`);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => location.pathname === '/tools/train');
+  check('enter opens /tools/train', page.url().includes('/tools/train'), `url is ${page.url()}`);
+  await page.close();
+}
+
+// The dark theme at 1440.
+{
+  const page = await shoot({ theme: 'dark' });
+  await page.screenshot({ path: 'e2e/out/tools-1440-dark.png' });
+  await page.close();
+}
+
+// 1280 wide.
+{
+  const page = await shoot({ width: 1280, height: 1000 });
+  await page.screenshot({ path: 'e2e/out/tools-1280-light.png' });
+  await page.close();
+}
+
+// (f) at 390 the grid is one column and nothing scrolls sideways.
+{
+  const page = await shoot({ width: 390, height: 844 });
+  const cols = await page.evaluate(() => getComputedStyle(document.querySelector('.tools-groups')).gridTemplateColumns);
+  check('one column at 390', cols.split(' ').length === 1, `columns are ${cols}`);
+  const sideways = await page.evaluate(() => {
+    const slot = document.querySelector('.view-slot');
+    return slot.scrollWidth > slot.clientWidth;
+  });
+  check('nothing scrolls sideways at 390', !sideways, 'the page scrolls sideways');
+  await page.screenshot({ path: 'e2e/out/tools-390-light.png' });
+  await page.close();
+}
+
+// (e) the panel collapsed shows the Tools icon with a tooltip, no pins, and the page still works.
+{
+  const page = await shoot({});
+  await page.getByRole('button', { name: 'Collapse the side panel' }).click();
+  await page.waitForTimeout(200);
+  check('collapsed has no pins', (await page.locator('.side-pins').count()) === 0, 'the collapsed panel shows pins');
+  await page.getByRole('complementary', { name: 'Navigation' }).getByRole('link', { name: 'Tools' }).hover();
+  await page.waitForTimeout(600);
+  check('collapsed Tools has a tooltip', (await page.getByRole('tooltip').count()) >= 1 && ((await page.getByRole('tooltip').first().textContent()) ?? '').includes('Tools'), 'the tooltip is missing');
+  await page.getByRole('searchbox', { name: 'Search tools' }).fill('notebook');
+  await page.waitForTimeout(100);
+  check('the page still works collapsed', (await page.locator('.tool-card').count()) === 1, `found ${await page.locator('.tool-card').count()} cards`);
+  await page.screenshot({ path: 'e2e/out/tools-collapsed-light.png' });
+  await page.close();
+}
+
+// (d) a new browser context sees the same pins.
+{
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1130 } });
+  const page = await shoot({ owner: context });
+  const pins = page.locator('.side-pins');
+  const text = (await pins.textContent()) ?? '';
+  check('new context shows the saved pins', text.includes('Train a model') && text.includes('Evaluate a model') && text.includes('Try a model'), `pins are ${text}`);
+  check('new context shows the Try pin pressed', (await page.getByRole('button', { name: 'Unpin Try a model' }).getAttribute('aria-pressed')) === 'true', 'the Try pin is not pressed');
+  await context.close();
+}
+
+// (j) a failing preferences GET still shows the cards with Train pinned; a failing PATCH says so.
+{
+  const page = await shoot({ failGet: true, quiet: true });
+  check('cards show with a failing GET', (await page.locator('.tool-card:not(.tool-card-soon)').count()) === 5, `found ${await page.locator('.tool-card:not(.tool-card-soon)').count()}`);
+  check('train pinned with a failing GET', (await page.getByRole('button', { name: 'Unpin Train a model' }).getAttribute('aria-pressed')) === 'true', 'the Train pin is not pressed');
+  await page.close();
+  prefsStore = {};
+  const failing = await shoot({ failPatch: true, quiet: true });
+  await failing.getByRole('button', { name: 'Pin Evaluate a model to the side panel' }).click();
+  await failing.waitForTimeout(300);
+  const alerts = await failing.getByRole('alert').allTextContents();
+  check('failing patch says so', alerts.some((t) => t.includes('Could not save the pins.')), `alerts are ${alerts.join(' / ')}`);
+  await failing.close();
+}
+
+// (i) the keyboard reaches each Open link and pin button, and the focused one has a visible ring.
+{
+  const page = await shoot({});
+  const seen = [];
+  for (let i = 0; i < 80; i++) {
+    await page.keyboard.press('Tab');
+    seen.push(
+      await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el) return '';
+        const style = getComputedStyle(el);
+        const ring = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0 ? 'outline' : 'none';
+        return `${el.tagName}|${el.getAttribute('aria-label') ?? ''}|${(el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 30)}|${el.getAttribute('href') ?? ''}|${ring}`;
+      }),
+    );
+  }
+  const uniq = (rows) => [...new Set(rows.map((s) => s.split('|').slice(0, 4).join('|')))];
+  const openLinks = uniq(seen.filter((s) => s.startsWith('A|') && /^Open /.test(s.split('|')[1])));
+  check('tab reaches every Open link', openLinks.length === 5, `found ${openLinks.length}: ${openLinks.join(' ; ')}`);
+  const pinButtons = uniq(seen.filter((s) => s.startsWith('BUTTON|') && /^(Pin|Unpin) /.test(s.split('|')[1])));
+  check('tab reaches every pin button', pinButtons.length === 5, `found ${pinButtons.length}: ${pinButtons.join(' ; ')}`);
+  check('focus ring visible', seen.some((s) => s.endsWith('|outline')), 'no focused element showed an outline');
+  await page.close();
+}
+
+console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
+await browser.close();
+process.exit(problems.length ? 1 : 0);

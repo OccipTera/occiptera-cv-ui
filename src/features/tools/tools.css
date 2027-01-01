@@ -1,0 +1,38 @@
+/* The Tools page (#833): one list of tools, grouped by what you start from. Colours only from tokens.css. */
+.tools-search-row { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.tools-search { width: 360px; max-width: 100%; }
+.tools-hint { color: var(--muted); font-size: var(--text-sm); }
+.tools-alert { margin: 0; color: var(--danger); font-size: var(--text-sm); }
+
+/* Three columns at 1440 and 1280, one at 390, as the mock's .g3 does. */
+.tools-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.tools-group { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.tools-group-wide { grid-column: 1 / -1; }
+.tools-group-head { display: flex; align-items: baseline; gap: 10px; }
+.tools-group-head h2 { margin: 0; font-size: var(--text-md); font-weight: 600; }
+.tools-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.tools-group:not(.tools-group-wide) .tools-grid { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 800px) {
+  .tools-groups, .tools-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.tool-card { display: flex; flex-direction: column; gap: var(--space-2); min-height: 150px; padding: var(--space-4); border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-sizing: border-box; min-width: 0; }
+.tool-card:hover { border-color: var(--border-strong); }
+.tool-card-soon { background: transparent; min-height: 0; }
+.tool-card-soon:hover { border-color: var(--border); }
+.tool-card-head { display: flex; align-items: center; gap: var(--space-3); }
+.tool-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 8px; background: var(--sunken); color: var(--muted); }
+.tool-icon svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.tool-title { margin: 0; flex: 1; min-width: 0; font-size: var(--text-md); font-weight: 600; }
+.tool-title-link { color: var(--text); text-decoration: none; }
+.tool-title-link:hover { text-decoration: underline; }
+.tool-desc { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.tool-refusal { margin: 0; color: var(--danger); font-size: var(--text-sm); }
+.tool-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tool-needs { color: var(--muted); font-size: var(--text-xs); }
+
+/* The pin button: a plain icon button; the pinned one takes the accent. */
+.pin-btn { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+.pin-btn:hover { background: var(--hover); }
+.pin-btn svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.pin-btn[aria-pressed='true'] { color: var(--accent-text); }
