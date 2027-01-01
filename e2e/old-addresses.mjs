@@ -36,7 +36,7 @@
 //   the notFound route goes Home                                -> row 39 (/no/such/page ends at /)
 //
 // The old addresses the redesign READMEs name (all exist today; the "New" ones /tools/… and /runs are tested below):
-//   784: /datasets/…/evaluate-model with and without ?evaluation= (rows 26-27), /datasets/…/export (row 25),
+//   784: /datasets/…/evaluate-model without ?evaluation= redirects to /tools/evaluate, with ?evaluation= it stays (rows 26-28), /datasets/…/export (row 25),
 //        /datasets/…/experiment with ?runs= and ?pick= (redirects to /runs or /runs/compare), /datasets/…/health (row 20),
 //        /runs and /runs/compare (the new Runs addresses)
 //   786: /datasets/$d/$v/train with ?from= and ?run= (rows 23-24)
@@ -165,8 +165,9 @@ const rows = [
   { address: '/datasets/ds_1/dsv_1/train?run=run-1', opensPath: '/datasets/ds_1/dsv_1/train', opensText: 'Train a model', keepsSearch: ['run=run-1'] },
   { address: '/datasets/ds_1/dsv_1/export', opensPath: '/tools/export', opensText: 'Export', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },
   { address: '/tools/export?dataset=ds_1&version=dsv_1', opensPath: '/tools/export', opensText: 'Export', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },
-  { address: '/datasets/ds_1/dsv_1/evaluate-model', opensPath: '/datasets/ds_1/dsv_1/evaluate-model', opensText: 'Evaluate a model on clip v1', keepsSearch: [] },
+  { address: '/datasets/ds_1/dsv_1/evaluate-model', opensPath: '/tools/evaluate', opensText: 'Evaluate a model', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },
   { address: '/datasets/ds_1/dsv_1/evaluate-model?evaluation=ev_1', opensPath: '/datasets/ds_1/dsv_1/evaluate-model', opensText: 'Evaluate a model', keepsSearch: ['evaluation=ev_1'] },
+  { address: '/tools/evaluate?dataset=ds_1&version=dsv_1', opensPath: '/tools/evaluate', opensText: 'Evaluate a model', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },
   { address: '/datasets/ds_1/dsv_1/experiment', opensPath: '/runs', opensText: 'Runs', keepsSearch: ['kind=training', 'status=finished', 'dataset=ds_1'] },
   { address: '/datasets/ds_1/dsv_1/experiment?runs=train-a,train-b&pick=train-a,train-b', opensPath: '/runs/compare', opensText: 'Compare runs', keepsSearch: ['dataset=ds_1', 'version=dsv_1', 'runs=train-a,train-b'] },
   { address: '/runs', opensPath: '/runs', opensText: 'Runs', keepsSearch: [] },
