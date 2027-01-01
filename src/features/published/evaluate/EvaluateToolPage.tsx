@@ -145,13 +145,15 @@ export function EvaluateToolPage() {
     onMove: () => undefined,
     onSelect: (index) => setPickedRun(evaluable[index]!.runId),
   });
-  const splitIndex = Math.max(0, splits.findIndex((entry) => entry.id === split));
+  // The roving list is only the splits that have frames: a split with none renders a disabled button the arrows must skip over.
+  const enabledSplits = splits.filter((entry) => entry.frames > 0);
+  const splitIndex = Math.max(0, enabledSplits.findIndex((entry) => entry.id === split));
   const { setItemRef: setSplitRef, onKeyDown: onSplitKeyDown } = useRovingFocus({
     direction: 'horizontal',
-    count: splits.length,
+    count: enabledSplits.length,
     activeIndex: splitIndex,
     onMove: () => undefined,
-    onSelect: (index) => setPickedSplit(splits[index]!.id),
+    onSelect: (index) => setPickedSplit(enabledSplits[index]!.id),
   });
 
   const note = !selectedModel
@@ -267,22 +269,26 @@ export function EvaluateToolPage() {
                   <div className="ev-tool-group">
                     <span className="train-card-title">Images</span>
                     <div className="ev-tool-cards ev-tool-cards-three" role="radiogroup" aria-label="Images to score" onKeyDown={onSplitKeyDown}>
-                      {splits.map((entry, index) => (
-                        <button
-                          key={entry.id}
-                          ref={setSplitRef(index)}
-                          type="button"
-                          role="radio"
-                          aria-checked={split === entry.id}
-                          tabIndex={index === splitIndex ? 0 : -1}
-                          disabled={entry.frames === 0}
-                          className="ev-tool-card"
-                          onClick={() => setPickedSplit(entry.id)}
-                        >
-                          <span className="ev-tool-card-title">{splitLabel(entry.id)}</span>
-                          <span className="ev-tool-card-sub">{count(entry.frames)} images</span>
-                        </button>
-                      ))}
+                      {splits.map((entry) => {
+                        const enabled = entry.frames > 0;
+                        const enabledIndex = enabledSplits.indexOf(entry);
+                        return (
+                          <button
+                            key={entry.id}
+                            ref={enabled ? setSplitRef(enabledIndex) : undefined}
+                            type="button"
+                            role="radio"
+                            aria-checked={split === entry.id}
+                            tabIndex={enabled && enabledIndex === splitIndex ? 0 : -1}
+                            disabled={entry.frames === 0}
+                            className="ev-tool-card"
+                            onClick={() => setPickedSplit(entry.id)}
+                          >
+                            <span className="ev-tool-card-title">{splitLabel(entry.id)}</span>
+                            <span className="ev-tool-card-sub">{count(entry.frames)} images</span>
+                          </button>
+                        );
+                      })}
                     </div>
                     {note ? (
                       <p className="ev-note" role="status">

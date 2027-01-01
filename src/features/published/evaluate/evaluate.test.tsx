@@ -203,6 +203,18 @@ describe('the Evaluate a model page: starting', () => {
     expect(rows).toHaveLength(2);
   });
 
+  it('moves the image-set pick with the arrow keys over the splits that have frames', async () => {
+    const zeroVal = [{ id: 'val', label: 'Validation', help: '', frames: 0 }, ...SPLITS.slice(1)];
+    await renderApp('/tools/evaluate?dataset=ds_1&version=dsv_3', server({ candidates: { models: [candidate('train-a')], splits: zeroVal } }));
+    const train = await screen.findByRole('radio', { name: /Training/ });
+    expect(train).toBeChecked();
+    train.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: /All/ })).toBeChecked();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(screen.getByRole('radio', { name: /Training/ })).toBeChecked();
+  });
+
   it('keeps the models that cannot be evaluated out of the radiogroup behind a counted disclosure', async () => {
     await renderApp('/datasets/ds_1/dsv_3/evaluate-model', server());
     const group = await screen.findByRole('radiogroup', { name: 'Model to evaluate' });
