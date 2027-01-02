@@ -357,6 +357,8 @@ const modelSchema = z.object({
   tier: tierSchema.optional(),
   /** The model's own licence when the catalogue overrides it; the family's licence otherwise. */
   licence: licenceSchema,
+  /** The short size/speed hint the catalogue carries; optional, so the UI works without it. */
+  hint: z.string().nullish().catch(undefined),
 });
 
 export function trainingModelsOptions(api: Api) {

@@ -1,0 +1,33 @@
+/* The licence block under the Base model field (#242, compacted for the Train tool in #845d): the note line,
+   the Details toggle, the full record and the family's warning. Shared by the old Train page and the Train
+   tool, so the rules live here and ModelLicence.tsx imports them. Colours only from tokens.css. */
+.preset-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px; border-radius: var(--r-control); background: var(--warn-soft); color: var(--warn); font-size: var(--text-xs); font-weight: 500; line-height: 1.45; }
+.preset-note svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.model-licence { display: grid; gap: 8px; margin-top: -8px; }
+.licence-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font-size: var(--text-sm); color: var(--muted); line-height: 1.45; }
+.licence-line .licence-text b { font-weight: 600; color: var(--text); }
+.licence-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--accent-text); font: inherit; font-size: var(--text-sm); font-weight: 500; cursor: pointer; border-radius: var(--r-control); white-space: nowrap; }
+.licence-toggle:hover { text-decoration: underline; }
+.licence-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.licence-toggle svg { width: 14px; height: 14px; transition: transform 0.12s; }
+.licence-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.licence-details { display: grid; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--sunken); font-size: var(--text-sm); }
+.licence-details[hidden] { display: none; }
+.licence-details dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+.licence-details dt { color: var(--muted); }
+.licence-details dd { margin: 0; font-weight: 500; }
+.licence-details h3 { margin: 0 0 4px; font-size: var(--text-sm); font-weight: 600; }
+.licence-details ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; color: var(--text); }
+.licence-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; color: var(--muted); font-size: var(--text-xs); }
+.licence-foot a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-text); text-decoration: none; font-weight: 500; font-size: var(--text-sm); }
+.licence-foot a:hover { text-decoration: underline; }
+.licence-foot a svg { width: 13px; height: 13px; }
+.licence-disclaimer { margin: 0; color: var(--muted); font-size: var(--text-xs); }
+/* The compact line of the Train tool's panel: the warning icon, the code and its hosted-use consequence on
+   one line, and a lone chevron at the right that opens the same record below. */
+.licence-compact-line { align-items: center; }
+.licence-compact-line > svg { width: 14px; height: 14px; flex: none; color: var(--warn); }
+.licence-compact-line .licence-text { flex: 1; min-width: 0; }
+.licence-chevron { margin-left: auto; color: var(--muted); }
+.licence-chevron:hover { color: var(--text); text-decoration: none; }
+.licence-chevron[aria-expanded="true"] svg { transform: rotate(180deg); }

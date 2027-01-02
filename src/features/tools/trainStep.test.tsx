@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import contractFixture from '@/test/fixtures/training-contract.json';
+import modelsFixture from '@/test/fixtures/training-models.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 
@@ -26,9 +28,18 @@ function dataset(over: Record<string, unknown> = {}) {
   };
 }
 
+/** The version the dataset's newest one is, as the versions list carries it. */
+const version = { versionId: 'dsv_1', jobId: '1003', datasetId: 'ds_1', number: 1, name: 'v1', notes: '', createdAt: '2026-12-20T00:00:00Z', source: 'draft', state: 'ready', error: null, frameCount: 492, classCounts: { car: 400 }, split: { train: 400, val: 92 }, sizeBytes: 1572864 };
+
 function server(datasets: Array<Record<string, unknown>> = [dataset()]): MockApi {
   const mock = mockApi();
   mock.on('GET', '/api/v1/datasets', () => ({ items: datasets }));
+  mock.on('GET', '/api/v1/datasets/:datasetId', (_request, params) => datasets.find((d) => d.datasetId === params.datasetId) ?? json({ code: 'http.404', detail: 'not found' }, 404));
+  mock.on('GET', '/api/v1/datasets/:datasetId/versions', () => ({ items: [version] }));
+  mock.on('GET', '/api/v1/datasets/:datasetId/versions/:versionId', () => version);
+  mock.on('GET', '/api/v1/datasets/:datasetId/versions/:versionId/outputs', () => ({ items: [] }));
+  mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
+  mock.on('GET', '/api/v1/catalog/training-models', () => modelsFixture);
   return mock;
 }
 
@@ -36,7 +47,7 @@ function server(datasets: Array<Record<string, unknown>> = [dataset()]): MockApi
 const slot = () => document.querySelector('.view-slot') as HTMLElement;
 const readyRows = () => within(slot()).getAllByRole('link', { name: /images,/ });
 
-describe('the Train dataset step', () => {
+describe('the Train tool page, chooser', () => {
   it('lists each dataset with its fact line and version; the not-ready one is shown but not a link', async () => {
     await renderApp('/tools/train', server([
       dataset(),
@@ -46,9 +57,9 @@ describe('the Train dataset step', () => {
     // The header carries the trail and the title.
     expect(screen.getByRole('heading', { level: 1, name: 'Train a model' })).toBeInTheDocument();
     expect(document.querySelector('.app-header-trail')).toHaveTextContent('Tools');
-    // Two ready rows are links to the Train page; the processing one is not a link and says why.
+    // Two ready rows are links to the Train page with the dataset and version; the processing one is not a link and says why.
     await waitFor(() => expect(readyRows()).toHaveLength(2));
-    expect(readyRows()[0]).toHaveAttribute('href', '/datasets/ds_1/dsv_1/train');
+    expect(readyRows()[0]).toHaveAttribute('href', '/tools/train?dataset=ds_1&version=dsv_1');
     expect(within(slot()).getByText('Not ready: processing')).toBeInTheDocument();
     // The fact line reads "<n> images, <k> classes, from <video>", and drops "from" with no video.
     expect(within(slot()).getByText('492 images, 2 classes, from witcher.mp4')).toBeInTheDocument();
@@ -75,7 +86,9 @@ describe('the Train dataset step', () => {
     const view = await renderApp('/tools/train', server([dataset()]));
     await waitFor(() => expect(readyRows()).toHaveLength(1));
     await userEvent.click(readyRows()[0]!);
-    await waitFor(() => expect(view.router.state.location.pathname).toBe('/datasets/ds_1/dsv_1/train'));
+    await waitFor(() => expect(view.router.state.location.searchStr).toBe('?dataset=ds_1&version=dsv_1'));
+    // The page now shows the dataset card for it.
+    expect(await within(slot()).findByRole('heading', { level: 2, name: 'segment_sample_DATA' })).toBeInTheDocument();
   });
 
   it('Enter on a focused ready row opens it', async () => {
@@ -83,7 +96,7 @@ describe('the Train dataset step', () => {
     await waitFor(() => expect(readyRows()).toHaveLength(1));
     readyRows()[0]!.focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(view.router.state.location.pathname).toBe('/datasets/ds_1/dsv_1/train'));
+    await waitFor(() => expect(view.router.state.location.searchStr).toBe('?dataset=ds_1&version=dsv_1'));
   });
 
   it('an empty list says to publish a job and offers Open Jobs', async () => {
@@ -109,5 +122,22 @@ describe('the Train dataset step', () => {
     mock.on('GET', '/api/v1/datasets', () => new Promise(() => undefined));
     await renderApp('/tools/train', mock);
     expect(screen.getByRole('status', { name: 'Loading datasets' })).toBeInTheDocument();
+  });
+
+  it('shows the first sample as a thumbnail and the health word at the right when the dataset carries them', async () => {
+    await renderApp(
+      '/tools/train',
+      server([
+        dataset({ samples: [{ frame: 1, jobId: '1003', previewUrl: '/api/v1/jobs/1003/thumbnail', boxes: [], findings: [], split: 'train' }], health: { state: 'ready', warnings: 2 } }),
+        dataset({ datasetId: 'ds_2', name: 'no-sample', samples: [], health: null, newestVersion: { versionId: 'dsv_2', jobId: '1005', datasetId: 'ds_2', number: 1, name: 'v1', notes: '', createdAt: '2026-12-20T00:00:00Z', source: 'draft', state: 'ready', error: null, frameCount: 419, classCounts: { car: 250 }, split: null, sizeBytes: 0 } }),
+      ]),
+    );
+    await waitFor(() => expect(readyRows()).toHaveLength(2));
+    // The row with a sample shows its picture; the row without keeps the neutral placeholder.
+    expect(document.querySelectorAll('.train-ds-pic img')).toHaveLength(1);
+    expect(document.querySelectorAll('.train-ds-pic svg')).toHaveLength(1);
+    // The health word uses the library's wording; a dataset without health keeps its version at the right.
+    expect(within(slot()).getByText('2 warnings')).toBeInTheDocument();
+    expect(within(slot()).getByText('v1')).toBeInTheDocument();
   });
 });
