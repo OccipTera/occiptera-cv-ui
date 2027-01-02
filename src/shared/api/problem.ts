@@ -15,6 +15,8 @@ export class ApiError extends Error {
   readonly title: string;
   readonly traceId: string | undefined;
   readonly errors: FieldError[];
+  /** How long the server asked to wait before asking again (`Retry-After`), in milliseconds; undefined when it said nothing usable. */
+  readonly retryAfterMs: number | undefined;
 
   constructor(init: {
     status: number;
@@ -23,6 +25,7 @@ export class ApiError extends Error {
     detail?: string;
     traceId?: string;
     errors?: FieldError[];
+    retryAfterMs?: number;
   }) {
     super(init.detail || init.title || `Request failed (${init.status})`);
     this.name = 'ApiError';
@@ -31,6 +34,7 @@ export class ApiError extends Error {
     this.title = init.title ?? '';
     this.traceId = init.traceId;
     this.errors = init.errors ?? [];
+    this.retryAfterMs = init.retryAfterMs;
   }
 
   is(code: string): boolean {
@@ -45,6 +49,15 @@ interface ProblemBody {
   detail?: unknown;
   traceId?: string;
   errors?: FieldError[];
+}
+
+/** `Retry-After` as milliseconds: whole seconds, or an HTTP date; undefined when absent or not usable. */
+export function retryAfterMs(response: Response): number | undefined {
+  const value = response.headers.get('Retry-After')?.trim();
+  if (!value) return undefined;
+  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - Date.now());
 }
 
 /** Turn a failed response into an {@link ApiError}, tolerating non-JSON bodies. */
@@ -62,6 +75,7 @@ export async function errorFromResponse(response: Response): Promise<ApiError> {
     detail: typeof body.detail === 'string' ? body.detail : undefined,
     traceId: body.traceId,
     errors: Array.isArray(body.errors) ? body.errors : undefined,
+    retryAfterMs: retryAfterMs(response),
   });
 }
 

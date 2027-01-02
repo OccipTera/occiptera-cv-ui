@@ -52,6 +52,11 @@ export function createQueryClient(): QueryClient {
         refetchOnReconnect: () => !isAway(),
         // Retry only what is safe to repeat: network failures and server errors, not 4xx.
         retry: (count, error) => count < 2 && (!isApiError(error) || error.status >= 500),
+        // A 503 that says when to come back (the dataset version's images while its index builds) is asked again then, at most 30 s later.
+        retryDelay: (count, error) =>
+          isApiError(error) && error.status === 503 && error.retryAfterMs !== undefined
+            ? Math.min(error.retryAfterMs, 30_000)
+            : Math.min(1000 * 2 ** count, 30_000),
       },
       mutations: { retry: false },
     },

@@ -713,6 +713,41 @@ describe('the home page job cards', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/5/review'));
   });
 
+  it('offers Publish dataset, with all three steps done, for a job ready to publish', async () => {
+    const { router } = await renderApp('/', homeWithCards([card({ jobId: '6', name: 'ready job', status: 'COMPLETED', step: 'ready_to_publish' })]));
+    const article = within(await screen.findByRole('region', { name: 'Continue working' })).getByRole('article', { name: 'ready job' });
+    expect(within(article).getAllByText('done')).toHaveLength(3);
+    expect(within(article).queryByRole('button', { name: 'Continue review' })).toBeNull();
+    await userEvent.click(within(article).getByRole('button', { name: 'Publish dataset' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/6/review'));
+    expect(router.state.location.search).toMatchObject({ publish: true });
+  });
+
+  it('shows a loading state, not "no models", while the lists load, and Retry when one fails', async () => {
+    const mock = homeWithCards([]);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    mock.on('GET', '/api/v1/models', async () => {
+      await gate;
+      return [];
+    });
+    let datasetsDown = true;
+    mock.on('GET', '/api/v1/datasets', () => {
+      return datasetsDown ? json({ type: 'about:blank', title: 'Down', status: 400, code: 'bad', detail: 'no' }, 400) : { items: [] };
+    });
+    await renderApp('/', mock);
+    const models = await screen.findByRole('region', { name: 'Latest models' });
+    expect(within(models).queryByText('Train a model from a dataset to see it here.')).toBeNull();
+    const datasets = screen.getByRole('region', { name: 'Latest datasets' });
+    expect(await within(datasets).findByText('Datasets could not be loaded.')).toBeInTheDocument();
+    expect(within(datasets).queryByText('Publish a job to make your first dataset.')).toBeNull();
+    datasetsDown = false;
+    await userEvent.click(within(datasets).getByRole('button', { name: 'Retry' }));
+    expect(await within(datasets).findByText('Publish a job to make your first dataset.')).toBeInTheDocument();
+    release();
+    expect(await within(models).findByText('Train a model from a dataset to see it here.')).toBeInTheDocument();
+  });
+
   it('says what to do when the account has nothing yet', async () => {
     await renderApp('/', homeWithCards([]));
     expect(await screen.findByText('Publish a job to make your first dataset.')).toBeInTheDocument();

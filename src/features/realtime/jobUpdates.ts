@@ -3,6 +3,7 @@ import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import type { AuthProvider } from '@/shared/api/auth.ts';
 import { applyUpdateToCard, cardUpdateSchema, type CardUpdate, type JobCard } from '@/features/jobs/model.ts';
 import { activityKey, patchActivity } from '@/features/jobs/activity.ts';
+import { refreshForNotification } from '@/features/notifications/refresh.ts';
 import { notificationsKey, receiveNotification, type Notification } from '@/features/notifications/queries.ts';
 import { jobKeys } from '@/features/jobs/queries.ts';
 import type { components } from '@/shared/api/schema';
@@ -50,18 +51,24 @@ export function parseCardUpdate(data: string): CardUpdate | null {
 
 const TERMINAL = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
 
-type OtherEvent = { kind: 'notification'; notification: Notification } | { kind: 'activity.changed' };
+type OtherEvent = { kind: 'notification'; notification: Notification } | { kind: 'notification.muted'; type: string; source: { jobId?: string; datasetId?: string } }
+  | { kind: 'activity.changed' };
 
 /** A notification or an activity change from the user's stream (not a card update); null for anything else. */
 export function parseKind(data: string): OtherEvent | null {
-  let wire: { kind?: unknown; notification?: unknown } | null;
+  let wire: { kind?: unknown; notification?: unknown; type?: unknown; source?: unknown } | null;
   try {
-    wire = JSON.parse(data) as { kind?: unknown; notification?: unknown } | null;
+    wire = JSON.parse(data) as typeof wire;
   } catch {
     return null;
   }
   if (!wire || typeof wire !== 'object') return null;
   if (wire.kind === 'activity.changed') return { kind: 'activity.changed' };
+  // A notification the person turned the bell off for: nothing to show, but the data it is about is out of date.
+  if (wire.kind === 'notification.muted' && typeof wire.type === 'string') {
+    const source = wire.source && typeof wire.source === 'object' ? (wire.source as { jobId?: string; datasetId?: string }) : {};
+    return { kind: 'notification.muted', type: wire.type, source };
+  }
   const n = wire.notification as Partial<Notification> | undefined;
   if (wire.kind === 'notification' && n && typeof n.id === 'string' && typeof n.type === 'string' && typeof n.title === 'string') {
     return { kind: 'notification', notification: { level: 'info', body: '', createdAt: new Date().toISOString(), readAt: null, source: {}, ...n } as Notification };
@@ -152,6 +159,7 @@ export async function followJobUpdates({
         const other = parseKind(event.data);
         if (other) {
           if (other.kind === 'notification') receiveNotification(queryClient, other.notification);
+          else if (other.kind === 'notification.muted') refreshForNotification(queryClient, other.type, other.source);
           else void queryClient.invalidateQueries({ queryKey: activityKey });
           return;
         }

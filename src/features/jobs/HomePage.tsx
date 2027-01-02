@@ -27,8 +27,10 @@ export function HomePage() {
   const firstPage = jobsQuery.data?.pages[0];
   const jobs = firstPage?.items ?? [];
   const stats = firstPage?.stats;
-  const datasets = useQuery(libraryDatasetsOptions(api)).data ?? [];
-  const models = useQuery(libraryModelsOptions(api)).data ?? [];
+  const datasetsQuery = useQuery(libraryDatasetsOptions(api));
+  const modelsQuery = useQuery(libraryModelsOptions(api));
+  const datasets = datasetsQuery.data ?? [];
+  const models = modelsQuery.data ?? [];
   const [creating, setCreating] = useState<File | 'empty' | null>(null);
 
   if (jobsQuery.isPending) return <Skeleton shape="lines" count={8} label="Loading overview" />;
@@ -52,7 +54,12 @@ export function HomePage() {
 
       <ContinueWorking cards={jobs} onCreate={setCreating} failed={jobsQuery.isError ? { onRetry: () => void jobsQuery.refetch() } : undefined} />
 
-      <HomeLibrary datasets={datasets} models={models} />
+      <HomeLibrary
+        datasets={datasets}
+        models={models}
+        datasetsState={{ loading: datasetsQuery.isPending, failed: datasetsQuery.isError, onRetry: () => void datasetsQuery.refetch() }}
+        modelsState={{ loading: modelsQuery.isPending, failed: modelsQuery.isError, onRetry: () => void modelsQuery.refetch() }}
+      />
 
       {creating ? <CreateJobDialog {...(creating === 'empty' ? {} : { initialFile: creating })} onClose={() => setCreating(null)} /> : null}
     </div>

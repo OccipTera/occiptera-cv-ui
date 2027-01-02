@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockApi, type MockApi } from '@/test/mockApi.ts';
 import { API_BASE, renderApp, workspace } from '@/test/renderApp.tsx';
 import { createApi } from '@/shared/api/client.ts';
@@ -250,6 +250,62 @@ describe('the live stream', () => {
     );
     // One toast per arrival, not one per render.
     expect(useToasts.getState().toasts.filter((t) => t.message === 'Quality check finished')).toHaveLength(1);
+  });
+
+  it('shows no toast for a kind the person turned the bell off for, but still for an error', async () => {
+    const s = server({ items: [] });
+    s.mock.on('GET', '/api/v1/me/preferences', () => ({ notifications: { tracking: { bell: false, browser: true } } }));
+    const { queryClient } = await app('/', s);
+    await bell(s);
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/me/preferences').length).toBeGreaterThan(0));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    await act(async () => {
+      receiveNotification(queryClient, notification({ id: 'q', type: 'tracking.completed', title: 'Muted tracking' }));
+      receiveNotification(queryClient, notification({ id: 'r', type: 'tracking.failed', level: 'error', title: 'Tracking failed' }));
+      receiveNotification(queryClient, notification({ id: 's', type: 'quality.completed', title: 'Quality finished' }));
+    });
+    await waitFor(() => expect(useToasts.getState().toasts.some((t) => t.message === 'Quality finished')).toBe(true));
+    const messages = useToasts.getState().toasts.map((t) => t.message);
+    expect(messages).toContain('Tracking failed');
+    expect(messages).not.toContain('Muted tracking');
+  });
+
+  it('shows no browser popup for a kind with the bell off or the browser off, and one for a kind that wants it', async () => {
+    const popups: string[] = [];
+    class FakeNotification {
+      static permission = 'granted';
+      constructor(title: string) {
+        popups.push(title);
+      }
+    }
+    vi.stubGlobal('Notification', FakeNotification);
+    window.localStorage.setItem('cvf.notifyWhenHidden', '1');
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    try {
+      const s = server({ items: [] });
+      s.mock.on('GET', '/api/v1/me/preferences', () => ({
+        notifications: { tracking: { bell: false, browser: true }, quality: { bell: true, browser: false } },
+      }));
+      const { queryClient } = await app('/', s);
+      await bell(s);
+      await waitFor(() => expect(s.mock.callsTo('/api/v1/me/preferences').length).toBeGreaterThan(0));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      await act(async () => {
+        receiveNotification(queryClient, notification({ id: 'a', type: 'tracking.completed', title: 'Bell off' }));
+        receiveNotification(queryClient, notification({ id: 'b', type: 'quality.completed', title: 'Browser off' }));
+        receiveNotification(queryClient, notification({ id: 'c', type: 'publish.completed', title: 'Wanted' }));
+      });
+      await waitFor(() => expect(popups).toContain('Wanted'));
+      expect(popups).toEqual(['Wanted']);
+    } finally {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      window.localStorage.removeItem('cvf.notifyWhenHidden');
+      vi.unstubAllGlobals();
+    }
   });
 
   it('refetches the job versions and the dataset lists when a publish ends', async () => {
