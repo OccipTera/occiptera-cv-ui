@@ -15,7 +15,7 @@
   "modelId": "yolo26n",
   "modelPath": null,
   "percent": 68,
-  "placement": null,
+  "placement": { "type": "machine", "machineId": "m1", "machineName": "DESKTOP-KS3MBKD", "deviceId": "g1", "deviceName": "RTX 3090", "requested": "any" },
   "published": true,
   "runId": "tr-training",
   "settings": { "modelId": "yolo26n", "task": "detect", "parameters": { "epochs": 50 } },
