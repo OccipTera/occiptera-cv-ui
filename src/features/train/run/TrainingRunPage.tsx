@@ -23,6 +23,7 @@ import { parametersForFamily, trainingContractOptions } from '../contract.ts';
 import { earlierValue, trainingModelsOptions } from '../runs.ts';
 import { RunResults } from '../results/RunResults.tsx';
 import { failureAdvice } from './failure.ts';
+import { Output } from './output/Output.tsx';
 import { MOVING, phaseOf, runDetailOptions, runPageKeys, runVersionOptions, type Phase } from './queries.ts';
 import { SettingsPanel } from './SettingsPanel.tsx';
 import './run.css';
@@ -308,6 +309,7 @@ export function TrainingRunPage() {
           </section>
         ) : (
           <>
+            <div className="run-scroll">
             <div className="run-status-line" role="status">
               <StatusBadge status={BADGE[phase].status} label={BADGE[phase].word} />
               {datasetId ? (
@@ -389,6 +391,8 @@ export function TrainingRunPage() {
                 runId={runId}
               />
             )}
+            </div>
+            <Output key={runId} jobId={run?.jobId ?? ''} run={{ runId, failed: phase === 'failed', running: moving }} />
           </>
         )}
       </div>
