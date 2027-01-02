@@ -110,7 +110,7 @@ await page.route('http://api.test/**', async (route) => {
   return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
 });
 
-const TRACK_CARD = '.trackfix-card[aria-label="Tracking run"]';
+const TRACK_CARD = '.track-rail';
 const TRAIN_SETUP = 'aside.setpanel[aria-label="Settings"]';
 
 async function shot(name, selector) {

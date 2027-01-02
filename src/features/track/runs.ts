@@ -15,6 +15,7 @@ type TrackingRun = {
   stage: string | null;
   currentFrame: number | null;
   totalFrames: number | null;
+  etaSeconds: number | null;
   queuePosition: number | null;
   queuedAt: string | null;
   startedAt: string | null;
@@ -33,7 +34,7 @@ export function isActive(run: Pick<TrackingRun, 'state'> | null | undefined): bo
  * The one tracking run from the job's run list (`features/runs`), in the shape this page's
  * helpers read: the run's percent is the overall percent the server sends.
  */
-export function trackingRunFrom(jobRun: { runId: string; jobId: string; state: string; percent: number; stage?: string | null; currentFrame?: number | null; totalFrames?: number | null; queuePosition?: number | null; queuedAt?: string | null; startedAt?: string | null; finishedAt?: string | null; error?: string | null } | null | undefined): TrackingRun | null {
+export function trackingRunFrom(jobRun: { runId: string; jobId: string; state: string; percent: number; stage?: string | null; currentFrame?: number | null; totalFrames?: number | null; etaSeconds?: number | null; queuePosition?: number | null; queuedAt?: string | null; startedAt?: string | null; finishedAt?: string | null; error?: string | null } | null | undefined): TrackingRun | null {
   if (!jobRun) return null;
   return {
     runId: jobRun.runId,
@@ -43,6 +44,7 @@ export function trackingRunFrom(jobRun: { runId: string; jobId: string; state: s
     stage: jobRun.stage ?? null,
     currentFrame: jobRun.currentFrame ?? null,
     totalFrames: jobRun.totalFrames ?? null,
+    etaSeconds: jobRun.etaSeconds ?? null,
     queuePosition: jobRun.queuePosition ?? null,
     queuedAt: jobRun.queuedAt ?? null,
     startedAt: jobRun.startedAt ?? null,

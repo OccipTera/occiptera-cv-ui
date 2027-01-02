@@ -92,19 +92,19 @@ await page.route('http://api.test/**', async (route) => {
 
 const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
-const bar = () => page.locator('.run-progress [role="progressbar"]').first();
+const bar = () => page.locator('.run-progress [role="progressbar"], .track-running-card [role="progressbar"]').first();
 const status = async () => (await page.locator('.run-progress-head .status-badge').first().innerText()).trim();
 const open = async () => {
   await page.goto((process.env.APP ?? 'http://localhost:5173') + '/jobs/1001/track');
-  await page.waitForSelector('.track-objects-table', { timeout: 15000 });
+  await page.waitForSelector('.track-rail', { timeout: 15000 });
 };
 
-// A. Nothing new: the primary button offers Re-track. Re-tracking everything warns first with real numbers, does nothing until confirmed, then sends scope all.
+// A. Nothing new: the primary button offers Track everything again. Re-tracking everything warns first with real numbers, does nothing until confirmed, then sends scope all.
 await open();
-check(await page.getByRole('button', { name: 'Re-track' }).isEnabled(), 'with every object tracked, "Re-track" is available');
-check((await page.locator('.track-objects-table tbody tr').count()) === 2, 'both objects are listed with their state');
-await page.getByRole('button', { name: 'Re-track' }).click(); // the primary button opens the warning; the menu below stays covered too
-const dialog = page.getByRole('dialog', { name: 'Re-track everything?' });
+check(await page.getByRole('button', { name: 'Track everything again' }).isEnabled(), 'with every object tracked, "Track everything again" is available');
+check((await page.locator('.track-labels li').count()) === 1 && (await page.locator('.track-labels').innerText()).includes('2'), 'the objects are counted by label');
+await page.getByRole('button', { name: 'Track everything again' }).click(); // the primary button opens the warning; the menu below stays covered too
+const dialog = page.getByRole('dialog', { name: 'Track everything again?' });
 await dialog.waitFor({ timeout: 5000 });
 await dialog.getByText(/corrections will be dropped/).waitFor({ timeout: 5000 }); // the count arrives after the dialog opens
 const text = await dialog.innerText();
@@ -113,9 +113,9 @@ await dialog.getByRole('button', { name: 'Cancel' }).click();
 await page.waitForTimeout(300);
 check(state.starts.length === 0, 'cancelling the warning starts nothing');
 await page.getByRole('button', { name: 'More ways to track' }).click();
-await page.getByRole('menuitem', { name: /Re-track everything/ }).click();
-await dialog.getByRole('button', { name: 'Re-track everything' }).click();
-await page.waitForSelector('.run-progress [role="progressbar"]', { timeout: 8000 });
+await page.getByRole('menuitem', { name: /Track everything again/ }).click();
+await dialog.getByRole('button', { name: 'Track everything again' }).click();
+await page.waitForSelector('.run-progress [role="progressbar"], .track-running-card [role="progressbar"]', { timeout: 8000 });
 check(state.starts.length === 1 && state.starts[0].scope === 'all', 'confirming starts exactly one run, for everything');
 
 // B. Only what changed: one new object, and "Track 1 object" sends scope changed.
@@ -124,7 +124,7 @@ state.objects = ['tracked', 'new'];
 await open();
 check(await page.getByRole('button', { name: 'Track 1 object' }).isEnabled(), 'one new object makes "Track 1 object" available');
 await page.getByRole('button', { name: 'Track 1 object' }).click();
-await page.waitForFunction(() => document.querySelector('.run-progress-head .status-badge')?.textContent?.includes('Tracking'), null, { timeout: 8000 });
+await page.waitForSelector('.track-running-card [role="progressbar"]', { timeout: 8000 });
 check(state.starts.length === 2 && state.starts[1].scope === 'changed', 'tracking the new object sends scope "changed"');
 
 // C. Progress: a running run never shows 100%; the bar survives a reload (it is the server's number, not the page's memory).
@@ -135,17 +135,18 @@ const high = Number(await bar().getAttribute('aria-valuenow'));
 check(high < 100, 'a run that is still saving does not show 100% (' + high + ')');
 state.runs = [run({ runId: 'r2', state: 'RUNNING', percent: 60, stage: 'tracking', cancellable: true })];
 await open();
-check(Number(await bar().getAttribute('aria-valuenow')) === 54, 'a run in progress shows its share of the one bar after a reload (60% of the tracking part = 54)');
-check((await page.locator('.run-progress [role="progressbar"]').count()) === 1, 'there is exactly one progress bar');
+check(Number(await bar().getAttribute('aria-valuenow')) === 60, 'a run in progress shows the run\'s own percent on the card after a reload (60)');
+check((await page.locator('.run-progress [role="progressbar"], .track-running-card [role="progressbar"]').count()) === 1, 'there is exactly one progress bar');
 check((await page.locator('.qc-spinner').count()) === 0, 'no spinner next to the bar');
 
 // D. Stopping: the page follows the stop to the end; nothing is left hanging.
-await page.getByRole('button', { name: 'Stop' }).click();
+await page.getByRole('button', { name: 'Stop tracking' }).click();
 await page.waitForFunction(() => /Stopping/.test(document.querySelector('.run-progress-head .status-badge')?.textContent ?? ''), null, { timeout: 8000 });
 check(true, 'while the stop lands the page says Stopping');
-await page.waitForFunction(() => /Stopped/.test(document.querySelector('.run-progress-head .status-badge')?.textContent ?? ''), null, { timeout: 15000 });
+// Once the run has ended the bar is gone and the way to track again is open.
+await page.waitForFunction(() => !document.querySelector('.run-progress-head .status-badge'), null, { timeout: 15000 });
 check(state.cancels === 1, 'one cancel request was sent');
-check(await page.getByRole('button', { name: 'Stop' }).isDisabled(), 'Stop is disabled once the run has ended');
+check(await page.getByRole('button', { name: /Track everything again|Track \d+ object/ }).isEnabled(), 'the way to track is open once the run has ended');
 
 // E. Tracking finished and the quality check follows: one bar says "Checking quality" instead of a second bar or a button.
 state.objects = ['tracked', 'tracked'];
@@ -155,7 +156,7 @@ state.runs = [
 ];
 await open();
 check((await status()).startsWith('Checking quality'), 'after tracking, the one bar says "Checking quality" (' + (await status()) + ')');
-check((await page.locator('.run-progress [role="progressbar"]').count()) === 1, 'still exactly one bar while the check runs');
+check((await page.locator('.run-progress [role="progressbar"], .track-running-card [role="progressbar"]').count()) === 1, 'still exactly one bar while the check runs');
 
 console.log(problems.length ? 'problems: ' + problems.join(' | ') : 'problems: none');
 await browser.close();
