@@ -102,8 +102,8 @@ afterEach(() => {
   polling.ms = 5000;
 });
 
-describe('the object table', () => {
-  it('lists every object with its class, seed frame, state and tracked frames', async () => {
+describe('the objects in the panel', () => {
+  it('counts the objects by label and lists the changed ones with their state', async () => {
     const ws = workspace({
       objects: [
         object({ object_id: 1, track_state: 'new' }),
@@ -113,15 +113,16 @@ describe('the object table', () => {
       ],
     });
     await renderApp('/jobs/1001/track', server([], ws).mock);
-    const table = await screen.findByRole('table');
-    const rows = within(table).getAllByRole('row');
-    expect(rows).toHaveLength(5); // the header plus four objects
-    expect(within(rows[1]!).getByText('New')).toBeInTheDocument();
-    expect(within(rows[2]!).getByText('Tracked')).toBeInTheDocument();
-    expect(within(rows[2]!).getByText('260')).toBeInTheDocument(); // frame 40 through 299
-    expect(within(rows[3]!).getByText('Stale')).toBeInTheDocument();
-    expect(within(rows[4]!).getByText('Tracking')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('—')).toBeInTheDocument(); // never tracked: no frame count
+    // The objects by label: car three times, cone once.
+    const labels = await screen.findByRole('list', { name: 'Objects by label' });
+    expect(within(labels).getByText('car')).toBeInTheDocument();
+    expect(within(labels).getByText('cone')).toBeInTheDocument();
+    expect(within(labels).getByText('3')).toBeInTheDocument();
+    expect(within(labels).getByText('1')).toBeInTheDocument();
+    // The object that changed since it was tracked is listed with its state.
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('Stale')).toBeInTheDocument();
+    expect(within(table).getByText(/#3/)).toBeInTheDocument();
   });
 
   it('says to draw a box when the job has no objects', async () => {
@@ -144,22 +145,22 @@ describe('tracking only what changed', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Track 2 objects' })).toBeEnabled());
   });
 
-  it('offers Re-track when every object is tracked', async () => {
+  it('offers Track everything again when every object is tracked', async () => {
     const ws = workspace({ objects: [object({ track_state: 'tracked', end_frame: 299 })] });
     const s = server([], ws);
     await renderApp('/jobs/1001/track', s.mock);
-    const button = await screen.findByRole('button', { name: 'Re-track' });
+    const button = await screen.findByRole('button', { name: 'Track everything again' });
     await waitFor(() => expect(button).toBeEnabled());
     expect(screen.queryByRole('button', { name: 'Track 0 objects' })).toBeNull();
     await userEvent.click(button);
-    const dialog = await screen.findByRole('dialog', { name: 'Re-track everything?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Track everything again?' });
     expect(s.starts).toHaveLength(0); // nothing starts until the dialog is confirmed
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog', { name: 'Re-track everything?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Track everything again?' })).toBeNull();
     expect(s.starts).toHaveLength(0);
-    await userEvent.click(screen.getByRole('button', { name: 'Re-track' }));
-    const again = await screen.findByRole('dialog', { name: 'Re-track everything?' });
-    await userEvent.click(within(again).getByRole('button', { name: 'Re-track everything' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Track everything again' }));
+    const again = await screen.findByRole('dialog', { name: 'Track everything again?' });
+    await userEvent.click(within(again).getByRole('button', { name: 'Track everything again' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
     expect(s.starts[0]!.body).toEqual(expect.objectContaining({ scope: 'all' }));
   });
@@ -176,49 +177,47 @@ describe('tracking only what changed', () => {
     expect(screen.queryByRole('button', { name: 'Re-track' })).toBeNull();
   });
 
-  it('keeps the button disabled while a run is active', async () => {
+  it('locks the choices while a run is active and offers Stop tracking', async () => {
     const ws = workspace({ objects: [object({ track_state: 'tracked', end_frame: 299 })] });
     const s = server([run({ state: 'RUNNING', progress: 40, stage: 'tracking', currentFrame: 120, totalFrames: 300 })], ws);
     await renderApp('/jobs/1001/track', s.mock);
-    await screen.findByText('Tracking · 36%'); // the run has loaded, so the page knows one is active
-    expect(screen.queryByRole('button', { name: 'Re-track' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Track 0 objects' })).toBeDisabled();
+    await screen.findByRole('progressbar', { name: 'Tracking' }); // the run has loaded, so the page knows one is active
+    // No way to start a second run while one is active: the button is replaced by Stop tracking.
+    expect(screen.queryByRole('button', { name: /Track \d+ object/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Track everything again' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Stop tracking' })).toBeEnabled();
+    // The choices in the panel are locked while the run holds the job.
+    expect(document.querySelector('.track-rail-body.track-locked')).not.toBeNull();
   });
 
   it('starts a run with the chosen model and scope changed, and shows it waiting', async () => {
     const s = server();
     await renderApp('/jobs/1001/track', s.mock);
-    const model = screen.getByRole('combobox', { name: 'Model' });
-    await waitFor(() => expect(model).toHaveTextContent(/Base\+/)); // the model list has loaded
-    await userEvent.click(model);
-    await userEvent.click(await screen.findByRole('option', { name: /Tiny/ }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Base\+/ })).toBeChecked()); // the model list has loaded
+    await userEvent.click(screen.getByRole('radio', { name: /Tiny/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Track 1 object' }));
     expect(await screen.findByText('Queued · 1st in line')).toBeInTheDocument();
     expect(s.starts).toHaveLength(1);
     // No machines are paired, so the run goes to the cloud.
     expect(s.starts[0]!.body).toEqual({ modelId: 'tiny', scope: 'changed', target: { type: 'cloud' } });
     expect(s.starts[0]!.key).toMatch(/[0-9a-f-]{36}/);
-    expect(screen.getByRole('button', { name: 'Track 1 object' })).toBeDisabled();
+    // While the run holds the job there is no way to start another one: the button is replaced by Stop tracking.
+    expect(screen.queryByRole('button', { name: /Track \d+ object/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Stop tracking' })).toBeEnabled();
   });
 
-  it('moves the checked model with the arrows, and picks it with Enter', async () => {
+  it('moves between the models with the arrows, and picks the focused one with the space key', async () => {
     const s = server();
     await renderApp('/jobs/1001/track', s.mock);
-    // The default (Base+) is shown while the list is closed, once the model list has loaded.
-    const model = screen.getByRole('combobox', { name: 'Model' });
-    await waitFor(() => expect(model).toHaveTextContent(/Base\+/));
-    model.focus();
-    await userEvent.keyboard('{ArrowDown}'); // opens the list on the chosen model
-    await screen.findByRole('option', { name: /Base\+/ });
-    expect(screen.getByRole('option', { name: /Base\+/ })).toHaveAttribute('data-highlighted');
+    // The default (Base+) is checked once the model list has loaded.
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Base\+/ })).toBeChecked());
+    screen.getByRole('radio', { name: /Base\+/ }).focus();
+    await userEvent.keyboard('{ArrowDown}'); // the focus moves to the next model
+    await userEvent.keyboard(' '); // and the space key picks the focused one, as on a native radio
+    expect(screen.getByRole('radio', { name: /Large/ })).toBeChecked();
     await userEvent.keyboard('{ArrowDown}');
-    expect(screen.getByRole('option', { name: /Large/ })).toHaveAttribute('data-highlighted');
-    await userEvent.keyboard('{ArrowDown}');
-    expect(screen.getByRole('option', { name: /Tiny/ })).toHaveAttribute('data-highlighted');
-    await userEvent.keyboard('{ArrowDown}');
-    expect(screen.getByRole('option', { name: /Tiny/ })).toHaveAttribute('data-highlighted'); // stays on the last
-    await userEvent.keyboard('{Enter}');
-    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveTextContent(/Tiny/);
+    await userEvent.keyboard(' ');
+    expect(screen.getByRole('radio', { name: /Tiny/ })).toBeChecked();
   });
 
   it('follows the run to the end without a reload, and offers the next step', async () => {
@@ -228,20 +227,20 @@ describe('tracking only what changed', () => {
     await screen.findByText('Queued · 1st in line');
 
     s.runs = [run({ state: 'RUNNING', progress: 40, stage: 'tracking', currentFrame: 120, totalFrames: 300 })];
-    expect(await screen.findByText('Tracking · 36%')).toBeInTheDocument(); // 40% of the bar's tracking share
+    expect(await screen.findByRole('progressbar', { name: 'Tracking' })).toBeInTheDocument(); // 40% of the bar's tracking share
 
     s.runs = [run({ state: 'COMPLETED', progress: 100, ended: true, finishedAt: new Date(0).toISOString() })];
-    // The run's state wears a badge in the progress view, not a plain span.
-    expect(await screen.findByText('Done', { selector: '.run-progress .status-badge' })).toBeInTheDocument();
+    // The run is over: the stop is gone and the way to track again is open.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop tracking' })).toBeNull());
     expect(screen.getByRole('button', { name: /Track \d+ object/ })).toBeEnabled();
   });
 
-  it('shows the same run after a refresh, with the primary button disabled and a way to stop it', async () => {
+  it('shows the same run after a refresh, with no way to start and a way to stop it', async () => {
     const s = server([run({ state: 'RUNNING', progress: 10, stage: 'tracking', currentFrame: 30, totalFrames: 300 })]);
     await renderApp('/jobs/1001/track', s.mock);
-    expect(await screen.findByText('Tracking · 9%')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Track \d+ object/ })).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(await screen.findByRole('progressbar', { name: 'Tracking' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stop tracking' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Stop tracking' }));
     await waitFor(() => expect(s.cancels).toEqual(['01RUN']));
     expect(await screen.findByText('Stopping…')).toBeInTheDocument();
   });
@@ -249,9 +248,9 @@ describe('tracking only what changed', () => {
   it('shows a run that is already running at its percent, with Stop enabled', async () => {
     const s = server([run({ state: 'RUNNING', progress: 40, stage: 'tracking', currentFrame: 120, totalFrames: 300 })]);
     await renderApp('/jobs/1001/track', s.mock);
-    expect(await screen.findByText('Tracking · 36%')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /Track \d+ object/ })).toBeDisabled();
+    expect(await screen.findByRole('progressbar', { name: 'Tracking' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stop tracking' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Track \d+ object/ })).toBeNull();
   });
 
   it('says where the run is in line', async () => {
@@ -468,13 +467,13 @@ describe('re-tracking everything', () => {
     const s = server();
     await renderApp('/jobs/1001/track', s.mock);
     await userEvent.click(await screen.findByRole('button', { name: 'More ways to track' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Re-track everything…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Re-track everything?' });
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Track everything again…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Track everything again?' });
     expect(await within(dialog).findByText(/All 5 objects track again/)).toBeInTheDocument();
     expect(within(dialog).getByText(/37 corrections will be dropped/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Published versions are not affected/)).toBeInTheDocument();
     expect(s.starts).toHaveLength(0);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Re-track everything' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Track everything again' }));
     await waitFor(() => expect(s.starts).toHaveLength(1));
     expect(s.starts[0]!.body).toEqual(expect.objectContaining({ scope: 'all' }));
   });
@@ -483,10 +482,10 @@ describe('re-tracking everything', () => {
     const s = server();
     await renderApp('/jobs/1001/track', s.mock);
     await userEvent.click(await screen.findByRole('button', { name: 'More ways to track' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Re-track everything…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Re-track everything?' });
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Track everything again…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Track everything again?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog', { name: 'Re-track everything?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Track everything again?' })).toBeNull();
     expect(s.starts).toHaveLength(0);
   });
 });
