@@ -11,7 +11,7 @@ import framesFixture from '@/test/fixtures/job-events-stream.json';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
-import { Terminal, visibleLines } from './Terminal.tsx';
+import { runLines, Terminal, visibleLines } from './Terminal.tsx';
 import { compareEventIds, ENTRY_LIMIT, JOBS_KEPT, mergeEvents, parseEvent, useLogStore, type LogEvent } from './logStore.ts';
 import { fetchHistory, followJobLogs } from './useJobLogs.ts';
 
@@ -94,6 +94,18 @@ describe('what the terminal shows', () => {
   it('searches the message only: where a line came from is not part of it', () => {
     expect(visibleLines(lines, 'debug', 'WORLD').map((l) => l.message)).toEqual(['hello world']);
     expect(visibleLines(lines, 'info', 'training')).toEqual([]);
+  });
+
+  it('runLines keeps only the named run\'s lines, not the job-level ones a run\'s dock must not show', () => {
+    const mixed = [
+      ev('1-0', { message: 'of A', attemptId: 'A' }),
+      ev('2-0', { message: 'of B', attemptId: 'B' }),
+      ev('3-0', { message: 'of the job', attemptId: '' }),
+      ev('4-0', { message: 'quiet', level: 'debug', attemptId: 'A' }),
+    ];
+    expect(runLines(mixed, 'info', '', 'A').map((l) => l.message)).toEqual(['of A']);
+    expect(runLines(mixed, 'debug', '', 'A').map((l) => l.message)).toEqual(['of A', 'quiet']);
+    expect(runLines(mixed, 'debug', 'of a', 'A').map((l) => l.message)).toEqual(['of A']);
   });
 });
 

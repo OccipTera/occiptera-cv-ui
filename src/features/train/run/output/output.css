@@ -1,0 +1,219 @@
+/* The run page's Output dock (#844): always dark, in both themes. The colours are tokens local to the
+   component, derived from the terminal tokens of tokens.css (dark in both themes), because the repository
+   keeps every colour value in tokens.css. Three sizes: a bar, half (42% of the main column), full (100%);
+   a failed run opens a little taller (66%) until a size is chosen. */
+.run-output {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+  border-top: 1px solid var(--out-edge);
+  background: var(--out-bg);
+  color: var(--out-text);
+  --out-bg: var(--terminal-bg);
+  --out-bar: color-mix(in srgb, var(--terminal-text) 6%, var(--terminal-bg));
+  --out-text: var(--terminal-text);
+  --out-muted: var(--terminal-muted);
+  --out-warn: var(--terminal-warn);
+  --out-error: var(--terminal-danger);
+  --out-edge: color-mix(in srgb, var(--terminal-text) 16%, var(--terminal-bg));
+}
+.run-output[data-size='half'] {
+  height: 42%;
+}
+.run-output[data-size='failed'] {
+  height: 66%;
+}
+.run-output[data-size='full'] {
+  height: 100%;
+}
+.run-output[data-size='line'] {
+  height: auto;
+}
+.run-output-gone {
+  padding: 10px 16px;
+  font-size: var(--text-sm);
+}
+.run-output-gone-line {
+  margin: 0;
+  color: var(--out-muted);
+}
+.run-output-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 38px;
+  padding: 0 8px 0 0;
+  background: var(--out-bar);
+}
+.run-output-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  border: 0;
+  background: none;
+  padding: 0 8px 0 16px;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.run-output-toggle > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--out-muted);
+  flex: none;
+}
+.run-output-word {
+  font-size: 13px;
+  font-weight: 600;
+}
+.run-output-last {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  color: var(--out-muted);
+}
+.run-output-conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--out-muted);
+  white-space: nowrap;
+}
+.run-output-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+  animation: run-output-live 1.8s ease-in-out infinite;
+}
+@keyframes run-output-live {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .run-output-dot {
+    animation: none;
+  }
+}
+.run-output-filter {
+  height: 28px;
+  border: 1px solid var(--out-edge);
+  border-radius: 7px;
+  background: var(--out-bg);
+  color: var(--out-text);
+  color-scheme: dark;
+  font-size: 12px;
+  padding: 0 9px;
+  box-sizing: border-box;
+}
+.run-output-bar input.run-output-filter {
+  width: 150px;
+  margin: 0 4px;
+}
+.run-output .icon-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: none;
+  color: var(--out-muted);
+}
+/* The dock is dark in both themes, so its hover and error tints mix over its own background. */
+.run-output .icon-btn:hover {
+  background: color-mix(in srgb, var(--out-text) 9%, transparent);
+  color: var(--out-text);
+}
+.run-output-bar .btn {
+  background: none;
+  border: 0;
+  color: var(--out-muted);
+}
+.run-output-bar .btn:hover {
+  background: color-mix(in srgb, var(--out-text) 9%, transparent);
+  color: var(--out-text);
+}
+.run-output-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--out-edge);
+}
+.run-output-log {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 16px 14px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  line-height: 20px;
+  scrollbar-color: color-mix(in srgb, var(--out-text) 22%, var(--out-bg)) transparent;
+}
+.run-output-line {
+  display: grid;
+  grid-template-columns: 68px 52px minmax(0, 1fr);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run-output-time {
+  color: var(--out-muted);
+}
+.run-output-level {
+  font-weight: 500;
+  color: var(--out-muted);
+}
+.run-output-warn .run-output-level {
+  color: var(--out-warn);
+}
+.run-output-error {
+  background: color-mix(in srgb, var(--out-error) 13%, transparent);
+  margin: 0 -16px;
+  padding: 0 16px;
+}
+.run-output-error .run-output-level,
+.run-output-error .run-output-message {
+  color: var(--out-error);
+}
+.run-output-empty {
+  margin: 0;
+  color: var(--out-muted);
+}
+.run-output-copied {
+  position: absolute;
+  right: 24px;
+  bottom: 16px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--out-text);
+  color: var(--out-bg);
+  font-size: 12px;
+}
+/* The bar's fixed-width controls do not fit a phone's column: the toggle takes its own row and the
+   search gives up its 150 px, so every control stays reachable instead of past the edge. */
+@media (max-width: 700px) {
+  .run-output-bar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 38px;
+    padding: 4px 8px 4px 0;
+  }
+  .run-output-toggle {
+    flex: 1 1 100%;
+  }
+  .run-output-bar input.run-output-filter {
+    flex: 1 1 60px;
+    width: auto;
+    min-width: 0;
+  }
+}

@@ -15,7 +15,7 @@ const ROW_HEIGHT = 22;
 const NEAR_BOTTOM = 40;
 const FALLBACK_RECT = { width: 800, height: 260 };
 
-const STATUS: Record<Connection, string> = {
+export const STATUS: Record<Connection, string> = {
   idle: 'Not connected',
   connecting: 'Connecting…',
   live: 'Live',
@@ -37,6 +37,11 @@ export function visibleLines(entries: readonly LogEvent[], minLevel: Level, sear
       (LEVEL_RANK[e.level] ?? 1) >= floor &&
       (!needle || e.message.toLowerCase().includes(needle)),
   );
+}
+
+/** Only this run's lines: the job-level ones (no attempt) belong to the job page's terminal, not to a run's dock. */
+export function runLines(entries: readonly LogEvent[], minLevel: Level, search: string, runId: string): LogEvent[] {
+  return visibleLines(entries.filter((e) => e.attemptId === runId), minLevel, search);
 }
 
 function clock(iso: string): string {

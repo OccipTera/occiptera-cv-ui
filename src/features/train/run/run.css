@@ -3,11 +3,16 @@
 /* The run page's body (#842): the content column beside the settings panel on the right - the panel is
    320 px wide (288 px under 1240 px, in SettingsPanel.css) - and one column under 700 px, the panel
    after the content. The panel sticks to the top while the page scrolls. */
-.run-view { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 14px; align-items: start; }
-.run-content { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.run-view { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); column-gap: 16px; row-gap: 14px; align-items: start; }
+/* The main column: the cards and charts scroll above the Output dock, which sits at its bottom. */
+.run-content { display: flex; flex-direction: column; gap: 14px; min-width: 0; align-self: stretch; min-height: 0; }
+.run-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
 .setpanel, .setpanel-strip { grid-column: 2; grid-row: 1 / -1; }
 @media (max-width: 700px) {
-  .run-view { grid-template-columns: minmax(0, 1fr); }
+  .run-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .run-content { align-self: auto; }
+  .run-scroll { flex: none; overflow: visible; }
+  .run-output { position: sticky; bottom: 0; max-height: 60vh; }
   .setpanel, .setpanel-strip { grid-column: 1; grid-row: auto; }
 }
 .run-status-line { display: flex; align-items: center; gap: 10px; font-size: var(--text-sm); }
