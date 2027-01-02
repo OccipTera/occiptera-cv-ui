@@ -1,0 +1,54 @@
+/* The Runs page: the filter row, the table's column widths and row height, and the sideways scroll at 390 px. */
+.runs-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; }
+.runs-filters-spacer { flex: 1; }
+/* The kind filter is a group of toggle buttons; the pressed one takes the segmented control's chosen look. */
+.runs-kinds { flex-wrap: wrap; }
+.runs-kinds .segmented-item[aria-pressed='true'] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px var(--shade-1); }
+
+.runs-table td { height: 56px; }
+.runs-table th:nth-child(1), .runs-table td:nth-child(1) { width: 27%; }
+.runs-table th:nth-child(2), .runs-table td:nth-child(2) { width: 20%; }
+.runs-table th:nth-child(3), .runs-table td:nth-child(3) { width: 24%; }
+.runs-table th:nth-child(4), .runs-table td:nth-child(4) { width: 10%; }
+.runs-table th:nth-child(5), .runs-table td:nth-child(5) { width: 10%; }
+.runs-table th:nth-child(6), .runs-table td:nth-child(6) { width: 5%; }
+/* Without the Dataset column the widths shift one place left. */
+.runs-table--no-dataset th:nth-child(2), .runs-table--no-dataset td:nth-child(2) { width: 24%; }
+.runs-table--no-dataset th:nth-child(3), .runs-table--no-dataset td:nth-child(3) { width: 12%; }
+.runs-table--no-dataset th:nth-child(4), .runs-table--no-dataset td:nth-child(4) { width: 12%; }
+.runs-table--no-dataset th:nth-child(5), .runs-table--no-dataset td:nth-child(5) { width: 25%; }
+
+.runs-shown { margin: 0; padding: 10px 2px 0; color: var(--muted); font-size: var(--text-xs); }
+.runs-more { display: flex; justify-content: center; padding: 12px 0 0; }
+.runs-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px 14px; }
+.runs-empty p { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+
+/* The table sits in the same bordered, rounded box as the other tables of the app. */
+.runs-box { overflow: hidden; }
+/* With the tick column the widths shift one place right. */
+.runs-table--ticks th:nth-child(1), .runs-table--ticks td:nth-child(1) { width: 4%; }
+.runs-table--ticks th:nth-child(2), .runs-table--ticks td:nth-child(2) { width: 27%; }
+.runs-table--ticks th:nth-child(3), .runs-table--ticks td:nth-child(3) { width: 20%; }
+.runs-table--ticks th:nth-child(4), .runs-table--ticks td:nth-child(4) { width: 24%; }
+.runs-table--ticks th:nth-child(5), .runs-table--ticks td:nth-child(5) { width: 10%; }
+.runs-table--ticks th:nth-child(6), .runs-table--ticks td:nth-child(6) { width: 10%; }
+.runs-table--ticks th:nth-child(7), .runs-table--ticks td:nth-child(7) { width: 5%; }
+.runs-tick { padding-left: 14px; padding-right: 0; }
+.runs-tick input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.runs-tick input:disabled { cursor: not-allowed; }
+.runs-table tbody tr.runs-ticked > * { background: var(--accent-soft); }
+.runs-reason { display: block; color: var(--muted); font-size: var(--text-xs); }
+
+/* The compare bar: fixed at the bottom of the main area, beside the side panel, however wide it is. */
+.runs-bar { position: fixed; z-index: 30; left: var(--side-open); right: 0; bottom: 16px; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
+.app-shell:has(.side.collapsed) .runs-bar { left: var(--side-collapsed); }
+.runs-bar-pill { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--overlay); }
+.runs-bar-text { margin: 0; font-size: var(--text-sm); }
+.runs-bar-hint { font-size: var(--text-xs); }
+/* The space the bar stands in, so it never covers the last row. */
+.runs-bar-spacer { height: 76px; }
+
+@media (max-width: 700px) {
+  .runs-scr .dt { min-width: 560px; }
+}/* A table that has both the tick column and no dataset column. */
+.runs-table--ticks.runs-table--no-dataset th:nth-child(1), .runs-table--ticks.runs-table--no-dataset td:nth-child(1) { width: 4%; }

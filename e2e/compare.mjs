@@ -1,6 +1,8 @@
-// Real-browser check of the Compare runs page (#265): the picker, the comparison in its states, both themes.
+// Real-browser check of the Compare runs page (#832): the comparison in its states, both themes.
 // The API is mocked at http://api.test from the app's own fixtures; the two-family, the differing-settings and the
 // five-run comparisons are derived in this script from src/test/fixtures/training-comparison.json.
+// The picker that used to live on /datasets/…/experiment is gone: the ticks live on /runs (checked by runs.mjs),
+// so this script opens the comparison at /runs/compare directly.
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
 
@@ -70,33 +72,17 @@ const fiveRuns = [0, 1, 2, 3, 4].map((index) => {
 });
 const fiveComparison = { ...comparison, runs: fiveRuns };
 
-// The picker's list: six finished detection runs and one finished classification run, oldest first.
-const pickOutput = (outputId, modelId, task, endedAt) => ({
-  outputId,
-  tool: 'train',
-  kind: 'training',
-  jobId: '1001',
-  versionId: 'dsv_3',
-  settings: { modelId, task, preset: 'balanced', parameters: { epochs: 50, batchSize: 16, imageSize: 640 } },
-  state: 'COMPLETED',
-  percent: 100,
-  createdAt: endedAt,
-  endedAt,
-  error: null,
-  result: null,
-});
-// The ids are the comparison's own run ids for the first two, so a ?pick= of the compared runs ticks them here too.
-const pickOutputs = [
-  pickOutput('train-a', 'yolo26n', 'detect', '2026-12-11T10:22:00+00:00'),
-  pickOutput('train-b', 'yolo26s', 'detect', '2026-12-14T09:12:00+00:00'),
-  pickOutput('train-c', 'yolo26m', 'detect', '2026-12-18T14:31:00+00:00'),
-  pickOutput('train-d', 'yolo26n', 'detect', '2026-12-20T16:05:00+00:00'),
-  pickOutput('train-e', 'yolo26s', 'detect', '2026-12-22T09:12:00+00:00'),
-  pickOutput('train-f', 'yolo26m', 'detect', '2026-12-27T18:40:00+00:00'),
-  pickOutput('train-g', 'yolo26s-cls', 'classify', '2026-12-28T11:00:00+00:00'),
-];
+// The three-run answer for the look against the mock: three finished detect runs, one per column colour.
+const threeComparison = {
+  ...comparison,
+  runs: [
+    clone(fixtureRuns[0], { settings: settingsOf('balanced') }),
+    clone(fixtureRuns[1], { settings: settingsOf('best') }),
+    clone(fixtureRuns[0], { runId: 'train-c', settings: settingsOf('fast') }),
+  ],
+};
 
-const state = { outputs: pickOutputs, comparison: null, status: 200, delay: 0 };
+const state = { comparison: null, status: 200, delay: 0 };
 
 const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
@@ -121,10 +107,11 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/jobs/1001/runs') return json(route, { items: [] });
+  if (p === '/api/v1/runs' && m === 'GET') return json(route, { items: [], nextCursor: null });
   if (p === '/api/v1/datasets/ds_1') return json(route, { datasetId: 'ds_1', name: 'Parking lot cams', sourceJobIds: ['1001'], jobDeleted: false, versionCount: 1 });
   if (p === '/api/v1/datasets/ds_1/versions/dsv_3') return json(route, { versionId: 'dsv_3', jobId: '1001', datasetId: 'ds_1', number: 3, name: 'v3', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } });
   if (p === '/api/v1/models') return json(route, [{ runId: 'train-a', finalMetrics: { map50: 0.71 } }]);
-  if (p === '/api/v1/datasets/ds_1/versions/dsv_3/outputs') return json(route, { items: state.outputs });
+  if (p === '/api/v1/datasets/ds_1/versions/dsv_3/outputs') return json(route, { items: [] });
   if (p === '/api/v1/datasets/ds_1/versions/dsv_3/training-comparison') {
     if (state.delay) await new Promise((r) => setTimeout(r, state.delay));
     return json(route, state.comparison, state.status);
@@ -138,8 +125,6 @@ await page.route('http://api.test/**', async (route) => {
 
 const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
-const boxes = () => page.locator('.cmp-pick input[type="checkbox"]');
-const rows = () => page.locator('.cmp-pick tbody tr');
 // The ECharts plots paint a moment after the card appears; wait for the first path, then look.
 const waitCharts = () => page.waitForFunction(() => document.querySelector('.chart-canvas svg path') != null, { timeout: 15000 }).catch(() => {});
 async function shot(name) {
@@ -151,70 +136,32 @@ async function shot(name) {
   await page.waitForTimeout(400);
 }
 
-// The picker: the version's finished runs, oldest first, with a tick each; the Compare button waits for two.
-state.outputs = pickOutputs;
-state.comparison = null;
-state.status = 200;
-state.delay = 0;
-await page.goto(`${APP}/datasets/ds_1/dsv_3/experiment`);
-await page.waitForSelector('.cmp-pick', { timeout: 15000 });
-check((await boxes().count()) === 7, 'pick: one tick per finished run, seven of them');
-check((await page.getByRole('button', { name: 'Compare 0 runs' }).isDisabled()), 'pick: Compare waits for two ticks');
-check((await page.getByText('0 runs chosen').count()) === 1, 'pick: the live region counts the ticks');
-for (const index of [0, 1, 2]) await boxes().nth(index).check();
-check((await page.getByRole('button', { name: 'Compare 3 runs' }).isEnabled()), 'pick: three ticks enable Compare');
-check((await page.getByText('3 runs chosen').count()) === 1, 'pick: the live region follows the ticks');
-const classifyRow = page.locator('.cmp-pick tbody tr', { hasText: 'Image classification' });
-check(await classifyRow.locator('input').isDisabled(), 'pick: the run of another task cannot be ticked once one is');
-check((await classifyRow.locator('.cmp-reason').textContent()) === 'Different task: Image classification', 'pick: the row says why (' + (await classifyRow.locator('.cmp-reason').textContent()) + ')');
-await page.locator('.cmp-pick tbody tr').nth(3).locator('td').nth(1).click();
-check((await boxes().nth(3).isChecked()), 'pick: a click on the row ticks it');
-await page.locator('.cmp-pick tbody tr').nth(3).locator('td').nth(1).click();
-check(!(await boxes().nth(3).isChecked()), 'pick: a second click unticks it');
-await shot('pick');
-
-// The fifth tick fills the comparison: the sixth run is full, with its reason on the row.
-for (const index of [3, 4]) await boxes().nth(index).check();
-check((await page.getByRole('button', { name: 'Compare 5 runs' }).isEnabled()), 'pick-max: five ticks enable Compare');
-check(await boxes().nth(5).isDisabled(), 'pick-max: the sixth run is full');
-check((await rows().nth(5).locator('.cmp-reason').textContent()) === 'Five runs at most', 'pick-max: the full row says why');
-await shot('pick-max');
-
-// A version with fewer than two finished runs says so and points to Train.
-state.outputs = [pickOutputs[0]];
-await page.goto(`${APP}/datasets/ds_1/dsv_3/experiment`);
-await page.getByText('Two finished runs are needed').waitFor({ timeout: 15000 });
-check((await page.getByRole('link', { name: 'Train a model' }).count()) === 1, 'pick-empty: the empty state offers Train a model');
-await shot('pick-empty');
-
 // The loading shape while the comparison is on its way.
-state.outputs = pickOutputs;
 state.comparison = comparison;
 state.status = 200;
 state.delay = 2500;
-await page.goto(`${APP}/datasets/ds_1/dsv_3/experiment?runs=train-a,train-b`);
+await page.goto(`${APP}/runs/compare?dataset=ds_1&version=dsv_3&runs=train-a,train-b`);
 await page.waitForSelector('[aria-busy="true"]', { timeout: 15000 });
 check((await page.locator('.cmp-skel-row').count()) > 0, 'loading: the grey rows stand in for the tables');
 await shot('loading');
 await page.waitForSelector('.cmp-table', { timeout: 15000 });
 
-// A refused comparison keeps the API's own sentence, and Choose runs returns to the picker with the same ticks.
+// A refused comparison keeps the API's own sentence, and Change runs returns to the Runs table with the same runs ticked.
 state.status = 409;
 state.comparison = { code: 'http.409', detail: 'Runs can only be compared on the same dataset version.' };
-await page.goto(`${APP}/datasets/ds_1/dsv_3/experiment?runs=train-a,train-b`);
+await page.goto(`${APP}/runs/compare?dataset=ds_1&version=dsv_3&runs=train-a,train-b`);
 await page.getByText('Runs can only be compared on the same dataset version.').first().waitFor({ timeout: 15000 });
 check((await page.locator('section[role="alert"]').count()) === 1, 'error: the refusal sits in an alert');
 await shot('error');
-await page.getByRole('button', { name: 'Choose runs' }).click();
-await page.waitForSelector('.cmp-pick', { timeout: 15000 });
-check((await boxes().count()) === 7, 'error: Choose runs returns to the picker');
-check((await boxes().nth(0).isChecked()) && (await boxes().nth(1).isChecked()), 'error: the refused runs stay ticked');
+await page.getByRole('link', { name: 'Change runs' }).click();
+await page.waitForFunction(() => location.pathname === '/runs', null, { timeout: 15000 });
+check(decodeURIComponent(page.url()).includes('pick=train-a'), 'error: Change runs returns to the Runs table with the runs ticked');
 
 // The comparison of the fixture's two runs: the address holds the choice, a reload shows it again.
 state.status = 200;
 state.comparison = comparison;
 state.delay = 0;
-await page.goto(`${APP}/datasets/ds_1/dsv_3/experiment?runs=train-a,train-b`);
+await page.goto(`${APP}/runs/compare?dataset=ds_1&version=dsv_3&runs=train-a,train-b`);
 await page.waitForSelector('.cmp-table', { timeout: 15000 });
 await waitCharts();
 check(page.url().includes('runs=train-a'), 'compare: the address holds the runs');
@@ -239,14 +186,14 @@ check((await firstCard.locator('.chart-legend-item[aria-pressed="false"]').count
 check((await page.locator('.res-card').nth(1).locator('.chart-legend-item[aria-pressed="false"]').count()) === 0, 'compare: the other charts keep their lines');
 await firstCard.locator('.chart-legend-item').first().click();
 await shot('compare');
-// Change runs goes back to the picker with the compared runs still ticked.
-await page.getByRole('button', { name: 'Change runs' }).click();
-await page.waitForSelector('.cmp-pick', { timeout: 15000 });
-check((await boxes().nth(0).isChecked()) && (await boxes().nth(1).isChecked()), 'compare: Change runs keeps the ticks');
+// Change runs goes back to the Runs table with the compared runs still ticked.
+await page.getByRole('link', { name: 'Change runs' }).click();
+await page.waitForFunction(() => location.pathname === '/runs', null, { timeout: 15000 });
+check(decodeURIComponent(page.url()).includes('pick=train-a'), 'compare: Change runs keeps the ticks');
 
 // The differing settings: the rows that differ are highlighted, and Only differences hides the rest.
 state.comparison = differencesComparison;
-await page.goto(`${APP}/datasets/ds_1/dsv_3/experiment?runs=train-a,train-b`);
+await page.goto(`${APP}/runs/compare?dataset=ds_1&version=dsv_3&runs=train-a,train-b`);
 await page.waitForSelector('table[aria-label="Settings"]', { timeout: 15000 });
 const settingsTable = page.locator('table[aria-label="Settings"]');
 const differs = () => settingsTable.locator('tbody tr.cmp-differs').count();
@@ -258,7 +205,7 @@ check((await settingsTable.locator('tbody tr', { hasText: 'Base model' }).count(
 await shot('compare-differences');
 // With two runs of the same settings, Only differences has nothing to hide and says so.
 state.comparison = comparison;
-await page.goto(`${APP}/datasets/ds_1/dsv_3/experiment?runs=train-a,train-b`);
+await page.goto(`${APP}/runs/compare?dataset=ds_1&version=dsv_3&runs=train-a,train-b`);
 await page.waitForSelector('table[aria-label="Settings"]', { timeout: 15000 });
 check((await page.locator('table[aria-label="Settings"] tbody tr').count()) === 9, 'same settings: the table lists every setting');
 await page.getByRole('switch', { name: 'Only differences' }).click();
@@ -268,7 +215,7 @@ check((await page.getByText('These runs used the same settings.').count()) === 1
 // Two families: the metric a family does not list reads Not comparable, the parameter it lacks reads Not used,
 // and the losses are shown unmarked with the reason.
 state.comparison = familiesComparison;
-await page.goto(`${APP}/datasets/ds_1/dsv_3/experiment?runs=train-a,train-seg,train-rfdetr`);
+await page.goto(`${APP}/runs/compare?dataset=ds_1&version=dsv_3&runs=train-a,train-seg,train-rfdetr`);
 await page.waitForSelector('table[aria-label="Scores"]', { timeout: 15000 });
 await waitCharts();
 const familyScores = page.locator('table[aria-label="Scores"]');
@@ -282,7 +229,7 @@ await shot('compare-families');
 
 // Five runs: the letters run A to E and every chart carries five lines.
 state.comparison = fiveComparison;
-await page.goto(`${APP}/datasets/ds_1/dsv_3/experiment?runs=train-five-1,train-five-2,train-five-3,train-five-4,train-five-5`);
+await page.goto(`${APP}/runs/compare?dataset=ds_1&version=dsv_3&runs=train-five-1,train-five-2,train-five-3,train-five-4,train-five-5`);
 await page.waitForSelector('table[aria-label="Scores"]', { timeout: 15000 });
 await waitCharts();
 const fiveHeads = page.locator('table[aria-label="Scores"] thead th');
@@ -295,7 +242,7 @@ await shot('compare-five');
 // The narrow screen: no sideways scroll of the page, the tables scroll inside their own box.
 await page.setViewportSize({ width: 390, height: 844 });
 state.comparison = comparison;
-await page.goto(`${APP}/datasets/ds_1/dsv_3/experiment?runs=train-a,train-b`);
+await page.goto(`${APP}/runs/compare?dataset=ds_1&version=dsv_3&runs=train-a,train-b`);
 await page.waitForSelector('.cmp-table', { timeout: 15000 });
 await waitCharts();
 const scroll = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
@@ -304,6 +251,22 @@ const wrap = page.locator('.cmp-body .dt-wrap').first();
 const inner = await wrap.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
 check(inner.scroll > inner.client, 'narrow: the scores table scrolls inside its own box (' + inner.scroll + ' > ' + inner.client + ')');
 await shot('narrow');
+await page.setViewportSize({ width: 1440, height: 900 });
+
+// The three-run comparison at three widths, light and dark, for the look against the mock.
+state.comparison = threeComparison;
+for (const [width, height, tag] of [[1440, 1130, '1440'], [1280, 1000, '1280'], [390, 844, '390']]) {
+  await page.setViewportSize({ width, height });
+  await page.goto(`${APP}/runs/compare?dataset=ds_1&version=dsv_3&runs=train-a,train-b,train-c`);
+  await page.waitForSelector('table[aria-label="Scores"]', { timeout: 15000 });
+  await waitCharts();
+  await page.screenshot({ path: `e2e/out/compare-3-${tag}-light.png` });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `e2e/out/compare-3-${tag}-dark.png` });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await page.waitForTimeout(400);
+}
 await page.setViewportSize({ width: 1440, height: 900 });
 
 check(problems.length === 0, 'no page errors ' + problems.join('; '));

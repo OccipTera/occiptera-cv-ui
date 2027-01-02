@@ -382,7 +382,7 @@ export function TrainPage() {
               </Link>
             )}
             {canCompare ? (
-              <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId, optionId: 'experiment' }} search={{ pick: shown.runId }} className="btn btn-sm">
+              <Link to="/runs" search={{ kind: 'training', status: 'finished', dataset: datasetId, pick: shown.runId }} className="btn btn-sm">
                 Compare with other runs
               </Link>
             ) : null}

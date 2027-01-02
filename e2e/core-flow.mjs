@@ -96,6 +96,7 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/training-runs/train-1') return json(route, { runId: 'train-1', status: 'COMPLETED', metrics: { epochs: Array.from({ length: 10 }, (_, i) => ({ epoch: i + 1, boxLoss: 1.2 - i * 0.08, map5095: 0.1 + i * 0.07 })) } });
   if (p === '/api/v1/catalog/training-models') return json(route, fx('training-models.json'));
   if (p === '/api/v1/jobs/1001/runs') return json(route, { items: [] });
+  if (p === '/api/v1/runs' && m === 'GET') return json(route, { items: [], nextCursor: null });
   if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
   if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);
   return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
@@ -147,9 +148,11 @@ check((await page.getByRole('list', { name: 'Try and measure' }).getByRole('list
 check((await page.getByRole('combobox', { name: 'Version' }).count()) === 0, 'there is no version list: the Versions card picks the version');
 await page.screenshot({ path: 'e2e/out/dataset-page.png', fullPage: true });
 await page.goto(`${APP}/datasets/ds_1/dsv_1/experiment`);
-await page.getByRole('heading', { name: 'Compare runs' }).waitFor({ timeout: 8000 });
+await page.waitForFunction(() => location.pathname === '/runs', null, { timeout: 8000 });
+const runsUrl = new URL(page.url());
+check(runsUrl.searchParams.get('kind') === 'training' && runsUrl.searchParams.get('status') === 'finished' && runsUrl.searchParams.get('dataset') === 'ds_1', 'the old experiment address lands on the finished training runs (' + runsUrl.search + ')');
+await page.getByRole('heading', { name: 'Runs' }).waitFor({ timeout: 8000 });
 check((await page.getByRole('button', { name: 'Start' }).count()) === 0, 'the Compare runs option is live, not a preview');
-check((await page.getByText('Two finished runs are needed').count()) === 1, 'the live Compare runs page says two finished runs are needed');
 await page.screenshot({ path: 'e2e/out/option-preview.png' });
 await page.goto(`${APP}/datasets/ds_1/dsv_1/train`);
 await page.waitForSelector('.train-layout', { timeout: 15000 });

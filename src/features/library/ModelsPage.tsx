@@ -117,9 +117,8 @@ export function ModelsPage() {
                     </Tooltip>
                     <Tooltip content="Compare runs">
                       <Link
-                        to="/datasets/$datasetId/$versionId/$optionId"
-                        params={{ datasetId: m.datasetId, versionId: m.versionId, optionId: 'experiment' }}
-                        search={{ pick: m.runId }}
+                        to="/runs"
+                        search={{ kind: 'training', status: 'finished', dataset: m.datasetId, pick: m.runId }}
                         aria-label={`Compare runs of ${m.modelId ?? 'model'} on ${m.datasetName} ${m.versionName}`}
                         className="icon-btn icon-btn-sm"
                       >

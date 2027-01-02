@@ -24,14 +24,13 @@ describe('the options on the dataset page', () => {
     expect(await screen.findByRole('link', { name: 'Train a model on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
     expect(screen.getByRole('link', { name: 'Export on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export');
     expect(screen.getByRole('link', { name: 'Evaluate a model on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/evaluate-model');
-    expect(screen.getByRole('link', { name: 'Compare runs on v2' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/experiment');
   });
 
   it('lists the live tools and the two previews as cards, the previews disabled with Coming soon', async () => {
     await renderApp('/datasets/ds_1', server());
     const use = await screen.findByRole('region', { name: 'Use v2' });
     const work = within(use).getByRole('list', { name: 'Put this version to work' });
-    expect(within(work).getAllByRole('link').map((link) => link.textContent)).toEqual(['Start', 'Export', 'Start', 'Compare']);
+    expect(within(work).getAllByRole('link').map((link) => link.textContent)).toEqual(['Start', 'Export', 'Start']);
     const tryList = within(use).getByRole('list', { name: 'Try and measure' });
     const previews = within(tryList).getAllByRole('listitem');
     expect(previews.map((card) => card.querySelector('.opt-card-title')?.textContent)).toEqual(['Run a custom script', 'Reinforcement learning']);
@@ -72,13 +71,18 @@ describe('the options on the dataset page', () => {
     expect(router.state.location.search).toEqual({ version: 'dsv_2' });
   });
 
-  it('opens the live Compare runs page for the experiment option, not a preview', async () => {
+  it('redirects the old experiment address to the finished training runs, keeping pick', async () => {
     const mock = server();
-    await renderApp('/datasets/ds_1/dsv_2/experiment', mock);
-    expect(await screen.findByText('Two finished runs are needed')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Train a model' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
-    // The page reads the version's runs; it never starts anything on its own.
-    await waitFor(() => expect(mock.calls.filter((call) => call.method === 'POST')).toHaveLength(0));
+    const view = await renderApp('/datasets/ds_1/dsv_2/experiment?pick=train-a', mock);
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/runs'));
+    expect(view.router.state.location.search).toEqual({ kind: 'training', status: 'finished', dataset: 'ds_1', pick: 'train-a' });
+  });
+
+  it('redirects the old experiment address with runs to the comparison', async () => {
+    const mock = server();
+    const view = await renderApp('/datasets/ds_1/dsv_2/experiment?runs=train-a,train-b', mock);
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/runs/compare'));
+    expect(view.router.state.location.search).toEqual({ dataset: 'ds_1', version: 'dsv_2', runs: 'train-a,train-b' });
   });
 
   it('says there is nothing for a name that is not an option', async () => {
@@ -88,8 +92,8 @@ describe('the options on the dataset page', () => {
 });
 
 describe('the options registry', () => {
-  it('has unique ids, and train, export, evaluate-model and experiment are the live ones', () => {
+  it('has unique ids, and train, export and evaluate-model are the live ones', () => {
     expect(new Set(OPTIONS.map((option) => option.id)).size).toBe(OPTIONS.length);
-    expect(OPTIONS.filter((option) => option.status === 'live').map((option) => option.id)).toEqual(['train', 'export', 'evaluate-model', 'experiment']);
+    expect(OPTIONS.filter((option) => option.status === 'live').map((option) => option.id)).toEqual(['train', 'export', 'evaluate-model']);
   });
 });

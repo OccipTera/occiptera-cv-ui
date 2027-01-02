@@ -44,7 +44,7 @@ export function QueryFailed({ text, onRetry }: { text: string; onRetry: () => vo
 }
 
 /** The name cell of a run row: the kind's icon square, the bold name, the muted kind line; the whole cell is the link to the run. */
-function RunNameCell({ run }: { run: HomeRun | ActivityEntry }) {
+export function RunNameCell({ run }: { run: HomeRun | ActivityEntry }) {
   const target = runLink(run);
   const Icon = KIND_ICONS[run.kind] ?? Activity;
   return (

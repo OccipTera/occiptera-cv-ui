@@ -277,7 +277,7 @@ describe('the train page', () => {
     ]);
     await open(s, '?run=run-1');
     const link = await screen.findByRole('link', { name: 'Compare with other runs' });
-    expect(link).toHaveAttribute('href', '/datasets/ds_1/dsv_2/experiment?pick=run-1');
+    expect(link).toHaveAttribute('href', '/runs?kind=training&status=finished&dataset=ds_1&pick=run-1');
   });
 
   it('does not offer the comparison when the version has no other finished run', async () => {

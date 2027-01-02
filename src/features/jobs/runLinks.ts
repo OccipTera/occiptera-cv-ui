@@ -20,7 +20,7 @@ export interface RunRef {
 /** The router link of a run, as `Link` takes it: `to`, its params and its search. */
 export type RunTarget =
   | { to: '/datasets/$datasetId'; params: { datasetId: string }; search?: { version?: string } }
-  | { to: '/datasets/$datasetId/$versionId/$optionId'; params: { datasetId: string; versionId: string; optionId: string }; search?: { run?: string; evaluation?: string } }
+  | { to: '/datasets/$datasetId/$versionId/$optionId'; params: { datasetId: string; versionId: string; optionId: string }; search?: { run?: string; evaluation?: string; from?: string } }
   | { to: '/models'; params?: Record<string, never>; search?: Record<string, never> }
   | { to: '/jobs/$jobId/review'; params: { jobId: string }; search?: Record<string, never> }
   | { to: '/jobs/$jobId/track'; params: { jobId: string }; search?: Record<string, never> };
@@ -41,4 +41,30 @@ export function runLink(run: RunRef): RunTarget {
   }
   // A dataset kind with no dataset (or no version) falls back to the job, and so does tracking and anything new.
   return run.jobId ? { to: '/jobs/$jobId/track', params: { jobId: run.jobId } } : { to: '/models' };
+}
+
+/**
+ * Where "Run again" starts the same work: the version's tool for the dataset kinds (training names the session with
+ * `?from=`), the job's Track step for the job kinds, the models list for a try-out or a model export. Null when the
+ * run carries no ids to start from, or is a kind that has no "run again".
+ */
+export function runAgainLink(run: RunRef): RunTarget | null {
+  const kind = run.kind;
+  if (kind === 'tracking' || kind === 'reanchor' || kind === 'quality') {
+    return run.jobId ? { to: '/jobs/$jobId/track', params: { jobId: run.jobId } } : null;
+  }
+  if (kind === 'prediction' || kind === 'model-export') return { to: '/models' };
+  if (kind === 'training') {
+    if (!run.datasetId || !run.versionId) return null;
+    return {
+      to: '/datasets/$datasetId/$versionId/$optionId',
+      params: { datasetId: run.datasetId, versionId: run.versionId, optionId: 'train' },
+      search: { from: run.trainingRunId ?? run.runId ?? '' },
+    };
+  }
+  if (kind === 'export' || kind === 'evaluation') {
+    if (!run.datasetId || !run.versionId) return null;
+    return { to: '/datasets/$datasetId/$versionId/$optionId', params: { datasetId: run.datasetId, versionId: run.versionId, optionId: kind === 'export' ? 'export' : 'evaluate-model' } };
+  }
+  return null;
 }

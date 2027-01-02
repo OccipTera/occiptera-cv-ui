@@ -50,7 +50,7 @@ export function OptionCards({ datasetId, versionId, versionName, used }: { datas
                       className={`btn btn-sm opt-card-start${isUsed ? '' : ' btn-primary'}`}
                       aria-label={`${option.title} on ${versionName}`}
                     >
-                      {option.id === 'export' ? (isUsed ? 'Export again' : 'Export') : option.id === 'experiment' ? 'Compare' : isUsed ? 'Start again' : 'Start'}
+                      {option.id === 'export' ? (isUsed ? 'Export again' : 'Export') : isUsed ? 'Start again' : 'Start'}
                     </Link>
                   )}
                 </li>
