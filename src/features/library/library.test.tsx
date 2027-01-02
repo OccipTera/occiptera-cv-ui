@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import contractFixture from '@/test/fixtures/training-contract.json';
@@ -30,6 +31,7 @@ function server() {
   const mock = mockApi();
   mock.on('GET', '/api/v1/datasets', () => ({ items: DATASETS }));
   mock.on('GET', '/api/v1/models', () => MODELS);
+  mock.on('GET', '/api/v1/runs', () => ({ items: [], nextCursor: null }));
   return mock;
 }
 
@@ -51,14 +53,13 @@ describe('the Datasets library', () => {
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('street');
-    expect(rows[0]).toHaveTextContent('v2');
+    expect(rows[0]).toHaveTextContent('v2, from street.mp4');
     expect(rows[0]).toHaveTextContent('240');
     expect(within(rows[0]!).getByRole('link', { name: 'street' })).toHaveAttribute('href', '/datasets/ds_1');
-    expect(within(rows[0]!).getByRole('link', { name: 'street.mp4' })).toHaveAttribute('href', '/jobs/1001');
     expect(within(rows[1]!).getByRole('link', { name: 'harbour' })).toHaveAttribute('href', '/datasets/ds_2');
   });
 
-  it('shows the job name in the From column when the dataset has one, and the video otherwise', async () => {
+  it('names the job under the name when the dataset has one, and the video otherwise', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/datasets', () => ({
       items: [
@@ -66,14 +67,15 @@ describe('the Datasets library', () => {
         dataset({ datasetId: 'ds_2', name: 'harbour', sourceJobIds: ['1002'], sourceVideo: 'harbour.mp4', jobName: null }),
       ],
     }));
+    mock.on('GET', '/api/v1/runs', () => ({ items: [], nextCursor: null }));
     await renderApp('/datasets', mock);
     const table = await screen.findByRole('table');
     const rows = within(table).getAllByRole('row').slice(1);
-    expect(within(rows[0]!).getByRole('link', { name: 'Street cars' })).toHaveAttribute('href', '/jobs/1001');
-    expect(within(rows[1]!).getByRole('link', { name: 'harbour.mp4' })).toHaveAttribute('href', '/jobs/1002');
+    expect(rows[0]).toHaveTextContent('v2, from Street cars');
+    expect(rows[1]).toHaveTextContent('v2, from harbour.mp4');
   });
 
-  it('shows each dataset size in a readable unit, and a dash when the size is not known', async () => {
+  it('shows each dataset size in a readable unit in the preview, and a dash when the size is not known', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/datasets', () => ({
       items: [
@@ -82,18 +84,16 @@ describe('the Datasets library', () => {
         dataset({ datasetId: 'ds_3', name: 'bridge' }),
       ],
     }));
+    mock.on('GET', '/api/v1/runs', () => ({ items: [], nextCursor: null }));
     await renderApp('/datasets', mock);
     const table = await screen.findByRole('table');
-    const headers = within(table).getAllByRole('columnheader').map((header) => header.textContent);
-    // The Size column sits right after Frames.
-    expect(headers[headers.indexOf('Size') - 1]).toBe('Frames');
-    // The cell is found by the position of the Size header, so a dash of another column cannot satisfy the test.
-    const size = headers.indexOf('Size');
     const rows = within(table).getAllByRole('row').slice(1);
-    const sizeCell = (row: HTMLElement) => row.children[size]!;
-    expect(sizeCell(rows[0]!)).toHaveTextContent('1.5 MB');
-    expect(sizeCell(rows[1]!)).toHaveTextContent('—');
-    expect(sizeCell(rows[2]!)).toHaveTextContent('—');
+    const fact = () => screen.getByRole('complementary', { name: 'Preview' }).querySelector('.ds-fact')?.textContent;
+    expect(fact()).toContain('1.5 MB');
+    await userEvent.click(rows[1]!);
+    expect(fact()).toContain('—');
+    await userEvent.click(rows[0]!);
+    expect(fact()).toContain('1.5 MB');
   });
 
   it('marks a dataset whose newest version is queued or publishing, and not one that is ready', async () => {
@@ -121,6 +121,184 @@ describe('the Datasets library', () => {
     await renderApp('/datasets', mock);
     const row = (await screen.findAllByRole('row'))[1]!;
     expect(row).toHaveTextContent('job deleted');
+  });
+
+  it('selects the newest row at first and fills the preview without leaving the list', async () => {
+    const { router } = await renderApp('/datasets', server());
+    const table = await screen.findByRole('table');
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveAttribute('data-selected', 'true');
+    expect(screen.getByRole('complementary', { name: 'Preview' })).toHaveTextContent('street');
+    await userEvent.click(rows[1]!);
+    expect(rows[1]).toHaveAttribute('data-selected', 'true');
+    expect(rows[0]).not.toHaveAttribute('data-selected', 'true');
+    expect(screen.getByRole('complementary', { name: 'Preview' })).toHaveTextContent('harbour');
+    expect(router.state.location.pathname).toBe('/datasets');
+  });
+
+  it('words the health in the row and in the preview: the warning count, Passed, or Not checked', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({
+      items: [
+        dataset({ datasetId: 'ds_1', health: { state: 'ready', warnings: 4 } }),
+        dataset({ datasetId: 'ds_2', name: 'harbour', health: { state: 'ready', warnings: 0 } }),
+        dataset({ datasetId: 'ds_3', name: 'bridge', health: null }),
+      ],
+    }));
+    mock.on('GET', '/api/v1/runs', () => ({ items: [], nextCursor: null }));
+    await renderApp('/datasets', mock);
+    const table = await screen.findByRole('table');
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('4 warnings');
+    expect(rows[1]).toHaveTextContent('Passed');
+    expect(rows[2]).toHaveTextContent('Not checked');
+    expect(screen.getByRole('complementary', { name: 'Preview' })).toHaveTextContent('4 warnings');
+  });
+
+  it('says why there are no pictures in the preview', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({
+      items: [
+        dataset({ datasetId: 'ds_1', samples: null }),
+        dataset({ datasetId: 'ds_2', name: 'harbour', jobDeleted: true, samples: [] }),
+      ],
+    }));
+    mock.on('GET', '/api/v1/runs', () => ({ items: [], nextCursor: null }));
+    await renderApp('/datasets', mock);
+    await screen.findByRole('table');
+    const preview = screen.getByRole('complementary', { name: 'Preview' });
+    expect(preview).toHaveTextContent('No pictures yet');
+    const table = await screen.findByRole('table');
+    await userEvent.click(within(table).getAllByRole('row')[2]!);
+    expect(screen.getByRole('complementary', { name: 'Preview' })).toHaveTextContent('The source job was deleted');
+  });
+
+  it('lists the three latest runs of the selected dataset, and says so when there are none', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({ items: DATASETS }));
+    const asked: string[] = [];
+    mock.on('GET', '/api/v1/runs', (request) => {
+      asked.push(String(new URL(request.url).searchParams.get('datasetId')));
+      return { items: [], nextCursor: null };
+    });
+    await renderApp('/datasets', mock);
+    await screen.findByRole('table');
+    await vi.waitFor(() => expect(screen.getByRole('complementary', { name: 'Preview' })).toHaveTextContent('No runs in this list yet.'));
+    expect(asked).toContain('ds_1');
+    const table = await screen.findByRole('table');
+    await userEvent.click(within(table).getAllByRole('row')[2]!);
+    await vi.waitFor(() => expect(asked).toContain('ds_2'));
+  });
+
+  it('shows the score or the status on the right of each latest run', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({ items: [dataset({})] }));
+    mock.on('GET', '/api/v1/runs', () => ({
+      items: [
+        { runId: 'tr-a', jobId: '1001', kind: 'training', state: 'COMPLETED', percent: 100, ended: true, jobName: 'yolo26n', datasetId: 'ds_1', versionId: 'dsv_2', versionName: 'v2', score: 0.712, scoreName: 'mAP50', startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00' },
+        { runId: 'tr-b', jobId: '1001', kind: 'training', state: 'RUNNING', percent: 68, ended: false, jobName: 'yolo26n', datasetId: 'ds_1', startedAt: '2026-11-19T10:00:00+00:00' },
+        { runId: 'tr-c', jobId: '1001', kind: 'training', state: 'FAILED', percent: 0, ended: true, jobName: 'yolo26n', datasetId: 'ds_1', startedAt: '2026-11-19T10:00:00+00:00' },
+      ],
+      nextCursor: null,
+    }));
+    await renderApp('/datasets', mock);
+    const preview = await screen.findByRole('complementary', { name: 'Preview' });
+    await vi.waitFor(() => expect(preview).toHaveTextContent('mAP50 0.71'));
+    expect(preview).toHaveTextContent('68%');
+    expect(preview).toHaveTextContent('Failed');
+  });
+
+  it('links Train and Export when the newest version is ready', async () => {
+    await renderApp('/datasets', server());
+    await screen.findByRole('table');
+    const preview = screen.getByRole('complementary', { name: 'Preview' });
+    expect(within(preview).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/datasets/ds_1');
+    expect(within(preview).getByRole('link', { name: 'Train' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
+    expect(within(preview).getByRole('link', { name: 'Export' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export');
+  });
+
+  it('disables Train and Export with the reason when the newest version is not ready', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/datasets', () => ({
+      items: [
+        dataset({ datasetId: 'ds_1', newestVersion: { versionId: 'dsv_3', jobId: '1001', datasetId: 'ds_1', number: 3, name: 'v3', state: 'queued', createdAt: '2026-11-19T10:00:00+00:00' } }),
+        dataset({ datasetId: 'ds_2', name: 'harbour', newestVersion: { versionId: 'dsv_7', jobId: '1002', datasetId: 'ds_2', number: 1, name: 'v1', state: 'publishing', createdAt: '2026-11-19T10:00:00+00:00' } }),
+        dataset({ datasetId: 'ds_3', name: 'bridge', newestVersion: { versionId: 'dsv_9', jobId: '1003', datasetId: 'ds_3', number: 1, name: 'v1', state: 'failed', createdAt: '2026-11-19T10:00:00+00:00' } }),
+        dataset({ datasetId: 'ds_4', name: 'empty', newestVersion: null }),
+      ],
+    }));
+    mock.on('GET', '/api/v1/runs', () => ({ items: [], nextCursor: null }));
+    await renderApp('/datasets', mock);
+    await screen.findByRole('table');
+    const preview = () => screen.getByRole('complementary', { name: 'Preview' });
+    // The first row is selected at first: its newest version is queued.
+    expect(within(preview()).getByRole('button', { name: 'Train' })).toBeDisabled();
+    expect(within(preview()).getByRole('button', { name: 'Export' })).toBeDisabled();
+    expect(preview()).toHaveTextContent('The newest version is queued.');
+    const table = await screen.findByRole('table');
+    const rows = within(table).getAllByRole('row').slice(1);
+    await userEvent.click(rows[1]!);
+    expect(within(preview()).getByRole('button', { name: 'Train' })).toBeDisabled();
+    expect(within(preview()).getByRole('button', { name: 'Export' })).toBeDisabled();
+    expect(preview()).toHaveTextContent('The newest version is publishing.');
+    await userEvent.click(rows[2]!);
+    expect(within(preview()).getByRole('button', { name: 'Train' })).toBeDisabled();
+    expect(within(preview()).getByRole('button', { name: 'Export' })).toBeDisabled();
+    expect(preview()).toHaveTextContent('The newest version is failed.');
+    await userEvent.click(rows[3]!);
+    expect(within(preview()).getByRole('button', { name: 'Train' })).toBeDisabled();
+    expect(within(preview()).getByRole('button', { name: 'Export' })).toBeDisabled();
+    expect(preview()).toHaveTextContent('There is no version yet.');
+  });
+
+  it('selects a row from the keyboard: Space on its preview button fills the preview', async () => {
+    await renderApp('/datasets', server());
+    await screen.findByRole('table');
+    const first = screen.getByRole('button', { name: 'Preview street' });
+    first.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'street' }));
+    await userEvent.tab();
+    const second = screen.getByRole('button', { name: 'Preview harbour' });
+    expect(document.activeElement).toBe(second);
+    await userEvent.keyboard(' ');
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('complementary', { name: 'Preview' })).toHaveTextContent('harbour');
+  });
+
+  it('opens the dataset from the name link with Enter, exactly once', async () => {
+    const history = createMemoryHistory({ initialEntries: ['/datasets'] });
+    const mock = server();
+    mock.on('GET', '/api/v1/datasets/:id', (_request, params) => DATASETS.find((d) => d.datasetId === params.id)!);
+    mock.on('GET', '/api/v1/datasets/:id/versions', (_request, params) => {
+      const d = DATASETS.find((x) => x.datasetId === params.id)!;
+      return { items: d.newestVersion ? [d.newestVersion] : [], nextCursor: null };
+    });
+    mock.on('GET', '/api/v1/datasets/:id/versions/:versionId/health', () => ({ state: 'none', percent: 0 }));
+    mock.on('GET', '/api/v1/datasets/:id/versions/:versionId/outputs', () => ({ items: [], nextCursor: null }));
+    const { router } = await renderApp('/datasets', mock, {}, history);
+    await screen.findByRole('table');
+    screen.getByRole('link', { name: 'harbour' }).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/datasets/ds_2'));
+    expect(history.length).toBe(2);
+    expect(await screen.findByRole('heading', { level: 1, name: /harbour/ })).toBeInTheDocument();
+  });
+
+  it('clicking the name link opens that dataset page', async () => {
+    const mock = server();
+    mock.on('GET', '/api/v1/datasets/:id', (_request, params) => DATASETS.find((d) => d.datasetId === params.id)!);
+    mock.on('GET', '/api/v1/datasets/:id/versions', (_request, params) => {
+      const d = DATASETS.find((x) => x.datasetId === params.id)!;
+      return { items: d.newestVersion ? [d.newestVersion] : [], nextCursor: null };
+    });
+    mock.on('GET', '/api/v1/datasets/:id/versions/:versionId/health', () => ({ state: 'none', percent: 0 }));
+    mock.on('GET', '/api/v1/datasets/:id/versions/:versionId/outputs', () => ({ items: [], nextCursor: null }));
+    const { router } = await renderApp('/datasets', mock);
+    await screen.findByRole('table');
+    await userEvent.click(screen.getByRole('link', { name: 'harbour' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/datasets/ds_2'));
   });
 
   it('narrows by what is typed, and says when nothing matches or nothing exists', async () => {
