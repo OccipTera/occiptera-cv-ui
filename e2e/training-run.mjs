@@ -1,0 +1,199 @@
+// Screenshots and checks of the training run page (#842): /runs/$runId in every state from queued to ended,
+// the waiting state on a machine, the failed reason with and without a suggested fix, and the not-found and
+// error states. The API is mocked in this file from the app's own fixtures, so nothing needs signing in.
+// Files land in e2e/out/training-run-*.png.
+import fs from 'node:fs';
+import { launch } from './browser.mjs';
+
+const APP = process.env.APP ?? 'http://localhost:5173';
+const FIX = new URL('../src/test/fixtures/', import.meta.url);
+const read = (name) => JSON.parse(fs.readFileSync(new URL(name, FIX), 'utf8'));
+
+const queued = read('training-run-queued.json');
+const waiting = read('training-run-waiting.json');
+const preparing = read('training-run-preparing.json');
+const training = read('training-run-training.json');
+const stopping = read('training-run-stopping.json');
+const finished = read('training-run-finished.json');
+const failedMemory = read('training-run-failed-memory.json');
+const failedUnknown = read('training-run-failed-unknown.json');
+const stopped = read('training-run-stopped.json');
+const jobRunsWaiting = read('job-runs-waiting-on-machine.json');
+const contractFixture = read('training-contract.json');
+const modelsFixture = read('training-models.json');
+
+/** The run detail per address: the nine states the page shows, plus the not-found and the failed request. */
+const DETAILS = {
+  'tr-queued': queued,
+  'tr-waiting': waiting,
+  'tr-preparing': preparing,
+  'tr-training': training,
+  'tr-stopping': stopping,
+  'tr-finished': finished,
+  'tr-failed-memory': failedMemory,
+  'tr-failed-unknown': failedUnknown,
+  'tr-stopped': stopped,
+};
+
+const json = (route, body, status = 200, headers = {}) =>
+  route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
+
+/** One row of the runs list, as the API carries it: the page reads the run's dataset and version from it. */
+const row = (runId, over = {}) => ({
+  runId, jobId: '1001', jobName: 'yolo26n', kind: 'training', state: 'COMPLETED', percent: 100, stage: null, error: null, ended: true, cancellable: false, title: '',
+  datasetId: 'ds_1', datasetName: 'segment_sample_DATA', versionId: 'dsv_1', versionName: 'v1', task: 'detect', score: null, scoreName: null,
+  placement: null, trainingRunId: runId, evaluationId: null, exportId: null, predictionId: null,
+  startedAt: '2026-12-31T08:57:00Z', finishedAt: '2026-12-31T12:00:00Z', queuedAt: null, currentFrame: null, totalFrames: null, queuePosition: null,
+  ...over,
+});
+
+const machines = [
+  { machineId: 'm1', name: 'DESKTOP-KS3MBKD', os: 'windows', connectorVersion: '0.1.0', online: true, status: 'idle', lastSeenAt: null, gpus: [{ name: 'NVIDIA GeForce RTX 3090', vramMb: 24_576, freeVramMb: 9_216, disabled: false }], currentRun: null },
+];
+
+/** The mocked API: the run detail per address, the runs list, and everything the shell asks for on load. */
+function mockRun(page, { failDetail = 0 } = {}) {
+  return page.route('http://api.test/**', async (route) => {
+    const url = new URL(route.request().url());
+    const p = url.pathname;
+    const m = route.request().method();
+    if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    if (p === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
+    if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
+    if (p === '/api/v1/me/preferences') return json(route, {});
+    if (p === '/health/ready') return json(route, { status: 'ready' });
+    if (p === '/api/v1/me/notifications') return json(route, { items: [], unreadCount: 0, nextCursor: null });
+    if (p === '/api/v1/me/activity') return json(route, { items: [] });
+    if (p === '/api/v1/me/job-updates') return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: '' });
+    if (p === '/api/v1/jobs') return json(route, { items: [], total: 0, nextCursor: null, stats: { jobs: 0, objectsLabeled: 0, framesReviewed: 0 } });
+    if (/^\/api\/v1\/jobs\/[^/]+\/runs$/.test(p)) return json(route, jobRunsWaiting);
+    if (p === '/api/v1/compute/machines') return json(route, { items: machines });
+    if (p === '/api/v1/datasets') return json(route, { items: [] });
+    if (p === '/api/v1/models') return json(route, []);
+    if (p === '/api/v1/catalog/training-contract') return json(route, contractFixture);
+    if (p === '/api/v1/catalog/training-models') return json(route, modelsFixture);
+    if (p === '/api/v1/runs') return json(route, { items: Object.keys(DETAILS).map((id) => row(id)), nextCursor: null });
+    if (/^\/api\/v1\/datasets\/[^/]+\/versions\/[^/]+\/outputs$/.test(p)) {
+      return json(route, { items: [{ outputId: 'tr-other', tool: 'train', state: 'COMPLETED', settings: { modelId: 'yolo26n', task: 'detect' } }] });
+    }
+    const detail = /^\/api\/v1\/training-runs\/([^/]+)$/.exec(p);
+    if (detail) {
+      const runId = decodeURIComponent(detail[1]);
+      if (runId === 'tr-gone') return json(route, { code: 'http.404', detail: 'no such run' }, 404);
+      if (failDetail) return json(route, { code: `http.${failDetail}`, detail: 'boom' }, failDetail);
+      if (DETAILS[runId]) return json(route, DETAILS[runId]);
+      return json(route, { code: 'http.404', detail: 'no such run' }, 404);
+    }
+    if (/^\/api\/v1\/training-runs\/[^/]+\/artifacts\/model$/.test(p)) return json(route, { url: 'http://api.test/files/best.pt' });
+    if (/^\/api\/v1\/training-runs\/[^/]+\/cancel$/.test(p) && m === 'POST') return json(route, { state: 'CANCELLING' }, 202);
+    if (/^\/api\/v1\/training-runs\/[^/]+\/publish$/.test(p) && m === 'POST') return json(route, { ...finished, published: true });
+    if (/^\/api\/v1\/datasets\/[^/]+\/versions\/[^/]+\/training-runs$/.test(p) && m === 'POST') return json(route, { runId: 'tr-new', status: 'QUEUED', percent: 0 }, 202);
+    return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
+  });
+}
+
+const browser = await launch();
+const problems = [];
+
+async function shoot(name, { theme = 'light', runId, quiet = false, failDetail = 0 } = {}) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+  // The error state's own 500 is expected console noise; everything else is a problem.
+  page.on('console', (msg) => msg.type() === 'error' && !quiet && problems.push('console: ' + msg.text()));
+  await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
+  await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
+  await mockRun(page, { failDetail });
+  await page.emulateMedia({ colorScheme: theme });
+  await page.goto(`${APP}/runs/${runId}`);
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await page.waitForTimeout(400);
+  return page;
+}
+
+const check = (name, ok, detail) => {
+  if (!ok) problems.push(`${name}: ${detail}`);
+};
+
+const text = async (page, needle) => (await page.getByText(needle).count()) > 0;
+
+// Every state the page shows, in light: what a person sees and does in each.
+{
+  const page = await shoot('queued', { runId: 'tr-queued' });
+  check('queued shows the queued heading', await text(page, 'Queued'), 'the heading is missing');
+  check('queued offers Stop', (await page.getByRole('button', { name: 'Stop' }).count()) === 1, 'Stop is missing');
+  await page.close();
+}
+{
+  const page = await shoot('waiting', { runId: 'tr-waiting' });
+  check('waiting names the machine', await text(page, 'DESKTOP-KS3MBKD'), 'the machine name is missing');
+  check('waiting shows the reason it waits', (await page.getByText(/busy|waiting/i).count()) >= 1, 'the waiting reason is missing');
+  await page.close();
+}
+{
+  const page = await shoot('preparing', { runId: 'tr-preparing' });
+  check('preparing says the scores come later', await text(page, 'Scores and charts appear after the first epoch'), 'the later line is missing');
+  await page.close();
+}
+{
+  const page = await shoot('training', { runId: 'tr-training' });
+  check('training shows the epoch count', await text(page, /Epoch \d+ of \d+/), 'the epoch heading is missing');
+  await page.close();
+}
+{
+  const page = await shoot('stopping', { runId: 'tr-stopping' });
+  check('stopping shows the stopping heading', await text(page, 'Stopping'), 'the heading is missing');
+  check('stopping offers no Stop', (await page.getByRole('button', { name: 'Stop' }).count()) === 0, 'Stop is still offered');
+  await page.close();
+}
+{
+  const page = await shoot('finished', { runId: 'tr-finished' });
+  check('finished shows the epoch count', await text(page, /epochs finished/), 'the heading is missing');
+  check('finished offers Compare', (await page.getByRole('link', { name: 'Compare' }).count()) === 1, 'Compare is missing');
+  check('finished offers Download', (await page.getByRole('button', { name: 'Download' }).count()) === 1, 'Download is missing');
+  await page.close();
+}
+{
+  const page = await shoot('failed-memory', { runId: 'tr-failed-memory' });
+  check('failed puts the reason first', await text(page, /out of memory/i), 'the reason is missing');
+  check('failed offers the suggested fix', await text(page, /batch size/i), 'the suggestion is missing');
+  check('failed offers Train again', (await page.getByRole('button', { name: 'Train again' }).count()) === 1, 'Train again is missing');
+  await page.close();
+}
+{
+  const page = await shoot('failed-unknown', { runId: 'tr-failed-unknown' });
+  check('unknown failed shows the real error', await text(page, 'contact support'), 'the error is missing');
+  check('unknown failed offers no suggestion', (await page.locator('.run-fail-fix').count()) === 0, 'a suggestion is shown');
+  await page.close();
+}
+{
+  const page = await shoot('stopped', { runId: 'tr-stopped' });
+  check('stopped shows where it stopped', await text(page, /Stopped at epoch/), 'the heading is missing');
+  check('stopped offers Train again', (await page.getByRole('button', { name: 'Train again' }).count()) === 1, 'Train again is missing');
+  await page.close();
+}
+{
+  // The not-found state's own 404 is expected console noise.
+  const page = await shoot('not-found', { runId: 'tr-gone', quiet: true });
+  check('not-found says so and links to Runs', await text(page, 'This run was not found.'), 'the not-found state is missing');
+  await page.close();
+}
+{
+  // The error state's own 500 is expected console noise, and its retries take a while: wait for the alert.
+  const page = await shoot('error', { runId: 'tr-training', failDetail: 500, quiet: true });
+  await page.waitForSelector('.run-missing', { timeout: 20_000 }).catch(() => undefined);
+  check('error state offers Retry', (await page.getByRole('button', { name: 'Retry' }).count()) === 1, 'Retry is missing');
+  await page.close();
+}
+
+// The five states the mocks show, in light and dark at 1440x900.
+for (const theme of ['light', 'dark']) {
+  for (const [state, runId] of [['preparing', 'tr-preparing'], ['training', 'tr-training'], ['finished', 'tr-finished'], ['failed', 'tr-failed-memory'], ['stopped', 'tr-stopped']]) {
+    const page = await shoot(`training-run-${state}-${theme}`, { theme, runId });
+    await page.screenshot({ path: `e2e/out/training-run-${state}-${theme}.png` });
+    await page.close();
+  }
+}
+
+console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
+await browser.close();
+process.exit(problems.length ? 1 : 0);
