@@ -51,5 +51,14 @@
     "jobs": 3,
     "objectsLabeled": 0
   },
+  "stepCounts": {
+    "needs_boxes": 3,
+    "needs_video": 0,
+    "published": 0,
+    "ready_to_publish": 0,
+    "ready_to_track": 0,
+    "to_review": 0,
+    "tracking": 0
+  },
   "total": 3
 }

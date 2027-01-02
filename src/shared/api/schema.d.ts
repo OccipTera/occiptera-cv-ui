@@ -3038,6 +3038,10 @@ export interface components {
             stats?: {
                 [key: string]: number;
             } | null;
+            /** Stepcounts */
+            stepCounts?: {
+                [key: string]: number;
+            } | null;
             /** Total */
             total: number;
         };
@@ -5531,6 +5535,8 @@ export interface operations {
                 /** @description all, draft, completed, progress, failed or cancelled */
                 status?: string;
                 search?: string;
+                /** @description Only the jobs at this step: needs_video, needs_boxes, ready_to_track, tracking, to_review, ready_to_publish or published */
+                step?: string | null;
                 /** @description Page size; capped by JOBS_PAGE_MAX */
                 limit?: number | null;
                 cursor?: string | null;
