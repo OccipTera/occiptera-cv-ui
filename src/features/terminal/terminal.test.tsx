@@ -11,7 +11,7 @@ import framesFixture from '@/test/fixtures/job-events-stream.json';
 import annotated from '@/test/fixtures/job-workspace-annotated.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
-import { Terminal, visibleLines } from './Terminal.tsx';
+import { runLines, Terminal, visibleLines } from './Terminal.tsx';
 import { compareEventIds, ENTRY_LIMIT, JOBS_KEPT, mergeEvents, parseEvent, useLogStore, type LogEvent } from './logStore.ts';
 import { fetchHistory, followJobLogs } from './useJobLogs.ts';
 
@@ -94,6 +94,18 @@ describe('what the terminal shows', () => {
   it('searches the message only: where a line came from is not part of it', () => {
     expect(visibleLines(lines, 'debug', 'WORLD').map((l) => l.message)).toEqual(['hello world']);
     expect(visibleLines(lines, 'info', 'training')).toEqual([]);
+  });
+
+  it('runLines keeps only the named run\'s lines, not the job-level ones a run\'s dock must not show', () => {
+    const mixed = [
+      ev('1-0', { message: 'of A', attemptId: 'A' }),
+      ev('2-0', { message: 'of B', attemptId: 'B' }),
+      ev('3-0', { message: 'of the job', attemptId: '' }),
+      ev('4-0', { message: 'quiet', level: 'debug', attemptId: 'A' }),
+    ];
+    expect(runLines(mixed, 'info', '', 'A').map((l) => l.message)).toEqual(['of A']);
+    expect(runLines(mixed, 'debug', '', 'A').map((l) => l.message)).toEqual(['of A', 'quiet']);
+    expect(runLines(mixed, 'debug', 'of a', 'A').map((l) => l.message)).toEqual(['of A']);
   });
 });
 
@@ -416,48 +428,5 @@ describe('clearing the output', () => {
     expect(screen.queryByText('old line')).toBeNull();
     act(() => useLogStore.getState().add('A', [ev('2-0', { message: 'new line' })]));
     expect(screen.getByText('new line')).toBeInTheDocument();
-  });
-});
-
-describe('the dock on a training page', () => {
-  async function openTrain(search: string, outputIds: string[] = ['A', 'B']) {
-    window.localStorage.setItem('cvf.terminalCollapsed', '0');
-    const mock = mockApi();
-    mock.on('GET', '/api/v1/datasets/:id', () => ({ datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false }));
-    mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({ items: outputIds.map((id) => ({ outputId: id, tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_2', settings: {}, state: 'COMPLETED', percent: 100, createdAt: null, endedAt: null, error: null, result: {} })) }));
-    mock.on('GET', '/api/v1/jobs/:id/logs', () => ({
-      items: [
-        ev('1-0', { jobId: '1001', message: 'line of run A', attemptId: outputIds[0] }),
-        ev('2-0', { jobId: '1001', message: 'line of run B', attemptId: outputIds[1] }),
-        ev('3-0', { jobId: '1001', message: 'line of the job', attemptId: '' }),
-      ],
-      hasMore: false,
-    }));
-    await renderApp(`/datasets/ds_1/dsv_2/train${search}`, mock);
-    await screen.findByText('line of the job');
-  }
-
-  it('shows only the named run\'s lines (and the job-level ones) when the page names a run', async () => {
-    await openTrain('?run=A');
-    expect(screen.getByText('line of run A')).toBeInTheDocument();
-    expect(screen.queryByText('line of run B')).toBeNull();
-  });
-
-  it('shows the whole log on the fresh page', async () => {
-    await openTrain('');
-    expect(screen.getByText('line of run A')).toBeInTheDocument();
-    expect(screen.getByText('line of run B')).toBeInTheDocument();
-  });
-
-  it('shows the whole log when ?run= names a run this version does not have', async () => {
-    await openTrain('?run=gone');
-    expect(screen.getByText('line of run A')).toBeInTheDocument();
-    expect(screen.getByText('line of run B')).toBeInTheDocument();
-  });
-
-  it('scopes to a run whose id is all digits, which the router parses as a number', async () => {
-    await openTrain('?run=12345', ['12345', 'B']);
-    expect(screen.getByText('line of run A')).toBeInTheDocument();
-    expect(screen.queryByText('line of run B')).toBeNull();
   });
 });

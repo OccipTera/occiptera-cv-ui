@@ -1,5 +1,5 @@
 import { init, type ECharts } from 'echarts/core';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { formatTick } from './format.ts';
 import { BASE_TOKENS, barValue, toEChartsOption, type ChartTheme } from './echartsOption.ts';
 import { seriesWithData, type ChartSpec } from './spec.ts';
@@ -34,7 +34,7 @@ function positions(spec: ChartSpec): number {
 }
 
 /** The chart itself: ECharts on an SVG renderer, themed from tokens.css, reachable by keyboard, with a hidden data table. Loaded lazily by Chart. */
-export default function ChartImpl({ spec, hidden = [] }: { spec: ChartSpec; hidden?: string[] }) {
+export default function ChartImpl({ spec, hidden = [], onEpochHover }: { spec: ChartSpec; hidden?: string[]; onEpochHover?: (epoch: number | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<ECharts | null>(null);
   const at = useRef(-1);
@@ -97,6 +97,27 @@ export default function ChartImpl({ spec, hidden = [] }: { spec: ChartSpec; hidd
     setLive(describeAt(spec, next, hidden));
   }
 
+  // The epoch under the pointer, for the charts that share one hover epoch: the chart's own x axis turns
+  // the pixel back into the data value; the caller clamps it to the epochs it shows.
+  const onPointerMove =
+    onEpochHover != null && spec.kind === 'line'
+      ? (event: ReactMouseEvent) => {
+          const instance = chart.current;
+          if (instance == null) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          let epoch: number | null = null;
+          try {
+            const value: unknown = instance.convertFromPixel({ xAxisIndex: 0 }, event.clientX - rect.left);
+            const x = Array.isArray(value) ? value[0] : value;
+            if (typeof x === 'number' && Number.isFinite(x)) epoch = x;
+          } catch {
+            epoch = null;
+          }
+          onEpochHover(epoch);
+        }
+      : undefined;
+  const onPointerLeave = onEpochHover != null && spec.kind === 'line' ? () => onEpochHover(null) : undefined;
+
   function onKeyDown(event: KeyboardEvent) {
     const count = positions(spec);
     const row = spec.kind === 'heatmap' ? spec.columns.length : 1;
@@ -126,6 +147,8 @@ export default function ChartImpl({ spec, hidden = [] }: { spec: ChartSpec; hidd
         tabIndex={0}
         aria-label={`${spec.title}. ${spec.description}`}
         onKeyDown={onKeyDown}
+        onMouseMove={onPointerMove}
+        onMouseLeave={onPointerLeave}
         onBlur={() => {
           at.current = -1;
           chart.current?.dispatchAction({ type: 'hideTip' });

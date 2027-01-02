@@ -10,7 +10,7 @@ const ChartImpl = lazy(() => import('./ChartImpl.tsx'));
  * Every chart in the app: a title, the legend (when `onToggle` is given), the plot and the sentence that says what it shows.
  * While the plot's chunk loads the frame and title stay put, so the layout does not move.
  */
-export function Chart({ spec, hidden = [], onToggle, headerExtra }: { spec: ChartSpec; hidden?: string[]; onToggle?: (id: string) => void; headerExtra?: ReactNode }) {
+export function Chart({ spec, hidden = [], onToggle, headerExtra, onEpochHover, readout }: { spec: ChartSpec; hidden?: string[]; onToggle?: (id: string) => void; headerExtra?: ReactNode; onEpochHover?: (epoch: number | null) => void; readout?: ReactNode }) {
   return (
     <figure className="chart">
       {headerExtra ? (
@@ -23,8 +23,9 @@ export function Chart({ spec, hidden = [], onToggle, headerExtra }: { spec: Char
       )}
       {spec.kind === 'bar' ? <BarLegend spec={spec} /> : null}
       {spec.kind === 'line' && onToggle ? <ChartLegend spec={spec} hidden={hidden} onToggle={onToggle} /> : null}
+      {readout}
       <Suspense fallback={<div className="chart-plot chart-canvas" aria-busy="true" />}>
-        <ChartImpl spec={spec} hidden={hidden} />
+        <ChartImpl spec={spec} hidden={hidden} onEpochHover={onEpochHover} />
       </Suspense>
       <p className="chart-desc">{spec.description}</p>
     </figure>

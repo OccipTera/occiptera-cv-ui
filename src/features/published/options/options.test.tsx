@@ -46,6 +46,23 @@ describe('the options on the dataset page', () => {
     await renderApp('/datasets/ds_1/dsv_2/nonsense', server());
     expect(await screen.findByText(/There is nothing called/)).toBeInTheDocument();
   });
+
+  it('redirects the old train address to the Train tool, keeping the dataset and version', async () => {
+    const view = await renderApp('/datasets/ds_1/dsv_2/train', server());
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/tools/train'));
+    expect(view.router.state.location.search).toEqual({ dataset: 'ds_1', version: 'dsv_2' });
+  });
+
+  it('redirects the old train address with from to the Train tool, keeping the session', async () => {
+    const view = await renderApp('/datasets/ds_1/dsv_2/train?from=out_1', server());
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/tools/train'));
+    expect(view.router.state.location.search).toEqual({ dataset: 'ds_1', version: 'dsv_2', from: 'out_1' });
+  });
+
+  it('redirects the old train address with run to the run page', async () => {
+    const view = await renderApp('/datasets/ds_1/dsv_2/train?run=R7', server());
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/runs/R7'));
+  });
 });
 
 describe('the options registry', () => {

@@ -69,6 +69,9 @@ const workspace = () => {
 const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
 
+// The version the Train tool opens on: the address names it, and the versions list carries it as ready.
+const versionDetail = { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } };
+
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1800, height: 1150 } });
 await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
@@ -99,7 +102,8 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/jobs/1001/tracking-runs/r1') return json(route, mock.runs[0] ?? {});
   if (p === '/api/v1/jobs/1001/tracking-runs' && m === 'POST') return mock.refuseStart ? json(route, { code: 'compute.device_busy', title: 'Conflict', detail: 'The pinned GPU is busy.', status: 409 }, 409) : json(route, {}, 202);
   if (p === '/api/v1/datasets/ds_1') return json(route, { datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false, versionCount: 1 });
-  if (p === '/api/v1/datasets/ds_1/versions/dsv_1') return json(route, { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } });
+  if (p === '/api/v1/datasets/ds_1/versions') return json(route, { items: [versionDetail] });
+  if (p === '/api/v1/datasets/ds_1/versions/dsv_1') return json(route, versionDetail);
   if (p === '/api/v1/datasets/ds_1/versions/dsv_1/outputs') return json(route, { items: [] });
   if (p.endsWith('/logs')) return json(route, { items: [], hasOlder: false, source: 'live' });
   if (p.endsWith('/events') || p.endsWith('/job-updates')) return json(route, { code: 'http.503' }, 503);
@@ -107,7 +111,7 @@ await page.route('http://api.test/**', async (route) => {
 });
 
 const TRACK_CARD = '.trackfix-card[aria-label="Tracking run"]';
-const TRAIN_SETUP = 'section.box[aria-label="Training setup"]';
+const TRAIN_SETUP = 'aside.setpanel[aria-label="Settings"]';
 
 async function shot(name, selector) {
   await page.locator(selector).first().screenshot({ path: `e2e/out/gpu-${name}.png` });
@@ -148,7 +152,7 @@ mock.targets = { default: 'cloud', targets: [cloudTarget, deskTarget(DESK_GPUS)]
 mock.computeTargets = { 'training.run': `machine:${DESK}:gpu-4090` };
 mock.machines = machineList({ 'DESK-PC': DESK_GPUS });
 mock.runs = [];
-await page.goto(`${APP}/datasets/ds_1/dsv_1/train`);
+await page.goto(`${APP}/tools/train?dataset=ds_1&version=dsv_1`);
 await page.reload();
 await page.waitForSelector(TRAIN_SETUP, { timeout: 15000 });
 await page.waitForTimeout(600);

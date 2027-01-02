@@ -17,7 +17,7 @@
 //   5. Reload once: the job reopens on the same step (the last step is remembered).
 //   6. Review: GET /api/v1/jobs/{id}/quality-issues lists the flagged frames; PATCH accepts one.
 //   7. Publish: GET /publish-check, POST /api/v1/jobs/{id}/versions creates the version.
-//   8. Train: Datasets -> the dataset -> "Train a model on" -> POST .../training-runs; the outputs list advances to COMPLETED.
+//   8. Train: Datasets -> the dataset -> Train -> POST .../training-runs; the started run opens /runs/<id> and finishes.
 //   9. Try: Models -> the model -> "Try this model" -> an image -> POST .../predictions/image; the result shows its class counts.
 // Plus the session endpoints every page reads: /auth/config, /me, /me/preferences, /health/ready, the catalogs
 // (training-contract, training-models, tracking-models), /compute/targets and the logs/events stubs.
@@ -269,6 +269,8 @@ await page.route('http://api.test/**', async (route) => {
     state.trainingDone = false;
     return json(route, { runId: RUN, status: 'TRAINING', percent: 0, jobId: '2001' }, 202);
   }
+  // The run page's runs list: the fallback for the run's dataset and version names, which the version lookup may not carry.
+  if (p === '/api/v1/runs' && m === 'GET') return json(route, { items: [], nextCursor: null });
   // The trained model and the try prediction.
   if (p === '/api/v1/models' && m === 'GET') return json(route, state.trainingDone ? [modelDetail()] : []);
   if (p === `/api/v1/models/${RUN}`) return json(route, modelDetail());
@@ -367,27 +369,29 @@ await page.getByText(/in the background/).first().waitFor({ timeout: 15000 });
 check(state.versions.length === 1, 'publishing created the version');
 await publishDialog.waitFor({ state: 'detached', timeout: 15000 }).catch(() => undefined);
 
-// 8. Training: the Datasets page leads to the Train page, and the run finishes.
+// 8. Training: the Datasets page leads to the Train tool, the started run opens its run page, and the run finishes.
 await page.getByRole('link', { name: 'Datasets', exact: true }).first().click();
 await page.waitForURL('**/datasets', { timeout: 15000 });
 await page.getByRole('main').getByRole('link', { name: 'clip', exact: true }).first().click();
 await page.waitForURL('**/datasets/ds_1**', { timeout: 15000 });
 await page.getByRole('tab', { name: /Overview/ }).click();
-await page.getByRole('main').getByRole('link', { name: /^Train a model on/ }).first().click();
-await page.waitForURL('**/datasets/ds_1/dsv_1/train**', { timeout: 15000 });
-check(page.url().includes('/datasets/ds_1/dsv_1/train'), 'the address is the Train page');
+await page.getByRole('main').getByRole('link', { name: 'Train', exact: true }).first().click();
+await page.waitForURL('**/tools/train**', { timeout: 15000 });
+check(page.url().includes('/tools/train'), 'the address is the Train tool');
 const startButton = page.getByRole('button', { name: 'Start training' });
 await startButton.waitFor({ timeout: 15000 });
 // The button waits while the page reads where a run may go; then it is offered.
 await page.waitForFunction(() => [...document.querySelectorAll('button')].some((x) => x.textContent?.includes('Start training') && !x.disabled), null, { timeout: 15000 });
-check(true, 'the Train page offers to start a run');
+check(true, 'the Train tool offers to start a run');
 await startButton.click();
-// The run finishes on its own clock; the page says so and offers the model.
-await page.getByText('Training complete.').waitFor({ timeout: 30000 });
+// The started run opens its run page; the run finishes on its own clock and the page says so.
+await page.waitForURL(`**/runs/${RUN}`, { timeout: 15000 });
+check(page.url().includes(`/runs/${RUN}`), 'the started run opens its run page');
+await page.getByRole('heading', { name: /epochs finished/ }).waitFor({ timeout: 30000 });
 check(true, 'the training run finishes');
 
 // 9. Trying the model: an image is run through it and the result shows its class counts.
-await page.getByRole('link', { name: 'Open the model' }).click();
+await page.getByRole('link', { name: 'Open model' }).click();
 await page.waitForURL(`**/models/${RUN}`, { timeout: 15000 });
 await page.getByRole('button', { name: 'Try this model' }).click();
 await page.waitForURL(`**/models/${RUN}/try**`, { timeout: 15000 });

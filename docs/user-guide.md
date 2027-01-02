@@ -211,15 +211,36 @@ live on the Tools page, grouped by what you start from.
 
 #### Train a model
 
-- Open **Train** in the dataset page's header, or the Train tool on the Tools page.
-- In **Training setup** you can see the base model and click **Change** to pick another.
-  **Edit settings** opens the epochs, batch size and image size fields; **Done** closes them.
-- Click **Start training**. The **Progress** panel shows the epoch, a progress bar, and a
-  chart of box loss (lower is better) and mAP50-95 (higher is better). **Stop training**
-  cancels a run.
-- When a run completes, the **Result** panel says "Training complete." and **Download model**
-  gives you the weights. The model then has its own page, and past runs are listed under the
-  dataset.
+Training lives on the Train page and on each run's page. Open **Train** in the dataset page's
+header, or the Train tool on the Tools page; both open the Train page with the version chosen.
+
+**The Train page**
+
+- With no dataset chosen, the page asks you to choose one. The dataset card then shows the
+  version choice and **Change**, four sample pictures, the boxes per class and the split, and
+  the version's health warnings, each with its next step and a **See health** link. Warnings
+  never block training.
+- **Earlier training runs on this dataset** lists the version's runs with the settings each
+  used; **Use settings** copies a run's settings into the panel on the right, and the row then
+  reads "In the panel".
+- The panel on the right holds the **Preset** choice (Fast, Balanced or Best), the **Base
+  model** list, the training fields (Epochs, Batch size and Image size, and under **Advanced**
+  Learning rate, Augmentation and Early stopping) and **Where to run**: the cloud GPU or one of
+  your machines. Changing a field away from the preset says "Custom, from …" with a **Reset**.
+- Click **Start training**. While a run is already going on the version, the page says so and
+  offers **Open the run**.
+
+**A training run**
+
+- The run's page shows the progress card (the epoch count, a progress bar and the run's facts),
+  the machine it runs on, and the scores and charts, which appear after the first epoch.
+  **Stop** cancels a run that is going.
+- The panel on the right is locked: it shows the settings the run used, read-only.
+- When a run ends, **Change and train again** opens the Train page with those settings; a failed
+  or stopped run offers **Train again**, which starts a new run with the same settings.
+- A finished run offers **Download** for the weights, **Publish model** (or **Open model** once
+  published) and **Compare** with other finished runs of the same task. The model then has its
+  own page, and past runs are listed under the dataset.
 
 #### Export a version
 

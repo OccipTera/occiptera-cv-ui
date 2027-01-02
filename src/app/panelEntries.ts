@@ -36,10 +36,10 @@ export interface PanelEntry {
  * Every line of the side panel, in order, between the search button and Help. A new entry (Tools, Runs) is one more line here:
  * the panel, its collapsed icons, its tooltips and the search list read this and nothing else.
  */
-/** The dataset tool pages (/datasets/<d>/<v>/train|export|evaluate-model) mark Tools, not Datasets, as current. */
+/** The dataset tool pages (/datasets/<d>/<v>/export|evaluate-model) mark Tools, not Datasets, as current; the old train address redirects to /tools/train, which marks Tools itself. */
 export function isDatasetToolPage(path: string): boolean {
   const parts = path.split('/').filter(Boolean);
-  return parts.length === 4 && parts[0] === 'datasets' && ['train', 'export', 'evaluate-model'].includes(parts[3]!);
+  return parts.length === 4 && parts[0] === 'datasets' && ['export', 'evaluate-model'].includes(parts[3]!);
 }
 
 export const PANEL_ENTRIES: PanelEntry[] = [

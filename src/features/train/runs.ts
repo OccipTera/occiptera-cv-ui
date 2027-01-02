@@ -39,27 +39,6 @@ export const isActiveRun = (run: Pick<TrainingRun, 'status'> | null | undefined)
 
 export const polling = { ms: 5000 };
 
-/**
- * The one training run from the job's run list (`features/runs`), in the shape this page's
- * helpers read: the run's percent is the overall percent the server sends.
- */
-export function trainingRunFrom(jobRun: { runId: string; jobId?: string | null; state: string; percent: number; stage?: string | null; modelId?: string | null; modelPath?: string | null; error?: string | null; startedAt?: string | null; finishedAt?: string | null; etaSeconds?: number | null; queuePosition?: number | null } | null | undefined): TrainingRun | null {
-  if (!jobRun) return null;
-  return {
-    runId: jobRun.runId,
-    status: jobRun.state,
-    percent: jobRun.percent,
-    jobId: jobRun.jobId ?? null,
-    modelId: jobRun.modelId ?? null,
-    modelPath: jobRun.modelPath ?? null,
-    error: jobRun.error ?? null,
-    startedAt: jobRun.startedAt ?? null,
-    finishedAt: jobRun.finishedAt ?? null,
-    etaSeconds: jobRun.etaSeconds ?? null,
-    queuePosition: jobRun.queuePosition ?? null,
-  };
-}
-
 /** One epoch's point: the epoch, plus every contract metric the point carries as a finite number. */
 const epochSchema = z.looseObject({ epoch: z.number() });
 export type EpochPoint = { epoch: number; values: Record<string, number> };

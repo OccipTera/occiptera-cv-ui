@@ -1,5 +1,6 @@
-// Real-browser check of the readiness advice (#165): the panel on the dataset page and the line in the Train form, in the states
-// of docs/design/165-dataset-readiness/mocks at 1440x900, light and dark. Screenshots: e2e/out/readiness-*.png (the mocks' names).
+// Real-browser check of the readiness advice (#165): the panel on the dataset page and the version's health warnings on the
+// Train tool's dataset card, in the states of docs/design/165-dataset-readiness/mocks at 1440x900, light and dark.
+// Screenshots: e2e/out/readiness-*.png (the mocks' names).
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
 
@@ -91,28 +92,24 @@ for (const which of ['warnings', 'single-class', 'ok']) {
   for (const theme of ['light', 'dark']) await shot('dataset', which, theme);
 }
 
-// The Train form: collapsed, expanded, clean, running.
+// The Train tool's dataset card: the version's health warnings with their count and health-tab link,
+// none when clean, and the banner with Open the run and Start off while a run trains on the version.
 state.which = 'warnings';
-await visit('/datasets/ds_1/dsv_1/train'.replace('dsv_1', VERSIONS.warnings.versionId), '.train-layout');
-check((await page.locator('.train-setup').first().evaluate((el) => el.firstElementChild.classList.contains('readiness-line'))), 'train: the line is the first thing in Setup');
-// The side rail's fold buttons are named "Show or hide …", so every Show/Hide lookup is scoped to the readiness line.
-const line = page.locator('.readiness-line');
-check((await line.getByRole('button', { name: 'Show' }).getAttribute('aria-expanded')) === 'false', 'train: collapsed by default');
-for (const theme of ['light', 'dark']) await shot('train', 'collapsed', theme);
-await line.getByRole('button', { name: 'Show' }).click();
-check((await page.locator('.readiness-line .readiness-item').count()) === 2, 'train: Show lists the items');
-check((await page.getByRole('button', { name: 'Start training' }).isEnabled()), 'train: Start training stays enabled with warnings showing');
-for (const theme of ['light', 'dark']) await shot('train', 'expanded', theme);
+await visit('/tools/train?dataset=ds_1&version=' + VERSIONS.warnings.versionId, '.train-tool-view');
+check((await page.locator('.train-tool-warn').count()) === 1, 'train warnings: the one warning shows');
+check((await page.getByRole('link', { name: 'See health' }).count()) === 1, 'train warnings: the warning links to the health tab');
+check((await page.getByRole('link', { name: 'See health' }).getAttribute('href')) === '/datasets/ds_1?version=dsv_1&tab=health', 'train warnings: the link names the version and the health tab');
+check((await page.getByRole('button', { name: 'Start training' }).isEnabled()), 'train warnings: Start training stays enabled with warnings showing');
+for (const theme of ['light', 'dark']) await shot('train', 'warnings', theme);
 state.which = 'ok';
-await visit('/datasets/ds_1/dsv_1/train'.replace('dsv_1', VERSIONS.ok.versionId), '.train-layout');
-check((await page.locator('.readiness-line').count()) === 0, 'train: no line when nothing is flagged');
+await visit('/tools/train?dataset=ds_1&version=' + VERSIONS.ok.versionId, '.train-tool-view');
+check((await page.locator('.train-tool-warn').count()) === 0, 'train clean: no warning when nothing is flagged');
 for (const theme of ['light', 'dark']) await shot('train', 'clean', theme);
 state.which = 'warnings'; state.running = true;
-await visit('/datasets/ds_1/dsv_1/train?run=run-1', '.train-layout');
-await line.getByRole('button', { name: 'Show' }).click();
-check((await page.locator('.readiness-line .readiness-item').count()) === 2 && (await page.locator('.train-setup[data-locked]').count()) === 1, 'train running: the line stays readable while the form is locked');
-await line.getByRole('button', { name: 'Hide' }).click(); // the mock train-readiness-running shows the line collapsed
-check((await line.getByRole('button', { name: 'Show' }).getAttribute('aria-expanded')) === 'false', 'train running: collapsed for the screenshots');
+await visit('/tools/train?dataset=ds_1&version=' + VERSIONS.warnings.versionId, '.train-tool-view');
+check((await page.locator('.train-tool-banner').count()) === 1, 'train running: the banner says a run is in progress');
+check((await page.getByRole('link', { name: 'Open the run' }).count()) === 1, 'train running: the banner offers Open the run');
+check((await page.getByRole('button', { name: 'Start training' }).isDisabled()), 'train running: Start training is off while a run trains');
 for (const theme of ['light', 'dark']) await shot('train', 'running', theme);
 
 check(problems.length === 0, 'no page errors ' + problems.join('; '));

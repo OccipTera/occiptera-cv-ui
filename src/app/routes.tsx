@@ -373,7 +373,7 @@ const useRoute = createRoute({
   },
 });
 
-/** One option on a version (Train, Export, or the preview of one that is not built yet). ?from=<output id> repeats an earlier run's settings; ?run=<output id> shows that training session; ?evaluation=<evaluation id> shows that evaluation; ?runs=<id>,<id> and ?pick=<id>,<id> are the Compare runs page's choice. */
+/** One option on a version. Train and Export redirect to their tools (/tools/train, /tools/export); Evaluate a model, and the preview of an option that is not built yet, render here. ?from=<output id> repeats an earlier run's settings; ?run=<output id> opens that training session's run page; ?evaluation=<evaluation id> shows that evaluation; ?runs=<id>,<id> and ?pick=<id>,<id> are the Compare runs page's choice. */
 const optionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'datasets/$datasetId/$versionId/$optionId',
@@ -388,8 +388,12 @@ const optionRoute = createRoute({
     if (text(search.pick)) out.pick = text(search.pick);
     return out;
   },
-  // The Export tool moved to /tools/export and the Evaluate start part to /tools/evaluate; the old addresses keep their dataset, version and from.
+  // The Train tool moved to /tools/train (and a run to /runs/$runId), the Export tool to /tools/export and the Evaluate start part to /tools/evaluate; the old addresses keep their dataset, version and from.
   beforeLoad: ({ params, search }) => {
+    if (params.optionId === 'train') {
+      if (search.run) throw redirect({ to: '/runs/$runId', params: { runId: search.run } });
+      throw redirect({ to: '/tools/train', search: { dataset: params.datasetId, version: params.versionId, ...(search.from ? { from: search.from } : {}) } });
+    }
     if (params.optionId === 'export') throw redirect({ to: '/tools/export', search: { dataset: params.datasetId, version: params.versionId, ...(search.from ? { from: search.from } : {}) } });
     if (params.optionId === 'evaluate-model' && !search.evaluation) throw redirect({ to: '/tools/evaluate', search: { dataset: params.datasetId, version: params.versionId, ...(search.from ? { from: search.from } : {}) } });
   },

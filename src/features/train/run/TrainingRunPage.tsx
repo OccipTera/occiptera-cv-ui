@@ -21,8 +21,9 @@ import { toast } from '@/shared/ui/toast.ts';
 import { tierHeld, useTierAllowed } from '../entitlement.ts';
 import { parametersForFamily, trainingContractOptions } from '../contract.ts';
 import { earlierValue, trainingModelsOptions } from '../runs.ts';
-import { LazyTrainingResults as TrainingResults } from '../results/LazyTrainingResults.tsx';
+import { RunResults } from '../results/RunResults.tsx';
 import { failureAdvice } from './failure.ts';
+import { Output } from './output/Output.tsx';
 import { MOVING, phaseOf, runDetailOptions, runPageKeys, runVersionOptions, type Phase } from './queries.ts';
 import { SettingsPanel } from './SettingsPanel.tsx';
 import './run.css';
@@ -178,7 +179,7 @@ export function TrainingRunPage() {
   const ended = phase === 'finished' || phase === 'failed' || phase === 'stopped';
   const changeAgain = ended ? (
     datasetId && versionId ? (
-      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId, optionId: 'train' }} search={{ run: runId }} className="btn btn-secondary setpanel-again">
+      <Link to="/tools/train" search={{ dataset: datasetId, version: versionId, from: runId }} className="btn btn-secondary setpanel-again">
         <Pencil aria-hidden="true" />
         Change and train again
       </Link>
@@ -308,6 +309,7 @@ export function TrainingRunPage() {
           </section>
         ) : (
           <>
+            <div className="run-scroll">
             <div className="run-status-line" role="status">
               <StatusBadge status={BADGE[phase].status} label={BADGE[phase].word} />
               {datasetId ? (
@@ -372,7 +374,7 @@ export function TrainingRunPage() {
                 <span>You can leave this page. The run is listed in Runs.</span>
               </section>
             ) : (
-              <TrainingResults
+              <RunResults
                 contract={contract}
                 epochs={epochs}
                 bestEpoch={run?.metrics.bestEpoch}
@@ -389,6 +391,8 @@ export function TrainingRunPage() {
                 runId={runId}
               />
             )}
+            </div>
+            <Output key={runId} jobId={run?.jobId ?? ''} run={{ runId, failed: phase === 'failed', running: moving }} />
           </>
         )}
       </div>

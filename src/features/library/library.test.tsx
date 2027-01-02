@@ -213,7 +213,7 @@ describe('the Datasets library', () => {
     await screen.findByRole('table');
     const preview = screen.getByRole('complementary', { name: 'Preview' });
     expect(within(preview).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/datasets/ds_1');
-    expect(within(preview).getByRole('link', { name: 'Train' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
+    expect(within(preview).getByRole('link', { name: 'Train' })).toHaveAttribute('href', '/tools/train?dataset=ds_1&version=dsv_2');
     expect(within(preview).getByRole('link', { name: 'Export' })).toHaveAttribute('href', '/tools/export?dataset=ds_1&version=dsv_2');
   });
 

@@ -2,6 +2,7 @@ import { EventStreamContentType, fetchEventSource } from '@microsoft/fetch-event
 import { useEffect } from 'react';
 import { useServices } from '@/app/services.tsx';
 import type { Api } from '@/shared/api/client.ts';
+import { isApiError } from '@/shared/api/problem.ts';
 import { useAway } from '@/shared/lib/idleAway.ts';
 import { parseEvent, useLogStore, type LogEvent } from './logStore.ts';
 
@@ -95,6 +96,8 @@ export async function followJobLogs({
     if (!useLogStore.getState().jobs[jobId]?.loaded) await load();
   } catch (error) {
     if (signal.aborted) return;
+    // A deleted job answers 404: its lines can never arrive, and the run page's Output says so.
+    if (isApiError(error) && error.status === 404) useLogStore.getState().markGone(jobId);
     // The history is a convenience; the live stream below still works without it.
     console.warn('Could not load the job history', error);
   }

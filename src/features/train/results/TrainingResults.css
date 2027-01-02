@@ -130,11 +130,14 @@
    last chart row is filled: with three charts the third takes the full width, or all three share one row
    when the area is wide. The model page keeps the rules above. */
 .run-content { container-type: inline-size; }
-.run-content .res-grid > .res-card:nth-child(3):last-child { grid-column: 1 / -1; }
+.run-content .res-grid > .res-card:nth-child(3):last-child,
+.run-content .res-grid > .res-card:nth-child(3):nth-last-child(2):has(+ .res-card-wide) { grid-column: 1 / -1; }
 @container (min-width: 1480px) {
   .run-content .res-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .run-content .res-grid:has(> .res-card:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .run-content .res-grid > .res-card:nth-child(3):last-child { grid-column: auto; }
+  .run-content .res-grid:has(> .res-card:nth-child(3):last-child),
+  .run-content .res-grid:has(> .res-card:nth-child(3):nth-last-child(2):has(+ .res-card-wide)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .run-content .res-grid > .res-card:nth-child(3):last-child,
+  .run-content .res-grid > .res-card:nth-child(3):nth-last-child(2):has(+ .res-card-wide) { grid-column: auto; }
 }
 @container (max-width: 700px) {
   .run-content .res-grid { grid-template-columns: minmax(0, 1fr); }

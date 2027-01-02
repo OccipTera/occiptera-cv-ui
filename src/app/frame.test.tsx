@@ -97,7 +97,7 @@ describe('the side panel', () => {
     const view = await renderApp('/tools', server());
     expect(within(panel()).getByRole('link', { name: 'Tools' })).toHaveAttribute('aria-current', 'page');
     expect(within(panel()).getByRole('link', { name: 'Datasets' })).not.toHaveAttribute('aria-current');
-    await view.router.navigate({ to: '/datasets/$datasetId/$versionId/$optionId', params: { datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'train' } });
+    await view.router.navigate({ to: '/tools/train' });
     await waitFor(() => expect(within(panel()).getByRole('link', { name: 'Tools' })).toHaveAttribute('aria-current', 'page'));
     expect(within(panel()).getByRole('link', { name: 'Datasets' })).not.toHaveAttribute('aria-current');
     await view.router.navigate({ to: '/datasets' });
@@ -154,7 +154,8 @@ describe('the side panel', () => {
   it('opens the guided tour from Help', async () => {
     await renderApp('/', server());
     await userEvent.click(within(panel()).getByRole('button', { name: 'Help' }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const tour = await screen.findByRole('dialog', { name: 'Guided tour' });
+    expect(within(tour).getByText('Step 1 of 7')).toBeInTheDocument();
   });
 
   it('goes to Settings from its button, and marks it', async () => {

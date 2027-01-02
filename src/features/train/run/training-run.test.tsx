@@ -1,3 +1,4 @@
+import { useLogStore } from '@/features/terminal/logStore.ts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -200,7 +201,7 @@ describe('the training run page', () => {
     await renderApp('/runs/tr-failed-memory', s.mock);
     await waitFor(() => expect(heading(/CUDA out of memory/)).toBeInTheDocument());
     await waitFor(() => expect(button('Train again')).toBeEnabled());
-    await waitFor(() => expect(link('Change and train again')).toEqual([expect.stringContaining('/datasets/ds_from_version/dsv_1/train')]));
+    await waitFor(() => expect(link('Change and train again')).toEqual([expect.stringContaining('/tools/train?dataset=ds_from_version&version=dsv_1&from=tr-failed-memory')]));
     await waitFor(() => expect(screen.getAllByRole('link', { name: 'version_dataset v9' })).toHaveLength(1));
   });
 
@@ -264,7 +265,7 @@ describe('the training run page', () => {
     expect(panelValue(panel, 'Machine')).toBe('DESKTOP-KS3MBKD');
     expect(within(panel).getByText('Fast')).toBeInTheDocument();
     expect(within(panel).getByText('yolo26n')).toBeInTheDocument();
-    await waitFor(() => expect(link('Change and train again')).toEqual([expect.stringContaining('/datasets/ds_1/dsv_1/train')]));
+    await waitFor(() => expect(link('Change and train again')).toEqual([expect.stringContaining('/tools/train?dataset=ds_1&version=dsv_1&from=tr-finished')]));
   });
 
   it('offers Change and train again on the ended runs and not on the moving ones', async () => {
@@ -283,6 +284,25 @@ describe('the training run page', () => {
       expect(screen.queryByRole('link', { name: 'Change and train again' })).toBeNull();
       unmount();
     }
+  });
+
+  it('docks the Output under the charts and shows only this run\'s lines', async () => {
+    // The log store outlives the tests: an earlier test's empty history would mark the job loaded and skip this one's.
+    useLogStore.getState().clear();
+    const s = server(finished, { runs: [row()] });
+    s.mock.on('GET', '/api/v1/jobs/:id/logs', () => ({
+      items: [
+        { id: '1-0', ts: '2026-12-31T09:00:00Z', jobId: '1001', attemptId: 'tr-finished', scope: 'training', type: 'log', level: 'info', event: 'x', message: 'line of the run', data: {} },
+        { id: '2-0', ts: '2026-12-31T09:00:01Z', jobId: '1001', attemptId: 'tr-other', scope: 'training', type: 'log', level: 'info', event: 'x', message: 'line of another run', data: {} },
+        { id: '3-0', ts: '2026-12-31T09:00:02Z', jobId: '1001', attemptId: '', scope: 'job', type: 'log', level: 'info', event: 'x', message: 'line of the job', data: {} },
+      ],
+      hasOlder: false,
+    }));
+    await renderApp('/runs/tr-finished', s.mock);
+    await waitFor(() => expect(screen.getByRole('log', { name: 'Output lines' })).toBeInTheDocument());
+    expect(screen.getByText('line of the run')).toBeInTheDocument();
+    expect(screen.queryByText('line of another run')).toBeNull();
+    expect(screen.queryByText('line of the job')).toBeNull();
   });
 
   it('hides the settings panel to the narrow strip and remembers the choice in this browser', async () => {

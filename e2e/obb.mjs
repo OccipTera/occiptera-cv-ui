@@ -27,6 +27,9 @@ const frameLinks = (count) => ({ items: Array.from({ length: count }, (_, i) => 
 // What the mocked API serves for the run the screens show.
 const state = { runModel: 'yolo26n', family: 'ultralytics.obb', runState: 'complete', sampleCount: 6, portrait: false };
 
+// The version the Train tool opens on: the address names it, and the versions list carries it as ready.
+const versionDetail = { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } };
+
 /** The run's metrics: the detection fixture with the family set and the contract's angle-loss metrics added per epoch. */
 const runMetrics = () => {
   const base = fx(`training-run-${state.runState}.json`);
@@ -72,7 +75,8 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/datasets/ds_1') return json(route, { datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false, versionCount: 1 });
-  if (p === '/api/v1/datasets/ds_1/versions/dsv_1') return json(route, { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } });
+  if (p === '/api/v1/datasets/ds_1/versions') return json(route, { items: [versionDetail] });
+  if (p === '/api/v1/datasets/ds_1/versions/dsv_1') return json(route, versionDetail);
   if (p === '/api/v1/datasets/ds_1/versions/dsv_1/outputs') {
     const run1 = state.runState === 'running'
       ? { outputId: 'run-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: state.runModel }, state: 'TRAINING', percent: 46, createdAt: '2026-11-14T10:00:00+00:00', endedAt: null, error: null, result: null }
@@ -117,30 +121,33 @@ const obbFamily = contract.families.find((f) => f.id === 'ultralytics.obb');
 const obbTask = contract.tasks.find((t) => t.id === 'obb');
 const theme = (t) => page.evaluate((v) => { document.documentElement.dataset.theme = v; }, t);
 
-// The picker: three groups in contract order (mock: picker-licence-tags-obb-open).
+// The picker: the groups in contract order (mock: picker-licence-tags-obb-open).
 await page.setViewportSize({ width: 1440, height: 1050 });
-await page.goto(`${APP}/datasets/ds_1/dsv_1/train`);
-await page.waitForSelector('.train-layout', { timeout: 15000 });
+await page.goto(`${APP}/tools/train?dataset=ds_1&version=dsv_1`);
+await page.waitForSelector('.train-tool-view', { timeout: 15000 });
 await page.waitForTimeout(800);
-await page.getByRole('combobox', { name: 'Base model' }).click();
-await page.waitForSelector('.select-content', { timeout: 5000 });
+await page.getByRole('button', { name: 'Base model' }).click();
+await page.waitForSelector('.model-picker-pop', { timeout: 5000 });
 await page.waitForTimeout(300);
-const groups = await page.locator('.select-group-label').allTextContents();
-check(JSON.stringify(groups.map((g) => g.trim())) === JSON.stringify(contract.tasks.map((t) => t.label)), 'picker-open: three groups in contract order (' + groups.join('|') + ')');
+const groups = await page.locator('.model-picker-group-label').allTextContents();
+check(JSON.stringify(groups.map((g) => g.trim())) === JSON.stringify(contract.tasks.map((t) => t.label)), 'picker-open: the groups are in contract order (' + groups.join('|') + ')');
 const obbGroup = page.getByRole('group', { name: obbTask.label });
 const obbOptions = await obbGroup.getByRole('option').allTextContents();
 check(obbOptions.length === 3 && obbOptions.every((o) => /-obb/.test(o) && o.includes('AGPL-3.0')), 'picker-open: the third group lists the three OBB models with their licence line (' + obbOptions.join(', ') + ')');
 await shot('picker-open');
 
-// Choosing yolo26s-obb: the family hint, the licence line with the AGPL warning, "No run yet" (mock: picker-licence-tags-obb-chosen).
+// Choosing yolo26s-obb: the family hint, the licence line with the AGPL warning, the earlier runs (mock: picker-licence-tags-obb-chosen).
 await page.getByRole('option', { name: /^yolo26s-obb/ }).click();
 await page.waitForTimeout(500);
-const hint = (await page.locator('.field-hint').allTextContents()).join('|');
+const hint = (await page.locator('.setpanel-plain').allTextContents()).join('|');
 check(hint.includes(obbFamily.help), 'picker-chosen: the hint is the OBB family help');
-const licenceText = await page.locator('.model-licence').first().innerText();
-check(/Licence:\s*AGPL-3\.0/.test(licenceText), 'picker-chosen: the licence line says AGPL-3.0');
+const licenceText = await page.locator('.licence-line').first().innerText();
+check(licenceText.includes('AGPL-3.0'), 'picker-chosen: the licence line says AGPL-3.0');
+// The compact licence line keeps the family warning behind its Details toggle.
+await page.getByRole('button', { name: 'Details' }).click();
 check((await page.locator('.model-licence .preset-note').filter({ hasText: obbFamily.licence.warning }).count()) === 1, 'picker-chosen: the AGPL warning is shown');
-check((await page.getByText('No run yet', { exact: true }).count()) === 1, 'picker-chosen: the single "No run yet" state');
+await page.getByRole('button', { name: 'Details' }).click();
+check((await page.locator('.train-tool-table tbody tr').count()) === 1, 'picker-chosen: the earlier runs table lists the run');
 await shot('picker-chosen');
 
 // The model page of an OBB run (mock: results-obb-complete).
@@ -176,12 +183,13 @@ check((await page.getByRole('dialog').count()) === 1, 'sample-open: clicking a p
 await shot('sample-open');
 await page.keyboard.press('Escape');
 
-// The Train page of a running OBB run (mock: results-obb-running).
+// The running state of an OBB run (mock: results-obb-running): the Train tool says a run is in progress and Start is off.
 state.runState = 'running';
-await page.goto(`${APP}/datasets/ds_1/dsv_1/train?run=run-1`);
-await page.waitForSelector('.train-layout', { timeout: 15000 });
+await page.goto(`${APP}/tools/train?dataset=ds_1&version=dsv_1`);
+await page.waitForSelector('.train-tool-view', { timeout: 15000 });
 await page.waitForTimeout(800);
-check((await page.locator('.train-setup[data-locked]').count()) === 1, 'results-running: a run in progress locks the Setup column');
+check((await page.locator('.train-tool-banner').count()) === 1, 'results-running: a run in progress shows the banner');
+check((await page.getByRole('button', { name: 'Start training' }).isDisabled()), 'results-running: a run in progress locks Start');
 await shot('results-running');
 state.runState = 'complete';
 

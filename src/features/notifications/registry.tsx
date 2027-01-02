@@ -64,20 +64,24 @@ const toModel: Open = (s, children, onClick) =>
     </Link>
   ) : null;
 
-const toTool =
-  (optionId: 'train' | 'export'): Open =>
-  (s, children, onClick) =>
-    s.datasetId && s.versionId ? (
-      optionId === 'export' ? (
-        <Link to="/tools/export" search={{ dataset: s.datasetId, version: s.versionId }} onClick={onClick} className="notification-main">
-          {children}
-        </Link>
-      ) : (
-        <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: s.datasetId, versionId: s.versionId, optionId }} {...(s.runId ? { search: { run: s.runId } } : {})} onClick={onClick} className="notification-main">
-          {children}
-        </Link>
-      )
-    ) : null;
+/** A training notification opens its run page when it names one, else the Train tool on the dataset version. */
+const toTrain: Open = (s, children, onClick) =>
+  s.runId ? (
+    <Link to="/runs/$runId" params={{ runId: s.runId }} onClick={onClick} className="notification-main">
+      {children}
+    </Link>
+  ) : s.datasetId && s.versionId ? (
+    <Link to="/tools/train" search={{ dataset: s.datasetId, version: s.versionId }} onClick={onClick} className="notification-main">
+      {children}
+    </Link>
+  ) : null;
+
+const toExportTool: Open = (s, children, onClick) =>
+  s.datasetId && s.versionId ? (
+    <Link to="/tools/export" search={{ dataset: s.datasetId, version: s.versionId }} onClick={onClick} className="notification-main">
+      {children}
+    </Link>
+  ) : null;
 
 /** An evaluation opens its result on the Evaluate page; one with no evaluation id opens the Evaluate tool's start part. */
 const toEvaluation: Open = (s, children, onClick) =>
@@ -117,15 +121,15 @@ const KINDS: Record<string, Kind> = {
   'quality.completed': { icon: ListChecks, open: toFlagged },
   'quality.failed': { icon: ListChecks, open: toJob('/jobs/$jobId/review') },
   'training.completed': { icon: BrainCircuit, open: toModel },
-  'training.failed': { icon: BrainCircuit, open: toTool('train') },
+  'training.failed': { icon: BrainCircuit, open: toTrain },
   'model-export.completed': { icon: Download, open: toModel },
   'model-export.failed': { icon: Download, open: toModel },
   'model-evaluation.completed': { icon: Gauge, open: toEvaluation },
   'model-evaluation.failed': { icon: Gauge, open: toEvaluation },
   'model-prediction.completed': { icon: ScanSearch, open: toPrediction },
   'model-prediction.failed': { icon: ScanSearch, open: toPrediction },
-  'export.completed': { icon: Download, open: toTool('export') },
-  'export.failed': { icon: Download, open: toTool('export') },
+  'export.completed': { icon: Download, open: toExportTool },
+  'export.failed': { icon: Download, open: toExportTool },
   'upload.completed': { icon: Upload, open: toJob('/jobs/$jobId/annotate') },
   'upload.failed': { icon: Upload, open: toJobsList },
 };

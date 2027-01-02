@@ -1811,13 +1811,6 @@ input[type='color'] {
 }
 
 /* --- Train ----------------------------------------------------------------- */
-/* One page-level scrollbar for the whole train view: with the backend
-   console dock expanded the slot shrinks, so the view grows to its natural
-   height and the view-slot scrolls — no nested column scrollers. */
-.train-view {
-  min-height: 0;
-}
-
 .train-card-title {
   font-size: 11px;
   font-weight: 600;
@@ -1831,33 +1824,6 @@ input[type='color'] {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-/* Stage badge: distinguishes the data-preparation phase from the actual
-   training epochs next to the epoch readout. */
-.train-stage-badge {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  padding: 2px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.train-stage-badge[hidden] {
-  display: none;
-}
-
-/* Train: stage badge colors (preparing = amber, training = green). */
-.train-stage-badge[data-stage="preparing"] {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-
-.train-stage-badge[data-stage="training"] {
-  background: var(--success-soft);
-  color: var(--success);
 }
 
 /* Train: the loss and accuracy charts (src/shared/charts) and their controls. */
