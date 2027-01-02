@@ -25,7 +25,7 @@
 .setpanel-strip { position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 46px; padding-top: 8px; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface); }
 /* The Train tool's panel column (#845d): the full height of the content area, down to the window bottom,
    with a single divider on its left instead of the card's border, as the mock's panel. */
-.setpanel-page { position: sticky; top: 0; height: calc(100vh - var(--topbar-height)); max-height: none; border: 0; border-left: 1px solid var(--border); border-radius: 0; }
+.setpanel-page { position: sticky; top: 0; height: calc(100vh - var(--topbar-height) - var(--page-pad) - 28px); max-height: none; border: 0; border-left: 1px solid var(--border); border-radius: 0; }
 /* The unlocked panel's preset row is a segmented control across the column. */
 .setpanel .segmented { width: 100%; }
 .setpanel .segmented-item { flex: 1; justify-content: center; }
