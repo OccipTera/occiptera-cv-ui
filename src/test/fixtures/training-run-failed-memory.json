@@ -1,0 +1,17 @@
+{
+  "error": "torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 512.00 MiB.",
+  "finishedAt": "2026-12-31T09:00:00Z",
+  "jobId": "1001",
+  "metrics": { "epochs": [], "bestEpoch": null, "family": "ultralytics.detect", "documents": {} },
+  "modelId": "yolo26n",
+  "modelPath": null,
+  "percent": 10,
+  "placement": { "type": "machine", "machineId": "m2", "machineName": "DESKTOP-KS3MBKD", "deviceId": null, "deviceName": "RTX 5080", "requested": "any" },
+  "published": true,
+  "runId": "tr-failed-memory",
+  "settings": { "modelId": "yolo26n", "task": "detect", "preset": "fast", "parameters": { "epochs": 10, "batchSize": 4, "imageSize": 640, "learningRate": "auto", "augmentation": "light", "patience": 10 } },
+  "startedAt": "2026-12-31T08:57:00Z",
+  "status": "FAILED",
+  "versionId": "dsv_1",
+  "waiting": null
+}

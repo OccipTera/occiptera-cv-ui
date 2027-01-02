@@ -1,0 +1,17 @@
+{
+  "error": null,
+  "finishedAt": null,
+  "jobId": "1001",
+  "metrics": { "epochs": [], "bestEpoch": null, "family": "ultralytics.detect", "documents": {} },
+  "modelId": "yolo26n",
+  "modelPath": null,
+  "percent": 0,
+  "placement": null,
+  "published": true,
+  "runId": "tr-queued",
+  "settings": { "modelId": "yolo26n", "task": "detect", "parameters": { "epochs": 50 } },
+  "startedAt": null,
+  "status": "QUEUED",
+  "versionId": "dsv_1",
+  "waiting": null
+}

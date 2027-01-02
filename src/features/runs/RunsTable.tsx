@@ -114,9 +114,9 @@ function ResultCell({ run }: { run: HomeRun }) {
   return <span className="home-result">Stopped</span>;
 }
 
-/** The Open button of a row: its accessible name says the kind, its tooltip is the one word. */
+/** The Open button of a row: its accessible name says the kind, its tooltip is the one word. A training row opens the run page. */
 function OpenButton({ run }: { run: HomeRun }) {
-  const target = runLink(run);
+  const target = run.kind === 'training' ? ({ to: '/runs/$runId', params: { runId: run.runId }, search: undefined } as const) : runLink(run);
   return (
     <Tooltip content="Open">
       <Link to={target.to} params={target.params} search={target.search} className="icon-btn icon-btn-sm" aria-label={`Open ${activityLabel(run.kind)}`}>

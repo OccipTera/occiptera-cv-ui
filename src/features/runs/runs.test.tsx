@@ -57,6 +57,13 @@ describe('the runs table', () => {
     }
   });
 
+  it('opens a training row on the run page', async () => {
+    await renderApp('/runs', server());
+    await waitFor(() => expect(openLinks()).toHaveLength(11));
+    const hrefs = within(main()).getAllByRole('link', { name: 'Open Training' }).map((link) => link.getAttribute('href'));
+    expect(hrefs).toEqual(['/runs/run-train-1', '/runs/run-train-done']);
+  });
+
   it('puts the kind filter in the address and the request', async () => {
     const mock = server();
     const view = await renderApp('/runs', mock);

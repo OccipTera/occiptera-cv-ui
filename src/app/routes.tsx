@@ -34,6 +34,7 @@ import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
 import { ModelsPage } from '@/features/library/ModelsPage.tsx';
 import { RunsPage } from '@/features/runs/RunsPage.tsx';
 import { parseRunsSearch } from '@/features/runs/runsList.ts';
+import { TrainingRunPage } from '@/features/train/run/TrainingRunPage.tsx';
 import { ToolsPage } from '@/features/tools/ToolsPage.tsx';
 import { TrainDatasetStep } from '@/features/tools/TrainDatasetStep.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
@@ -313,6 +314,13 @@ const runsCompareRoute = createRoute({
   ),
 });
 
+/** One training run: `/runs/$runId`. The static `/runs/compare` above stays ahead of it. */
+const trainingRunRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'runs/$runId',
+  component: () => <ViewSlot><TrainingRunPage /></ViewSlot>,
+});
+
 /** The old Compare runs address: with `runs` it opens the comparison, otherwise the finished training runs, `pick` ticked. */
 const experimentRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -464,6 +472,7 @@ const routeTree = rootRoute.addChildren([
   toolsEvaluateRoute,
   runsRoute,
   runsCompareRoute,
+  trainingRunRoute,
   modelRoute,
   tryRoute,
   settingsRoute,
