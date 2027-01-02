@@ -266,3 +266,20 @@ its score; a row opens the model's page. The page shows:
   the dataset's page.
 - **Models** (in the sidebar): every trained model, with the dataset version it was trained
   on and its score. A row opens the model's page.
+
+## Settings
+
+**Settings** (at the foot of the side panel) is one page with its own list on the left. Today it holds **General**;
+other sections join the list as they are added, and a heading with nothing under it is not shown. Every change is saved
+as you make it: **Saved** appears beside the title, and if the change could not be saved, **Not saved** does, and the
+old value comes back.
+
+- **Theme**: match your device, or choose light or dark.
+- **Side panel**: open or collapsed. It follows you between browsers. Annotate and Review always start collapsed,
+  so the video gets the room.
+- **Where to run first**: the last place you used, Cloud GPU or Linked Resources. It only fills in the choice on Track
+  and Train; you can change it each time, and a place that cannot run the work is handled as before.
+- **Training preset**: the preset the Train page starts with. The names come from the training contract.
+- **Keep the Output closed**: inside a job or run the Output stays one line until you open it.
+
+Search (Ctrl K) finds each section of Settings by name. Linked Resources has its own place in the side panel.

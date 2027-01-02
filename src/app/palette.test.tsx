@@ -83,4 +83,15 @@ describe('the search palette', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/datasets'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('finds each section of Settings by name', async () => {
+    const view = await renderApp('/jobs', server());
+    await userEvent.keyboard('{Control>}k{/Control}');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByRole('combobox', { name: 'Search' }), 'general');
+    const list = within(dialog).getByRole('listbox', { name: 'Results' });
+    expect(within(list).getByRole('option', { name: /Settings: General/ })).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/settings'));
+  });
 });

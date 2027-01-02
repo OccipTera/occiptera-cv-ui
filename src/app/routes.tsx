@@ -4,7 +4,6 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
-  useNavigate,
   Link,
   Navigate,
   type RouterHistory,
@@ -17,8 +16,7 @@ import { HomePage } from '@/features/jobs/HomePage.tsx';
 import { STEPS, STEP_LABELS, type Step } from '@/features/jobs/paths.ts';
 import { workspaceOptions } from '@/features/jobs/queries.ts';
 import { AnnotatePage } from '@/features/annotate/AnnotatePage.tsx';
-import { PageHeader } from '@/shared/ui/PageHeader.tsx';
-import { SettingsPanel } from '@/features/settings/SettingsPanel.tsx';
+import { SettingsLayout, SettingsSectionPage } from '@/features/settings/SettingsPage.tsx';
 import { MyMachinesPage } from '@/features/compute/MyMachinesPage.tsx';
 import { ReviewPage } from '@/features/review/ReviewStep.tsx';
 import { markJobOpening } from '@/features/workspace/jobLoading.ts';
@@ -298,20 +296,30 @@ const callbackRoute = createRoute({
   component: () => <p>Signing you in…</p>,
 });
 
-function SettingsRoute() {
-  const navigate = useNavigate();
-  return (
-    <ViewSlot>
-      <PageHeader title="Settings" />
-      <SettingsPanel onClose={() => void navigate({ to: '/' })} />
-    </ViewSlot>
-  );
-}
-
+/** Settings: one page with its own list. The layout holds the list; each address is one section (the sections are in features/settings/sections.tsx). */
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'settings',
-  component: SettingsRoute,
+  component: SettingsLayout,
+});
+
+const settingsGeneralRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: '/',
+  component: () => <SettingsSectionPage id="general" />,
+});
+
+/** Registered now so the addresses exist; a section whose entry is not in the list yet goes to General. */
+const settingsNotificationsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: 'notifications',
+  component: () => <SettingsSectionPage id="notifications" />,
+});
+
+const settingsLabelsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: 'labels',
+  component: () => <SettingsSectionPage id="labels" />,
 });
 
 /** The paired machines (local compute): their own page under Settings. */
@@ -351,7 +359,7 @@ const routeTree = rootRoute.addChildren([
   modelsRoute,
   modelRoute,
   tryRoute,
-  settingsRoute,
+  settingsRoute.addChildren([settingsGeneralRoute, settingsNotificationsRoute, settingsLabelsRoute]),
   machinesRoute,
   callbackRoute,
   ...(import.meta.env.DEV ? [devUiRoute] : []),

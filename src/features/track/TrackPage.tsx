@@ -23,6 +23,8 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
 import { useNow, waitingHint } from '@/shared/lib/coldStart.ts';
 import { toast } from '@/shared/ui/toast.ts';
+import { usePreferences } from '@/features/settings/preferences.ts';
+import { firstPlaceFor } from '@/features/settings/runFirst.ts';
 import { ComputeTargetPicker } from '@/features/compute/ComputeTargetPicker.tsx';
 import { RunPlacementStatus } from '@/features/compute/RunPlacementStatus.tsx';
 import { computeKeys, savedTargetsOptions, targetsOptions } from '@/features/compute/queries.ts';
@@ -130,6 +132,7 @@ export function TrackPage() {
   // entirely when the user has no machines (a link under the run button leads to Linked Resources).
   const targets = useQuery(targetsOptions(api, 'tracking.run'));
   const saved = useQuery(savedTargetsOptions(api));
+  const preferences = usePreferences();
   const savedTargets = saved.data ?? {};
   const [targetChoice, setTargetChoice] = useState<string | null>(null);
   // The refusal the server sent for the pinned GPU, shown under the picker; it goes as soon as
@@ -145,7 +148,7 @@ export function TrackPage() {
   // Without the targets list the picker is not shown, so only a saved cloud (or nothing saved) may be sent.
   const placeUnknown = !targets.data && (!saved.data || (savedTargets['tracking.run'] ?? 'cloud') !== 'cloud');
   // The value that is shown and sent: the remembered one while it is valid, else a valid fallback.
-  const targetValueNow = shownTargetFor(targets.data, targetChoice ?? savedTargets['tracking.run'] ?? targets.data?.default ?? 'cloud');
+  const targetValueNow = shownTargetFor(targets.data, targetChoice ?? firstPlaceFor(preferences.runFirst, targets.data) ?? savedTargets['tracking.run'] ?? targets.data?.default ?? 'cloud');
 
   // One key per attempt: retrying a request that may or may not have arrived cannot start a second run.
   const attemptKey = useRef<string | null>(null);

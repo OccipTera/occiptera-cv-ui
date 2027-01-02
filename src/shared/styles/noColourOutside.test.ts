@@ -14,7 +14,6 @@ const DATA_COLOURS: Record<string, string[]> = {
   'features/annotate/AnnotatePage.tsx': ['#2563eb'],
   'features/fix/FrameEditor.tsx': ['#2563eb'],
   'features/review/ReviewPage.tsx': ['#2563eb'],
-  'features/settings/SettingsPanel.tsx': ['#3b82f6'],
   'features/library/DatasetsPage.tsx': ['#e2557a', '#4f8ef7', '#8bc34a'],
   'shared/charts/echartsOption.ts': ['#888888'],
   // The sign-in providers' own logo colours.

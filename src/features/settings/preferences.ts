@@ -14,11 +14,17 @@ const schema = z.object({
     .optional()
     .catch(undefined),
   terminalDockCollapsed: z.boolean().optional().catch(undefined),
+  /** Whether the side panel is open or collapsed (it used to be kept in this browser only). */
+  sidePanel: z.enum(['open', 'collapsed']).optional().catch(undefined),
+  /** Where the Track and Train pages start the choice of place: the last one used, Cloud GPU, or a linked machine. */
+  runFirst: z.enum(['last', 'cloud', 'machine']).optional().catch(undefined),
 });
 
 export type Preferences = z.infer<typeof schema>;
 
-const preferenceKeys = { all: ['preferences'] as const };
+const preferenceKeys = { all: ['preferences'] as const, update: ['preferences', 'update'] as const };
+
+export { preferenceKeys };
 
 export function preferencesOptions(api: Api) {
   return queryOptions({
@@ -46,6 +52,10 @@ export function useUpdatePreferences() {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
+    // One key for every change, so the Settings page can say Saved or Not saved for a change made anywhere.
+    mutationKey: preferenceKeys.update,
+    // Quick changes go one after the other, so a refused one cannot put back a value that a later one has changed.
+    scope: { id: 'preferences' },
     mutationFn: async (patch: Preferences) => {
       const { data } = await api.PATCH('/api/v1/me/preferences', { body: patch });
       return schema.parse(data ?? {});

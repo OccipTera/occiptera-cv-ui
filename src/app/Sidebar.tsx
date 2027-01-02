@@ -105,7 +105,7 @@ function ResourceLine({ entry, open, current }: { entry: PanelEntry; open: boole
 export function Sidebar({ onSettings, onHelp, onSearch }: { onSettings: () => void; onHelp: () => void; onSearch: () => void }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const open = useFrame()?.panelOpen ?? true;
-  const onSettingsPage = path === '/settings';
+  const onSettingsPage = path === '/settings' || (path.startsWith('/settings/') && !path.startsWith('/settings/machines'));
 
   const rule = <div className="side-rule" aria-hidden="true" />;
   return (
