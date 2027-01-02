@@ -158,7 +158,7 @@ describe('the guided tour', () => {
     expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
   });
 
-  it('names the side panel and Linked Resources as they are built, and never says gear icon', async () => {
+  it('names the side panel, Tools and Runs as they are built, and never says gear icon or option cards', async () => {
     await renderApp('/', server().mock);
     await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
     const tour = await screen.findByRole('dialog', { name: 'Guided tour' });
@@ -173,7 +173,11 @@ describe('the guided tour', () => {
     expect(all).toMatch(/side panel/);
     expect(all).toMatch(/Linked Resources/);
     expect(all).toMatch(/Ctrl K/);
+    expect(all).toMatch(/Tools/);
+    expect(all).toMatch(/Runs/);
+    expect(all).toMatch(/never block training/i);
     expect(all).not.toMatch(/gear icon/i);
+    expect(all).not.toMatch(/option card/i);
   });
 
   it('closes with Get started on the last step', async () => {

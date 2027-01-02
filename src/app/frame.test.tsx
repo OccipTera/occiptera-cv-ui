@@ -34,7 +34,7 @@ function machines(items: Array<Record<string, unknown>>) {
 const machine = (over: Record<string, unknown> = {}) => ({ machineId: 'm1', name: 'DESKTOP-1', os: 'windows', connectorVersion: '1.0', online: true, status: 'online', gpus: [], ...over });
 
 describe('the side panel', () => {
-  it('lists Search, Home, Jobs, Datasets, Models, Tools and Linked Resources, with Help, Settings and the account at the foot', async () => {
+  it('lists Search, Home, Jobs, Datasets, Models, Tools, Runs and Linked Resources, with Help, Settings and the account at the foot', async () => {
     await renderApp('/', server());
     const nav = within(panel());
     expect(nav.getByRole('button', { name: 'Search' })).toBeInTheDocument();
