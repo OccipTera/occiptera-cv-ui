@@ -41,7 +41,7 @@ function reviewRoutes(mock: ReturnType<typeof mockApi>) {
 async function openReview(mock: ReturnType<typeof mockApi>) {
   reviewRoutes(mock);
   const view = await renderApp('/jobs/1001/review', mock);
-  await screen.findByText(/Frame 1 of 20/);
+  await screen.findByText(/Frame 0 of 20/);
   return view;
 }
 
@@ -122,7 +122,7 @@ describe('the job workspace', () => {
     // The unsaved prop comes from the editor store, which an app test can only dirty by drawing a box,
     // so the bar is rendered on its own here (the way the registry test renders its links).
     const workflow = parseWorkflow({ steps: { annotate: 'done', track: 'available', review: 'locked', publish: 'locked' }, unlockedUpTo: 'track' });
-    const root = createRootRoute({ component: () => <JobBar jobId="1001" workflow={workflow} place="annotate" unsaved /> });
+    const root = createRootRoute({ component: () => <JobBar jobId="1001" workflow={workflow} place="annotate" unsaved name="traffic" hasVideo={false} /> });
     const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/jobs/1001/annotate'] }) });
     await router.load();
     render(<RouterProvider router={router} />);
@@ -193,9 +193,9 @@ describe('the job workspace', () => {
     mock.on('GET', '/api/v1/jobs/:id', () => gate);
     queryClient.resetQueries({ queryKey: jobKeys.workspace('1001') });
     expect(await screen.findByRole('status', { name: 'Loading job' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Backend output' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Output' })).toBeInTheDocument();
     // The loader sits in the step area, not over the whole page: the dock is a sibling of it, not covered.
-    expect(screen.getByRole('region', { name: 'Backend output' }).closest('.view-slot')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Output' }).closest('.view-slot')).toBeNull();
     release(json(workspace()));
     expect(await strip()).toBeInTheDocument();
   });
@@ -209,9 +209,9 @@ describe('the job workspace', () => {
       }),
     );
     const { router } = await renderApp('/jobs/1/annotate', mock);
-    await screen.findByText('car-1');
+    await screen.findByRole('button', { name: /^car-1/ });
     await router.navigate({ to: '/jobs/$jobId/annotate', params: { jobId: '2' } });
-    await screen.findByText('car-2');
+    await screen.findByRole('button', { name: /^car-2/ });
     expect(screen.queryByText('car-1')).toBeNull();
   });
 });

@@ -60,6 +60,10 @@ What each script covers:
 - `review-states.mjs`: one screenshot per state and theme of the Review views (All frames and Flagged: ready, loading, error,
   zoomed) and the New job dialog (default, too-large, beyond-tested), at the owner's mock pixel size (`e2e/out/review-frames-*.png`,
   `e2e/out/upload-limits-*.png`), for comparing the look against `docs/design/74-video-review-performance/mocks/`.
+- `job-frame.mjs`: the job frame around the three steps (#788): one header (back, the job's name and its menu, the three
+  steps, the button to go on), one picture place, one 320 px panel and the docked Output on Annotate, Track and Review;
+  the frames count from 0; at a phone width one column with the steps showing their numbers only; screenshots in both
+  themes at 1440x900 and light at 480x800 (`e2e/out/job-frame-<step>-<theme>-<width>.png`), for comparing with the mock.
 - `step-bar.mjs`: the job bar's locked steps say why they are locked — a new job (no objects) at Annotate: hovering Track shows
   "Box at least one object first." and Tab-focusing it shows the same, Review shows "Track the objects first.", and the bar keeps
   its 56 px height (mocked API; screenshots `e2e/out/step-bar-hover.png` and `e2e/out/step-bar-focus.png`).

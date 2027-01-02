@@ -247,64 +247,6 @@ select {
   color: var(--text-muted);
 }
 
-/* ---------- Class picker (custom dropdown with color swatches) ---------- */
-.class-select {
-  position: relative;
-  display: inline-flex;
-}
-
-.class-select-swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  flex-shrink: 0;
-  border: 1px solid color-mix(in srgb, var(--text) 15%, transparent);
-}
-
-.class-select-label {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.class-select-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 50;
-  min-width: 100%;
-  max-height: 260px;
-  overflow-y: auto;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  box-shadow: var(--shade-3);
-  padding: 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.class-select-menu.hidden {
-  display: none;
-}
-
-.class-select-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--text);
-}
-
-.class-select-row.selected {
-  background: var(--accent-bg);
-}
-
 select,
 input[type='text'],
 input[type='number'],
@@ -403,20 +345,6 @@ input[type='color'] {
   color: var(--on-accent);
 }
 
-.objects-panel {
-  width: 240px;
-  flex-shrink: 0;
-  max-height: 100%;
-  min-height: 0;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 .panel-heading {
   font-size: 13px;
   text-transform: uppercase;
@@ -465,21 +393,9 @@ input[type='color'] {
   padding: 8px 0;
 }
 
-/* Objects panel responsive width (matches the Home job-grid breakpoints). */
-@media (max-width: 1100px) {
-  .objects-panel {
-    width: 200px;
-  }
-}
-
 @media (max-width: 860px) {
   .annotate-main {
     flex-direction: column;
-  }
-
-  .objects-panel {
-    width: 100%;
-    max-height: 220px;
   }
 }
 
@@ -1511,15 +1427,6 @@ input[type='color'] {
   padding: 14px 16px;
 }
 
-/* The OBJECTS card reuses the shared `.objects-panel`; inside the rail it must
-   fill the rail width (not its standalone 240px) so all three cards align. */
-.annotate-rail .objects-panel {
-  width: 100%;
-  flex: 0 1 auto;
-  padding: 14px 16px;
-  align-self: stretch;
-}
-
 /* Object rows: bordered cards matching the mock (name + "starts at frame N",
    × remove on the right). */
 .annotate-rail .object-item {
@@ -1553,11 +1460,6 @@ input[type='color'] {
 .annotate-rail .object-meta small {
   font-size: 12px;
   color: var(--text-muted);
-}
-
-.annotate-rail .objects-panel .btn-secondary {
-  width: 100%;
-  margin-top: 2px;
 }
 
 /* --- Track & fix: main mode ------------------------------------------------ */
@@ -2018,6 +1920,24 @@ input[type='color'] {
   width: 100%;
 }
 
+/* The diamonds over the timeline: one per frame with drawn boxes (the mock's marks). */
+.video-timeline-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.video-timeline-mark {
+  position: absolute;
+  top: 2px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: 1.5px;
+  background: var(--text);
+  transform: rotate(45deg);
+}
+
 .video-timeline-preview {
   position: absolute;
   bottom: calc(100% + 8px);
@@ -2130,16 +2050,6 @@ input[type='color'] {
 
 .annotate-canvas-card .canvas-wrapper {
   min-width: 0;
-}
-
-/* The label list opens over the cards below it and takes no room of its own. */
-.annotate-rail .class-select {
-  display: block;
-  height: 0;
-}
-
-.annotate-rail .class-select-menu {
-  max-height: 180px;
 }
 
 /* The ring is for the boxes and the controls; the picture itself and the editor frame get none. */

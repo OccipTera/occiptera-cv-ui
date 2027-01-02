@@ -18,7 +18,7 @@ const classes = [
 function renderList() {
   return render(
     <EditorProvider objects={objects} classes={classes}>
-      <ObjectList onGoToFrame={() => {}} />
+      <ObjectList onGoToFrame={() => {}} activeClass={null} onPickClass={() => {}} />
     </EditorProvider>,
   );
 }
@@ -44,10 +44,12 @@ function objectListSortSpy() {
 describe('the object list', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('lists the objects sorted by start frame', () => {
+  it('lists the objects sorted by start frame, under their label', () => {
     renderList();
     const items = within(screen.getByRole('list', { name: 'Objects' })).getAllByRole('listitem');
-    expect(items.map((item) => item.querySelector('strong')!.textContent)).toEqual(['#2 car', '#1 car', '#3 dog']);
+    expect(items.map((item) => item.querySelector('strong')!.textContent)).toEqual(['#2', '#1', '#3']);
+    // Each label's head carries the count and the number key.
+    expect(screen.getByRole('button', { name: /^car/ }).textContent).toContain('car');
   });
 
   it('does not re-sort when the selection changes, and does when the objects change', async () => {
@@ -55,12 +57,12 @@ describe('the object list', () => {
     const { count } = objectListSortSpy();
     const before = count();
 
-    await userEvent.click(screen.getByRole('button', { name: /#1 car/ })); // selects it: no new objects
-    expect(screen.getByRole('button', { name: /#1 car/ })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /#1\b/ })); // selects it: no new objects
+    expect(screen.getByRole('button', { name: /#1\b/ })).toHaveAttribute('aria-pressed', 'true');
     expect(count()).toBe(before); // selection change must not re-sort
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete object 2' })); // a real objects change
-    expect(screen.queryByRole('button', { name: /#2 car/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /#2\b/ })).toBeNull();
     expect(count()).toBe(before + 1); // objects change re-sorts exactly once
   });
 });
@@ -75,7 +77,7 @@ describe('the object list tracking state', () => {
     }));
     render(
       <EditorProvider objects={objects} classes={[{ id: '0', name: 'car', color: '#f00' }]}>
-        <ObjectList onGoToFrame={() => undefined} trackStates={{ 1: 'tracking', 2: 'stale' }} />
+        <ObjectList onGoToFrame={() => undefined} trackStates={{ 1: 'tracking', 2: 'stale' }} activeClass={null} onPickClass={() => undefined} />
       </EditorProvider>,
     );
     expect(screen.getByText('Tracking')).toBeInTheDocument();

@@ -260,7 +260,7 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
                 <FramePicture
                   src={frameData?.imageUrl}
                   className="review-preview"
-                  alt={`Frame ${frame + 1}`}
+                  alt={`Frame ${frame}`}
                   dataFailed={windowQuery.isError || missing}
                   dataLoading={!showing && !missing}
                   onRetryData={() => void queryClient.refetchQueries({ queryKey: reviewKeys.window(jobId, from) })}
@@ -347,10 +347,10 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
                 </span>
               </span>
               <span className="review-frame-counter" aria-live="polite">
-                {frame + 1} / {total}
+                {frame} / {total}
                 <span className="visually-hidden">
                   {' '}
-                  Frame {frame + 1} of {total}, id {padFrame(frame)}
+                  Frame {frame} of {total}, id {padFrame(frame)}
                 </span>
               </span>
               <span className="review-frame-id" title={`Frame id ${padFrame(frame)} (the number the Health report uses)`}>
@@ -359,13 +359,13 @@ export function FrameReview({ lead }: { lead?: ReactNode } = {}) {
               <input
                 className="review-frame-input"
                 type="number"
-                min={1}
-                max={total}
-                value={frame + 1}
+                min={0}
+                max={total - 1}
+                value={frame}
                 aria-label="Go to frame number"
                 onChange={(event) => {
                   const value = Number(event.target.value);
-                  if (Number.isInteger(value) && value >= 1 && value <= total) go(value - 1);
+                  if (Number.isInteger(value) && value >= 0 && value <= total - 1) go(value);
                 }}
               />
               {isExcluded ? <span className="review-excluded-badge">Excluded</span> : null}

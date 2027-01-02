@@ -11,6 +11,8 @@
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
+/* The way back and the job's menu share the bar's first column, so the steps stay centred and the next-step button the last. */
+.job-bar-left { display: flex; align-items: center; gap: 8px; justify-self: start; }
 .job-bar-steps { display: flex; align-items: center; gap: 0; justify-self: center; }
 .job-step-wrap { display: inline-flex; align-items: center; }
 .job-step {
@@ -59,4 +61,10 @@
 
 @media (max-width: 1100px) {
   .job-step em { display: none; }
+}
+
+/* On a phone the steps show their numbers only; the job's name has the header's line to itself. */
+@media (max-width: 800px) {
+  .job-step-label { display: none; }
+  .job-step { padding: 0 8px; }
 }

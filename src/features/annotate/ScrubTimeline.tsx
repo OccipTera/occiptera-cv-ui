@@ -16,6 +16,8 @@ interface Props {
   clock: (seconds: number) => string;
   /** True while the thumb is held down. */
   onDragChange?: (dragging: boolean) => void;
+  /** The seconds of the frames with drawn boxes: a diamond over the timeline at each. */
+  marks?: readonly number[];
 }
 
 interface Hover {
@@ -50,7 +52,7 @@ function useScrubSprite(scrubUrl: string | undefined): string | undefined {
  * The video timeline slider. Looks and behaves like the plain range input; when the video has a preview sprite it also shows a
  * picture of the moment under the pointer, above the slider, while you hover or drag.
  */
-export function ScrubTimeline({ video, scrubUrl, value, max, disabled, onChange, clock, onDragChange }: Props) {
+export function ScrubTimeline({ video, scrubUrl, value, max, disabled, onChange, clock, onDragChange, marks }: Props) {
   const spriteUrl = useScrubSprite(scrubUrl);
   const layout: ScrubLayout | null = scrubUrl ? parseScrub(video) : null;
   const wrap = useRef<HTMLDivElement>(null);
@@ -113,6 +115,13 @@ export function ScrubTimeline({ video, scrubUrl, value, max, disabled, onChange,
         }}
         onBlur={() => onDragChange?.(false)}
       />
+      {marks && marks.length > 0 ? (
+        <span className="video-timeline-marks" aria-hidden="true">
+          {marks.map((seconds, index) => (
+            <span key={index} className="video-timeline-mark" title="Boxes drawn on this frame" style={{ left: `${max > 0 ? (seconds / max) * 100 : 0}%` }} />
+          ))}
+        </span>
+      ) : null}
       {layout && hover && tile && spriteUrl ? (
         <div className="video-timeline-preview" style={{ left: hover.left, width: layout.tileWidth }} aria-hidden="true" data-testid="timeline-preview">
           <div
