@@ -17,29 +17,18 @@ import { EmptyState } from '@/shared/ui/EmptyState.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import type { StatusKey } from '@/shared/ui/status.ts';
+import { toast } from '@/shared/ui/toast.ts';
 import { tierHeld, useTierAllowed } from '../entitlement.ts';
 import { parametersForFamily, trainingContractOptions } from '../contract.ts';
 import { earlierValue, trainingModelsOptions } from '../runs.ts';
 import { LazyTrainingResults as TrainingResults } from '../results/LazyTrainingResults.tsx';
 import { failureAdvice } from './failure.ts';
-import { runDetailOptions, runPageKeys } from './queries.ts';
+import { MOVING, phaseOf, runDetailOptions, runPageKeys, runVersionOptions, type Phase } from './queries.ts';
 import { SettingsPanel } from './SettingsPanel.tsx';
 import './run.css';
 
-/** What the run is doing, in the words the page shows: the state machine of `/runs/$runId`. */
-type Phase = 'queued' | 'preparing' | 'training' | 'stopping' | 'finished' | 'failed' | 'stopped';
-
-const PHASES: Record<string, Phase> = {
-  QUEUED: 'queued',
-  STARTING: 'queued',
-  RETRYING: 'queued',
-  PREPARING: 'preparing',
-  TRAINING: 'training',
-  CANCELLING: 'stopping',
-  COMPLETED: 'finished',
-  FAILED: 'failed',
-  CANCELLED: 'stopped',
-};
+/** The message a failed command shows: the API's own words when there are any, a plain sentence otherwise. */
+const failureMessage = (error: unknown, fallback: string): string => (isApiError(error) || error instanceof Error ? error.message : fallback);
 
 /** The badge each phase wears, and the word beside it: never colour alone. */
 const BADGE: Record<Phase, { status: StatusKey; word: string }> = {
@@ -50,6 +39,7 @@ const BADGE: Record<Phase, { status: StatusKey; word: string }> = {
   finished: { status: 'ready', word: 'Finished' },
   failed: { status: 'failed', word: 'Failed' },
   stopped: { status: 'stopped', word: 'Stopped' },
+  unknown: { status: 'draft', word: 'Unknown' },
 };
 
 /** One fact of the progress card: its label and its value, both in the run's own words. */
@@ -72,17 +62,20 @@ export function TrainingRunPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const detail = useQuery(runDetailOptions(api, runId));
-  const phase: Phase = PHASES[(detail.data?.status ?? '').toUpperCase()] ?? 'queued';
-  const moving = phase === 'queued' || phase === 'preparing' || phase === 'training' || phase === 'stopping';
+  const phase: Phase = phaseOf(detail.data?.status);
+  const moving = MOVING.has(phase);
   const now = useNow(moving);
   const models = useQuery(trainingModelsOptions(api));
   const contract = useQuery(trainingContractOptions(api)).data;
   const tierAllowed = useTierAllowed();
-  // The run's own row in the runs list: where the run belongs (its dataset and version), for the header's
-  // "on <dataset> <version>" line, the Compare link and Train again.
+  // The run's own row in the runs list: only a fallback for the dataset and version names, which the version
+  // lookup may not carry; the list only names its newest runs, so it is never the source of the dataset id.
   const row = useInfiniteQuery(runsListOptions(api, { kind: ['training'], dataset: '', status: '' }));
   const mine = useMemo(() => (row.data?.pages.flatMap((page) => page.items) ?? []).find((run) => run.runId === runId) ?? null, [row.data, runId]);
-  const datasetId = mine?.datasetId ?? null;
+  // The run's version, read from the job's version route: the dataset id comes from here, so an older run the
+  // list no longer carries keeps its "on ..." line, the Compare link and Train again.
+  const version = useQuery(runVersionOptions(api, detail.data?.jobId ?? '', detail.data?.versionId ?? ''));
+  const datasetId = version.data?.datasetId ?? null;
   const versionId = detail.data?.versionId ?? mine?.versionId ?? null;
   // The job's run list carries the time left and the place in the queue, which the run detail does not.
   const jobRun = useJobRuns(detail.data?.jobId ?? '', moving).runs.find((run) => run.runId === runId) ?? null;
@@ -102,6 +95,7 @@ export function TrainingRunPage() {
       void queryClient.invalidateQueries({ queryKey: runPageKeys.run(runId) });
       void queryClient.invalidateQueries({ queryKey: ['activity'] });
     },
+    onError: (error) => toast.error(failureMessage(error, 'Stop failed.')),
   });
   const publish = useMutation({
     mutationFn: async () => (await api.POST('/api/v1/training-runs/{run_id}/publish', { params: { path: { run_id: runId } } })).data,
@@ -112,6 +106,7 @@ export function TrainingRunPage() {
         queryClient.invalidateQueries({ queryKey: ['catalog', 'training-models'] }),
       ]);
     },
+    onError: (error) => toast.error(failureMessage(error, 'Publish failed.')),
   });
   const download = useMutation({
     mutationFn: async () => {
@@ -124,6 +119,7 @@ export function TrainingRunPage() {
       return url;
     },
     onSuccess: openLink,
+    onError: (error) => toast.error(failureMessage(error, 'Download failed.')),
   });
   // Train again: the same start the Train page makes, with this run's own settings; one key per attempt.
   const attemptKey = useRef<string | null>(null);
@@ -150,9 +146,10 @@ export function TrainingRunPage() {
       void queryClient.invalidateQueries({ queryKey: ['activity'] });
       void navigate({ to: '/runs/$runId', params: { runId: started.runId } });
     },
-    onError: () => {
+    onError: (error) => {
       // The refusal is final for that attempt: the next try is a new one, so a new key.
       attemptKey.current = null;
+      toast.error(failureMessage(error, 'Train again failed.'));
     },
   });
 
@@ -227,14 +224,20 @@ export function TrainingRunPage() {
       : phase === 'preparing'
         ? 'Preparing the images'
         : phase === 'training'
-          ? totalEpochs > 0
-            ? `Epoch ${epochs.length} of ${totalEpochs}`
-            : `Epoch ${epochs.length}`
+          ? epochs.length === 0
+            ? 'Starting training'
+            : totalEpochs > 0
+              ? `Epoch ${epochs.length} of ${totalEpochs}`
+              : `Epoch ${epochs.length}`
           : phase === 'stopping'
             ? 'Stopping'
             : phase === 'finished'
               ? `${epochs.length} epochs finished`
-              : `Stopped at epoch ${epochs.length} of ${totalEpochs}`;
+              : phase === 'stopped'
+                ? totalEpochs > 0
+                  ? `Stopped at epoch ${epochs.length} of ${totalEpochs}`
+                  : `Stopped at epoch ${epochs.length}`
+                : 'Status unknown';
 
   const buttons = (
     <>
@@ -281,7 +284,7 @@ export function TrainingRunPage() {
 
   return (
     <section className="view run-view">
-      <HeaderTitle title={run?.modelId ?? runId} trail={{ label: 'Runs', link: { to: '/runs' } }} />
+      <HeaderTitle title={modelName ?? run?.modelId ?? runId} trail={{ label: 'Runs', link: { to: '/runs' } }} />
       <HeaderAction>{buttons}</HeaderAction>
       <div className="run-content">
         {detail.isPending ? (
@@ -307,11 +310,11 @@ export function TrainingRunPage() {
           <>
             <div className="run-status-line" role="status">
               <StatusBadge status={BADGE[phase].status} label={BADGE[phase].word} />
-              {mine?.datasetId ? (
+              {datasetId ? (
                 <span className="muted">
                   on{' '}
-                  <Link to="/datasets/$datasetId" params={{ datasetId: mine.datasetId }} search={{ version: versionId ?? undefined }}>
-                    {[mine.datasetName, mine.versionName].filter(Boolean).join(' ')}
+                  <Link to="/datasets/$datasetId" params={{ datasetId }} search={{ version: versionId ?? undefined }}>
+                    {[version.data?.datasetName ?? mine?.datasetName, version.data?.name ?? mine?.versionName].filter(Boolean).join(' ')}
                   </Link>
                 </span>
               ) : null}

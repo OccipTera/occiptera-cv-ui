@@ -56,7 +56,8 @@ const machines = [
 ];
 
 /**
- * The mocked API: the run detail per address, the runs list, and everything the shell asks for on load.
+ * The mocked API: the run detail per address, the runs list, the job's version (where the run's dataset id
+ * comes from), and everything the shell asks for on load.
  * `failDetail` answers every detail with that status; `detailCalls` records each detail request;
  * `percentFlip` answers one run's percent with `first` until `afterMs` has passed, then `second`
  * (the live polling check); `bodies` merges an override into one run's detail.
@@ -77,6 +78,7 @@ function mockRun(page, { failDetail = 0, detailCalls = [], percentFlip = null, b
     if (p === '/api/v1/me/job-updates') return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: '' });
     if (p === '/api/v1/jobs') return json(route, { items: [], total: 0, nextCursor: null, stats: { jobs: 0, objectsLabeled: 0, framesReviewed: 0 } });
     if (/^\/api\/v1\/jobs\/[^/]+\/runs$/.test(p)) return json(route, jobRuns ?? jobRunsWaiting);
+    if (/^\/api\/v1\/jobs\/[^/]+\/versions\/[^/]+$/.test(p)) return json(route, { datasetId: 'ds_1', versionId: 'dsv_1', name: 'v1', datasetName: 'segment_sample_DATA', jobId: '1001' });
     if (p === '/api/v1/compute/machines') return json(route, { items: machines });
     if (p === '/api/v1/datasets') return json(route, { items: [] });
     if (p === '/api/v1/models') return json(route, []);

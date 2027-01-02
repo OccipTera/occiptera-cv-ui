@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
+import { useToasts } from '@/shared/ui/toast.ts';
 import contractFixture from '@/test/fixtures/training-contract.json';
 import modelsFixture from '@/test/fixtures/training-models.json';
 import failedMemory from '@/test/fixtures/training-run-failed-memory.json';
@@ -34,26 +35,27 @@ interface Server {
   publishes: string[];
 }
 
-function server(detail: Record<string, unknown>, over: { runs?: Record<string, unknown>[]; outputs?: Record<string, unknown>[]; status?: number } = {}): Server {
+function server(detail: Record<string, unknown>, over: { runs?: Record<string, unknown>[]; outputs?: Record<string, unknown>[]; status?: number; version?: Record<string, unknown>; cancelStatus?: number; publishStatus?: number; startStatus?: number } = {}): Server {
   const mock = mockApi();
   const s: Server = { mock, starts: [], cancels: [], publishes: [] };
   mock.on('GET', '/api/v1/training-runs/:id', () => (over.status ? json({ code: `http.${over.status}`, detail: 'boom' }, over.status) : detail));
   mock.on('GET', '/api/v1/runs', () => ({ items: over.runs ?? [], nextCursor: null }));
+  mock.on('GET', '/api/v1/jobs/:jid/versions/:vid', () => over.version ?? { datasetId: 'ds_1', versionId: 'dsv_1', name: 'v1', datasetName: 'segment_sample_DATA' });
   mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
   mock.on('GET', '/api/v1/catalog/training-models', () => modelsFixture);
   mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({ items: over.outputs ?? [] }));
   mock.on('POST', '/api/v1/training-runs/:id/cancel', (_request, params) => {
     s.cancels.push(params.id!);
-    return json({ state: 'CANCELLING' }, 202);
+    return over.cancelStatus ? json({ code: `http.${over.cancelStatus}`, detail: 'cancel refused' }, over.cancelStatus) : json({ state: 'CANCELLING' }, 202);
   });
   mock.on('POST', '/api/v1/training-runs/:id/publish', (_request, params) => {
     s.publishes.push(params.id!);
-    return json({ ...detail, published: true });
+    return over.publishStatus ? json({ code: `http.${over.publishStatus}`, detail: 'publish refused' }, over.publishStatus) : json({ ...detail, published: true });
   });
   mock.on('GET', '/api/v1/training-runs/:id/artifacts/model', () => ({ url: 'http://api.test/files/best.pt' }));
   mock.on('POST', '/api/v1/datasets/:id/versions/:vid/training-runs', async (request) => {
     s.starts.push({ key: request.headers.get('Idempotency-Key'), body: (await request.json()) as Record<string, unknown> });
-    return json({ runId: 'tr-new', status: 'QUEUED', percent: 0 }, 202);
+    return over.startStatus ? json({ code: `http.${over.startStatus}`, detail: 'start refused' }, over.startStatus) : json({ runId: 'tr-new', status: 'QUEUED', percent: 0 }, 202);
   });
   return s;
 }
@@ -66,6 +68,7 @@ const link = (name: string | RegExp) => screen.getAllByRole('link', { name }).ma
 const panelValue = (panel: HTMLElement, key: string) => within(panel).getByText(key, { selector: '.setpanel-key' }).closest('.setpanel-line')?.querySelector('.setpanel-value')?.textContent ?? null;
 
 beforeEach(() => window.localStorage.clear());
+afterEach(() => useToasts.setState({ toasts: [] }));
 
 describe('the training run page', () => {
   it('shows the queued state with Stop and nothing an ended run offers', async () => {
@@ -100,10 +103,23 @@ describe('the training run page', () => {
     expect(within(main()).getByText('68%')).toBeInTheDocument();
   });
 
+  it('says Starting training before the first epoch lands', async () => {
+    await renderApp('/runs/tr-training', server({ ...training, metrics: { ...training.metrics, epochs: [] } }).mock);
+    await waitFor(() => expect(heading('Starting training')).toBeInTheDocument());
+  });
+
   it('hides Stop while the run is stopping', async () => {
     await renderApp('/runs/tr-stopping', server(stopping).mock);
     await waitFor(() => expect(heading('Stopping')).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  it('shows an unknown status as its own state: the unknown heading, no Stop and no Train again', async () => {
+    await renderApp('/runs/tr-weird', server({ ...queued, status: 'WEIRD' }).mock);
+    await waitFor(() => expect(heading('Status unknown')).toBeInTheDocument());
+    expect(screen.getByText('Unknown')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Train again' })).toBeNull();
   });
 
   it('offers Compare, Download and Publish model on a finished run', async () => {
@@ -121,6 +137,13 @@ describe('the training run page', () => {
     await userEvent.click(button('Publish model'));
     await waitFor(() => expect(s.publishes).toEqual(['tr-finished']));
     expect(view.router.state.location.pathname).toBe('/runs/tr-finished');
+  });
+
+  it('titles the page with the model\'s name, not its id', async () => {
+    const s = server(finished, { runs: [row()] });
+    s.mock.on('GET', '/api/v1/catalog/training-models', () => [{ id: 'yolo26n', name: 'YOLO26n Friendly' }]);
+    await renderApp('/runs/tr-finished', s.mock);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'YOLO26n Friendly' })).toBeInTheDocument());
   });
 
   it('disables Download without a model path and offers Open model once published', async () => {
@@ -153,6 +176,11 @@ describe('the training run page', () => {
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
   });
 
+  it('says where a stopped run stopped without a total of zero', async () => {
+    await renderApp('/runs/tr-stopped', server({ ...stopped, settings: { ...stopped.settings, parameters: { ...stopped.settings.parameters, epochs: 0 } } }, { runs: [row({ runId: 'tr-stopped', state: 'CANCELLED', ended: true })] }).mock);
+    await waitFor(() => expect(heading('Stopped at epoch 2')).toBeInTheDocument());
+  });
+
   it('Train again starts a new run with the same settings and opens it', async () => {
     const s = server(failedMemory, { runs: [row({ runId: 'tr-failed-memory', state: 'FAILED', ended: true })] });
     const view = await renderApp('/runs/tr-failed-memory', s.mock);
@@ -164,12 +192,46 @@ describe('the training run page', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/runs/tr-new'));
   });
 
+  it('takes the dataset id from the version lookup when the runs list does not carry the run', async () => {
+    const s = server(failedMemory, {
+      runs: [],
+      version: { datasetId: 'ds_from_version', versionId: 'dsv_from_version', name: 'v9', datasetName: 'version_dataset' },
+    });
+    await renderApp('/runs/tr-failed-memory', s.mock);
+    await waitFor(() => expect(heading(/CUDA out of memory/)).toBeInTheDocument());
+    await waitFor(() => expect(button('Train again')).toBeEnabled());
+    await waitFor(() => expect(link('Change and train again')).toEqual([expect.stringContaining('/datasets/ds_from_version/dsv_1/train')]));
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'version_dataset v9' })).toHaveLength(1));
+  });
+
   it('Stop posts the cancel', async () => {
     const s = server(queued);
     await renderApp('/runs/tr-queued', s.mock);
     await waitFor(() => expect(heading('Queued')).toBeInTheDocument());
     await userEvent.click(button('Stop'));
     await waitFor(() => expect(s.cancels).toEqual(['tr-queued']));
+  });
+
+  it('shows the API\'s message when Stop fails', async () => {
+    await renderApp('/runs/tr-queued', server(queued, { cancelStatus: 500 }).mock);
+    await waitFor(() => expect(heading('Queued')).toBeInTheDocument());
+    await userEvent.click(button('Stop'));
+    await waitFor(() => expect(useToasts.getState().toasts.some((toast) => toast.message === 'cancel refused' && toast.tone === 'error')).toBe(true));
+  });
+
+  it('shows the API\'s message when Publish fails', async () => {
+    await renderApp('/runs/tr-finished', server(finished, { runs: [row()], publishStatus: 409 }).mock);
+    await waitFor(() => expect(heading('3 epochs finished')).toBeInTheDocument());
+    await userEvent.click(button('Publish model'));
+    await waitFor(() => expect(useToasts.getState().toasts.some((toast) => toast.message === 'publish refused' && toast.tone === 'error')).toBe(true));
+  });
+
+  it('shows the API\'s message when Train again fails', async () => {
+    const s = server(failedMemory, { runs: [row({ runId: 'tr-failed-memory', state: 'FAILED', ended: true })], startStatus: 500 });
+    await renderApp('/runs/tr-failed-memory', s.mock);
+    await waitFor(() => expect(heading(/CUDA out of memory/)).toBeInTheDocument());
+    await userEvent.click(button('Train again'));
+    await waitFor(() => expect(useToasts.getState().toasts.some((toast) => toast.message === 'start refused' && toast.tone === 'error')).toBe(true));
   });
 
   it('says a run was not found and links to Runs', async () => {
@@ -202,7 +264,7 @@ describe('the training run page', () => {
     expect(panelValue(panel, 'Machine')).toBe('DESKTOP-KS3MBKD');
     expect(within(panel).getByText('Fast')).toBeInTheDocument();
     expect(within(panel).getByText('yolo26n')).toBeInTheDocument();
-    expect(link('Change and train again')).toEqual([expect.stringContaining('/datasets/ds_1/dsv_1/train')]);
+    await waitFor(() => expect(link('Change and train again')).toEqual([expect.stringContaining('/datasets/ds_1/dsv_1/train')]));
   });
 
   it('offers Change and train again on the ended runs and not on the moving ones', async () => {
