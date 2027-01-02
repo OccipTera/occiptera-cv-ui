@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronsUpDown } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { TrainModel } from './useTrainForm.ts';
 
@@ -99,7 +99,7 @@ export function ModelPicker({ value, onChange, groups, note, disabled = false }:
           <span className="model-picker-trigger-name">{chosen?.name ?? (total === 0 ? 'No models are available' : 'Choose a base model')}</span>
           {chosen?.hint ? <span className="model-picker-trigger-hint">{chosen.hint}</span> : null}
         </span>
-        <ChevronDown aria-hidden="true" />
+        <ChevronsUpDown aria-hidden="true" />
       </button>
       {open ? (
         <div ref={popRef} className="model-picker-pop">

@@ -153,7 +153,7 @@ export function SettingsPanel({
   return (
     <aside className="setpanel" aria-label={title}>
       <div className="setpanel-head">
-        {locked ? <Lock aria-hidden="true" /> : null}
+        {locked ? <Lock aria-hidden="true" /> : <SlidersHorizontal aria-hidden="true" />}
         <h2>{title}</h2>
         {customNote}
         <IconButton label="Hide settings used" aria-expanded onClick={toggle}>

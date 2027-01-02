@@ -255,6 +255,16 @@ async function tabTo(page, want) {
   await page.close();
 }
 
+// The ready state in light at 1440 on a page nothing was typed into, so the panel shows its top.
+{
+  const page = await shoot({});
+  await page.locator('a.train-ds-row').first().click();
+  await page.waitForFunction(() => new URLSearchParams(location.search).get('dataset') === 'ds_1');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'e2e/out/train-page-ready-light-1440.png' });
+  await page.close();
+}
+
 // The ready state in dark at 1440, and in light at 1280 and 390.
 {
   const page = await shoot({ theme: 'dark' });
