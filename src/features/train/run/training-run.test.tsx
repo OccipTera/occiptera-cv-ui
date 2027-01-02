@@ -62,6 +62,8 @@ const main = () => screen.getByRole('main');
 const heading = (name: string | RegExp) => within(main()).getByRole('heading', { name });
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const link = (name: string | RegExp) => screen.getAllByRole('link', { name }).map((one) => one.getAttribute('href'));
+/** One line of the locked settings panel: the value beside its key. */
+const panelValue = (panel: HTMLElement, key: string) => within(panel).getByText(key, { selector: '.setpanel-key' }).closest('.setpanel-line')?.querySelector('.setpanel-value')?.textContent ?? null;
 
 beforeEach(() => window.localStorage.clear());
 
@@ -158,7 +160,7 @@ describe('the training run page', () => {
     await userEvent.click(button('Train again'));
     await waitFor(() => expect(s.starts).toHaveLength(1));
     expect(s.starts[0]!.key).toBeTruthy();
-    expect(s.starts[0]!.body).toMatchObject({ modelId: 'yolo26n', parameters: { epochs: 50 }, target: { type: 'machine', machineId: 'm2' } });
+    expect(s.starts[0]!.body).toMatchObject({ modelId: 'yolo26n', parameters: { epochs: 10 }, target: { type: 'machine', machineId: 'm2' } });
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/runs/tr-new'));
   });
 
@@ -183,5 +185,56 @@ describe('the training run page', () => {
     const before = s.mock.callsTo('/api/v1/training-runs/tr-broken').length;
     await userEvent.click(within(main()).getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(s.mock.callsTo('/api/v1/training-runs/tr-broken').length).toBeGreaterThan(before));
+  });
+
+  it('shows the locked settings panel with the settings the run used, and Change and train again', async () => {
+    const s = server(finished, { runs: [row()] });
+    await renderApp('/runs/tr-finished', s.mock);
+    await waitFor(() => expect(heading('3 epochs finished')).toBeInTheDocument());
+    const panel = screen.getByRole('complementary', { name: 'Settings used' });
+    expect(panelValue(panel, 'Epochs')).toBe('10');
+    expect(panelValue(panel, 'Batch size')).toBe('16');
+    expect(panelValue(panel, 'Image size')).toBe('640');
+    expect(panelValue(panel, 'Learning rate')).toBe('Automatic');
+    expect(panelValue(panel, 'Augmentation')).toBe('Light');
+    expect(panelValue(panel, 'Early stopping')).toBe('10');
+    expect(panelValue(panel, 'GPU')).toBe('RTX 3090');
+    expect(panelValue(panel, 'Machine')).toBe('DESKTOP-KS3MBKD');
+    expect(within(panel).getByText('Fast')).toBeInTheDocument();
+    expect(within(panel).getByText('yolo26n')).toBeInTheDocument();
+    expect(link('Change and train again')).toEqual([expect.stringContaining('/datasets/ds_1/dsv_1/train')]);
+  });
+
+  it('offers Change and train again on the ended runs and not on the moving ones', async () => {
+    const ended = [
+      ['/runs/tr-failed-memory', failedMemory, { runId: 'tr-failed-memory', state: 'FAILED', ended: true }],
+      ['/runs/tr-stopped', stopped, { runId: 'tr-stopped', state: 'CANCELLED', ended: true }],
+    ] as const;
+    for (const [path, detail, over] of ended) {
+      const { unmount } = await renderApp(path, server(detail, { runs: [row(over)] }).mock);
+      await waitFor(() => expect(link('Change and train again')).toHaveLength(1));
+      unmount();
+    }
+    for (const [path, detail] of [['/runs/tr-queued', queued], ['/runs/tr-training', training]] as const) {
+      const { unmount } = await renderApp(path, server(detail).mock);
+      await waitFor(() => expect(heading(detail === training ? 'Epoch 3 of 50' : 'Queued')).toBeInTheDocument());
+      expect(screen.queryByRole('link', { name: 'Change and train again' })).toBeNull();
+      unmount();
+    }
+  });
+
+  it('hides the settings panel to the narrow strip and remembers the choice in this browser', async () => {
+    const first = await renderApp('/runs/tr-finished', server(finished, { runs: [row()] }).mock);
+    await waitFor(() => expect(screen.getByRole('complementary', { name: 'Settings used' })).toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: 'Hide settings used' }));
+    expect(screen.queryByRole('complementary', { name: 'Settings used' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show settings used' })).toHaveAttribute('aria-expanded', 'false');
+    first.unmount();
+    const second = await renderApp('/runs/tr-finished', server(finished, { runs: [row()] }).mock);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Show settings used' })).toBeInTheDocument());
+    expect(screen.queryByRole('complementary', { name: 'Settings used' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show settings used' }));
+    expect(screen.getByRole('complementary', { name: 'Settings used' })).toBeInTheDocument();
+    second.unmount();
   });
 });

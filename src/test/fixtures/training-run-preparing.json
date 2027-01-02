@@ -9,7 +9,7 @@
   "placement": { "type": "machine", "machineId": "m1", "machineName": "DESKTOP-KS3MBKD", "deviceId": "g1", "deviceName": "RTX 3090", "requested": "any" },
   "published": true,
   "runId": "tr-preparing",
-  "settings": { "modelId": "yolo26n", "task": "detect", "parameters": { "epochs": 50 } },
+  "settings": { "modelId": "yolo26n", "task": "detect", "preset": "balanced", "parameters": { "epochs": 50, "batchSize": 16, "imageSize": 640, "learningRate": "auto", "augmentation": "standard", "patience": 20 } },
   "startedAt": "2026-12-31T08:57:00Z",
   "status": "PREPARING",
   "versionId": "dsv_1",

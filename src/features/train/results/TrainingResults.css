@@ -123,3 +123,20 @@
 .res-cap-wrong svg { width: 12px; height: 12px; flex: none; }
 .res-cap-top { color: var(--text); }
 .res-cap-top span { color: var(--muted); }
+
+/* The run page's content column beside the settings panel (#842): the chart rows and the sample-prediction
+   row follow the content area's own width, not the window's - four charts in a row when the area is at
+   least 1480 px wide, one below 700 px, and the six sample pictures three by two on a phone. An incomplete
+   last chart row is filled: with three charts the third takes the full width, or all three share one row
+   when the area is wide. The model page keeps the rules above. */
+.run-content { container-type: inline-size; }
+.run-content .res-grid > .res-card:nth-child(3):last-child { grid-column: 1 / -1; }
+@container (min-width: 1480px) {
+  .run-content .res-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .run-content .res-grid:has(> .res-card:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .run-content .res-grid > .res-card:nth-child(3):last-child { grid-column: auto; }
+}
+@container (max-width: 700px) {
+  .run-content .res-grid { grid-template-columns: minmax(0, 1fr); }
+  .run-content .res-samples { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { CircleAlert, Cpu, Download, RotateCw, Square, Upload } from 'lucide-react';
+import { CircleAlert, Cpu, Download, Pencil, RotateCw, Square, Upload } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { HeaderAction, HeaderTitle } from '@/app/frame.tsx';
 import { useApi } from '@/app/services.tsx';
@@ -18,11 +18,12 @@ import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import type { StatusKey } from '@/shared/ui/status.ts';
 import { tierHeld, useTierAllowed } from '../entitlement.ts';
-import { trainingContractOptions } from '../contract.ts';
-import { trainingModelsOptions } from '../runs.ts';
+import { parametersForFamily, trainingContractOptions } from '../contract.ts';
+import { earlierValue, trainingModelsOptions } from '../runs.ts';
 import { LazyTrainingResults as TrainingResults } from '../results/LazyTrainingResults.tsx';
 import { failureAdvice } from './failure.ts';
 import { runDetailOptions, runPageKeys } from './queries.ts';
+import { SettingsPanel } from './SettingsPanel.tsx';
 import './run.css';
 
 /** What the run is doing, in the words the page shows: the state machine of `/runs/$runId`. */
@@ -156,6 +157,40 @@ export function TrainingRunPage() {
   });
 
   const run = detail.data;
+  // The settings panel: the run's own settings, read the way the Train page reads an earlier run's, so the
+  // panel shows what the run used and "Change and train again" opens the Train page with these settings.
+  const settings = run?.settings ?? {};
+  const familyParams = parametersForFamily(contract, run?.metrics.family);
+  const paramValues: Record<string, string> = {};
+  for (const parameter of familyParams) {
+    const value = earlierValue(settings, parameter);
+    if (value != null) paramValues[parameter.id] = String(value);
+  }
+  const modelName = run?.modelId ? (models.data?.find((model) => model.id === run.modelId)?.name ?? run.modelId) : null;
+  const placement = run?.placement;
+  const where =
+    placement?.type === 'machine'
+      ? [
+          { key: 'GPU', value: placement.deviceName ?? 'GPU' },
+          { key: 'Machine', value: placement.machineName ?? 'your machine' },
+        ]
+      : [
+          { key: 'GPU', value: 'Cloud GPU' },
+          { key: 'Machine', value: 'OccipTera cloud' },
+        ];
+  const ended = phase === 'finished' || phase === 'failed' || phase === 'stopped';
+  const changeAgain = ended ? (
+    datasetId && versionId ? (
+      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId, optionId: 'train' }} search={{ run: runId }} className="btn btn-secondary setpanel-again">
+        <Pencil aria-hidden="true" />
+        Change and train again
+      </Link>
+    ) : (
+      <Button disabled title="The run does not name its dataset and version.">
+        Change and train again
+      </Button>
+    )
+  ) : null;
   const percent = run ? Math.max(0, Math.min(100, Math.round(run.percent))) : 0;
   const epochs = run?.metrics.epochs ?? [];
   const totalEpochs = (() => {
@@ -248,111 +283,125 @@ export function TrainingRunPage() {
     <section className="view run-view">
       <HeaderTitle title={run?.modelId ?? runId} trail={{ label: 'Runs', link: { to: '/runs' } }} />
       <HeaderAction>{buttons}</HeaderAction>
-      {detail.isPending ? (
-        <Skeleton shape="lines" count={4} label="Loading the run" />
-      ) : detail.isError ? (
-        <section className="box run-missing" role="alert">
-          <EmptyState
-            icon={<CircleAlert size={28} />}
-            action={
-              isApiError(detail.error) && detail.error.status === 404 ? (
-                <Link to="/runs" className="btn btn-primary">
-                  All runs
-                </Link>
+      <div className="run-content">
+        {detail.isPending ? (
+          <Skeleton shape="lines" count={4} label="Loading the run" />
+        ) : detail.isError ? (
+          <section className="box run-missing" role="alert">
+            <EmptyState
+              icon={<CircleAlert size={28} />}
+              action={
+                isApiError(detail.error) && detail.error.status === 404 ? (
+                  <Link to="/runs" className="btn btn-primary">
+                    All runs
+                  </Link>
+                ) : (
+                  <Button onClick={() => void detail.refetch()}>Retry</Button>
+                )
+              }
+            >
+              {isApiError(detail.error) && detail.error.status === 404 ? 'This run was not found.' : isApiError(detail.error) ? detail.error.message : 'The run could not be read.'}
+            </EmptyState>
+          </section>
+        ) : (
+          <>
+            <div className="run-status-line" role="status">
+              <StatusBadge status={BADGE[phase].status} label={BADGE[phase].word} />
+              {mine?.datasetId ? (
+                <span className="muted">
+                  on{' '}
+                  <Link to="/datasets/$datasetId" params={{ datasetId: mine.datasetId }} search={{ version: versionId ?? undefined }}>
+                    {[mine.datasetName, mine.versionName].filter(Boolean).join(' ')}
+                  </Link>
+                </span>
+              ) : null}
+            </div>
+            <div className="run-top">
+              {phase === 'failed' ? (
+                <section className="box run-fail" aria-label="Why it failed">
+                  <div className="run-fail-head">
+                    <CircleAlert aria-hidden="true" />
+                    <h2>{run?.error?.trim() ? run.error : 'Training failed.'}</h2>
+                  </div>
+                  {failureAdvice(run?.error) ? <p className="run-fail-fix">{failureAdvice(run?.error)}</p> : null}
+                </section>
               ) : (
-                <Button onClick={() => void detail.refetch()}>Retry</Button>
-              )
-            }
-          >
-            {isApiError(detail.error) && detail.error.status === 404 ? 'This run was not found.' : isApiError(detail.error) ? detail.error.message : 'The run could not be read.'}
-          </EmptyState>
-        </section>
-      ) : (
-        <>
-          <div className="run-status-line" role="status">
-            <StatusBadge status={BADGE[phase].status} label={BADGE[phase].word} />
-            {mine?.datasetId ? (
-              <span className="muted">
-                on{' '}
-                <Link to="/datasets/$datasetId" params={{ datasetId: mine.datasetId }} search={{ version: versionId ?? undefined }}>
-                  {[mine.datasetName, mine.versionName].filter(Boolean).join(' ')}
-                </Link>
-              </span>
-            ) : null}
-          </div>
-          <div className="run-top">
-            {phase === 'failed' ? (
-              <section className="box run-fail" aria-label="Why it failed">
-                <div className="run-fail-head">
-                  <CircleAlert aria-hidden="true" />
-                  <h2>{run?.error?.trim() ? run.error : 'Training failed.'}</h2>
+                <section className="box run-card" aria-label="Progress">
+                  <div className="run-card-head">
+                    <h2>{heading}</h2>
+                    <span className="run-percent">{percent}%</span>
+                  </div>
+                  <div className="run-bar" role="progressbar" aria-label="Training" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+                    <div className={`run-bar-fill${phase === 'finished' ? ' run-bar-fill--done' : phase === 'stopped' ? ' run-bar-fill--stopped' : ''}`} style={{ width: `${percent}%` }} />
+                  </div>
+                  {facts.length > 0 ? (
+                    <dl className="run-facts">
+                      {facts.map((fact) => (
+                        <div key={fact.key}>
+                          <dt>{fact.key}</dt>
+                          <dd>{fact.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
+                </section>
+              )}
+              <section className="box run-card run-machine" aria-label="Machine">
+                <div className="run-machine-line">
+                  <Cpu aria-hidden="true" />
+                  <b>{run?.placement?.type === 'machine' ? (run.placement.deviceName ?? 'GPU') : 'Cloud GPU'}</b>
+                  <span className="muted">{run?.placement?.type === 'machine' ? (run.placement.machineName ?? 'your machine') : 'OccipTera cloud'}</span>
                 </div>
-                {failureAdvice(run?.error) ? <p className="run-fail-fix">{failureAdvice(run?.error)}</p> : null}
+              </section>
+            </div>
+            {phase === 'queued' && run?.placement?.type === 'machine' && run?.jobId ? (
+              <RunPlacementStatus
+                jobId={run.jobId}
+                run={{ runId, state: run.status, placement: run.placement, waiting: run.waiting, queuePosition: jobRun?.queuePosition ?? null }}
+                title="Training"
+                onCancel={() => cancel.mutate()}
+                cancelling={cancel.isPending}
+              />
+            ) : null}
+            {phase === 'queued' || phase === 'preparing' ? (
+              <section className="box run-later" aria-label="Scores and charts">
+                <strong>Scores and charts appear after the first epoch</strong>
+                <span>You can leave this page. The run is listed in Runs.</span>
               </section>
             ) : (
-              <section className="box run-card" aria-label="Progress">
-                <div className="run-card-head">
-                  <h2>{heading}</h2>
-                  <span className="run-percent">{percent}%</span>
-                </div>
-                <div className="run-bar" role="progressbar" aria-label="Training" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-                  <div className={`run-bar-fill${phase === 'finished' ? ' run-bar-fill--done' : phase === 'stopped' ? ' run-bar-fill--stopped' : ''}`} style={{ width: `${percent}%` }} />
-                </div>
-                {facts.length > 0 ? (
-                  <dl className="run-facts">
-                    {facts.map((fact) => (
-                      <div key={fact.key}>
-                        <dt>{fact.key}</dt>
-                        <dd>{fact.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                ) : null}
-              </section>
+              <TrainingResults
+                contract={contract}
+                epochs={epochs}
+                bestEpoch={run?.metrics.bestEpoch}
+                documents={run?.metrics.documents}
+                running={moving}
+                totalEpochs={totalEpochs}
+                family={run?.metrics.family}
+                samplePredictions={run?.metrics.samplePredictions}
+                cropSummary={run?.metrics.cropSummary}
+                sampleMasks={run?.metrics.sampleMasks}
+                sampleMasksListed={run?.metrics.sampleMasksListed}
+                sampleClasses={run?.metrics.sampleClasses}
+                sampleClassesListed={run?.metrics.sampleClassesListed}
+                runId={runId}
+              />
             )}
-            <section className="box run-card run-machine" aria-label="Machine">
-              <div className="run-machine-line">
-                <Cpu aria-hidden="true" />
-                <b>{run?.placement?.type === 'machine' ? (run.placement.deviceName ?? 'GPU') : 'Cloud GPU'}</b>
-                <span className="muted">{run?.placement?.type === 'machine' ? (run.placement.machineName ?? 'your machine') : 'OccipTera cloud'}</span>
-              </div>
-            </section>
-          </div>
-          {phase === 'queued' && run?.placement?.type === 'machine' && run?.jobId ? (
-            <RunPlacementStatus
-              jobId={run.jobId}
-              run={{ runId, state: run.status, placement: run.placement, waiting: run.waiting, queuePosition: jobRun?.queuePosition ?? null }}
-              title="Training"
-              onCancel={() => cancel.mutate()}
-              cancelling={cancel.isPending}
-            />
-          ) : null}
-          {phase === 'queued' || phase === 'preparing' ? (
-            <section className="box run-later" aria-label="Scores and charts">
-              <strong>Scores and charts appear after the first epoch</strong>
-              <span>You can leave this page. The run is listed in Runs.</span>
-            </section>
-          ) : (
-            <TrainingResults
-              contract={contract}
-              epochs={epochs}
-              bestEpoch={run?.metrics.bestEpoch}
-              documents={run?.metrics.documents}
-              running={moving}
-              totalEpochs={totalEpochs}
-              family={run?.metrics.family}
-              samplePredictions={run?.metrics.samplePredictions}
-              cropSummary={run?.metrics.cropSummary}
-              sampleMasks={run?.metrics.sampleMasks}
-              sampleMasksListed={run?.metrics.sampleMasksListed}
-              sampleClasses={run?.metrics.sampleClasses}
-              sampleClassesListed={run?.metrics.sampleClassesListed}
-              runId={runId}
-            />
-          )}
-        </>
-      )}
-      <aside className="run-settings-slot" />
+          </>
+        )}
+      </div>
+      {detail.data ? (
+        <SettingsPanel
+          locked
+          title="Settings used"
+          parameters={familyParams}
+          values={paramValues}
+          presets={contract?.presets ?? []}
+          preset={typeof settings.preset === 'string' ? settings.preset : null}
+          model={modelName}
+          where={where}
+          footer={changeAgain}
+        />
+      ) : null}
     </section>
   );
 }

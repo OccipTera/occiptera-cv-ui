@@ -1,5 +1,15 @@
 /* The training run page (#786, part 1): the status line, the progress and machine cards, the failed
    reason, the "scores appear later" placeholder and the slot the settings panel takes in part 2. */
+/* The run page's body (#842): the content column beside the settings panel on the right - the panel is
+   320 px wide (288 px under 1240 px, in SettingsPanel.css) - and one column under 700 px, the panel
+   after the content. The panel sticks to the top while the page scrolls. */
+.run-view { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 14px; align-items: start; }
+.run-content { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.setpanel, .setpanel-strip { grid-column: 2; grid-row: 1 / -1; }
+@media (max-width: 700px) {
+  .run-view { grid-template-columns: minmax(0, 1fr); }
+  .setpanel, .setpanel-strip { grid-column: 1; grid-row: auto; }
+}
 .run-status-line { display: flex; align-items: center; gap: 10px; font-size: var(--text-sm); }
 .run-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 @media (max-width: 1060px) {

@@ -9,7 +9,7 @@
   "placement": null,
   "published": true,
   "runId": "tr-failed-unknown",
-  "settings": { "modelId": "yolo26n", "task": "detect", "parameters": { "epochs": 50 } },
+  "settings": { "modelId": "yolo26n", "task": "detect", "preset": "fast", "parameters": { "epochs": 10, "batchSize": 4, "imageSize": 640, "learningRate": "auto", "augmentation": "light", "patience": 10 } },
   "startedAt": "2026-12-31T08:57:00Z",
   "status": "FAILED",
   "versionId": "dsv_1",
