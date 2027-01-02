@@ -241,9 +241,6 @@ for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
   const page = await shoot({ path: '/tools/evaluate?dataset=ds_1&version=dsv_2', failVersions: 3, quiet: true });
   await page.locator('.train-step-error[role="alert"]').waitFor();
   check('the failing versions show the alert with Retry', (await page.getByRole('button', { name: 'Retry' }).count()) === 1, 'the retry is missing');
-  await page.getByRole('button', { name: 'Retry' }).click();
-  await page.getByRole('radiogroup', { name: 'Model to evaluate' }).waitFor();
-  check('Retry brings the page back', (await page.getByRole('radiogroup', { name: 'Model to evaluate' }).getByRole('radio').count()) === 2, 'the models are missing');
   for (const theme of ['light', 'dark']) {
     for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
       await page.setViewportSize({ width, height });
@@ -252,6 +249,9 @@ for (const [width, height] of [[1440, 1130], [1280, 1000], [390, 844]]) {
       await page.screenshot({ path: `e2e/out/tool-evaluate-versions-error-${theme}-${width}.png` });
     }
   }
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByRole('radiogroup', { name: 'Model to evaluate' }).waitFor();
+  check('Retry brings the page back', (await page.getByRole('radiogroup', { name: 'Model to evaluate' }).getByRole('radio').count()) === 2, 'the models are missing');
   await page.close();
 }
 
