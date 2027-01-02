@@ -10,7 +10,7 @@ import type { ConfusionMatrixDocument, CropSummaryDocument, EpochPoint, SampleCl
 import { confusedPairs, heatmapSpecFor, lineSpecFor, windowSeries } from './specs.ts';
 import { overfittingRange, overfittingSentence } from './overfitting.ts';
 import { clampEpoch, restEpoch } from './run-epochs.ts';
-import { SamplePredictions } from './SamplePredictions.tsx';
+import { RunSamples } from './RunSamples.tsx';
 import { Tile } from './TrainingResults.tsx';
 import './RunResults.css';
 
@@ -388,7 +388,7 @@ export function RunResults({
             </div>
           </section>
         ) : null}
-        {showSamples && samplesTitle ? <SamplePredictions runId={runId} title={samplesTitle.title} help={documentHelp(samplesTitle)} masks={sampleMasks} masksListed={sampleMasksListed} classes={sampleClasses} classesListed={sampleClassesListed} /> : null}
+        {showSamples && samplesTitle ? <RunSamples runId={runId} title={samplesTitle.title} help={documentHelp(samplesTitle)} masks={sampleMasks} masksListed={sampleMasksListed} classes={sampleClasses} classesListed={sampleClassesListed} /> : null}
       </div>
     </div>
   );
