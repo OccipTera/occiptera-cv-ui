@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import ready from '@/test/fixtures/dataset-health-ready.json';
 import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
 import { renderApp } from '@/test/renderApp.tsx';
-import { startedAgo } from './HealthBox.tsx';
+import { startedAgo } from './helpers.tsx';
 import { healthPolling } from './queries.ts';
 
 const HEALTH = '/api/v1/datasets/ds_1/versions/dsv_3/health';
