@@ -355,8 +355,7 @@ describe('following a job', () => {
 });
 
 describe('the dock in a job', () => {
-  it('names the job in the toolbar when the job has a name', async () => {
-    window.localStorage.removeItem('cvf.terminalCollapsed');
+  it('is the shared Output: a line to start with, half height when opened, and closes again', async () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs/:id', () => ({
       ...annotated,
@@ -364,29 +363,12 @@ describe('the dock in a job', () => {
       video: { fileName: 'c.mp4', width: 1280, height: 720, fps: 30 },
     }));
     await renderApp('/jobs/1001/annotate', mock);
-    await userEvent.click(await screen.findByRole('button', { name: 'Expand backend output' }));
-    expect(await screen.findByText('Job: clip-1001')).toBeInTheDocument();
-  });
-
-  it('starts collapsed, can be expanded and collapsed, and remembers it', async () => {
-    window.localStorage.removeItem('cvf.terminalCollapsed');
-    const mock = mockApi();
-    mock.on('GET', '/api/v1/jobs/:id', () => ({
-      ...annotated,
-      workflow: { steps: { annotate: 'available' }, unlockedUpTo: 'annotate' },
-      video: { fileName: 'c.mp4', width: 1280, height: 720, fps: 30 },
-    }));
-    await renderApp('/jobs/1001/annotate', mock);
-    expect(await screen.findByRole('region', { name: 'Backend output' })).toBeInTheDocument();
-    const dock = screen.getByRole('region', { name: 'Backend output' }).parentElement!;
-    expect(dock).toHaveClass('collapsed');
-    expect(window.localStorage.getItem('cvf.terminalCollapsed')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Expand backend output' }));
-    expect(dock).not.toHaveClass('collapsed');
-    expect(window.localStorage.getItem('cvf.terminalCollapsed')).toBe('0');
-    await userEvent.click(screen.getByRole('button', { name: 'Collapse backend output' }));
-    expect(dock).toHaveClass('collapsed');
-    expect(window.localStorage.getItem('cvf.terminalCollapsed')).toBe('1');
+    const dock = await screen.findByRole('region', { name: 'Output' });
+    expect(dock).toHaveAttribute('data-size', 'line');
+    await userEvent.click(screen.getByRole('button', { name: 'Open Output' }));
+    expect(dock).toHaveAttribute('data-size', 'half');
+    await userEvent.click(screen.getByRole('button', { name: 'Close Output' }));
+    expect(dock).toHaveAttribute('data-size', 'line');
   });
 });
 
