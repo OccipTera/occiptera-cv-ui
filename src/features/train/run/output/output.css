@@ -199,3 +199,21 @@
   color: var(--out-bg);
   font-size: 12px;
 }
+/* The bar's fixed-width controls do not fit a phone's column: the toggle takes its own row and the
+   search gives up its 150 px, so every control stays reachable instead of past the edge. */
+@media (max-width: 700px) {
+  .run-output-bar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 38px;
+    padding: 4px 8px 4px 0;
+  }
+  .run-output-toggle {
+    flex: 1 1 100%;
+  }
+  .run-output-bar input.run-output-filter {
+    flex: 1 1 60px;
+    width: auto;
+    min-width: 0;
+  }
+}

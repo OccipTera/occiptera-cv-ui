@@ -39,6 +39,10 @@ What each script covers:
 - `terminal.mjs`: the per-job terminal. Only the open job's lines show; lines missed while on another job appear in
   order and once; a refresh restores them; 50,000 live lines keep the DOM under 200 rows and scrolling at one frame
   per refresh (about 16.7 ms, headless).
+- `run-output.mjs`: the training run page's Output dock (#844): at the bottom of the main column beside the settings
+  panel and dark in both themes, this run's lines only, the three sizes and the choice the browser remembers, the
+  failed run's taller opening, following live lines until the reader scrolls up, the level filter, the search, Copy
+  and Download, and the deleted job's one sentence (`e2e/out/run-output-<state>-<theme>-<width>.png`).
 - `screens.mjs`: screenshots of Home, All jobs, Datasets, Models, Settings and a job's Annotate step in both themes (`e2e/out/screen-*.png`), for
   comparing the look before and after a design change.
 - `datasets-size.mjs`: the size of a dataset in the preview's fact line at 1366x768 in both themes: MB and GB, a dash when unknown, and no

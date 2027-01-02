@@ -79,6 +79,9 @@ function mockRun(page, { failDetail = 0, detailCalls = [], percentFlip = null, b
     if (p === '/api/v1/jobs') return json(route, { items: [], total: 0, nextCursor: null, stats: { jobs: 0, objectsLabeled: 0, framesReviewed: 0 } });
     if (/^\/api\/v1\/jobs\/[^/]+\/runs$/.test(p)) return json(route, jobRuns ?? jobRunsWaiting);
     if (/^\/api\/v1\/jobs\/[^/]+\/versions\/[^/]+$/.test(p)) return json(route, { datasetId: 'ds_1', versionId: 'dsv_1', name: 'v1', datasetName: 'segment_sample_DATA', jobId: '1001' });
+    // The run page's Output dock reads the job's logs; an empty history keeps its 404s out of the console.
+    if (/^\/api\/v1\/jobs\/[^/]+\/logs$/.test(p)) return json(route, { items: [], hasOlder: false });
+    if (/^\/api\/v1\/jobs\/[^/]+\/events$/.test(p)) return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: '' });
     if (p === '/api/v1/compute/machines') return json(route, { items: machines });
     if (p === '/api/v1/datasets') return json(route, { items: [] });
     if (p === '/api/v1/models') return json(route, []);
@@ -179,7 +182,8 @@ const buttons = async (page, name) => page.getByRole('button', { name }).count()
   const page = await shoot({ runId: 'tr-finished' });
   check('finished shows the epoch count', await text(page, /epochs finished/), 'the heading is missing');
   check('finished offers Compare', (await page.getByRole('link', { name: 'Compare' }).count()) === 1, 'Compare is missing');
-  check('finished offers Download', (await buttons(page, 'Download')) === 1, 'Download is missing');
+  // Exact: the Output dock's "Download as .log" button would otherwise match the same substring.
+  check('finished offers Download', (await page.getByRole('button', { name: 'Download', exact: true }).count()) === 1, 'Download is missing');
   check('finished offers Publish model', (await buttons(page, 'Publish model')) === 1, 'Publish model is missing');
   check('finished offers Change and train again', (await page.getByRole('link', { name: 'Change and train again' }).count()) === 1, 'the footer link is missing');
   const againHref = await page.getByRole('link', { name: 'Change and train again' }).getAttribute('href');
