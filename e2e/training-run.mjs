@@ -187,7 +187,7 @@ const buttons = async (page, name) => page.getByRole('button', { name }).count()
   check('finished offers Publish model', (await buttons(page, 'Publish model')) === 1, 'Publish model is missing');
   check('finished offers Change and train again', (await page.getByRole('link', { name: 'Change and train again' }).count()) === 1, 'the footer link is missing');
   const againHref = await page.getByRole('link', { name: 'Change and train again' }).getAttribute('href');
-  check('the again link goes to the Train page with the run', againHref?.includes('/datasets/ds_1/dsv_1/train') && againHref.includes('run=tr-finished'), `the href was "${againHref}"`);
+  check('the again link goes to the Train tool with the run', againHref?.includes('/tools/train') && againHref.includes('from=tr-finished'), `the href was "${againHref}"`);
   await page.close();
 }
 {

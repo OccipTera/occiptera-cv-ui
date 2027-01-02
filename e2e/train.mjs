@@ -1,4 +1,5 @@
-// Real-browser check of the Train page layout (on a dataset version) and the results panel.
+// Real-browser check of the Train tool (/tools/train) and the training run page (/runs/<id>): the setup form
+// rules, the blocker while a run is active, the run's charts, and the results panel on the model page.
 import { launch } from './browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -116,21 +117,20 @@ const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
 
 
-// The Train page opens fresh: no session is shown until ?run= names one, however much history the version has.
-await page.goto((process.env.APP ?? 'http://localhost:5173') + '/datasets/ds_1/dsv_1/train');
-await page.waitForSelector('.train-layout', { timeout: 15000 });
+// The Train tool opens fresh on its dataset: no banner, no charts, Start offered, no blocker while nothing runs.
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/tools/train?dataset=ds_1&version=dsv_1');
+await page.waitForSelector('.train-tool-view', { timeout: 15000 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: 'e2e/out/train.png' });
-check((await page.getByText('Dataset files').count()) === 0, 'no dataset file tree on the Train page');
-check((await page.locator('.train-banner').count()) === 0, 'fresh: no banner');
+check((await page.getByText('Dataset files').count()) === 0, 'no dataset file tree on the Train tool');
+check((await page.locator('.train-tool-banner').count()) === 0, 'fresh: no banner');
 check((await page.locator('.chart').count()) === 0, 'fresh: no charts');
-check((await page.getByText('No run yet. Choose the settings and start training.').count()) === 1, 'fresh: says no run yet');
 check((await page.getByRole('button', { name: 'Start training' }).isEnabled()), 'fresh: Start is offered');
 check((await page.getByText('A training run is already in progress.').count()) === 0, 'fresh: no blocker while nothing runs');
 
-// The completed session, reopened through ?run=: the charts and the Setup states below.
-await page.goto((process.env.APP ?? 'http://localhost:5173') + '/datasets/ds_1/dsv_1/train?run=run-1');
-await page.waitForSelector('.train-layout', { timeout: 15000 });
+// The completed session, reopened on its run page: the charts and the Setup states below.
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/runs/run-1');
+await page.waitForSelector('.run-view', { timeout: 15000 });
 await page.waitForTimeout(1500);
 async function chartChecks(where) {
   // The panel draws one chart per contract chart declaration (the plot is a lazy chunk).
@@ -185,8 +185,8 @@ for (const width of [1440, 900, 1600]) await fitChecks(width);
 await page.setViewportSize({ width: 1440, height: 900 });
 await page.waitForTimeout(400);
 const box = await page.locator('.chart').first().boundingBox();
-const panel = await page.getByRole('region', { name: 'Training run' }).boundingBox();
-check(box.y + box.height <= panel.y + panel.height + 1, 'the chart stays inside its panel');
+const panel = await page.locator('.res').first().boundingBox();
+check(box.y + box.height <= panel.y + panel.height + 1, 'the chart stays inside the results');
 console.log('chart height', box.height);
 
 // The Setup column in the four states the mocks show (train-setup-*.png, light and dark),
@@ -203,18 +203,23 @@ async function setupShot(name) {
   await page.waitForTimeout(400);
 }
 
+// The setup form lives on the Train tool: back to it for the four states the mocks show.
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/tools/train?dataset=ds_1&version=dsv_1');
+await page.waitForSelector('.train-tool-view', { timeout: 15000 });
+await page.waitForTimeout(1000);
+
 check((await page.getByRole('radiogroup', { name: 'Preset' }).count()) === 1, 'train-setup: the preset cards render from the contract');
 await setupShot('balanced');
 
 // custom-advanced: the Advanced section open, a number learning rate, strong augmentation, a machine.
-await page.locator('.advanced > summary').click();
+await page.locator('.setpanel-advanced > summary').click();
 await page.getByRole('combobox', { name: 'Learning rate' }).click();
 await page.getByRole('option', { name: 'A number' }).click();
 await page.getByRole('spinbutton', { name: 'Learning rate' }).fill('0.005');
 await page.getByRole('radio', { name: 'Strong' }).click();
 await page.getByRole('radio', { name: 'Linked Resources' }).click();
 await page.waitForTimeout(400);
-check((await page.getByText(/Custom \(from Balanced\)/).count()) >= 1, 'train-setup: a changed value shows "Custom (from Balanced)"');
+check((await page.getByText(/Custom, from Balanced/).count()) >= 1, 'train-setup: a changed value shows "Custom, from Balanced"');
 await setupShot('custom-advanced');
 
 // best-cloud: the warning line under the presets and the confirm dialog on Start.
@@ -228,42 +233,43 @@ await setupShot('best-cloud');
 await page.getByRole('button', { name: 'Cancel' }).click();
 await page.waitForTimeout(300);
 
-// running: a run in progress locks the Setup column.
+// running: a run in progress blocks the form: the banner says so and Start is off.
 state.running = true;
 state.epochs = Array.from({ length: 23 }, (_, i) => ({ epoch: i + 1, boxLoss: 1.2 - i * 0.04, map5095: 0.1 + i * 0.03 }));
 await page.reload();
-await page.waitForSelector('.train-layout', { timeout: 15000 });
+await page.waitForSelector('.train-tool-view', { timeout: 15000 });
 await page.waitForTimeout(1500);
-check((await page.locator('.train-setup[data-locked]').count()) === 1, 'train-setup: a run in progress locks the Setup column');
+check((await page.locator('.train-tool-banner').count()) === 1, 'train-setup: a run in progress shows the banner');
+check((await page.getByRole('button', { name: 'Start training' }).isDisabled()), 'train-setup: a run in progress locks Start');
 await setupShot('running');
 state.running = false;
 
-// Start from the fresh page: the new session is named in the address and shown on the page.
-await page.goto((process.env.APP ?? 'http://localhost:5173') + '/datasets/ds_1/dsv_1/train');
-await page.waitForSelector('.train-layout', { timeout: 15000 });
+// Start from the fresh page: the new run's page opens.
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/tools/train?dataset=ds_1&version=dsv_1');
+await page.waitForSelector('.train-tool-view', { timeout: 15000 });
 await page.waitForTimeout(1000);
 await page.getByRole('button', { name: 'Start training' }).click();
-await page.waitForURL(/run=run-2/, { timeout: 15000 });
-check(page.url().includes('run=run-2'), 'start: lands on ?run=run-2');
+await page.waitForURL(/\/runs\/run-2/, { timeout: 15000 });
+check(page.url().includes('/runs/run-2'), 'start: lands on the new run\'s page');
 await page.waitForTimeout(1000);
-check((await page.locator('.train-setup[data-locked]').count()) === 1, 'start: the new run locks the Setup column');
-check((await page.getByRole('button', { name: 'Start training' }).isDisabled()), 'start: Start is disabled while the run is active');
-check((await page.getByRole('button', { name: 'Stop training' }).count()) === 1, 'start: the running session offers Stop');
+check((await page.getByRole('button', { name: 'Stop' }).count()) === 1, 'start: the running run offers Stop');
+check((await page.getByRole('progressbar').count()) >= 1, 'start: the running run shows its progress');
 await page.screenshot({ path: 'e2e/out/train-started.png' });
 
-// The fresh page while a run is active: it says so and links to the session.
-await page.goto((process.env.APP ?? 'http://localhost:5173') + '/datasets/ds_1/dsv_1/train');
-await page.waitForSelector('.train-layout', { timeout: 15000 });
+// The fresh page while a run is active: it says so and links to the run.
+await page.goto((process.env.APP ?? 'http://localhost:5173') + '/tools/train?dataset=ds_1&version=dsv_1');
+await page.waitForSelector('.train-tool-view', { timeout: 15000 });
 await page.waitForTimeout(1000);
-check((await page.getByText('A training run is already in progress.').count()) === 1, 'blocker: the fresh page says a run is in progress');
+// The banner nests the sentence in a <b>, so the text matches twice; presence is what the check is about.
+check((await page.getByText('A training run is already in progress.').count()) >= 1, 'blocker: the fresh page says a run is in progress');
 check((await page.getByRole('button', { name: 'Start training' }).isDisabled()), 'blocker: Start is disabled while a run is active');
-const sessionLink = page.getByRole('link', { name: 'Open the running session' });
-check((await sessionLink.count()) === 1, 'blocker: the fresh page links to the running session');
-check((await sessionLink.getAttribute('href')) === '/datasets/ds_1/dsv_1/train?run=run-2', 'blocker: the link names the active run');
+const sessionLink = page.getByRole('link', { name: 'Open the run' });
+check((await sessionLink.count()) === 1, 'blocker: the fresh page links to the running run');
+check((await sessionLink.getAttribute('href')) === '/runs/run-2', 'blocker: the link names the active run');
 await sessionLink.click();
-await page.waitForURL(/run=run-2/, { timeout: 15000 });
-check((await page.locator('.train-setup[data-locked]').count()) === 1, 'blocker: opening the session locks the Setup column');
-check((await page.getByRole('progressbar').count()) >= 1, 'blocker: opening the session shows its progress');
+await page.waitForURL(/\/runs\/run-2/, { timeout: 15000 });
+check((await page.getByRole('button', { name: 'Stop' }).count()) === 1, 'blocker: opening the run offers Stop');
+check((await page.getByRole('progressbar').count()) >= 1, 'blocker: opening the run shows its progress');
 
 // The results panel in the five states the mocks show (results-panel-*.png, light and dark).
 const PANEL_HEIGHTS = { complete: 1330, overfitting: 1330, 'single-class': 1330, legacy: 1330, hover: 1330 };

@@ -82,6 +82,8 @@ function mockTrain(page, { outputs = earlierRuns, startPosts = [], prefs = {} } 
     const p = url.pathname;
     const m = route.request().method();
     if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    // The Output dock reads the job's logs; an empty history keeps its 404s out of the console.
+    if (/^\/api\/v1\/jobs\/[^/]+\/logs$/.test(p)) return json(route, { items: [], hasOlder: false });
     if (p === '/api/v1/auth/config') return json(route, { mode: 'disabled' });
     if (p === '/api/v1/me') return json(route, { userId: 1, displayName: 'Test User', status: 'active' });
     if (p === '/api/v1/me/preferences') {

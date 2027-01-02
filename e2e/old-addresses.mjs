@@ -22,7 +22,7 @@
 //   datasets/$datasetId                            datasetRoute     -> rows 18-19 (plain, and with ?version=)
 //   datasets/$datasetId/$versionId/health          healthRoute      -> row 20
 //   datasets/$datasetId/$versionId/use              useRoute         -> row 21 (redirects to /datasets/$d?version=)
-//   datasets/$datasetId/$versionId/$optionId        optionRoute      -> rows 22-28 (train, export, evaluate-model)
+//   datasets/$datasetId/$versionId/$optionId        optionRoute      -> rows 22-28 (train redirects to /tools/train, or /runs/<id> with ?run=; export; evaluate-model)
 //   runs                                             runsRoute        -> rows (/runs plain, and with kind/status filters)
 //   runs/compare                                       runsCompareRoute -> row (/runs/compare?dataset=&version=&runs=)
 //   tools                                      toolsRoute       -> row (/tools)
@@ -43,7 +43,7 @@
 //   784: /datasets/…/evaluate-model without ?evaluation= redirects to /tools/evaluate, with ?evaluation= it stays (rows 26-28), /datasets/…/export (row 25),
 //        /datasets/…/experiment with ?runs= and ?pick= (redirects to /runs or /runs/compare), /datasets/…/health (row 20),
 //        /runs and /runs/compare (the new Runs addresses)
-//   786: /datasets/$d/$v/train with ?from= and ?run= (rows 23-24)
+//   786: /datasets/$d/$v/train with ?from= and ?run= (rows 23-24): the train option now lands on /tools/train (keeping dataset, version and from), or on /runs/<id> with ?run=
 //   788: /jobs, /jobs/$jobId/annotate|track|review, /jobs/$jobId (index), review's filter/frame/publish,
 //        the publish/fix/dataset/train redirects, /jobs?status=progress|completed|draft (rows 2-16)
 //   790: /models, /models/$runId, /models/$runId/try with ?prediction= (rows 30-33)
@@ -151,7 +151,7 @@ const rows = [
   { address: '/jobs/1001/fix', opensPath: '/jobs/1001/review', opensText: { role: 'region', name: 'Review step' }, keepsSearch: ['filter=flagged'] },
   { address: '/jobs/1001/dataset', opensPath: '/datasets/ds_1', opensText: 'clip', keepsSearch: [] },
   { address: '/jobs/1001/dataset?version=dsv_1', opensPath: '/datasets/ds_1', opensText: 'clip', keepsSearch: ['version=dsv_1'] },
-  { address: '/jobs/1001/dataset/dsv_1/train', opensPath: '/datasets/ds_1/dsv_1/train', opensText: 'Train a model', keepsSearch: [] },
+  { address: '/jobs/1001/dataset/dsv_1/train', opensPath: '/tools/train', opensText: 'Train a model', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },
   { address: '/jobs/1001/train', opensPath: '/datasets/ds_1', opensText: 'clip', keepsSearch: [] },
   // A locked job's page redirects to the furthest step it has unlocked.
   { address: '/jobs/1002/review', opensPath: '/jobs/1002/annotate', opensText: { role: 'toolbar', name: 'Tools' }, keepsSearch: [] },
@@ -164,9 +164,9 @@ const rows = [
   { address: '/datasets/ds_1?version=dsv_1', opensPath: '/datasets/ds_1', opensText: 'clip', keepsSearch: ['version=dsv_1'] },
   { address: '/datasets/ds_1/dsv_1/health', opensPath: '/datasets/ds_1', opensText: 'clip', keepsSearch: ['version=dsv_1', 'tab=health'] },
   { address: '/datasets/ds_1/dsv_1/use', opensPath: '/datasets/ds_1', opensText: 'clip', keepsSearch: ['version=dsv_1'] },
-  { address: '/datasets/ds_1/dsv_1/train', opensPath: '/datasets/ds_1/dsv_1/train', opensText: 'Train a model', keepsSearch: [] },
-  { address: '/datasets/ds_1/dsv_1/train?from=run-1', opensPath: '/datasets/ds_1/dsv_1/train', opensText: 'Train a model', keepsSearch: ['from=run-1'] },
-  { address: '/datasets/ds_1/dsv_1/train?run=run-1', opensPath: '/datasets/ds_1/dsv_1/train', opensText: 'Train a model', keepsSearch: ['run=run-1'] },
+  { address: '/datasets/ds_1/dsv_1/train', opensPath: '/tools/train', opensText: 'Train a model', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },
+  { address: '/datasets/ds_1/dsv_1/train?from=run-1', opensPath: '/tools/train', opensText: 'Train a model', keepsSearch: ['dataset=ds_1', 'version=dsv_1', 'from=run-1'] },
+  { address: '/datasets/ds_1/dsv_1/train?run=run-1', opensPath: '/runs/run-1', opensText: 'run-1', keepsSearch: [] },
   { address: '/datasets/ds_1/dsv_1/export', opensPath: '/tools/export', opensText: 'Export', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },
   { address: '/tools/export?dataset=ds_1&version=dsv_1', opensPath: '/tools/export', opensText: 'Export', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },
   { address: '/datasets/ds_1/dsv_1/evaluate-model', opensPath: '/tools/evaluate', opensText: 'Evaluate a model', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },

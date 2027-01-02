@@ -11,6 +11,10 @@ const APP = process.env.APP ?? 'http://localhost:5173';
 const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
 
+/** A fixture from src/test/fixtures, the way the vitest tests read them. */
+const FIX = new URL('../src/test/fixtures/', import.meta.url);
+const fx = (name) => JSON.parse(fs.readFileSync(new URL(name, FIX), 'utf8'));
+
 /** The saved pins, shared by every page and context in this run: GET returns what the last PATCH stored. */
 let prefsStore = {};
 
@@ -50,6 +54,11 @@ function mockTools(page, { failGet = false, failPatch = false, datasets = [], fa
       return json(route, { items: datasets });
     }
     if (p === '/api/v1/models') return json(route, []);
+    // The Train tool's form reads the contract, the model catalogue and the compute targets; the palette
+    // opens /tools/train on a dataset, so those three are asked for here too.
+    if (p === '/api/v1/catalog/training-contract') return json(route, fx('training-contract.json'));
+    if (p === '/api/v1/catalog/training-models') return json(route, fx('training-models.json'));
+    if (p === '/api/v1/compute/targets') return json(route, { default: 'cloud', targets: [{ type: 'cloud', available: true }] });
     if (p === '/api/v1/me/job-updates') return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: '' });
     return json(route, { code: 'http.404', detail: 'not mocked ' + p }, 404);
   });
@@ -254,9 +263,9 @@ const check = (name, ok, detail) => {
   await page.waitForTimeout(150);
   await page.locator('a.train-ds-row').first().focus();
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => location.pathname === '/datasets/ds_1/dsv_1/train');
-  check('enter on a ready row opens the Train page', page.url().includes('/datasets/ds_1/dsv_1/train'), `url is ${page.url()}`);
-  check('the Train page has its breadcrumb', (await page.locator('.tool-breadcrumb').count()) >= 1, 'the breadcrumb is missing');
+  await page.waitForFunction(() => new URLSearchParams(location.search).get('dataset') === 'ds_1' && new URLSearchParams(location.search).get('version') === 'dsv_1');
+  check('enter on a ready row opens the Train tool', page.url().includes('/tools/train'), `url is ${page.url()}`);
+  check('the Train tool has its breadcrumb', (await page.locator('.app-header-trail').count()) >= 1, 'the breadcrumb is missing');
   await page.close();
 }
 
