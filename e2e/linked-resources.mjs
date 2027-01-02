@@ -153,6 +153,42 @@ for (const theme of ['light', 'dark']) {
   await page.close();
 }
 
+// The three dialogs at 1280 and 390 (both themes), the countdown outside any live region, and the rename message.
+for (const [w, h, tag] of [[1280, 800, '1280'], [390, 844, '390']]) {
+  for (const theme of ['light', 'dark']) {
+    const page = await newPage(w, h);
+    await page.emulateMedia({ colorScheme: theme });
+    state.items = [machines.desk, machines.old];
+    await page.goto(`${APP}/settings/machines`);
+    await page.getByRole('region', { name: 'DESKTOP-KS3MBKD' }).waitFor({ timeout: 15000 });
+    await page.getByRole('button', { name: 'Remove DESKTOP-KS3MBKD' }).click();
+    const rm = page.getByRole('dialog', { name: 'Remove this machine?' });
+    await rm.getByText('is running training yolo26n').waitFor();
+    await shot(page, `remove-${tag}-${theme}`);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Rename DESKTOP-KS3MBKD' }).click();
+    const rn = page.getByRole('dialog', { name: 'Rename DESKTOP-KS3MBKD' });
+    await rn.getByLabel('New name').fill('');
+    await rn.getByText('The name needs 1 to 60 characters.').waitFor();
+    check(await rn.getByRole('button', { name: 'Rename' }).isDisabled(), `rename is off for an empty name at ${tag}`);
+    await shot(page, `rename-${tag}-${theme}`);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Add a machine' }).first().click();
+    const add = page.getByRole('dialog', { name: 'Add a machine' });
+    await add.getByText('K7QD-94MX', { exact: true }).waitFor();
+    if (theme === 'light') {
+      const live = await add.getByText(/Expires in/).evaluate((el) => !!el.closest('[aria-live], [role="status"], [role="alert"]'));
+      check(!live, `the countdown is not in a live region at ${tag}`);
+      await page.keyboard.press('Tab');
+      const ring = await page.evaluate(() => { const a = document.activeElement; const c = getComputedStyle(a); return c.outlineStyle !== 'none' || c.boxShadow !== 'none'; });
+      check(ring, `the keyboard focus shows a ring inside Add a machine at ${tag}`);
+    }
+    await shot(page, `add-${tag}-${theme}`);
+    check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), `no sideways scroll with Add a machine open at ${tag} ${theme}`);
+    await page.close();
+  }
+}
+
 // The dialogs, and the empty, loading and error pages (light and dark).
 for (const theme of ['light', 'dark']) {
   const page = await newPage(1440, 900);
