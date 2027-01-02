@@ -37,9 +37,7 @@
 .pin-btn svg { width: 16px; height: 16px; stroke-width: 1.75; }
 .pin-btn[aria-pressed='true'] { color: var(--accent-text); }
 
-/* The Train tool's dataset step: one step card, as the mock's .side grid leaves a 340 px column empty at wide widths. */
-.train-step { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-4); align-items: start; }
-@media (max-width: 1180px) { .train-step { grid-template-columns: minmax(0, 1fr); } }
+/* The tool pages' step cards: one card per step, as the mock's .side grid leaves a 340 px column empty at wide widths. */
 .train-step-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-sizing: border-box; min-width: 0; }
 .train-step-head { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 16px; border-bottom: 1px solid var(--border); }
 .train-step-head h2 { margin: 0; flex: 1; font-size: var(--text-md); font-weight: 600; }

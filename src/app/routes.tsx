@@ -36,7 +36,7 @@ import { RunsPage } from '@/features/runs/RunsPage.tsx';
 import { parseRunsSearch } from '@/features/runs/runsList.ts';
 import { TrainingRunPage } from '@/features/train/run/TrainingRunPage.tsx';
 import { ToolsPage } from '@/features/tools/ToolsPage.tsx';
-import { TrainDatasetStep } from '@/features/tools/TrainDatasetStep.tsx';
+import { TrainToolPage } from '@/features/train/page/TrainToolPage.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
 import { JobLayout, JobLoading } from '@/features/workspace/JobLayout.tsx';
 import { readLastStep } from '@/features/workspace/lastStep.ts';
@@ -245,11 +245,20 @@ const toolsRoute = createRoute({
   component: () => <ViewSlot><ToolsPage /></ViewSlot>,
 });
 
-/** The Train tool's dataset step: a searchable list of datasets; choosing a ready one opens the Train page for it. */
+/** The Train tool: the dataset chooser, the dataset card, the earlier runs and the settings panel; the old dataset step is replaced by this page. */
 const toolsTrainRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'tools/train',
-  component: () => <ViewSlot><TrainDatasetStep /></ViewSlot>,
+  validateSearch: (search: Record<string, unknown>): { dataset?: string; version?: string; from?: string } => {
+    const out: { dataset?: string; version?: string; from?: string } = {};
+    // The router parses an all-digit value as a number; ids are text, so it is turned back into one.
+    const text = (value: unknown) => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
+    if (text(search.dataset)) out.dataset = text(search.dataset);
+    if (text(search.version)) out.version = text(search.version);
+    if (text(search.from)) out.from = text(search.from);
+    return out;
+  },
+  component: () => <ViewSlot><TrainToolPage /></ViewSlot>,
 });
 
 /** The Export tool: the dataset step, the format step, the summary and the recent exports; the old dataset-page address redirects here. */
