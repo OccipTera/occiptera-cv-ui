@@ -111,8 +111,8 @@ describe('the runs table', () => {
     expect(hrefs('Run Training again')).toEqual(['/datasets/ds_1/dsv_1/train?from=run-train-1', '/datasets/ds_1/dsv_1/train?from=tr-1']);
     expect(hrefs('Run Tracking again')).toEqual(['/jobs/1002/track', '/jobs/1002/track']);
     expect(hrefs('Run Trying a model again')).toEqual(['/models']);
-    // Both exports carry their version, so both offer Run again, each at its own version.
-    expect(hrefs('Run Export again')).toEqual(['/datasets/ds_2/dsv_2/export', '/datasets/ds_1/dsv_1/export']);
+    // Both exports carry their version, so both offer Run again, each at its own version on the Export tool.
+    expect(hrefs('Run Export again')).toEqual(['/tools/export?dataset=ds_2&version=dsv_2', '/tools/export?dataset=ds_1&version=dsv_1']);
   });
 
   it('shows the filtered empty state and clears the filters', async () => {

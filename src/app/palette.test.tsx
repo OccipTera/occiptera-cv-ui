@@ -83,4 +83,17 @@ describe('the search palette', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/datasets'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('lists the built tools under Tools and opens one with Enter', async () => {
+    const view = await renderApp('/', server());
+    await userEvent.keyboard('{Control>}k{/Control}');
+    const dialog = await screen.findByRole('dialog');
+    const input = within(dialog).getByRole('combobox', { name: 'Search' });
+    await userEvent.type(input, 'train');
+    const list = within(dialog).getByRole('listbox', { name: 'Results' });
+    expect(within(list).getByRole('option', { name: /Train a model/ })).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/tools/train'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

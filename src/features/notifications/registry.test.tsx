@@ -57,8 +57,8 @@ const HREF: Record<string, string> = {
   'model-evaluation.failed': '/datasets/ds_1/dsv_2/evaluate-model?evaluation=ev_0123456789abcdef',
   'model-prediction.completed': '/models/R1/try?prediction=pred_0123456789abcdef',
   'model-prediction.failed': '/models/R1/try?prediction=pred_0123456789abcdef',
-  'export.completed': '/datasets/ds_1/dsv_2/export',
-  'export.failed': '/datasets/ds_1/dsv_2/export',
+  'export.completed': '/tools/export?dataset=ds_1&version=dsv_2',
+  'export.failed': '/tools/export?dataset=ds_1&version=dsv_2',
   'upload.completed': '/jobs/1002/annotate',
   'upload.failed': '/jobs',
 };

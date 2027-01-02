@@ -14,6 +14,8 @@ const schema = z.object({
     .optional()
     .catch(undefined),
   terminalDockCollapsed: z.boolean().optional().catch(undefined),
+  // The tools pinned to the side panel, at most three; null or missing means nobody has chosen yet.
+  pinnedTools: z.array(z.enum(['train', 'evaluate', 'export', 'try', 'compare'])).max(3).nullable().optional().catch(undefined),
 });
 
 export type Preferences = z.infer<typeof schema>;

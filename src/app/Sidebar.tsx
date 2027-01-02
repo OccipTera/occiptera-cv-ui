@@ -9,6 +9,7 @@ import { Tooltip } from '@/shared/ui/Tooltip.tsx';
 import { useApi } from '@/app/services.tsx';
 import { useFrame } from './frame.tsx';
 import { PANEL_ENTRIES, type PanelEntry } from './panelEntries.ts';
+import { PinnedTools } from './PinnedTools.tsx';
 import { latestHookFor, useMachinesOnline } from './useLatest.ts';
 import './Shell.css';
 
@@ -39,7 +40,7 @@ function StageGroup({ entry, open, current }: { entry: PanelEntry; open: boolean
   if (!open) {
     return (
       <Tooltip content={label} side="right">
-        <Link {...link} className={`side-item${current ? ' on' : ''}`} aria-label={label} aria-current={current ? 'page' : undefined}>
+        <Link {...link} activeOptions={entry.activeOptions} className={`side-item${current ? ' on' : ''}`} aria-label={label} aria-current={current ? 'page' : undefined}>
           <Icon aria-hidden="true" />
         </Link>
       </Tooltip>
@@ -49,7 +50,7 @@ function StageGroup({ entry, open, current }: { entry: PanelEntry; open: boolean
   return (
     <div className="side-group">
       <div className="side-group-head">
-        <Link {...link} className={`side-item${current ? ' on' : ''}`} aria-label={label} aria-current={current ? 'page' : undefined}>
+        <Link {...link} activeOptions={entry.activeOptions} className={`side-item${current ? ' on' : ''}`} aria-label={label} aria-current={current ? 'page' : undefined}>
           <Icon aria-hidden="true" />
           <span className="side-label">{label}</span>
           {latest.count !== undefined ? <span className="side-count">{latest.count}</span> : null}
@@ -173,6 +174,7 @@ export function Sidebar({ onSettings, onHelp, onSearch }: { onSettings: () => vo
               ) : (
                 <PageLine entry={entry} open={open} current={current} />
               )}
+              {entry.id === 'tools' ? <PinnedTools open={open} /> : null}
             </div>
           );
         })}

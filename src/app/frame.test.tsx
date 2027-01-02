@@ -34,7 +34,7 @@ function machines(items: Array<Record<string, unknown>>) {
 const machine = (over: Record<string, unknown> = {}) => ({ machineId: 'm1', name: 'DESKTOP-1', os: 'windows', connectorVersion: '1.0', online: true, status: 'online', gpus: [], ...over });
 
 describe('the side panel', () => {
-  it('lists Search, Home, Jobs, Datasets, Models and Linked Resources, with Help, Settings and the account at the foot', async () => {
+  it('lists Search, Home, Jobs, Datasets, Models, Tools and Linked Resources, with Help, Settings and the account at the foot', async () => {
     await renderApp('/', server());
     const nav = within(panel());
     expect(nav.getByRole('button', { name: 'Search' })).toBeInTheDocument();
@@ -46,8 +46,9 @@ describe('the side panel', () => {
     expect(nav.getByRole('button', { name: 'Help' })).toBeInTheDocument();
     expect(nav.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
     expect(await nav.findByRole('button', { name: 'Account: Test User' })).toBeInTheDocument();
-    // Tools is not built yet; Runs is, between Models and Linked Resources.
-    expect(nav.queryByRole('link', { name: 'Tools' })).toBeNull();
+    // Tools is built: its line sits between Models and Linked Resources, with the default pin under it.
+    expect(nav.getByRole('link', { name: 'Tools' })).toHaveAttribute('href', '/tools');
+    expect(panel().querySelector('.side-pins')).not.toBeNull();
     expect(nav.getByRole('link', { name: /^Runs/ })).toHaveAttribute('href', expect.stringContaining('/runs'));
   });
 
@@ -90,6 +91,18 @@ describe('the side panel', () => {
   it('marks Linked Resources on its own address', async () => {
     await renderApp('/settings/machines', machines([]));
     expect(within(panel()).getByRole('link', { name: 'Linked Resources' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('marks Tools on /tools and on the dataset tool pages, and Datasets on the rest', async () => {
+    const view = await renderApp('/tools', server());
+    expect(within(panel()).getByRole('link', { name: 'Tools' })).toHaveAttribute('aria-current', 'page');
+    expect(within(panel()).getByRole('link', { name: 'Datasets' })).not.toHaveAttribute('aria-current');
+    await view.router.navigate({ to: '/datasets/$datasetId/$versionId/$optionId', params: { datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'train' } });
+    await waitFor(() => expect(within(panel()).getByRole('link', { name: 'Tools' })).toHaveAttribute('aria-current', 'page'));
+    expect(within(panel()).getByRole('link', { name: 'Datasets' })).not.toHaveAttribute('aria-current');
+    await view.router.navigate({ to: '/datasets' });
+    await waitFor(() => expect(within(panel()).getByRole('link', { name: 'Datasets' })).toHaveAttribute('aria-current', 'page'));
+    expect(within(panel()).getByRole('link', { name: 'Tools' })).not.toHaveAttribute('aria-current');
   });
 
   it('shows the count of each group and its three latest items, and folds them', async () => {
