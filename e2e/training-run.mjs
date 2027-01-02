@@ -1,6 +1,7 @@
 // Screenshots and checks of the training run page (#842): /runs/$runId in every state from queued to ended,
 // the waiting state on a machine, the failed reason with and without a suggested fix, the not-found and
-// request-error states (Retry asks again), and the live polling that moves the training percent.
+// request-error states (Retry asks again), the live polling that moves the training percent, and the
+// "Change and train again" footer the ended states carry (absent while the run is active).
 // The API is mocked in this file from the app's own fixtures, so nothing needs signing in.
 // Files land in e2e/out/training-run-<state>-<theme>-<width>.png: the five states the mocks show in light
 // and dark at 1440x900, in light at 1280x800 and 390x844, the finished run with the settings hidden and
@@ -142,6 +143,7 @@ const buttons = async (page, name) => page.getByRole('button', { name }).count()
   const page = await shoot({ runId: 'tr-queued' });
   check('queued shows the queued heading', await text(page, 'Queued'), 'the heading is missing');
   check('queued offers Stop', (await buttons(page, 'Stop')) === 1, 'Stop is missing');
+  check('queued has no Change and train again', (await page.getByText('Change and train again').count()) === 0, 'the footer is shown while the run is active');
   await page.close();
 }
 {
@@ -154,18 +156,21 @@ const buttons = async (page, name) => page.getByRole('button', { name }).count()
   const page = await shoot({ runId: 'tr-preparing' });
   check('preparing says the scores come later', await text(page, 'Scores and charts appear after the first epoch'), 'the later line is missing');
   check('preparing offers Stop', (await buttons(page, 'Stop')) === 1, 'Stop is missing');
+  check('preparing has no Change and train again', (await page.getByText('Change and train again').count()) === 0, 'the footer is shown while the run is active');
   await page.close();
 }
 {
   const page = await shoot({ runId: 'tr-training' });
   check('training shows the epoch count', await text(page, /Epoch \d+ of \d+/), 'the epoch heading is missing');
   check('training offers Stop', (await buttons(page, 'Stop')) === 1, 'Stop is missing');
+  check('training has no Change and train again', (await page.getByText('Change and train again').count()) === 0, 'the footer is shown while the run is active');
   await page.close();
 }
 {
   const page = await shoot({ runId: 'tr-stopping' });
   check('stopping shows the stopping heading', await text(page, 'Stopping'), 'the heading is missing');
   check('stopping offers no Stop', (await buttons(page, 'Stop')) === 0, 'Stop is still offered');
+  check('stopping has no Change and train again', (await page.getByText('Change and train again').count()) === 0, 'the footer is shown while the run is active');
   await page.close();
 }
 {
@@ -174,6 +179,9 @@ const buttons = async (page, name) => page.getByRole('button', { name }).count()
   check('finished offers Compare', (await page.getByRole('link', { name: 'Compare' }).count()) === 1, 'Compare is missing');
   check('finished offers Download', (await buttons(page, 'Download')) === 1, 'Download is missing');
   check('finished offers Publish model', (await buttons(page, 'Publish model')) === 1, 'Publish model is missing');
+  check('finished offers Change and train again', (await page.getByRole('link', { name: 'Change and train again' }).count()) === 1, 'the footer link is missing');
+  const againHref = await page.getByRole('link', { name: 'Change and train again' }).getAttribute('href');
+  check('the again link goes to the Train page with the run', againHref?.includes('/datasets/ds_1/dsv_1/train') && againHref.includes('run=tr-finished'), `the href was "${againHref}"`);
   await page.close();
 }
 {
@@ -188,6 +196,7 @@ const buttons = async (page, name) => page.getByRole('button', { name }).count()
   check('failed puts the reason first', await text(page, /out of memory/i), 'the reason is missing');
   check('failed offers the suggested fix', await text(page, /batch size/i), 'the suggestion is missing');
   check('failed offers Train again', (await buttons(page, 'Train again')) === 1, 'Train again is missing');
+  check('failed offers Change and train again', (await page.getByRole('link', { name: 'Change and train again' }).count()) === 1, 'the footer link is missing');
   await page.close();
 }
 {
@@ -200,6 +209,7 @@ const buttons = async (page, name) => page.getByRole('button', { name }).count()
   const page = await shoot({ runId: 'tr-stopped' });
   check('stopped shows where it stopped', await text(page, /Stopped at epoch/), 'the heading is missing');
   check('stopped offers Train again', (await buttons(page, 'Train again')) === 1, 'Train again is missing');
+  check('stopped offers Change and train again', (await page.getByRole('link', { name: 'Change and train again' }).count()) === 1, 'the footer link is missing');
   await page.close();
 }
 {
@@ -297,7 +307,8 @@ for (const [state, runId] of STATES) {
     const style = getComputedStyle(document.activeElement);
     return `${style.outlineStyle} ${style.outlineWidth}`;
   });
-  check('the focus ring is visible', !ring.startsWith('none') && parseFloat(ring) > 0, `the outline was "${ring}"`);
+  const [outlineStyle, outlineWidth] = ring.split(' ');
+  check('the focus ring is visible', outlineStyle !== 'none' && parseFloat(outlineWidth) > 0, `the outline was "${ring}"`);
   await page.keyboard.press('Enter');
   check('Enter hides the panel to the strip', (await page.getByRole('button', { name: 'Show settings used' }).count()) === 1, 'the strip button is missing');
   check('Tab reaches the strip button', await tabTo('Show settings used'), 'the strip button never took focus');
