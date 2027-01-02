@@ -100,6 +100,8 @@ function mockApi(page, { failDatasets = false, emptyDatasets = false } = {}) {
     }
     if (/^\/api\/v1\/datasets\/[^/]+\/versions\/[^/]+\/health$/.test(p)) return json(route, { state: 'none', percent: 0 });
     if (/^\/api\/v1\/datasets\/[^/]+\/versions\/[^/]+\/outputs$/.test(p)) return json(route, { items: [], nextCursor: null });
+    // The Images tab of the dataset page asks for its gallery; this script checks the list and the preview, so an empty page is enough.
+    if (/^\/api\/v1\/datasets\/[^/]+\/versions\/[^/]+\/images$/.test(p)) return json(route, { items: [], total: 0, nextCursor: null, filters: { splits: {}, classes: [], findings: { checked: true, message: null, truncated: false, items: [] } }, frame: { width: 320, height: 180 }, pictures: { available: true, message: null, reason: null }, indexTruncated: false, skippedFiles: 0, skippedLines: 0 });
     if (p === '/api/v1/runs') {
       const datasetId = url.searchParams.get('datasetId');
       const limit = Number(url.searchParams.get('limit') ?? '30');

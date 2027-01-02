@@ -372,6 +372,7 @@ await page.getByRole('link', { name: 'Datasets', exact: true }).first().click();
 await page.waitForURL('**/datasets', { timeout: 15000 });
 await page.getByRole('main').getByRole('link', { name: 'clip', exact: true }).first().click();
 await page.waitForURL('**/datasets/ds_1**', { timeout: 15000 });
+await page.getByRole('tab', { name: /Overview/ }).click();
 await page.getByRole('main').getByRole('link', { name: /^Train a model on/ }).first().click();
 await page.waitForURL('**/datasets/ds_1/dsv_1/train**', { timeout: 15000 });
 check(page.url().includes('/datasets/ds_1/dsv_1/train'), 'the address is the Train page');
