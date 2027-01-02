@@ -1,6 +1,7 @@
 [
   {
     "family": "ultralytics.detect",
+    "hint": "Smallest of YOLO26",
     "id": "yolo26n",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -25,6 +26,7 @@
   },
   {
     "family": "ultralytics.detect",
+    "hint": "Middle size of YOLO26",
     "id": "yolo26s",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -49,6 +51,7 @@
   },
   {
     "family": "ultralytics.detect",
+    "hint": "Largest of YOLO26",
     "id": "yolo26m",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -73,6 +76,7 @@
   },
   {
     "family": "ultralytics.detect",
+    "hint": "Smallest of YOLOv8, older generation",
     "id": "yolov8n",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -97,6 +101,7 @@
   },
   {
     "family": "ultralytics.detect",
+    "hint": "Middle size of YOLOv8, older generation",
     "id": "yolov8s",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -121,6 +126,7 @@
   },
   {
     "family": "ultralytics.detect",
+    "hint": "Largest of YOLOv8, older generation",
     "id": "yolov8m",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -145,6 +151,7 @@
   },
   {
     "family": "ultralytics.segment",
+    "hint": "Smallest and fastest",
     "id": "yolo26n-seg",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -169,6 +176,7 @@
   },
   {
     "family": "ultralytics.segment",
+    "hint": "Middle size",
     "id": "yolo26s-seg",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -193,6 +201,7 @@
   },
   {
     "family": "ultralytics.segment",
+    "hint": "Largest and slowest",
     "id": "yolo26m-seg",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -217,6 +226,7 @@
   },
   {
     "family": "ultralytics.obb",
+    "hint": "Smallest and fastest",
     "id": "yolo26n-obb",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -241,6 +251,7 @@
   },
   {
     "family": "ultralytics.obb",
+    "hint": "Middle size",
     "id": "yolo26s-obb",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -265,6 +276,7 @@
   },
   {
     "family": "ultralytics.obb",
+    "hint": "Largest and slowest",
     "id": "yolo26m-obb",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -289,6 +301,7 @@
   },
   {
     "family": "ultralytics.classify",
+    "hint": "Smallest and fastest",
     "id": "yolo26n-cls",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -313,6 +326,7 @@
   },
   {
     "family": "ultralytics.classify",
+    "hint": "Middle size",
     "id": "yolo26s-cls",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -337,6 +351,7 @@
   },
   {
     "family": "ultralytics.classify",
+    "hint": "Largest and slowest",
     "id": "yolo26m-cls",
     "licence": {
       "checkedOn": "2026-12-21",
@@ -361,6 +376,7 @@
   },
   {
     "family": "rfdetr.detect",
+    "hint": "Smallest and fastest",
     "id": "rfdetr-nano",
     "licence": {
       "checkedOn": "2026-12-22",
@@ -382,6 +398,7 @@
   },
   {
     "family": "rfdetr.detect",
+    "hint": "Second smallest",
     "id": "rfdetr-small",
     "licence": {
       "checkedOn": "2026-12-22",
@@ -403,6 +420,7 @@
   },
   {
     "family": "rfdetr.detect",
+    "hint": "Second largest",
     "id": "rfdetr-medium",
     "licence": {
       "checkedOn": "2026-12-22",
@@ -424,6 +442,7 @@
   },
   {
     "family": "rfdetr.detect",
+    "hint": "Largest and slowest",
     "id": "rfdetr-large",
     "licence": {
       "checkedOn": "2026-12-22",
@@ -445,6 +464,7 @@
   },
   {
     "family": "rfdetr.segment",
+    "hint": "Smallest and fastest",
     "id": "rfdetr-seg-nano",
     "licence": {
       "checkedOn": "2026-12-22",
@@ -466,6 +486,7 @@
   },
   {
     "family": "rfdetr.segment",
+    "hint": "Second smallest",
     "id": "rfdetr-seg-small",
     "licence": {
       "checkedOn": "2026-12-22",
@@ -487,6 +508,7 @@
   },
   {
     "family": "rfdetr.segment",
+    "hint": "Mid-size, smaller than Large",
     "id": "rfdetr-seg-medium",
     "licence": {
       "checkedOn": "2026-12-22",
@@ -508,6 +530,7 @@
   },
   {
     "family": "rfdetr.segment",
+    "hint": "Mid-size, larger than Medium",
     "id": "rfdetr-seg-large",
     "licence": {
       "checkedOn": "2026-12-22",
@@ -529,6 +552,7 @@
   },
   {
     "family": "rfdetr.segment",
+    "hint": "Second largest",
     "id": "rfdetr-seg-xlarge",
     "licence": {
       "checkedOn": "2026-12-22",
@@ -550,6 +574,7 @@
   },
   {
     "family": "rfdetr.segment",
+    "hint": "Largest and slowest",
     "id": "rfdetr-seg-2xlarge",
     "licence": {
       "checkedOn": "2026-12-22",
@@ -571,6 +596,7 @@
   },
   {
     "family": "timm.classify",
+    "hint": "Smallest and fastest",
     "id": "timm-efficientnet-b0",
     "licence": {
       "checkedOn": "2026-12-24",
@@ -593,6 +619,7 @@
   },
   {
     "family": "timm.classify",
+    "hint": "Largest of the three",
     "id": "timm-convnext-tiny",
     "licence": {
       "checkedOn": "2026-12-24",
@@ -615,6 +642,7 @@
   },
   {
     "family": "timm.classify",
+    "hint": "Larger than EfficientNet-B0",
     "id": "timm-vit-small",
     "licence": {
       "checkedOn": "2026-12-24",
