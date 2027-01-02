@@ -210,7 +210,7 @@ export function DatasetPage() {
               <Link to="/tools/export" search={{ dataset: datasetId, version: selected.versionId }} className="btn">
                 Export
               </Link>
-              <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId: selected.versionId, optionId: 'train' }} className="btn btn-primary">
+              <Link to="/tools/train" search={{ dataset: datasetId, version: selected.versionId }} className="btn btn-primary">
                 Train
               </Link>
             </>

@@ -50,7 +50,7 @@ const HREF: Record<string, string> = {
   'quality.completed': '/jobs/1002/review?filter=flagged',
   'quality.failed': '/jobs/1002/review',
   'training.completed': '/models/R1',
-  'training.failed': '/datasets/ds_1/dsv_2/train',
+  'training.failed': '/tools/train?dataset=ds_1&version=dsv_2',
   'model-export.completed': '/models/R1',
   'model-export.failed': '/models/R1',
   'model-evaluation.completed': '/datasets/ds_1/dsv_2/evaluate-model?evaluation=ev_0123456789abcdef',
@@ -92,7 +92,7 @@ describe('the registry', () => {
 
   it('opens the named training session from a failed-training notification that carries its run', async () => {
     await renderInRouter(<div>{openLink({ type: 'training.failed', source: { ...WITH_IDS['training.failed'], runId: 'R7' } }, <span>the row</span>, () => undefined)}</div>);
-    expect(screen.getByRole('link')).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train?run=R7');
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/runs/R7');
   });
 
   it('renders no link for a type it does not know', () => {

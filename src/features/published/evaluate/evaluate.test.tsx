@@ -173,7 +173,7 @@ describe('the Evaluate a model page: starting', () => {
   it('says there is no trained model yet and points to Train', async () => {
     await renderApp('/datasets/ds_1/dsv_3/evaluate-model', server({ candidates: { models: [], splits: SPLITS } }));
     expect(await screen.findByText('You have no trained model yet.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Train a model on this version' })).toHaveAttribute('href', '/datasets/ds_1/dsv_3/train');
+    expect(screen.getByRole('link', { name: 'Train a model on this version' })).toHaveAttribute('href', '/tools/train?dataset=ds_1&version=dsv_3');
   });
 
   it('lists the models with how their classes meet the version, disabled ones with the API reason, and the summary with where the pick runs', async () => {

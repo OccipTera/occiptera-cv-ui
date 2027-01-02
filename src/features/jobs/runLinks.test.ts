@@ -27,17 +27,15 @@ describe('runLink', () => {
     expect(runLink(ref({ kind: 'publish', datasetId: 'ds_1' }))).toEqual({ to: '/datasets/$datasetId', params: { datasetId: 'ds_1' } });
   });
 
-  it('opens training on the version’s train option, naming the session', () => {
+  it('opens training on the run page, naming the session', () => {
     expect(runLink(ref({ kind: 'training', datasetId: 'ds_1', versionId: 'dsv_1', runId: 'r1', trainingRunId: 'tr1' }))).toEqual({
-      to: '/datasets/$datasetId/$versionId/$optionId',
-      params: { datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'train' },
-      search: { run: 'tr1' },
+      to: '/runs/$runId',
+      params: { runId: 'tr1' },
     });
     // With no training run id the run id stands in.
     expect(runLink(ref({ kind: 'training', datasetId: 'ds_1', versionId: 'dsv_1' }))).toEqual({
-      to: '/datasets/$datasetId/$versionId/$optionId',
-      params: { datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'train' },
-      search: { run: 'r1' },
+      to: '/runs/$runId',
+      params: { runId: 'r1' },
     });
   });
 
@@ -55,7 +53,8 @@ describe('runLink', () => {
 
   it('falls back to the job when a dataset kind has no dataset or no version', () => {
     expect(runLink(ref({ kind: 'publish', jobId: '2' }))).toEqual({ to: '/jobs/$jobId/track', params: { jobId: '2' } });
-    expect(runLink(ref({ kind: 'training', datasetId: 'ds_1', jobId: '2' }))).toEqual({ to: '/jobs/$jobId/track', params: { jobId: '2' } });
+    // A training run with no id of its own has no run page to open, so it falls back to the job.
+    expect(runLink(ref({ kind: 'training', datasetId: 'ds_1', jobId: '2', runId: '', trainingRunId: null }))).toEqual({ to: '/jobs/$jobId/track', params: { jobId: '2' } });
     expect(runLink(ref({ kind: 'tracking', jobId: '' }))).toEqual({ to: '/models' });
   });
 });
@@ -74,17 +73,15 @@ describe('runAgainLink', () => {
     expect(runAgainLink(ref({ kind: 'model-export' }))).toEqual({ to: '/models' });
   });
 
-  it('starts training on the version’s train option, naming the session with ?from=', () => {
+  it('starts training on the Train tool, naming the session with from=', () => {
     expect(runAgainLink(ref({ kind: 'training', datasetId: 'ds_1', versionId: 'dsv_1', runId: 'r1', trainingRunId: 'tr1' }))).toEqual({
-      to: '/datasets/$datasetId/$versionId/$optionId',
-      params: { datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'train' },
-      search: { from: 'tr1' },
+      to: '/tools/train',
+      search: { dataset: 'ds_1', version: 'dsv_1', from: 'tr1' },
     });
     // With no training run id the run id stands in.
     expect(runAgainLink(ref({ kind: 'training', datasetId: 'ds_1', versionId: 'dsv_1' }))).toEqual({
-      to: '/datasets/$datasetId/$versionId/$optionId',
-      params: { datasetId: 'ds_1', versionId: 'dsv_1', optionId: 'train' },
-      search: { from: 'r1' },
+      to: '/tools/train',
+      search: { dataset: 'ds_1', version: 'dsv_1', from: 'r1' },
     });
     // Without the dataset or the version there is nothing to start from.
     expect(runAgainLink(ref({ kind: 'training', datasetId: 'ds_1', jobId: '2' }))).toBeNull();

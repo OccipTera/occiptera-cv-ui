@@ -228,7 +228,7 @@ export function EvaluateToolPage() {
                     <EmptyState
                       icon={<Boxes size={28} />}
                       action={
-                        <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId, optionId: 'train' }} className="btn btn-secondary">
+                        <Link to="/tools/train" search={{ dataset: datasetId, version: versionId }} className="btn btn-secondary">
                           Train a model on this version
                         </Link>
                       }

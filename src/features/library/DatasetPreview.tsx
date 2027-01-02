@@ -100,7 +100,7 @@ export function DatasetPreview({ dataset, palette }: { dataset: Dataset; palette
             Open
           </Link>
           {canAct ? (
-            <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: dataset.datasetId, versionId, optionId: 'train' }} className="btn">
+            <Link to="/tools/train" search={{ dataset: dataset.datasetId, version: versionId }} className="btn">
               <BrainCircuit aria-hidden="true" />
               Train
             </Link>

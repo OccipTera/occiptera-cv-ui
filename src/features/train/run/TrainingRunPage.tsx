@@ -179,7 +179,7 @@ export function TrainingRunPage() {
   const ended = phase === 'finished' || phase === 'failed' || phase === 'stopped';
   const changeAgain = ended ? (
     datasetId && versionId ? (
-      <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId, optionId: 'train' }} search={{ run: runId }} className="btn btn-secondary setpanel-again">
+      <Link to="/tools/train" search={{ dataset: datasetId, version: versionId, from: runId }} className="btn btn-secondary setpanel-again">
         <Pencil aria-hidden="true" />
         Change and train again
       </Link>

@@ -61,7 +61,8 @@ describe('the runs table', () => {
     await renderApp('/runs', server());
     await waitFor(() => expect(openLinks()).toHaveLength(11));
     const hrefs = within(main()).getAllByRole('link', { name: 'Open Training' }).map((link) => link.getAttribute('href'));
-    expect(hrefs).toEqual(['/runs/run-train-1', '/runs/run-train-done']);
+    // The running one has no training run id yet, so its own run id stands in; the finished one carries its training run id.
+    expect(hrefs).toEqual(['/runs/run-train-1', '/runs/tr-1']);
   });
 
   it('puts the kind filter in the address and the request', async () => {
@@ -115,7 +116,7 @@ describe('the runs table', () => {
     await waitFor(() => expect(openLinks()).toHaveLength(11));
     const hrefs = (name: string) => within(main()).getAllByRole('link', { name }).map((link) => link.getAttribute('href'));
     // Training names the session with ?from=: the running one has no training run id yet, the finished one does.
-    expect(hrefs('Run Training again')).toEqual(['/datasets/ds_1/dsv_1/train?from=run-train-1', '/datasets/ds_1/dsv_1/train?from=tr-1']);
+    expect(hrefs('Run Training again')).toEqual(['/tools/train?dataset=ds_1&version=dsv_1&from=run-train-1', '/tools/train?dataset=ds_1&version=dsv_1&from=tr-1']);
     expect(hrefs('Run Tracking again')).toEqual(['/jobs/1002/track', '/jobs/1002/track']);
     expect(hrefs('Run Trying a model again')).toEqual(['/models']);
     // Both exports carry their version, so both offer Run again, each at its own version on the Export tool.

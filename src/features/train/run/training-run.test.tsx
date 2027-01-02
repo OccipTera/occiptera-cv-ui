@@ -201,7 +201,7 @@ describe('the training run page', () => {
     await renderApp('/runs/tr-failed-memory', s.mock);
     await waitFor(() => expect(heading(/CUDA out of memory/)).toBeInTheDocument());
     await waitFor(() => expect(button('Train again')).toBeEnabled());
-    await waitFor(() => expect(link('Change and train again')).toEqual([expect.stringContaining('/datasets/ds_from_version/dsv_1/train')]));
+    await waitFor(() => expect(link('Change and train again')).toEqual([expect.stringContaining('/tools/train?dataset=ds_from_version&version=dsv_1&from=tr-failed-memory')]));
     await waitFor(() => expect(screen.getAllByRole('link', { name: 'version_dataset v9' })).toHaveLength(1));
   });
 
@@ -265,7 +265,7 @@ describe('the training run page', () => {
     expect(panelValue(panel, 'Machine')).toBe('DESKTOP-KS3MBKD');
     expect(within(panel).getByText('Fast')).toBeInTheDocument();
     expect(within(panel).getByText('yolo26n')).toBeInTheDocument();
-    await waitFor(() => expect(link('Change and train again')).toEqual([expect.stringContaining('/datasets/ds_1/dsv_1/train')]));
+    await waitFor(() => expect(link('Change and train again')).toEqual([expect.stringContaining('/tools/train?dataset=ds_1&version=dsv_1&from=tr-finished')]));
   });
 
   it('offers Change and train again on the ended runs and not on the moving ones', async () => {

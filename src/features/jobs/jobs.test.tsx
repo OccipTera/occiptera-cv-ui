@@ -12,6 +12,9 @@ import { UploadManagerProvider } from '@/features/uploads/UploadManagerProvider.
 import type { UploadEntry, UploadManager } from '@/features/uploads/uploadManager.ts';
 import { API_BASE, card, renderApp } from '@/test/renderApp.tsx';
 import { json, mockApi } from '@/test/mockApi.ts';
+import datasetSummary from '@/test/fixtures/dataset-summary.json';
+import filesFolder from '@/test/fixtures/dataset-files-folder.json';
+import filesTop from '@/test/fixtures/dataset-files-top.json';
 import { patchJobLists } from '@/features/realtime/jobUpdates.ts';
 import { JobCard } from './JobCard.tsx';
 import { JobTable } from './JobTable.tsx';
@@ -852,5 +855,79 @@ describe('upload status on cards and rows', () => {
     expect(within(uploading).getByText('Uploading 43%')).toBeInTheDocument();
     const withVideo = screen.getByRole('row', { name: /#1002/ });
     expect(within(withVideo).getByText('Ready')).toBeInTheDocument();
+  });
+});
+
+describe('the dataset files (Export on a job card)', () => {
+  /** The job's dataset summary and file tree, and (when given) a text file's content. */
+  function filesServer(over: { summary?: unknown; content?: unknown } = {}) {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', () => ({ items: [{ jobId: '1001', status: 'COMPLETED', draft: false, objectsCount: 1, videoFile: 'clip.mp4', thumbnailUrl: null, live: null }], total: 1, nextCursor: null }));
+    mock.on('GET', '/api/v1/jobs/:id/dataset', () => over.summary ?? datasetSummary);
+    mock.on('GET', '/api/v1/jobs/:id/dataset/files', (request) => (new URL(request.url).searchParams.get('path') === 'previews' ? filesFolder : filesTop));
+    if (over.content !== undefined) mock.on('GET', '/api/v1/jobs/:id/dataset/files/content', () => over.content);
+    return mock;
+  }
+
+  async function openExport(mock: ReturnType<typeof mockApi>) {
+    await renderApp('/jobs', mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions for clip' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Export files' }));
+    await screen.findByRole('dialog', { name: /Export dataset/ });
+  }
+
+  it('opens folders in place and previews a picture', async () => {
+    await openExport(filesServer());
+    const tree = await screen.findByRole('tree', { name: 'Dataset' });
+    await userEvent.click(within(tree).getByRole('treeitem', { name: /previews/ }));
+    const folder = await screen.findByRole('group', { name: 'Files in previews' });
+    await userEvent.click(within(folder).getByRole('treeitem', { name: /000000\.jpg/ }));
+    expect(await screen.findByRole('img', { name: 'Preview of previews/000000.jpg' })).toBeInTheDocument();
+    // Closing the folder hides its files again.
+    await userEvent.click(within(tree).getByRole('treeitem', { name: /previews/, expanded: true }));
+    expect(screen.queryByRole('group', { name: 'Files in previews' })).toBeNull();
+  });
+
+  it('shows a skeleton while the dataset loads, after the short delay', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', () => ({ items: [{ jobId: '1001', status: 'COMPLETED', draft: false, objectsCount: 1, videoFile: 'clip.mp4', thumbnailUrl: null, live: null }], total: 1, nextCursor: null }));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Hold the summary's answer open (the newest route wins).
+    mock.on('GET', '/api/v1/jobs/:id/dataset', async () => {
+      await gate;
+      return datasetSummary;
+    });
+    mock.on('GET', '/api/v1/jobs/:id/dataset/files', (request) => (new URL(request.url).searchParams.get('path') === 'previews' ? filesFolder : filesTop));
+    await openExport(mock);
+    // No loose "Loading dataset…" text while the tree is on its way.
+    expect(screen.queryByText(/Loading dataset/)).toBeNull();
+    vi.useFakeTimers();
+    try {
+      expect(document.querySelector('.skeleton')).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(screen.getByRole('status', { name: 'Loading dataset' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+    release();
+    await waitFor(() => expect(document.querySelector('.skeleton')).toBeNull());
+    expect(await screen.findByRole('tree', { name: 'Dataset' })).toBeInTheDocument();
+  });
+
+  it('says so when tracking has not produced a dataset yet', async () => {
+    await openExport(filesServer({ summary: json({ code: 'http.404', detail: 'This job has no dataset yet.' }, 404) }));
+    expect(await screen.findByText(/dataset is empty/i)).toBeInTheDocument();
+  });
+
+  it('shows a text file as text', async () => {
+    await openExport(filesServer({ content: new Response('{"objects":[]}', { headers: { 'content-type': 'application/json' } }) }));
+    const tree = await screen.findByRole('tree', { name: 'Dataset' });
+    await userEvent.click(within(tree).getByRole('treeitem', { name: /objects\.json/ }));
+    expect(await screen.findByText('{"objects":[]}')).toBeInTheDocument();
   });
 });

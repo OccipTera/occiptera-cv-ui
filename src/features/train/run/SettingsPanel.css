@@ -29,8 +29,7 @@
 /* The unlocked panel's preset row is a segmented control across the column. */
 .setpanel .segmented { width: 100%; }
 .setpanel .segmented-item { flex: 1; justify-content: center; }
-/* The field hint's "Recommended:" line and the preset's relative-time line are blocks of their own on the
-   old page (TrainPage.css); the Train tool's panel does not load that file, so the panel carries them. */
+/* The field hint's "Recommended:" line and the preset's relative-time line are blocks of their own; the panel carries them. */
 .setpanel .field-hint .rec { display: block; margin-top: 1px; color: var(--muted); font-weight: 500; }
 .setpanel .field-hint .rec b { font-weight: 600; color: var(--text); }
 .preset-segmented-note .preset-time { margin-left: 4px; }
