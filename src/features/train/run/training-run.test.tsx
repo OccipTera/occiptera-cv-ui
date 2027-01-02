@@ -1,0 +1,187 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { json, mockApi, type MockApi } from '@/test/mockApi.ts';
+import { renderApp } from '@/test/renderApp.tsx';
+import contractFixture from '@/test/fixtures/training-contract.json';
+import modelsFixture from '@/test/fixtures/training-models.json';
+import failedMemory from '@/test/fixtures/training-run-failed-memory.json';
+import failedUnknown from '@/test/fixtures/training-run-failed-unknown.json';
+import finished from '@/test/fixtures/training-run-finished.json';
+import preparing from '@/test/fixtures/training-run-preparing.json';
+import queued from '@/test/fixtures/training-run-queued.json';
+import stopped from '@/test/fixtures/training-run-stopped.json';
+import stopping from '@/test/fixtures/training-run-stopping.json';
+import training from '@/test/fixtures/training-run-training.json';
+import waiting from '@/test/fixtures/training-run-waiting.json';
+
+// The plot is a lazy chunk; load it once up front so a loaded machine does not time the first test out.
+beforeAll(() => import('@/shared/charts/ChartImpl.tsx'));
+
+/** The run's own row in the runs list: where the run belongs, for the header line, Compare and Train again. */
+const row = (over: Record<string, unknown> = {}) => ({
+  runId: 'tr-finished', jobId: '1001', jobName: 'yolo26n', kind: 'training', state: 'COMPLETED', percent: 100, stage: null, error: null, ended: true, cancellable: false, title: '',
+  datasetId: 'ds_1', datasetName: 'segment_sample_DATA', versionId: 'dsv_1', versionName: 'v1', task: 'detect', score: null, scoreName: null,
+  placement: null, trainingRunId: 'tr-finished', evaluationId: null, exportId: null, predictionId: null,
+  startedAt: '2026-12-31T08:57:00Z', finishedAt: '2026-12-31T12:00:00Z', queuedAt: null, currentFrame: null, totalFrames: null, queuePosition: null,
+  ...over,
+});
+
+interface Server {
+  mock: MockApi;
+  starts: Array<{ key: string | null; body: Record<string, unknown> }>;
+  cancels: string[];
+  publishes: string[];
+}
+
+function server(detail: Record<string, unknown>, over: { runs?: Record<string, unknown>[]; outputs?: Record<string, unknown>[]; status?: number } = {}): Server {
+  const mock = mockApi();
+  const s: Server = { mock, starts: [], cancels: [], publishes: [] };
+  mock.on('GET', '/api/v1/training-runs/:id', () => (over.status ? json({ code: `http.${over.status}`, detail: 'boom' }, over.status) : detail));
+  mock.on('GET', '/api/v1/runs', () => ({ items: over.runs ?? [], nextCursor: null }));
+  mock.on('GET', '/api/v1/catalog/training-contract', () => contractFixture);
+  mock.on('GET', '/api/v1/catalog/training-models', () => modelsFixture);
+  mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({ items: over.outputs ?? [] }));
+  mock.on('POST', '/api/v1/training-runs/:id/cancel', (_request, params) => {
+    s.cancels.push(params.id!);
+    return json({ state: 'CANCELLING' }, 202);
+  });
+  mock.on('POST', '/api/v1/training-runs/:id/publish', (_request, params) => {
+    s.publishes.push(params.id!);
+    return json({ ...detail, published: true });
+  });
+  mock.on('GET', '/api/v1/training-runs/:id/artifacts/model', () => ({ url: 'http://api.test/files/best.pt' }));
+  mock.on('POST', '/api/v1/datasets/:id/versions/:vid/training-runs', async (request) => {
+    s.starts.push({ key: request.headers.get('Idempotency-Key'), body: (await request.json()) as Record<string, unknown> });
+    return json({ runId: 'tr-new', status: 'QUEUED', percent: 0 }, 202);
+  });
+  return s;
+}
+
+const main = () => screen.getByRole('main');
+const heading = (name: string | RegExp) => within(main()).getByRole('heading', { name });
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const link = (name: string | RegExp) => screen.getAllByRole('link', { name }).map((one) => one.getAttribute('href'));
+
+beforeEach(() => window.localStorage.clear());
+
+describe('the training run page', () => {
+  it('shows the queued state with Stop and nothing an ended run offers', async () => {
+    await renderApp('/runs/tr-queued', server(queued).mock);
+    await waitFor(() => expect(heading('Queued')).toBeInTheDocument());
+    expect(button('Stop')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Train again' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Compare' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
+    expect(within(main()).getByText('Scores and charts appear after the first epoch')).toBeInTheDocument();
+  });
+
+  it('shows the machine waiting line and its two buttons while a run waits on a machine', async () => {
+    await renderApp('/runs/tr-waiting', server(waiting).mock);
+    await waitFor(() => expect(within(main()).getByText('Waiting for DESKTOP-KS3MBKD')).toBeInTheDocument());
+    expect(within(main()).getByText('Busy with another run.')).toBeInTheDocument();
+    expect(button('Run in the cloud instead')).toBeInTheDocument();
+    expect(button('Cancel')).toBeInTheDocument();
+  });
+
+  it('shows the preparing step and says the scores come after the first epoch', async () => {
+    await renderApp('/runs/tr-preparing', server(preparing).mock);
+    await waitFor(() => expect(heading('Preparing the images')).toBeInTheDocument());
+    expect(within(main()).getByText('Downloading')).toBeInTheDocument();
+    expect(button('Stop')).toBeInTheDocument();
+  });
+
+  it('shows the epoch count of a training run and offers Stop', async () => {
+    await renderApp('/runs/tr-training', server(training).mock);
+    await waitFor(() => expect(heading('Epoch 3 of 50')).toBeInTheDocument());
+    expect(button('Stop')).toBeInTheDocument();
+    expect(within(main()).getByText('68%')).toBeInTheDocument();
+  });
+
+  it('hides Stop while the run is stopping', async () => {
+    await renderApp('/runs/tr-stopping', server(stopping).mock);
+    await waitFor(() => expect(heading('Stopping')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  it('offers Compare, Download and Publish model on a finished run', async () => {
+    const s = server(finished, {
+      runs: [row()],
+      outputs: [
+        { outputId: 'tr-finished', tool: 'train', state: 'COMPLETED', settings: { modelId: 'yolo26n', task: 'detect' } },
+        { outputId: 'tr-other', tool: 'train', state: 'COMPLETED', settings: { modelId: 'yolo26n', task: 'detect' } },
+      ],
+    });
+    const view = await renderApp('/runs/tr-finished', s.mock);
+    await waitFor(() => expect(heading('3 epochs finished')).toBeInTheDocument());
+    await waitFor(() => expect(link('Compare')).toEqual([expect.stringContaining('/runs?kind=training&status=finished&dataset=ds_1&pick=tr-finished')]));
+    expect(button('Download')).toBeEnabled();
+    await userEvent.click(button('Publish model'));
+    await waitFor(() => expect(s.publishes).toEqual(['tr-finished']));
+    expect(view.router.state.location.pathname).toBe('/runs/tr-finished');
+  });
+
+  it('disables Download without a model path and offers Open model once published', async () => {
+    await renderApp('/runs/tr-finished', server({ ...finished, published: true, modelPath: null }, { runs: [row()] }).mock);
+    await waitFor(() => expect(heading('3 epochs finished')).toBeInTheDocument());
+    expect(button('Download')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Publish model' })).toBeNull();
+    expect(link('Open model')).toEqual(['/models/tr-finished']);
+  });
+
+  it('shows the reason first and the suggested fix for a known cause', async () => {
+    await renderApp('/runs/tr-failed-memory', server(failedMemory, { runs: [row({ runId: 'tr-failed-memory', state: 'FAILED', ended: true })] }).mock);
+    await waitFor(() => expect(heading(/CUDA out of memory/)).toBeInTheDocument());
+    expect(within(main()).getByText('Reduce the batch size or image size and retry.')).toBeInTheDocument();
+    expect(button('Train again')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  it('shows the real error and no suggestion for an unknown cause', async () => {
+    await renderApp('/runs/tr-failed-unknown', server(failedUnknown, { runs: [row({ runId: 'tr-failed-unknown', state: 'FAILED', ended: true })] }).mock);
+    await waitFor(() => expect(heading('Training failed. Please retry; contact support if it persists.')).toBeInTheDocument());
+    expect(within(main()).queryByText('Reduce the batch size or image size and retry.')).toBeNull();
+    expect(button('Train again')).toBeInTheDocument();
+  });
+
+  it('offers Train again on a stopped run', async () => {
+    await renderApp('/runs/tr-stopped', server(stopped, { runs: [row({ runId: 'tr-stopped', state: 'CANCELLED', ended: true })] }).mock);
+    await waitFor(() => expect(heading('Stopped at epoch 2 of 50')).toBeInTheDocument());
+    expect(button('Train again')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  it('Train again starts a new run with the same settings and opens it', async () => {
+    const s = server(failedMemory, { runs: [row({ runId: 'tr-failed-memory', state: 'FAILED', ended: true })] });
+    const view = await renderApp('/runs/tr-failed-memory', s.mock);
+    await waitFor(() => expect(heading(/CUDA out of memory/)).toBeInTheDocument());
+    await userEvent.click(button('Train again'));
+    await waitFor(() => expect(s.starts).toHaveLength(1));
+    expect(s.starts[0]!.key).toBeTruthy();
+    expect(s.starts[0]!.body).toMatchObject({ modelId: 'yolo26n', parameters: { epochs: 50 }, target: { type: 'machine', machineId: 'm2' } });
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/runs/tr-new'));
+  });
+
+  it('Stop posts the cancel', async () => {
+    const s = server(queued);
+    await renderApp('/runs/tr-queued', s.mock);
+    await waitFor(() => expect(heading('Queued')).toBeInTheDocument());
+    await userEvent.click(button('Stop'));
+    await waitFor(() => expect(s.cancels).toEqual(['tr-queued']));
+  });
+
+  it('says a run was not found and links to Runs', async () => {
+    await renderApp('/runs/tr-gone', server({}, { status: 404 }).mock);
+    await waitFor(() => expect(within(main()).getByText('This run was not found.')).toBeInTheDocument());
+    expect(link('All runs')).toEqual(['/runs']);
+  });
+
+  it('offers Retry when the request fails', async () => {
+    const s = server({}, { status: 500 });
+    await renderApp('/runs/tr-broken', s.mock);
+    await waitFor(() => expect(within(main()).getByRole('alert')).toBeInTheDocument());
+    const before = s.mock.callsTo('/api/v1/training-runs/tr-broken').length;
+    await userEvent.click(within(main()).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(s.mock.callsTo('/api/v1/training-runs/tr-broken').length).toBeGreaterThan(before));
+  });
+});

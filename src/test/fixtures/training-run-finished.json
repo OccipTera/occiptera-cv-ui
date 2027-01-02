@@ -1,0 +1,26 @@
+{
+  "error": null,
+  "finishedAt": "2026-12-31T12:00:00Z",
+  "jobId": "1001",
+  "metrics": {
+    "epochs": [
+      { "epoch": 1, "trainBoxLoss": 1.61, "valBoxLoss": 1.58, "map50": 0.3, "map5095": 0.15 },
+      { "epoch": 2, "trainBoxLoss": 1.49, "valBoxLoss": 1.49, "map50": 0.36, "map5095": 0.19 },
+      { "epoch": 3, "trainBoxLoss": 1.39, "valBoxLoss": 1.4, "map50": 0.41, "map5095": 0.22 }
+    ],
+    "bestEpoch": 2,
+    "family": "ultralytics.detect",
+    "documents": {}
+  },
+  "modelId": "yolo26n",
+  "modelPath": "models/tr-finished/best.pt",
+  "percent": 100,
+  "placement": { "type": "machine", "machineId": "m1", "machineName": "DESKTOP-KS3MBKD", "deviceId": "g1", "deviceName": "RTX 3090", "requested": "any" },
+  "published": false,
+  "runId": "tr-finished",
+  "settings": { "modelId": "yolo26n", "task": "detect", "parameters": { "epochs": 50 } },
+  "startedAt": "2026-12-31T08:57:00Z",
+  "status": "COMPLETED",
+  "versionId": "dsv_1",
+  "waiting": null
+}

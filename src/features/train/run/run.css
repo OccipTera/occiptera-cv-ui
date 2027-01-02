@@ -1,0 +1,31 @@
+/* The training run page (#786, part 1): the status line, the progress and machine cards, the failed
+   reason, the "scores appear later" placeholder and the slot the settings panel takes in part 2. */
+.run-status-line { display: flex; align-items: center; gap: 10px; font-size: var(--text-sm); }
+.run-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 1060px) {
+  .run-top { grid-template-columns: minmax(0, 1fr); }
+}
+.run-card { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.run-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.run-card-head h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.run-percent { font-weight: 600; font-variant-numeric: tabular-nums; }
+.run-bar { height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.run-bar-fill { height: 100%; border-radius: 3px; background: var(--blue); }
+.run-bar-fill--done { background: var(--success); }
+.run-bar-fill--stopped { background: var(--bar); }
+.run-facts { margin: auto 0 0; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: var(--text-sm); }
+.run-facts dt { color: var(--muted); font-size: var(--text-xs); }
+.run-facts dd { margin: 2px 0 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.run-machine-line { display: flex; align-items: center; gap: 9px; font-size: var(--text-sm); }
+.run-machine-line svg { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.run-machine-line b { font-weight: 600; }
+.run-machine-line .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-fail { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.run-fail-head { display: flex; align-items: center; gap: 9px; }
+.run-fail-head svg { width: 18px; height: 18px; color: var(--danger); flex: none; }
+.run-fail-head h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; }
+.run-fail-fix { margin: 0; font-size: var(--text-sm); line-height: 1.5; }
+.run-later { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 180px; padding: 24px; text-align: center; border-style: dashed; border-color: var(--border-strong); background: transparent; }
+.run-later strong { font-size: var(--text-sm); font-weight: 600; }
+.run-later span { color: var(--muted); font-size: var(--text-sm); max-width: 300px; }
+.run-missing { padding: 24px; }

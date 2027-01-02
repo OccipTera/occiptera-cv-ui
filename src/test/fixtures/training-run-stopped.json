@@ -1,0 +1,25 @@
+{
+  "error": null,
+  "finishedAt": "2026-12-31T09:30:00Z",
+  "jobId": "1001",
+  "metrics": {
+    "epochs": [
+      { "epoch": 1, "trainBoxLoss": 1.61, "valBoxLoss": 1.58, "map50": 0.3, "map5095": 0.15 },
+      { "epoch": 2, "trainBoxLoss": 1.49, "valBoxLoss": 1.49, "map50": 0.36, "map5095": 0.19 }
+    ],
+    "bestEpoch": 1,
+    "family": "ultralytics.detect",
+    "documents": {}
+  },
+  "modelId": "yolo26n",
+  "modelPath": null,
+  "percent": 68,
+  "placement": null,
+  "published": true,
+  "runId": "tr-stopped",
+  "settings": { "modelId": "yolo26n", "task": "detect", "parameters": { "epochs": 50 } },
+  "startedAt": "2026-12-31T08:57:00Z",
+  "status": "CANCELLED",
+  "versionId": "dsv_1",
+  "waiting": null
+}
