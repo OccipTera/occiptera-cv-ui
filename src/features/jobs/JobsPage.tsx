@@ -1,21 +1,17 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { LayoutGrid, List, Plus, Upload } from 'lucide-react';
-import { useEffect, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useState, type DragEvent } from 'react';
 import { Button } from '@/shared/ui/Button.tsx';
 import { PageHeader } from '@/shared/ui/PageHeader.tsx';
 import { SearchInput } from '@/shared/ui/Field.tsx';
 import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { CreateJobDialog } from './CreateJobDialog.tsx';
 import { JobGrid } from './JobGrid.tsx';
+import { StepFilters } from './StepFilters.tsx';
+import { normalizeStatus } from './steps.ts';
+import './JobsPage.css';
 
 const SEARCH_DEBOUNCE_MS = 300;
-type StatusValue = 'all' | 'progress' | 'completed' | 'draft';
-const STATUS_SEGMENTS: { value: StatusValue; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'progress', label: 'Running' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'draft', label: 'Draft' },
-];
 
 const route = getRouteApi('/jobs');
 
@@ -29,14 +25,16 @@ function readView(): 'grid' | 'list' {
 }
 
 /**
- * All jobs, as a table (or cards). The filters live in the URL, so a filtered list can be reloaded or shared. A video dropped anywhere on
- * the page starts a new job with it; the New job button starts one without a video.
+ * All jobs, as a table (or cards): one filter strip with a count per step, the search, the view choice. The filters live in the URL, so a
+ * filtered list can be reloaded or shared; an old address value opens the nearest new filter. A video dropped anywhere on the page starts a
+ * new job with it; the New job button starts one without a video.
  */
 export function JobsPage() {
-  const { status = 'all', q = '' } = route.useSearch();
+  const { status, q = '' } = route.useSearch();
   const navigate = route.useNavigate();
   const [text, setText] = useState(q);
   const [total, setTotal] = useState(0);
+  const [counts, setCounts] = useState<{ counts: Record<string, number> | null; phase: 'loading' | 'ready' | 'failed' }>({ counts: null, phase: 'loading' });
   const [dropped, setDropped] = useState<File | null>(null);
   const [creating, setCreating] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -49,6 +47,7 @@ export function JobsPage() {
       /* not remembered */
     }
   };
+  const onStepCounts = useCallback((next: Record<string, number> | null, phase: 'loading' | 'ready' | 'failed') => setCounts({ counts: next, phase }), []);
 
   // The URL is the source of truth for the search; typing is debounced into it.
   useEffect(() => {
@@ -57,8 +56,16 @@ export function JobsPage() {
     return () => clearTimeout(timer);
   }, [text, q, status, navigate]);
 
-  const current: StatusValue = STATUS_SEGMENTS.some((segment) => segment.value === status) ? (status as StatusValue) : 'all';
+  // An old or unknown address value opens the nearest new filter, without an error: the address is replaced, not shown.
+  const current = normalizeStatus(status);
+  useEffect(() => {
+    if (current === (status ?? 'all')) return;
+    void navigate({ search: { status: current, q }, replace: true });
+  }, [current, status, q, navigate]);
+
+  const pick = (step: string) => void navigate({ search: { status: step === current ? 'all' : step, q } });
   const isFile = (event: DragEvent) => Array.from(event.dataTransfer.types).includes('Files');
+  const filtered = current !== 'all' || q !== '';
 
   return (
     <div
@@ -81,15 +88,20 @@ export function JobsPage() {
     >
       <PageHeader
         title="Jobs"
-        count={total}
         primary={
           <Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>
             New job
           </Button>
         }
-      >
+      />
+      <StepFilters value={current} counts={counts.counts} loading={counts.phase === 'loading'} onPick={pick} />
+      <div className="jobs-tools">
         <SearchInput className="jobs-search" placeholder="Search by name or id" aria-label="Search jobs" value={text} onChange={(event) => setText(event.target.value)} />
-        <Segmented label="Status" value={current} onChange={(value) => void navigate({ search: { status: value, q } })} segments={STATUS_SEGMENTS} />
+        {filtered ? (
+          <span className="jobs-shown" role="status">
+            {total} job{total === 1 ? '' : 's'}
+          </span>
+        ) : null}
         <Segmented
           label="View"
           value={view}
@@ -99,9 +111,9 @@ export function JobsPage() {
             { value: 'grid', label: 'Cards', icon: <LayoutGrid /> },
           ]}
         />
-      </PageHeader>
+      </div>
       <div id="jobs-results">
-        <JobGrid filters={{ status, search: q }} emptyText="No jobs match your search. Drop a video here to start one." onTotal={setTotal} view={view} />
+        <JobGrid filters={{ status: current, search: q }} onTotal={setTotal} onStepCounts={onStepCounts} view={view} />
       </div>
       {dragging ? (
         <div className="jobs-drop" aria-hidden="true">

@@ -20,9 +20,9 @@ import { JobCard } from './JobCard.tsx';
 import { JobTable } from './JobTable.tsx';
 import { type JobCard as Card, applyUpdateToCard, parseLive } from './model.ts';
 
-function withJobs(items: unknown[]) {
+function withJobs(items: unknown[], stepCounts?: Record<string, number>) {
   const mock = mockApi();
-  mock.on('GET', '/api/v1/jobs', () => ({ items, total: items.length, nextCursor: null }));
+  mock.on('GET', '/api/v1/jobs', () => ({ items, total: items.length, nextCursor: null, ...(stepCounts ? { stepCounts } : {}) }));
   return mock;
 }
 
@@ -47,7 +47,7 @@ describe('job cards', () => {
     await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4', objectsCount: 1 })]));
     const article = await screen.findByRole('article', { name: 'street' });
     expect(within(article).getByText('Ready')).toBeInTheDocument();
-    expect(within(article).getByText(/#1001 · 1 object/)).toBeInTheDocument();
+    expect(within(article).getByText(/#1001, 1 object/)).toBeInTheDocument();
   });
 
   it('opens the job from a click and from Enter or Space on the card itself', async () => {
@@ -79,7 +79,7 @@ describe('job cards', () => {
     );
     const running = await screen.findByRole('article', { name: 'a' });
     expect(within(running).queryByRole('progressbar')).toBeNull();
-    expect(within(running).getByText('Tracking 42%')).toBeInTheDocument();
+    expect(within(running).getByText('Tracking, 42%')).toBeInTheDocument();
     const done = screen.getByRole('article', { name: 'b' });
     expect(within(done).queryByRole('progressbar')).toBeNull();
     expect(within(done).getByText('Ready')).toBeInTheDocument();
@@ -94,7 +94,8 @@ describe('job cards', () => {
 
   it('says so when there are no jobs', async () => {
     await renderApp('/jobs', withJobs([]));
-    expect(await screen.findByText('No jobs match your search. Drop a video here to start one.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No job matches' })).toBeInTheDocument();
+    expect(screen.getByText('Try another step or search, or drop a video here to start a job.')).toBeInTheDocument();
   });
 
   it('shows a skeleton of cards while the list loads, only after the short delay', async () => {
@@ -156,7 +157,7 @@ describe('job cards', () => {
     await renderApp('/jobs?status=completed&q=fir', mock);
     await screen.findByRole('article', { name: 'first' });
     const first = pageCalls(mock);
-    expect(first[0]?.url.searchParams.get('status')).toBe('completed');
+    expect(first[0]?.url.searchParams.get('step')).toBe('published');
     expect(first[0]?.url.searchParams.get('search')).toBe('fir');
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
     await screen.findByRole('article', { name: 'second' });
@@ -197,42 +198,114 @@ describe('the jobs table', () => {
     );
     const running = await screen.findByRole('row', { name: /^a #1/ });
     expect(within(running).queryByRole('progressbar')).toBeNull();
-    expect(within(running).getByText('Tracking 42%')).toBeInTheDocument();
+    expect(within(running).getByText('Tracking, 42%')).toBeInTheDocument();
     const done = screen.getByRole('row', { name: /^b #2/ });
     expect(within(done).queryByRole('progressbar')).toBeNull();
     expect(within(done).getByText('Ready')).toBeInTheDocument();
   });
 });
 
-describe('the status filter', () => {
-  it('is a group of toggle items, and choosing one puts the status in the URL', async () => {
-    const { router } = await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
-    const group = await screen.findByRole('radiogroup', { name: 'Status' });
-    const all = within(group).getByRole('radio', { name: 'All' });
-    const running = within(group).getByRole('radio', { name: 'Running' });
-    const completed = within(group).getByRole('radio', { name: 'Completed' });
-    const draft = within(group).getByRole('radio', { name: 'Draft' });
-    expect(all).toHaveAttribute('aria-checked', 'true');
-    expect(running).toHaveAttribute('aria-checked', 'false');
-    await userEvent.click(running);
-    expect(running).toHaveAttribute('aria-checked', 'true');
-    expect(router.state.location.search).toMatchObject({ status: 'progress' });
-    await userEvent.click(completed);
-    expect(completed).toHaveAttribute('aria-checked', 'true');
-    expect(router.state.location.search).toMatchObject({ status: 'completed' });
-    await userEvent.click(draft);
-    expect(draft).toHaveAttribute('aria-checked', 'true');
-    expect(router.state.location.search).toMatchObject({ status: 'draft' });
+describe('the filter strip', () => {
+  const counts = { needs_video: 1, needs_boxes: 2, ready_to_track: 1, tracking: 1, to_review: 1, ready_to_publish: 1, published: 2 };
+
+  it('shows a count per step, All jobs the sum, and the chosen filter pressed', async () => {
+    const { router } = await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })], counts));
+    const group = await screen.findByRole('group', { name: 'Filter by next step' });
+    await waitFor(() => expect(within(group).getByRole('button', { name: /All jobs/ })).toHaveTextContent('9'));
+    expect(within(group).getByRole('button', { name: /Needs boxes/ })).toHaveTextContent('2');
+    expect(within(group).getByRole('button', { name: /All jobs/ })).toHaveAttribute('aria-pressed', 'true');
+    const tracking = within(group).getByRole('button', { name: /Tracking/ });
+    await userEvent.click(tracking);
+    expect(tracking).toHaveAttribute('aria-pressed', 'true');
+    expect(router.state.location.search).toMatchObject({ status: 'tracking' });
+  });
+
+  it('pressing the chosen filter again goes back to All jobs', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', (request) => {
+      if (isTrayRequest(request)) return { items: [], total: 0, nextCursor: null };
+      return { items: [card({ jobId: '1001', videoFile: 'street.mp4' })], total: 1, nextCursor: null, stepCounts: counts };
+    });
+    const { router } = await renderApp('/jobs', mock);
+    const group = await screen.findByRole('group', { name: 'Filter by next step' });
+    const tracking = within(group).getByRole('button', { name: /Tracking/ });
+    await userEvent.click(tracking);
+    await waitFor(() => expect(pageCalls(mock).at(-1)?.url.searchParams.get('step')).toBe('tracking'));
+    await userEvent.click(tracking);
+    await waitFor(() => expect(pageCalls(mock).at(-1)?.url.searchParams.has('step')).toBe(false));
+    expect(router.state.location.search).toMatchObject({ status: 'all' });
+  });
+
+  it('shows placeholders, not zeroes, until the counts are in', async () => {
+    showCards();
+    let release!: (response: Response) => void;
+    const gate = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', (request) => (isTrayRequest(request) ? { items: [], total: 0, nextCursor: null } : gate));
+    vi.useFakeTimers();
+    try {
+      await renderApp('/jobs', mock);
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(document.querySelectorAll('.jobs-step-count--skeleton')).toHaveLength(8);
+    } finally {
+      vi.useRealTimers();
+    }
+    release(json({ items: [card({ jobId: '1001', videoFile: 'street.mp4' })], total: 1, nextCursor: null, stepCounts: counts }));
+    await screen.findByRole('group', { name: 'Filter by next step' });
+    await waitFor(() => expect(document.querySelectorAll('.jobs-step-count--skeleton')).toHaveLength(0));
+  });
+
+  it('follows the search: the counts are the ones the search finds', async () => {
+    const mock = mockApi();
+    mock.on('GET', '/api/v1/jobs', (request) => {
+      if (isTrayRequest(request)) return { items: [], total: 0, nextCursor: null };
+      const search = new URL(request.url).searchParams.get('search');
+      return search
+        ? { items: [], total: 0, nextCursor: null, stepCounts: { needs_video: 0, needs_boxes: 0, ready_to_track: 0, tracking: 0, to_review: 0, ready_to_publish: 0, published: 0 } }
+        : { items: [card({ jobId: '1001', videoFile: 'street.mp4' })], total: 1, nextCursor: null, stepCounts: counts };
+    });
+    await renderApp('/jobs', mock);
+    const group = await screen.findByRole('group', { name: 'Filter by next step' });
+    await waitFor(() => expect(within(group).getByRole('button', { name: /All jobs/ })).toHaveTextContent('9'));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search jobs' }), 'zz');
+    await waitFor(() => expect(within(group).getByRole('button', { name: /All jobs/ })).toHaveTextContent('0'));
+  });
+});
+
+describe('old address values', () => {
+  it('opens the nearest new filter and replaces the address, without an error', async () => {
+    const cases: Array<[string, string]> = [
+      ['progress', 'tracking'],
+      ['completed', 'published'],
+      ['draft', 'needs_boxes'],
+      ['failed', 'all'],
+      ['cancelled', 'all'],
+      ['nonsense', 'all'],
+    ];
+    for (const [old, next] of cases) {
+      const mock = mockApi();
+      mock.on('GET', '/api/v1/jobs', (request) => {
+        if (isTrayRequest(request)) return { items: [], total: 0, nextCursor: null };
+        return { items: [], total: 0, nextCursor: null, stepCounts: {} };
+      });
+      const { router } = await renderApp(`/jobs?status=${old}`, mock);
+      await waitFor(() => expect(router.state.location.search).toMatchObject({ status: next }));
+      await waitFor(() => expect(pageCalls(mock).at(-1)?.url.searchParams.get('step')).toBe(next === 'all' ? null : next));
+    }
   });
 });
 
 describe('the jobs page', () => {
-  it('has the heading with the count, a search box, the status filter and a view choice', async () => {
+  it('has the heading with the count, a search box, the filter strip and a view choice', async () => {
     await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4' })]));
     expect(await screen.findByRole('heading', { level: 1, name: 'Jobs' })).toBeInTheDocument();
     await screen.findByRole('row', { name: /street/ }); // the list has loaded
     expect(screen.getByRole('searchbox', { name: 'Search jobs' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Status' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Filter by next step' })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'View' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New job' })).toBeInTheDocument();
     expect(screen.queryByRole('article')).toBeNull();
@@ -353,9 +426,9 @@ describe('live updates', () => {
 
     patchJobLists(queryClient, { jobId: '1', percent: 73, stage: 'tracking', etaSeconds: 30 });
 
-    await waitFor(() => expect(within(screen.getByRole('article', { name: 'a' })).getByText('Tracking 73%')).toBeInTheDocument());
+    await waitFor(() => expect(within(screen.getByRole('article', { name: 'a' })).getByText('Tracking, 73%')).toBeInTheDocument());
     expect(screen.getByRole('article', { name: 'b' })).toBe(untouched); // the other card was not re-created
-    expect(within(untouched).getByText('Tracking 55%')).toBeInTheDocument();
+    expect(within(untouched).getByText('Tracking, 55%')).toBeInTheDocument();
   });
 
   it('a status event updates the badge', () => {
@@ -373,20 +446,102 @@ describe('live updates', () => {
 
 });
 
-describe('background work on a card', () => {
-  it('shows each kind of work running on the job, and the live stream moves and ends it', async () => {
+describe('the state line of a card', () => {
+  it('names the machine a run is on, and moves with the live stream', async () => {
     showCards();
-    const { queryClient } = await renderApp('/jobs', withJobs([card({ jobId: '1001', videoFile: 'street.mp4', activity: [{ kind: 'training', state: 'RUNNING', percent: 40, stage: 'training' }] })]));
+    const { queryClient } = await renderApp(
+      '/jobs',
+      withJobs([card({ jobId: '1001', status: 'TRACKING', videoFile: 'street.mp4', live: { percent: 42, stage: 'tracking', placement: { type: 'machine', machineName: 'DESKTOP-1', requested: 'any' } } })]),
+    );
     const article = await screen.findByRole('article', { name: 'street' });
-    expect(within(article).getByText('Training 40%')).toBeInTheDocument();
+    expect(within(article).getByText('Tracking, 42% · DESKTOP-1')).toBeInTheDocument();
     await act(async () => {
-      patchJobLists(queryClient, { jobId: '1001', scope: 'training', percent: 55 });
+      patchJobLists(queryClient, { jobId: '1001', percent: 55 });
     });
-    await waitFor(() => expect(within(article).getByText('Training 55%')).toBeInTheDocument());
-    await act(async () => {
-      patchJobLists(queryClient, { jobId: '1001', scope: 'training', ended: true });
-    });
-    await waitFor(() => expect(within(article).queryByText(/Training/)).toBeNull());
+    await waitFor(() => expect(within(article).getByText('Tracking, 55% · DESKTOP-1')).toBeInTheDocument());
+  });
+
+  it('says Tracking failed or Tracking stopped in place of the normal text', async () => {
+    showCards();
+    await renderApp(
+      '/jobs',
+      withJobs([
+        card({ jobId: '1', name: 'bad', status: 'FAILED', videoFile: 'a.mp4' }),
+        card({ jobId: '2', name: 'stopped', status: 'CANCELLED', videoFile: 'b.mp4' }),
+      ]),
+    );
+    expect(within(await screen.findByRole('article', { name: 'bad' })).getByText('Tracking failed')).toBeInTheDocument();
+    expect(within(screen.getByRole('article', { name: 'stopped' })).getByText('Tracking stopped')).toBeInTheDocument();
+  });
+
+  it('counts the flagged frames left as frames to review', async () => {
+    showCards();
+    await renderApp('/jobs', withJobs([card({ jobId: '1', name: 'review', status: 'COMPLETED', videoFile: 'a.mp4', flaggedPending: 197, step: 'to_review' })]));
+    const article = await screen.findByRole('article', { name: 'review' });
+    expect(within(article).getByText('197 frames to review')).toBeInTheDocument();
+  });
+});
+
+describe('the table rows', () => {
+  it('shows the dataset and version with changed since, the created date with the last opened as a tooltip, and the next-step button', async () => {
+    const { router } = await renderApp(
+      '/jobs',
+      withJobs([
+        card({
+          jobId: '7',
+          name: 'traffic',
+          videoFile: 'a.mp4',
+          step: 'published',
+          published: { datasetId: 'ds_1', datasetName: 'Street', versionId: 'dsv_1', versionName: 'v1', versionNumber: 1, changedSince: true },
+          lastAccessedAt: new Date(Date.now() - 86_400_000).toISOString(),
+        }),
+      ]),
+    );
+    const row = await screen.findByRole('row', { name: /traffic/ });
+    expect(within(row).getByRole('link', { name: 'Street' })).toHaveAttribute('href', '/datasets/ds_1?version=dsv_1');
+    expect(within(row).getByText('v1, changed since')).toBeInTheDocument();
+    expect(within(row).getByTitle(/Last opened/)).toBeInTheDocument();
+    await userEvent.click(within(row).getByRole('button', { name: 'Open dataset, traffic' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/datasets/ds_1'));
+  });
+
+  it('names the next step by the card\'s step and opens where it lives', async () => {
+    const { router } = await renderApp(
+      '/jobs',
+      withJobs([
+        card({ jobId: '1', name: 'boxes', videoFile: 'a.mp4', step: 'needs_boxes' }),
+        card({ jobId: '2', name: 'publish', videoFile: 'b.mp4', step: 'ready_to_publish' }),
+        card({ jobId: '3', name: 'video', videoFile: null, status: 'COMPLETED', step: 'needs_video' }),
+      ]),
+    );
+    await userEvent.click(within(await screen.findByRole('row', { name: /boxes/ })).getByRole('button', { name: 'Annotate, boxes' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/jobs/1/annotate'));
+    await router.navigate({ to: '/jobs' });
+    await userEvent.click(within(await screen.findByRole('row', { name: /publish/ })).getByRole('button', { name: 'Publish, publish' }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ publish: true }));
+    await router.navigate({ to: '/jobs' });
+    await userEvent.click(within(await screen.findByRole('row', { name: /video/ })).getByRole('button', { name: 'Choose video, video' }));
+    // The job index opens the job where it was left; with no workspace mocked it lands on its first step.
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/jobs\/3/));
+  });
+
+  it('offers no next-step button while the job uploads in this tab', async () => {
+    await renderWithManager(
+      <JobTable cards={[jobCard({ jobId: '1001', videoFile: null, name: 'street', step: 'needs_video' })]} />,
+      stubManager([uploadEntry({ jobId: '1001', phase: 'uploading', sent: 43, total: 100 })]),
+    );
+    const row = screen.getByRole('row', { name: /#1001/ });
+    expect(within(row).queryByRole('button', { name: /Choose video/ })).toBeNull();
+    expect(within(row).getByText('Uploading 43%')).toBeInTheDocument();
+  });
+
+  it('fills the three bars from the step: the step in progress at the live percent', async () => {
+    await renderApp('/jobs', withJobs([card({ jobId: '1', name: 'run', status: 'TRACKING', videoFile: 'a.mp4', step: 'tracking', live: { percent: 42, stage: 'tracking' } })]));
+    const row = await screen.findByRole('row', { name: /run/ });
+    const bar = within(row).getByRole('img', { name: /Annotate, Track, Review/ });
+    const fills = [...bar.querySelectorAll<HTMLElement>(':scope > span > i')].map((node) => node.style.width);
+    expect(fills).toEqual(['100%', '42%', '0%']);
+    expect(bar.querySelectorAll<HTMLElement>(':scope > span[data-live="true"]')).toHaveLength(1);
   });
 });
 
@@ -743,65 +898,65 @@ describe('the jobs page header', () => {
   });
 });
 
+/** A stub of the upload manager: the entries the test says are there, and nothing else. */
+function stubManager(entries: readonly UploadEntry[]): UploadManager {
+  const byJob = new Map(entries.map((entry) => [entry.jobId, entry]));
+  return {
+    subscribe: () => () => undefined,
+    getSnapshot: () => entries,
+    get: (jobId) => byJob.get(jobId),
+    list: () => entries,
+    start: () => {
+      throw new Error('the stub manager does not start uploads');
+    },
+    retry: () => null,
+    cancel: () => undefined,
+    dismiss: () => undefined,
+  };
+}
+
+function uploadEntry(over: Partial<UploadEntry> & Pick<UploadEntry, 'jobId' | 'phase'>): UploadEntry {
+  return {
+    jobName: 'street',
+    file: new File([], 'street.mp4'),
+    sent: 0,
+    total: 0,
+    mayHoldVideo: false,
+    ownsEmptyJob: false,
+    ...over,
+  };
+}
+
+/** The card() helper's inferred type lacks the schema's required name; a card handed straight to a component is typed as the schema says. */
+function jobCard(over: Record<string, unknown>): Card {
+  return card(over) as Card;
+}
+
+/** The card or the table on its own, with the upload manager the test provides. */
+async function renderWithManager(node: ReactNode, manager: UploadManager) {
+  const services: Services = {
+    api: createApi({ baseUrl: API_BASE, fetch: mockApi().fetch as typeof fetch }),
+    config: { apiBaseUrl: API_BASE },
+    auth: noAuth,
+    session: null,
+  };
+  const root = createRootRoute({ component: () => <>{node}</> });
+  const route = createRoute({ getParentRoute: () => root, path: '/', component: () => <>{node}</> });
+  const tree = root.addChildren([route]);
+  const router = createRouter({ routeTree: tree, history: createMemoryHistory({ initialEntries: ['/'] }) });
+  await router.load();
+  return render(
+    <ServicesProvider services={services}>
+      <QueryClientProvider client={createQueryClient()}>
+        <UploadManagerProvider manager={manager}>
+          <RouterProvider router={router} />
+        </UploadManagerProvider>
+      </QueryClientProvider>
+    </ServicesProvider>,
+  );
+}
+
 describe('upload status on cards and rows', () => {
-  /** A stub of the upload manager: the entries the test says are there, and nothing else. */
-  function stubManager(entries: readonly UploadEntry[]): UploadManager {
-    const byJob = new Map(entries.map((entry) => [entry.jobId, entry]));
-    return {
-      subscribe: () => () => undefined,
-      getSnapshot: () => entries,
-      get: (jobId) => byJob.get(jobId),
-      list: () => entries,
-      start: () => {
-        throw new Error('the stub manager does not start uploads');
-      },
-      retry: () => null,
-      cancel: () => undefined,
-      dismiss: () => undefined,
-    };
-  }
-
-  function uploadEntry(over: Partial<UploadEntry> & Pick<UploadEntry, 'jobId' | 'phase'>): UploadEntry {
-    return {
-      jobName: 'street',
-      file: new File([], 'street.mp4'),
-      sent: 0,
-      total: 0,
-      mayHoldVideo: false,
-      ownsEmptyJob: false,
-      ...over,
-    };
-  }
-
-  /** The card() helper's inferred type lacks the schema's required name; a card handed straight to a component is typed as the schema says. */
-  function jobCard(over: Record<string, unknown>): Card {
-    return card(over) as Card;
-  }
-
-  /** The card or the table on its own, with the upload manager the test provides. */
-  async function renderWithManager(node: ReactNode, manager: UploadManager) {
-    const services: Services = {
-      api: createApi({ baseUrl: API_BASE, fetch: mockApi().fetch as typeof fetch }),
-      config: { apiBaseUrl: API_BASE },
-      auth: noAuth,
-      session: null,
-    };
-    const root = createRootRoute({ component: () => <>{node}</> });
-    const route = createRoute({ getParentRoute: () => root, path: '/', component: () => <>{node}</> });
-    const tree = root.addChildren([route]);
-    const router = createRouter({ routeTree: tree, history: createMemoryHistory({ initialEntries: ['/'] }) });
-    await router.load();
-    return render(
-      <ServicesProvider services={services}>
-        <QueryClientProvider client={createQueryClient()}>
-          <UploadManagerProvider manager={manager}>
-            <RouterProvider router={router} />
-          </UploadManagerProvider>
-        </QueryClientProvider>
-      </ServicesProvider>,
-    );
-  }
-
   it('shows Uploading with the percent on a card whose job uploads in this tab', async () => {
     await renderWithManager(
       <JobCard card={jobCard({ jobId: '1001', videoFile: null, name: 'street' })} />,
