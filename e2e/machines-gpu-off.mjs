@@ -1,4 +1,4 @@
-// Browser check for the GPU-turned-off tag on Linked Resources (Settings): a machine whose connector
+// Browser check for the GPU-turned-off tag on Linked Resources: a machine whose connector
 // has one GPU turned off shows "Off on this machine" next to that GPU only. The API is mocked from the
 // app's own fixtures, so nothing needs signing in. Files land in e2e/out/machines-gpu-off*.png.
 import { launch } from './browser.mjs';
@@ -41,7 +41,7 @@ const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) 
 for (const theme of ['light', 'dark']) {
   await page.emulateMedia({ colorScheme: theme });
   await page.goto(`${APP}/settings/machines`);
-  await page.waitForSelector('.machines-row-gpu-item', { timeout: 15000 });
+  await page.waitForSelector('.machines-gpu', { timeout: 15000 });
   await page.waitForTimeout(600);
   await page.screenshot({ path: `e2e/out/machines-gpu-off${theme === 'dark' ? '-dark' : ''}.png` });
 }
@@ -49,11 +49,11 @@ for (const theme of ['light', 'dark']) {
 // The tag appears exactly once, on the turned-off GPU (the RTX 3060), not the RTX 5080.
 await page.emulateMedia({ colorScheme: 'light' });
 await page.goto(`${APP}/settings/machines`);
-await page.waitForSelector('.machines-row-gpu-item', { timeout: 15000 });
+await page.waitForSelector('.machines-gpu', { timeout: 15000 });
 const tags = page.getByText('Off on this machine', { exact: true });
 check((await tags.count()) === 1, '"Off on this machine" appears exactly once');
-const offItem = page.locator('.machines-row-gpu-item', { hasText: 'NVIDIA GeForce RTX 3060' });
-const onItem = page.locator('.machines-row-gpu-item', { hasText: 'NVIDIA GeForce RTX 5080' });
+const offItem = page.locator('.machines-gpu', { hasText: 'NVIDIA GeForce RTX 3060' });
+const onItem = page.locator('.machines-gpu', { hasText: 'NVIDIA GeForce RTX 5080' });
 check((await offItem.locator('text=Off on this machine').count()) === 1, 'the tag sits with the RTX 3060');
 check((await onItem.locator('text=Off on this machine').count()) === 0, 'no tag on the RTX 5080');
 

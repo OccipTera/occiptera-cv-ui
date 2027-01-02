@@ -3,8 +3,8 @@
 .add-machine-step { display: flex; gap: 12px; }
 .add-machine-step-num {
   width: 26px; height: 26px; flex: none; border-radius: 999px;
-  background: var(--accent-soft); color: var(--accent-text);
-  font-weight: 700; font-size: var(--text-sm);
+  background: var(--sunken); color: var(--text);
+  font-weight: 600; font-size: var(--text-xs);
   display: flex; align-items: center; justify-content: center;
 }
 .add-machine-step-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
@@ -15,9 +15,9 @@
 
 .add-machine-code {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--sunken);
+  padding: 10px 12px 10px 14px; border: 1px solid var(--border-strong); border-radius: var(--r-panel); background: var(--surface);
 }
-.add-machine-code-text { font-family: var(--mono); font-size: 30px; font-weight: 700; letter-spacing: 0.14em; margin-right: auto; }
+.add-machine-code-text { font-family: var(--mono); font-size: 18px; font-weight: 700; letter-spacing: 0.1em; margin-right: auto; }
 .add-machine-code-countdown { font-size: var(--text-sm); }
 .add-machine-code-expired { font-weight: 600; }
 
@@ -34,11 +34,13 @@
   display: flex; align-items: center; gap: 12px;
   padding: 12px 14px; border-radius: var(--r-panel);
 }
-.add-machine-waiting { border: 1px dashed var(--border-strong); }
-.add-machine-waiting svg { width: 18px; height: 18px; color: var(--accent); }
-.add-machine-connected { border: 1px solid color-mix(in srgb, var(--success) 40%, var(--border)); background: var(--success-soft); }
+.add-machine-waiting { padding: 0; gap: 8px; font-size: var(--text-sm); color: var(--muted); }
+.add-machine-waiting-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); animation: add-machine-pulse 1.8s ease-in-out infinite; }
+@keyframes add-machine-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .add-machine-waiting-dot { animation: none; } }
+.add-machine-connected { border: 1px solid var(--border); background: var(--surface); }
 .add-machine-connected > svg { width: 20px; height: 20px; color: var(--success); flex: none; }
-.add-machine-connected-title { font-weight: 600; color: var(--success); }
+.add-machine-connected-title { font-weight: 600; }
 .add-machine-connected-sub { font-size: var(--text-sm); color: var(--muted); }
 
 .spin { animation: add-machine-spin 1.2s linear infinite; }

@@ -11,11 +11,17 @@ export const machineGpuSchema = z.object({
   vramMb: z.number(),
   freeVramMb: z.number().nullish().catch(null),
   disabled: z.boolean().optional().catch(false),
+  /** The GPU's own id, when the API sends one (it lets a run be shown on the GPU it runs on). */
+  deviceId: z.string().nullish().catch(null),
 });
 
 export const machineCurrentRunSchema = z.object({
   jobId: z.string(),
   kind: z.string(),
+  /** The run's id, to find its name and percent in `/me/activity`. */
+  runId: z.string().nullish().catch(null),
+  /** The GPU the run asked for, when it asked for one. */
+  deviceId: z.string().nullish().catch(null),
 });
 
 export const machineSchema = z.object({

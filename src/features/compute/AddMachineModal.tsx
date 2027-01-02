@@ -96,7 +96,7 @@ export function AddMachineModal({ onClose }: { onClose: () => void }) {
           <div className="add-machine-step-body">
             <div>
               <div className="add-machine-step-title">Download the connector</div>
-              <div className="muted add-machine-step-sub">On the computer with the NVIDIA GPU. About 60 MB; the installer asks for administrator once.</div>
+              <div className="muted add-machine-step-sub">On the computer with the NVIDIA GPU. About 60 MB. Windows asks for administrator once.</div>
             </div>
             <div className="add-machine-download">
               {downloadUrl ? (
@@ -108,7 +108,9 @@ export function AddMachineModal({ onClose }: { onClose: () => void }) {
                 <span className="muted">Download the connector from the documentation site.</span>
               )}
               {linuxUrl ? (
-                <a href={linuxUrl}>Linux build</a>
+                <a className="btn btn-secondary" href={linuxUrl}>
+                  Linux
+                </a>
               ) : null}
               {!downloadUrl && docsUrl ? (
                 <a href={docsUrl}>Documentation</a>
@@ -122,7 +124,7 @@ export function AddMachineModal({ onClose }: { onClose: () => void }) {
           <div className="add-machine-step-body">
             <div>
               <div className="add-machine-step-title">Pair it with this code</div>
-              <div className="muted add-machine-step-sub">Paste it into the OccipLab Connector window that opens after you install. The code works once.</div>
+              <div className="muted add-machine-step-sub">Paste it into the window that opens after you install. It works once.</div>
             </div>
             {createCode.isPending ? (
               <div className="add-machine-code" role="status">
@@ -164,23 +166,27 @@ export function AddMachineModal({ onClose }: { onClose: () => void }) {
         <li className="add-machine-step">
           <span className="add-machine-step-num" aria-hidden="true">3</span>
           <div className="add-machine-step-body">
-            {appeared ? (
-              <div className="add-machine-connected" role="status">
-                <Check aria-hidden="true" />
-                <div>
-                  <div className="add-machine-connected-title">{appeared.name} is connected</div>
-                  <div className="add-machine-connected-sub">{gpuLine(appeared)}. Choose Linked Resources on Track or Train.</div>
+            <div>
+              <div className="add-machine-step-title">{appeared ? 'Ready to use' : 'Wait for it here'}</div>
+              <div className="muted add-machine-step-sub">{appeared ? 'Choose Linked Resources when you track or train.' : 'This updates by itself once the connector has paired.'}</div>
+            </div>
+            {/* One live region: the machine that connects is announced, the countdown above is not. */}
+            <div role="status">
+              {appeared ? (
+                <div className="add-machine-connected">
+                  <Check aria-hidden="true" />
+                  <div>
+                    <div className="add-machine-connected-title">{appeared.name} is connected</div>
+                    <div className="add-machine-connected-sub">{gpuLine(appeared)}</div>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className="add-machine-waiting" role="status">
-                <LoaderCircle className="spin" aria-hidden="true" />
-                <div>
-                  <div className="add-machine-step-title">Waiting for your machine…</div>
-                  <div className="muted add-machine-step-sub">This updates by itself as soon as the connector has paired.</div>
+              ) : (
+                <div className="add-machine-waiting">
+                  <span className="add-machine-waiting-dot" aria-hidden="true" />
+                  Waiting
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </li>
       </ol>

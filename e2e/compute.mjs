@@ -131,7 +131,7 @@ await page.goto((process.env.APP ?? 'http://localhost:5173') + '/settings/machin
 await page.waitForSelector('.machines-page', { timeout: 15000 });
 await page.waitForSelector('.machines-empty', { timeout: 15000 });
 await page.screenshot({ path: 'e2e/out/compute-empty.png' });
-await page.getByRole('button', { name: 'Add a machine' }).click();
+await page.getByRole('button', { name: 'Add a machine' }).first().click();
 const dialog = page.getByRole('dialog', { name: 'Add a machine' });
 await dialog.getByText('Download the connector').waitFor({ timeout: 15000 });
 // The download link points at the configured connector.
@@ -144,7 +144,7 @@ await page.screenshot({ path: 'e2e/out/compute-modal.png' });
 await dialog.getByText('Desk PC is connected').waitFor({ timeout: 15000 });
 check(true, 'the machine appears once it pairs');
 await dialog.getByRole('button', { name: 'Done' }).click();
-await page.waitForSelector('.machines-row', { timeout: 15000 });
+await page.waitForSelector('.machines-card', { timeout: 15000 });
 check(true, 'the machine is in the list');
 await page.screenshot({ path: 'e2e/out/compute-list.png' });
 
