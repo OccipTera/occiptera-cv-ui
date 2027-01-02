@@ -160,7 +160,7 @@ export function ExportToolPage() {
             onChange={change}
             linkFor={(d) => ({ to: '/tools/export', search: { dataset: d.datasetId, version: d.newestVersion?.versionId ?? '', ...(from ? { from } : {}) } })}
             warnings={warnings}
-            healthLink={selected ? { to: '/datasets/$datasetId/$versionId/health', params: { datasetId, versionId: selected.versionId } } : { to: '/datasets/$datasetId', params: { datasetId } }}
+            healthLink={selected ? { to: '/datasets/$datasetId', params: { datasetId }, search: { version: selected.versionId, tab: 'health' } } : { to: '/datasets/$datasetId', params: { datasetId } }}
             versionsLoading={versions.isPending && Boolean(datasetId)}
             versionsError={versions.isError}
             onRetryVersions={() => void versions.refetch()}

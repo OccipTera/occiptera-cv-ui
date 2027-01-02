@@ -204,10 +204,10 @@ export function DatasetPage() {
         <div className="ds-actions">
           {ready && selected ? (
             <>
-              <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId: selected.versionId, optionId: 'evaluate-model' }} className="btn">
+              <Link to="/tools/evaluate" search={{ dataset: datasetId, version: selected.versionId }} className="btn">
                 Evaluate
               </Link>
-              <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId: selected.versionId, optionId: 'export' }} className="btn">
+              <Link to="/tools/export" search={{ dataset: datasetId, version: selected.versionId }} className="btn">
                 Export
               </Link>
               <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId, versionId: selected.versionId, optionId: 'train' }} className="btn btn-primary">

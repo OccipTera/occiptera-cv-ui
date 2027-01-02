@@ -575,6 +575,12 @@ describe('the Runs and Compute cards', () => {
     expect(within(runs).getByText('Nothing is running. Start tracking from a job, or train a model from a dataset.')).toBeInTheDocument();
   });
 
+  it('offers the All runs link to the Runs page', async () => {
+    await renderApp('/', homeWith([]));
+    const runs = await screen.findByRole('region', { name: 'Runs' });
+    expect(within(runs).getByRole('link', { name: 'All runs' })).toHaveAttribute('href', '/runs');
+  });
+
   it('shows Stop only on the cancellable rows and posts the cancel call of its kind', async () => {
     const mock = homeWith([
       { runId: 't1', jobId: '2', jobName: 'Harbour', kind: 'tracking', state: 'RUNNING', percent: 42, ended: false, cancellable: true },

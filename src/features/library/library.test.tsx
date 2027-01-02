@@ -214,7 +214,7 @@ describe('the Datasets library', () => {
     const preview = screen.getByRole('complementary', { name: 'Preview' });
     expect(within(preview).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/datasets/ds_1');
     expect(within(preview).getByRole('link', { name: 'Train' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/train');
-    expect(within(preview).getByRole('link', { name: 'Export' })).toHaveAttribute('href', '/datasets/ds_1/dsv_2/export');
+    expect(within(preview).getByRole('link', { name: 'Export' })).toHaveAttribute('href', '/tools/export?dataset=ds_1&version=dsv_2');
   });
 
   it('disables Train and Export with the reason when the newest version is not ready', async () => {

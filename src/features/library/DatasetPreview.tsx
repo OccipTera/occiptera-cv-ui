@@ -111,7 +111,7 @@ export function DatasetPreview({ dataset, palette }: { dataset: Dataset; palette
             </button>
           )}
           {canAct ? (
-            <Link to="/datasets/$datasetId/$versionId/$optionId" params={{ datasetId: dataset.datasetId, versionId, optionId: 'export' }} className="btn">
+            <Link to="/tools/export" search={{ dataset: dataset.datasetId, version: versionId }} className="btn">
               <Package aria-hidden="true" />
               Export
             </Link>
