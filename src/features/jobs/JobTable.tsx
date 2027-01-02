@@ -3,21 +3,25 @@ import { Clapperboard } from 'lucide-react';
 import { useUpload } from '@/features/uploads/UploadManagerProvider.tsx';
 import { jobDisplayName, relativeTime } from '@/shared/lib/format.ts';
 import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
-import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
+import { Button } from '@/shared/ui/Button.tsx';
 import '@/shared/ui/Table.css';
-import { cardStatus } from './JobCard.tsx';
 import { JobMenu } from './JobMenu.tsx';
-import { type JobCard as Card } from './model.ts';
+import { JobStatusLine } from './JobStatusLine.tsx';
+import { barSegments, createdLabel, type JobCard as Card, statusLine } from './model.ts';
+import { type NextTarget, nextStepFor } from './steps.ts';
 import './JobCard.css';
+import './JobsPage.css';
 
-/** One row of the table. It reads the job's own upload, so the hook lives here, not in the map above. */
+/** One row of the table: the picture, the name and id, the state with its three bars, the objects, the dataset, the created date and the next step. */
 function JobRow({ card, onOpen }: { card: Card; onOpen: () => void }) {
   const upload = useUpload(card.jobId);
   const name = jobDisplayName(card);
-  const { status } = cardStatus(card, upload);
+  const line = statusLine(card, upload);
+  const next = nextStepFor(card, upload !== undefined);
+  const published = card.published;
   return (
     <tr className="clickable" onClick={onOpen}>
-      <td>
+      <th scope="row">
         <div className="dt-name">
           {card.thumbnailUrl ? (
             <AuthedImage className="dt-thumb" src={card.thumbnailUrl} alt="" onFail={() => undefined} />
@@ -33,39 +37,64 @@ function JobRow({ card, onOpen }: { card: Card; onOpen: () => void }) {
             <span className="mono">#{card.jobId}</span>
           </span>
         </div>
-      </td>
+      </th>
       <td>
-        <div className="jt-status">
-          <StatusBadge status={status.key} label={status.label} />
-        </div>
+        <JobStatusLine line={line} segments={barSegments(card)} />
       </td>
-      <td className="num">{card.objectsCount}</td>
-      <td className="num muted">{card.createdAt ? relativeTime(card.createdAt) : '—'}</td>
-      <td className="num muted">{card.lastAccessedAt ? relativeTime(card.lastAccessedAt) : '—'}</td>
-      <td className="actions" onClick={(event) => event.stopPropagation()}>
-        <JobMenu jobId={card.jobId} name={name} hasVideo={Boolean(card.videoFile)} />
+      <td className="num">{card.objectsCount || '–'}</td>
+      <td>
+        {published ? (
+          <span className="jobs-dataset">
+            <Link to="/datasets/$datasetId" params={{ datasetId: published.datasetId }} search={{ version: published.versionId }} onClick={(event) => event.stopPropagation()}>
+              {published.datasetName}
+            </Link>
+            <span className="jobs-dataset-sub">
+              {published.versionName ?? `v${published.versionNumber}`}
+              {published.changedSince ? ', changed since' : ''}
+            </span>
+          </span>
+        ) : (
+          <span className="jobs-dataset-sub">None yet</span>
+        )}
+      </td>
+      <td className="num jobs-created" title={card.lastAccessedAt ? `Last opened ${relativeTime(card.lastAccessedAt)}` : undefined}>
+        {createdLabel(card.createdAt)}
+      </td>
+      <td onClick={(event) => event.stopPropagation()}>
+        <span className="jobs-next">
+          {next ? <NextButton target={next} name={name} /> : null}
+          <JobMenu jobId={card.jobId} name={name} hasVideo={Boolean(card.videoFile)} />
+        </span>
       </td>
     </tr>
   );
 }
 
-/** The jobs as a table: the video's frame, the name and id, one status, objects, dates, and the menu. */
+/** The next-step button of a row: it names the step and opens where that step lives. */
+function NextButton({ target, name }: { target: NextTarget; name: string }) {
+  const navigate = useNavigate();
+  return (
+    <Button aria-label={`${target.label}, ${name}`} onClick={() => void navigate({ to: target.to, params: target.params, search: target.search })}>
+      {target.label}
+    </Button>
+  );
+}
+
+/** The jobs as a table: the video's frame, the name and id, the state, the objects, the dataset, the created date, and the next step. */
 export function JobTable({ cards }: { cards: Card[] }) {
   const navigate = useNavigate();
   return (
     <div className="box">
       <div className="dt-wrap">
-        <table className="dt">
+        <table className="dt jl">
           <thead>
             <tr>
               <th>Job</th>
-              <th>Status</th>
+              <th>Progress</th>
               <th className="num">Objects</th>
-              <th className="num">Created</th>
-              <th className="num">Last opened</th>
-              <th className="actions">
-                <span className="visually-hidden">Actions</span>
-              </th>
+              <th>Dataset</th>
+              <th>Created</th>
+              <th>Next step</th>
             </tr>
           </thead>
           <tbody>

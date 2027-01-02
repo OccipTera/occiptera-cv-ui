@@ -1,7 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Clapperboard, Monitor } from 'lucide-react';
 import { memo, useState, type KeyboardEvent } from 'react';
-import { placementSchema } from '@/features/compute/types.ts';
 import { useUpload } from '@/features/uploads/UploadManagerProvider.tsx';
 import type { UploadEntry } from '@/features/uploads/uploadManager.ts';
 import { jobDisplayName, relativeTime } from '@/shared/lib/format.ts';
@@ -10,10 +9,12 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { statusOf } from '@/shared/ui/status.ts';
 import { JobMenu } from './JobMenu.tsx';
-import { activityText, parseActivities } from './activity.ts';
+import { JobStatusLine } from './JobStatusLine.tsx';
 import { homeStepPlan, type HomeStepEntry, type HomeStepState } from './homeSteps.ts';
-import { ACTIVE_STATUSES, parseLive, shownPercent, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
+import { ACTIVE_STATUSES, barSegments, createdLabel, machineOf, parseLive, shownPercent, statusLine, TERMINAL_STATUSES, type JobCard as Card } from './model.ts';
+import { nextStepFor } from './steps.ts';
 import './JobCard.css';
+import './JobsPage.css';
 
 /** The word beside a step's name that says where it stands, so the state is never carried by colour alone. */
 const STEP_WORDS: Record<HomeStepState, string> = { done: 'done', next: 'next', todo: 'not yet' };
@@ -48,17 +49,9 @@ export function cardStatus(card: Card, upload?: UploadEntry) {
 }
 
 /**
- * One job in a list: the video's first frame, its name, one status, the id and when it was last worked on, and a ⋯ menu. The whole
+ * One job in a list: the video's first frame, its name, its state with the three bars, the id and when it was created, and a ⋯ menu. The whole
  * card opens the job. It renders only from its card data, so when a live update patches the list, this card (and only this card) redraws.
  */
-/** The machine a run of the job is on, from the live update's placement (cloud runs send none). */
-function machineOf(card: Card): string | null {
-  const raw = card.live?.placement;
-  if (raw == null || typeof raw !== 'object') return null;
-  const parsed = placementSchema.safeParse(raw);
-  return parsed.success && parsed.data.type === 'machine' ? (parsed.data.machineName ?? null) : null;
-}
-
 export const JobCard = memo(function JobCard({ card, home = false }: { card: Card; home?: boolean }) {
   const navigate = useNavigate();
   const upload = useUpload(card.jobId);
@@ -66,10 +59,10 @@ export const JobCard = memo(function JobCard({ card, home = false }: { card: Car
   const { live, running, status } = cardStatus(card, upload);
   const [thumbFailed, setThumbFailed] = useState(false);
   const machine = machineOf(card);
-  // Work running on the job besides what the status already shows (tracking is the status badge while the job tracks).
-  const background = parseActivities(card.activity).filter((entry) => !(running && entry.kind === 'tracking'));
-  // Home's cards show the three steps and the button for the next one; the Jobs page keeps its one status.
+  // Home's cards show the three steps and the button for the next one; the Jobs page's cards show the state line and the next step's button.
   const plan = home ? homeStepPlan(card.step) : null;
+  const line = home ? null : statusLine(card, upload);
+  const next = home ? null : nextStepFor(card, upload !== undefined);
 
   const open = () => void navigate({ to: '/jobs/$jobId', params: { jobId: card.jobId } });
   const onKey = (event: KeyboardEvent) => {
@@ -95,7 +88,7 @@ export const JobCard = memo(function JobCard({ card, home = false }: { card: Car
           <span className="jc-name" title={name}>
             {name}
           </span>
-          {machine ? (
+          {home && machine ? (
             <span
               className="jc-machine-chip"
               title={`Running on ${machine}`}
@@ -142,18 +135,16 @@ export const JobCard = memo(function JobCard({ card, home = false }: { card: Car
           </>
         ) : (
           <>
-            <StatusBadge status={status.key} label={status.label} />
-            {background.length > 0 ? (
-              <ul className="jc-activity" aria-label="Running in the background">
-                {background.map((entry) => (
-                  <li key={entry.kind}>{activityText(entry)}</li>
-                ))}
-              </ul>
-            ) : null}
             <span className="jc-meta">
-              #{card.jobId} · {card.objectsCount} object{card.objectsCount === 1 ? '' : 's'}
-              {card.lastAccessedAt || card.createdAt ? ` · ${relativeTime(card.lastAccessedAt ?? card.createdAt)}` : ''}
+              #{card.jobId}, {card.objectsCount} object{card.objectsCount === 1 ? '' : 's'}
+              {card.createdAt ? `, ${createdLabel(card.createdAt)}` : ''}
             </span>
+            {line ? <JobStatusLine line={line} segments={barSegments(card)} /> : null}
+            {next ? (
+              <Button className="home-step-button" onClick={(event) => { event.stopPropagation(); void navigate({ to: next.to, params: next.params, search: next.search }); }}>
+                {next.label}
+              </Button>
+            ) : null}
           </>
         )}
       </div>

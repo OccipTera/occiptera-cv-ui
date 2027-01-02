@@ -52,6 +52,11 @@ What each script covers:
   themes at 1440x1130, 1280x800 and 390x844 (`$SHOTS_DIR`, default `H:/occiptera-cv-workspace/.qwen/acceptance/834-screens/`, as
   `datasets-<state>-<theme>-<width>.png`), for comparing with `docs/design/784-datasets-tools-runs/mocks/`.
 - `cards.mjs`: a running job's card moves on Home and on All jobs from the live update stream.
+- `jobs-list.mjs`: the Jobs list (design 788): the filter strip's counts add up to All jobs, a filter click changes the address and the
+  request (`step=`), pressing the chosen filter again returns to All, an old address value opens the nearest new filter, the next-step
+  buttons open where the step lives, the search narrows the list, the live update moves the running job, and dropping a video opens the
+  New job dialog; one screenshot per state (`e2e/out/jobs-list-<state>.png`), for comparing with
+  `docs/design/788-jobs-and-job-page/mocks/`.
 - `review-states.mjs`: one screenshot per state and theme of the Review views (All frames and Flagged: ready, loading, error,
   zoomed) and the New job dialog (default, too-large, beyond-tested), at the owner's mock pixel size (`e2e/out/review-frames-*.png`,
   `e2e/out/upload-limits-*.png`), for comparing the look against `docs/design/74-video-review-performance/mocks/`.

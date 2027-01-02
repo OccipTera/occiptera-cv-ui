@@ -2,7 +2,7 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { Api } from '@/shared/api/client.ts';
 
 export interface JobFilters {
-  /** all, draft, completed, progress, failed or cancelled. */
+  /** `all`, or one of the API's step words (needs_video … published); the address calls it `status`. */
   status: string;
   search: string;
 }
@@ -27,7 +27,7 @@ export function jobsListOptions(api: Api, filters: JobFilters, limit: number = P
         params: {
           query: {
             limit,
-            ...(filters.status !== 'all' ? { status: filters.status } : {}),
+            ...(filters.status !== 'all' ? { step: filters.status } : {}),
             ...(filters.search.trim() ? { search: filters.search.trim() } : {}),
             ...(pageParam ? { cursor: pageParam } : {}),
           },

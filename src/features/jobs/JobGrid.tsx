@@ -11,17 +11,18 @@ interface Props {
   filters: JobFilters;
   /** Show only the first page, without "Load more" (Home's recent jobs). */
   limit?: number;
-  emptyText?: string;
   /** A card placed before the jobs (the upload card on Home, "Start a new job" on All jobs). */
   leading?: ReactNode;
   /** Told how many jobs match (All jobs shows the count). */
   onTotal?: (total: number) => void;
+  /** Told the counts per step of the first page (the filter strip), and whether the list is still loading or failed. */
+  onStepCounts?: (counts: Record<string, number> | null, phase: 'loading' | 'ready' | 'failed') => void;
   /** Cards (the default) or a table. */
   view?: 'grid' | 'list';
 }
 
 /** The grid of job cards. Further pages load on their own as you scroll to the end, or with "Load more". */
-export function JobGrid({ filters, limit, emptyText = 'No jobs yet.', leading, onTotal, view = 'grid' }: Props) {
+export function JobGrid({ filters, limit, leading, onTotal, onStepCounts, view = 'grid' }: Props) {
   const api = useApi();
   const query = useInfiniteQuery(jobsListOptions(api, filters, limit));
   const sentinel = useRef<HTMLDivElement>(null);
@@ -31,6 +32,10 @@ export function JobGrid({ filters, limit, emptyText = 'No jobs yet.', leading, o
   useEffect(() => {
     if (total !== undefined) onTotal?.(total);
   }, [total, onTotal]);
+
+  useEffect(() => {
+    onStepCounts?.(query.data?.pages[0]?.stepCounts ?? null, query.isPending ? 'loading' : query.isError ? 'failed' : 'ready');
+  }, [query.data, query.isPending, query.isError, onStepCounts]);
 
   // Scrolling to the end brings the next page in (where the browser can tell us).
   useEffect(() => {
@@ -59,9 +64,17 @@ export function JobGrid({ filters, limit, emptyText = 'No jobs yet.', leading, o
   }
 
   const cards = query.data.pages.flatMap((page) => page.items);
+  if (cards.length === 0) {
+    return (
+      <div className="box jobs-empty">
+        <h2>No job matches</h2>
+        <p>Try another step or search, or drop a video here to start a job.</p>
+      </div>
+    );
+  }
   return (
     <>
-      {view === 'list' && cards.length > 0 ? (
+      {view === 'list' ? (
         <>
           <JobTable cards={cards} />
           {!limit && hasNextPage ? <div ref={sentinel} className="jobs-scroll-sentinel" aria-hidden="true" /> : null}
@@ -72,7 +85,6 @@ export function JobGrid({ filters, limit, emptyText = 'No jobs yet.', leading, o
           {cards.map((card) => (
             <JobCard key={card.jobId} card={card} />
           ))}
-          {cards.length === 0 ? <p className="home-empty">{emptyText}</p> : null}
           {!limit && hasNextPage ? <div ref={sentinel} className="jobs-scroll-sentinel" aria-hidden="true" /> : null}
         </div>
       )}

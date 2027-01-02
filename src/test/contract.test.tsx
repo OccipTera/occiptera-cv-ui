@@ -20,13 +20,13 @@ describe('against real API responses', () => {
     await renderApp('/jobs', mock);
 
     const done = await screen.findByRole('row', { name: /clip-1001/ });
-    expect(within(done).getByText('Ready')).toBeInTheDocument();
+    expect(within(done).getByText('Needs boxes')).toBeInTheDocument();
     expect(within(done).queryByRole('progressbar')).toBeNull();
 
     const running = screen.getByRole('row', { name: /clip-1002/ });
     // A running job wears its status badge (the percent in the label); the row has no progress bar.
     expect(within(running).queryByRole('progressbar')).toBeNull();
-    expect(within(running).getByText('Tracking 42%')).toBeInTheDocument();
+    expect(within(running).getByText(/Tracking,? 42%/)).toBeInTheDocument();
   });
 
   // A new draft has status QUEUED on the server, but nothing is waiting to run.
@@ -34,7 +34,9 @@ describe('against real API responses', () => {
     const mock = mockApi();
     mock.on('GET', '/api/v1/jobs', () => jobsList);
     await renderApp('/jobs', mock);
-    expect(within(await screen.findByRole('row', { name: /clip-1003/ })).getByText('Draft')).toBeInTheDocument();
+    const row = await screen.findByRole('row', { name: /clip-1003/ });
+    expect(within(row).getByText('Needs boxes')).toBeInTheDocument();
+    expect(within(row).queryByText('Queued')).toBeNull();
   });
 
   it('opens a job whose details use the server field names, and applies its workflow', async () => {
