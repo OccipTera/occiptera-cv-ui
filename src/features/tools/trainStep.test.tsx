@@ -123,4 +123,21 @@ describe('the Train tool page, chooser', () => {
     await renderApp('/tools/train', mock);
     expect(screen.getByRole('status', { name: 'Loading datasets' })).toBeInTheDocument();
   });
+
+  it('shows the first sample as a thumbnail and the health word at the right when the dataset carries them', async () => {
+    await renderApp(
+      '/tools/train',
+      server([
+        dataset({ samples: [{ frame: 1, jobId: '1003', previewUrl: '/api/v1/jobs/1003/thumbnail', boxes: [], findings: [], split: 'train' }], health: { state: 'ready', warnings: 2 } }),
+        dataset({ datasetId: 'ds_2', name: 'no-sample', samples: [], health: null, newestVersion: { versionId: 'dsv_2', jobId: '1005', datasetId: 'ds_2', number: 1, name: 'v1', notes: '', createdAt: '2026-12-20T00:00:00Z', source: 'draft', state: 'ready', error: null, frameCount: 419, classCounts: { car: 250 }, split: null, sizeBytes: 0 } }),
+      ]),
+    );
+    await waitFor(() => expect(readyRows()).toHaveLength(2));
+    // The row with a sample shows its picture; the row without keeps the neutral placeholder.
+    expect(document.querySelectorAll('.train-ds-pic img')).toHaveLength(1);
+    expect(document.querySelectorAll('.train-ds-pic svg')).toHaveLength(1);
+    // The health word uses the library's wording; a dataset without health keeps its version at the right.
+    expect(within(slot()).getByText('2 warnings')).toBeInTheDocument();
+    expect(within(slot()).getByText('v1')).toBeInTheDocument();
+  });
 });

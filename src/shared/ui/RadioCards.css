@@ -20,3 +20,9 @@
 .radio-card[data-state='checked'] .radio-card-dot { border: 5px solid var(--accent); }
 .radio-card-title { font-weight: 600; }
 .radio-card-description { grid-column: 2; color: var(--muted); font-size: var(--text-xs); }
+/* The segmented variant of the preset cards (#845d): one row of the labels across the column, the chosen
+   preset's sentence muted under it. The panel's heading names the group, so no label row is drawn. */
+.preset-segmented { display: flex; flex-direction: column; gap: 6px; }
+.preset-segmented .segmented { width: 100%; }
+.preset-segmented .segmented-item { flex: 1; justify-content: center; }
+.preset-segmented-note { margin: 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.45; }

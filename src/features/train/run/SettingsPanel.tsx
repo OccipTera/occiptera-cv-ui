@@ -3,7 +3,7 @@ import { ChevronRight, Lock, PanelRightClose, SlidersHorizontal } from 'lucide-r
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Select } from '@/shared/ui/Select.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
-import type { ContractParameter, ContractPreset } from '../contract.ts';
+import { relativeTimeLine, type ContractParameter, type ContractPreset } from '../contract.ts';
 import { ParameterField } from '../ParameterField.tsx';
 import { PresetCards } from '../PresetCards.tsx';
 import './SettingsPanel.css';
@@ -79,6 +79,9 @@ export interface SettingsPanelProps {
   recommendedFor?: (parameter: ContractParameter) => string | undefined;
   /** The error of one parameter's value, in the unlocked mode, under its field. */
   errors?: Partial<Record<string, string>>;
+  /** True on the Train tool page: the panel column runs the full height of the content area, down to the
+   *  window bottom, with a single divider on its left instead of the card's border (the mock's panel). */
+  fullHeight?: boolean;
 }
 
 /** One read-only line of the locked panel: its key in the muted column, its value in the tabular one. */
@@ -117,6 +120,7 @@ export function SettingsPanel({
   whereControl,
   recommendedFor,
   errors,
+  fullHeight = false,
 }: SettingsPanelProps) {
   const [hidden, setHidden] = useState(readStripHidden);
   const toggle = () => {
@@ -127,6 +131,8 @@ export function SettingsPanel({
   const plain = parameters.filter((parameter) => !parameter.advanced);
   const advanced = parameters.filter((parameter) => parameter.advanced);
   const chosenPreset = presets.find((entry) => entry.id === preset);
+  // The preset the contract marks as the default: the relative-time line of a preset is measured against it.
+  const baseline = presets.find((entry) => entry.default);
 
   if (hidden) {
     return (
@@ -151,7 +157,7 @@ export function SettingsPanel({
   );
 
   return (
-    <aside className="setpanel" aria-label={title}>
+    <aside className={fullHeight ? 'setpanel setpanel-page' : 'setpanel'} aria-label={title}>
       <div className="setpanel-head">
         {locked ? <Lock aria-hidden="true" /> : <SlidersHorizontal aria-hidden="true" />}
         <h2>{title}</h2>
@@ -174,7 +180,17 @@ export function SettingsPanel({
                   value={preset ?? ''}
                   onChange={onPresetChange}
                   label="Preset"
-                  cards={presets.map((entry) => ({ id: entry.id, label: entry.label, description: entry.help }))}
+                  variant="segmented"
+                  cards={presets.map((entry) => ({
+                    id: entry.id,
+                    label: entry.label,
+                    description: (
+                      <>
+                        {entry.help}
+                        {relativeTimeLine(entry, baseline) ? <span className="preset-time">{relativeTimeLine(entry, baseline)}</span> : null}
+                      </>
+                    ),
+                  }))}
                 />
               )}
             </section>

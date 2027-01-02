@@ -186,6 +186,7 @@ export function TrainToolPage() {
       </div>
       <SettingsPanel
         title="Settings"
+        fullHeight
         loading={form.contractLoading || form.modelsLoading}
         customNote={
           form.isCustom && form.selectedPreset ? (
@@ -221,7 +222,7 @@ export function TrainToolPage() {
             />
           </>
         }
-        modelNote={<ModelLicence licence={form.licenceOf(form.chosenModel)} contract={form.contract} loading={form.modelsLoading || form.contractLoading} failed={form.modelsFailed} />}
+        modelNote={<ModelLicence compact licence={form.licenceOf(form.chosenModel)} contract={form.contract} loading={form.modelsLoading || form.contractLoading} failed={form.modelsFailed} />}
         whereControl={
           form.hasMachines ? (
             <ComputeTargetPicker kind="training.run" value={form.targetValueNow} onChange={form.pickTarget} startError={form.startError} />

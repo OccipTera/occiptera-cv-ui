@@ -3,7 +3,10 @@ import { Link, type LinkProps } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Image as ImageIcon } from 'lucide-react';
 import { useApi } from '@/app/services.tsx';
+import { HealthWords } from '@/features/library/DatasetPreview.tsx';
+import { samplePictures } from '@/features/library/datasetRows.ts';
 import { libraryDatasetsOptions } from '@/features/library/queries.ts';
+import { AuthedImage } from '@/shared/ui/AuthedImage.tsx';
 import { SearchInput } from '@/shared/ui/Field.tsx';
 import { EmptyState } from '@/shared/ui/EmptyState.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
@@ -20,15 +23,18 @@ function factLine(d: { frameCount: number; classCounts?: Record<string, number> 
   return d.sourceVideo ? `${base}, from ${d.sourceVideo}` : base;
 }
 
-/** One dataset row: the neutral picture placeholder, the name and its fact line, and the version (or the reason it cannot start). */
+/** One dataset row: its first sample as a thumbnail (the neutral placeholder when it has none), the name and
+ *  its fact line, and at the right the health word when the dataset carries one, else the version (or the
+ *  reason it cannot start). */
 function DatasetRow({ d, linkFor }: { d: DatasetItem; linkFor: (d: DatasetItem) => LinkProps }) {
   const version = d.newestVersion;
   const ready = version !== undefined && version !== null && version.state === 'ready';
-  const right = ready ? (version!.name ?? '') : version === undefined || version === null ? 'No version yet' : `Not ready: ${version.state}`;
+  const thumb = samplePictures(d)[0]?.previewUrl ?? null;
+  const right = ready ? (d.health != null ? <HealthWords health={d.health} /> : (version!.name ?? '')) : version === undefined || version === null ? 'No version yet' : `Not ready: ${version.state}`;
   const row = (
     <>
       <span className="train-ds-pic" aria-hidden="true">
-        <ImageIcon />
+        {thumb ? <AuthedImage src={thumb} alt="" /> : <ImageIcon />}
       </span>
       <span className="train-ds-text">
         <span className="train-ds-name">{d.name}</span>
