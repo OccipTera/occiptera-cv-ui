@@ -26,6 +26,9 @@ const runMetrics = () => (state.runState === 'detection' ? fx('training-run-comp
 
 const modelDetail = () => ({ runId: 'run-1', jobId: '1001', datasetId: 'ds_1', datasetName: 'clip', versionId: 'dsv_1', versionName: 'first cut', versionNumber: 1, modelId: 'timm-convnext-tiny', status: 'COMPLETED', settings: { modelId: 'timm-convnext-tiny', epochs: 50, batchSize: 64, imageSize: 224 }, startedAt: '2026-11-19T10:00:00+00:00', finishedAt: '2026-11-19T11:00:00+00:00', finalMetrics: { top1Accuracy: 0.92 }, hasWeights: true });
 
+// The version the Train tool opens on: the address names it, and the versions list carries it as ready.
+const versionDetail = { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } };
+
 const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
 
@@ -52,8 +55,13 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/me/activity') return json(route, { items: [], recent: [], activitySeenAt: null });
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
+  // The side panel reads the datasets and models lists on every page; the model page reads the try-outs.
+  if (p === '/api/v1/datasets') return json(route, { items: [], total: 0, nextCursor: null });
+  if (p === '/api/v1/models') return json(route, []);
+  if (p === '/api/v1/training-runs/run-1/predictions') return json(route, { runnable: true, reason: null, message: null, items: [] });
   if (p === '/api/v1/datasets/ds_1') return json(route, { datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false, versionCount: 1 });
-  if (p === '/api/v1/datasets/ds_1/versions/dsv_1') return json(route, { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } });
+  if (p === '/api/v1/datasets/ds_1/versions') return json(route, { items: [versionDetail] });
+  if (p === '/api/v1/datasets/ds_1/versions/dsv_1') return json(route, versionDetail);
   if (p === '/api/v1/datasets/ds_1/versions/dsv_1/outputs') {
     const run1 = state.runState === 'running'
       ? { outputId: 'run-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: 'timm-convnext-tiny' }, state: 'TRAINING', percent: 24, createdAt: '2026-11-14T10:00:00+00:00', endedAt: null, error: null, result: null }
@@ -62,12 +70,15 @@ await page.route('http://api.test/**', async (route) => {
   }
   if (p === '/api/v1/compute/targets') return json(route, { default: 'cloud', targets: [{ type: 'cloud', available: true }] });
   if (p === '/api/v1/compute/machines') return json(route, { items: [] });
+  if (p === '/api/v1/compute/workloads') return json(route, []);
+  if (p === '/api/v1/runs') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/catalog/training-models') return json(route, fx('training-models.json'));
   if (p === '/api/v1/catalog/training-contract') return json(route, fx('training-contract.json'));
   if (p === '/api/v1/models/run-1') return json(route, modelDetail());
   // The job's run list carries the time left of a running run (a fixture ETA of 40 minutes, with the run well past 10%).
   if (p === '/api/v1/jobs/1001/runs') return json(route, { items: state.runState === 'running' ? [{ runId: 'run-1', jobId: '1001', kind: 'training', state: 'TRAINING', percent: 24, stage: 'training', etaSeconds: 2400, queuePosition: null, queuedAt: null, startedAt: new Date(Date.now() - 600000).toISOString(), finishedAt: null, error: null, ended: false, cancellable: true }] : [] });
-  if (p === '/api/v1/training-runs/run-1') return json(route, { runId: 'run-1', status: state.runState === 'running' ? 'TRAINING' : 'COMPLETED', metrics: runMetrics() });
+  // The run detail carries the job id, so the run page reads the job's run list and shows the time left.
+  if (p === '/api/v1/training-runs/run-1') return json(route, { runId: 'run-1', jobId: '1001', status: state.runState === 'running' ? 'TRAINING' : 'COMPLETED', metrics: runMetrics() });
   if (p === '/api/v1/training-runs/run-1/artifacts/predictions') return json(route, frameLinks(6));
   if (p === '/api/v1/training-runs/run-1/package') return json(route, { manifest: { family: 'timm.classify' }, source: 'package', tier: 'free', weights: { file: 'weights/best.pt', format: 'ultralytics-pt', formatLabel: 'PyTorch weights', size: 5400000, sha256: 'a'.repeat(64), recordedSha256: 'a'.repeat(64), checksum: 'verified' }, licence: { code: 'Apache-2.0', weights: 'Apache-2.0', commercialHostedUse: 'ok', obligations: [], texts: [], source: '', checkedOn: '2026-12-01' }, files: [{ name: 'model.json', size: 900 }] });
   if (p === '/api/v1/training-runs/run-1/exports') return json(route, { exports: [], formats: ['ultralytics-pt'] });
@@ -106,13 +117,13 @@ const convnext = fx('training-models.json').find((m) => m.id === 'timm-convnext-
 
 // The picker: the "Image classification" group with its six models (mock: train-picker-classification-open).
 await page.setViewportSize({ width: 1440, height: 1250 });
-await page.goto(`${APP}/datasets/ds_1/dsv_1/train`);
-await page.waitForSelector('.train-layout', { timeout: 15000 });
+await page.goto(`${APP}/tools/train?dataset=ds_1&version=dsv_1`);
+await page.waitForSelector('.train-tool-view', { timeout: 15000 });
 await page.waitForTimeout(800);
-await page.getByRole('combobox', { name: 'Base model' }).click();
-await page.waitForSelector('.select-content', { timeout: 5000 });
+await page.getByRole('button', { name: 'Base model' }).click();
+await page.waitForSelector('.model-picker-pop', { timeout: 5000 });
 await page.waitForTimeout(300);
-const groups = await page.locator('.select-group-label').allTextContents();
+const groups = await page.locator('.model-picker-group-label').allTextContents();
 check(groups.map((g) => g.trim()).includes(classifyTask.label), 'picker-open: the picker lists the Image classification group (' + groups.join('|') + ')');
 const clsGroup = page.getByRole('group', { name: classifyTask.label });
 const clsOptions = await clsGroup.getByRole('option').allTextContents();
@@ -122,13 +133,18 @@ await shot('picker-open', [1440, 1250]);
 // Choosing ConvNeXt-Tiny: the family hint and the licence warning (mock: train-picker-classification-classification-chosen).
 await page.getByRole('option', { name: /ConvNeXt-Tiny \(timm\)/ }).click();
 await page.waitForTimeout(500);
-const hint = (await page.locator('.field-hint').allTextContents()).join('|');
+const hint = (await page.locator('.setpanel-plain').allTextContents()).join('|');
 check(hint.includes(timmFamily.help), 'picker-chosen: the hint is the timm.classify family help');
 const imageSize = await page.getByRole('spinbutton', { name: 'Image size' }).inputValue();
 const batchSize = await page.getByRole('spinbutton', { name: 'Batch size' }).inputValue();
 check(imageSize === '224' && batchSize === '64', 'picker-chosen: the classifier presets fill image size 224 and batch 64 (' + imageSize + '/' + batchSize + ')');
-const licenceText = await page.locator('.model-licence').first().innerText();
-check(licenceText.includes(convnext.licence.warning), 'picker-chosen: the licence box shows the warning from training-models.json');
+// The compact licence line names the code and the hosted use; the family warning sits behind its Details toggle.
+const licenceText = await page.locator('.licence-line').first().innerText();
+check(licenceText.includes('Apache-2.0'), 'picker-chosen: the licence line names the code');
+await page.getByRole('button', { name: 'Details' }).click();
+const warningText = await page.locator('.model-licence').first().innerText();
+check(warningText.includes(convnext.licence.warning), 'picker-chosen: the licence box shows the warning from training-models.json');
+await page.getByRole('button', { name: 'Details' }).click();
 await shot('picker-chosen', [1440, 1250]);
 
 // The model page of a three-class classification run (mock: results-classification-complete).
@@ -149,13 +165,18 @@ check((await page.locator('.res-cap-wrong').count()) === wrongCount, 'results-co
 check((await page.getByText('Object pictures the model did not train on, with its three best guesses.').count()) >= 1, 'results-complete: the sample card carries the sample-classes sentence');
 await shot('results-complete', [1440, 1620]);
 
-// The Train page of a running classification run (mock: results-classification-running).
+// The running state of a classification run (mock: results-classification-running): the Train tool says a run is
+// in progress and Start is off, and the run page carries the progress and the time left from the job run list.
 state.runState = 'running';
-await page.goto(`${APP}/datasets/ds_1/dsv_1/train?run=run-1`);
-await page.waitForSelector('.train-layout', { timeout: 15000 });
+await page.goto(`${APP}/tools/train?dataset=ds_1&version=dsv_1`);
+await page.waitForSelector('.train-tool-view', { timeout: 15000 });
 await page.waitForTimeout(800);
-check((await page.locator('.train-setup[data-locked]').count()) === 1, 'results-running: a run in progress locks the Setup column');
-check((await page.getByText(/40 min left/).count()) === 1, 'results-running: the run bar shows the time left from the job run list');
+check((await page.locator('.train-tool-banner').count()) === 1, 'results-running: a run in progress shows the banner');
+check((await page.getByRole('button', { name: 'Start training' }).isDisabled()), 'results-running: a run in progress locks Start');
+await page.goto(`${APP}/runs/run-1`);
+await page.waitForSelector('.run-view', { timeout: 15000 });
+await page.waitForTimeout(800);
+check((await page.getByText(/40 min left/).count()) === 1, 'results-running: the run page shows the time left from the job run list');
 await shot('results-running', [1440, 1500]);
 state.runState = 'complete';
 

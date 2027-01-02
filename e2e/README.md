@@ -35,7 +35,7 @@ What each script covers:
   "Change runs" keeping the ticks) and the narrow layout with no sideways scroll, in both themes
   (`e2e/out/compare-<state>[-dark].png`), for comparing with `docs/design/265-compare-experiments/mocks/`.
 - `health.mjs`: dataset health (#266): the Health box on the dataset page in its five states, the health report in four, Check this version posting once, and Open in Review landing on its frame (`?frame=`, bad values open on frame 0), at 1440x900 and 1440x2300 in both themes (`e2e/out/dataset-health-box-*.png`, `health-report-*.png`), for comparing with `docs/design/266-dataset-health/mocks/`.
-- `readiness.mjs`: the readiness advice (#165): the panel on the dataset page (warnings, single class, nothing flagged), class names and the rare-class mark in Class balance, and the line in the Train form (collapsed, expanded, clean, running), at 1440x900 in both themes (`e2e/out/{dataset,train}-readiness-*.png`), for comparing with `docs/design/165-dataset-readiness/mocks/`.
+- `readiness.mjs`: the readiness advice (#165): the panel on the dataset page (warnings, single class, nothing flagged), class names and the rare-class mark in Class balance, and the version's health warnings on the Train tool's dataset card (warnings with their health-tab link, clean, and the banner while a run trains), at 1440x900 in both themes (`e2e/out/{dataset,train}-readiness-*.png`), for comparing with `docs/design/165-dataset-readiness/mocks/`.
 - `export-retry.mjs`: the retry copy while a failed export waits for its next attempt (workspace#149): the export page and the dataset page for a `QUEUED`-with-error, `RETRYING`, `FAILED` and plain `QUEUED` export output — "Waiting to retry" with the reason and a locked form, "Failed" with the reason and an open form, "Queued" with neither — at 1440x900 in both themes (`e2e/out/export-retry-*.png`).
 - `terminal.mjs`: the per-job terminal. Only the open job's lines show; lines missed while on another job appear in
   order and once; a refresh restores them; 50,000 live lines keep the DOM under 200 rows and scrolling at one frame
@@ -58,8 +58,8 @@ What each script covers:
 - `step-bar.mjs`: the job bar's locked steps say why they are locked — a new job (no objects) at Annotate: hovering Track shows
   "Box at least one object first." and Tab-focusing it shows the same, Review shows "Track the objects first.", and the bar keeps
   its 56 px height (mocked API; screenshots `e2e/out/step-bar-hover.png` and `e2e/out/step-bar-focus.png`).
-- `gpu-pick.mjs`: the GPU pick (workspace#75) in every mock state and both themes — the Track "Run tracking" card and the Train Setup
-  column, cropped to the element (`e2e/out/gpu-<state>.png`, `e2e/out/gpu-<state>-dark.png`), for comparing with
+- `gpu-pick.mjs`: the GPU pick (workspace#75) in every mock state and both themes — the Track "Run tracking" card and the Train tool's
+  settings panel, cropped to the element (`e2e/out/gpu-<state>.png`, `e2e/out/gpu-<state>-dark.png`), for comparing with
   `docs/design/75-gpu-picker/mocks/`.
 - `licence.mjs`: the model licence line under the Base model field on Train (#242): the line and the family warning for a detection and a segmentation model, the Details panel (obligations, checked date, source link), the not-recorded and loading states, the phone width, a `javascript:` or `http:` source shown as text and never a link, HTML in the warning shown literally, licensed models kept out of the list, and Details by keyboard. The mock strips the licence from every model so the not-recorded and source states can be reached (screenshots `e2e/out/licence-*.png`, both themes).
 - `segmentation.mjs`: the segmentation screens (#293) in every mock state and both themes — the grouped base-model picker, the
@@ -68,8 +68,8 @@ What each script covers:
   (`e2e/out/seg-<state>.png`, `e2e/out/seg-<state>-dark.png`), for comparing with
   `docs/design/235-common-training-mechanism/mocks/`.
 - `obb.mjs`: the oriented-box screens (#459) in both themes — the third picker group, the family hint, the licence line with the AGPL
-  warning and "No run yet", and an OBB run's results (four tiles, Loss with Box position / Box angle / Class name, no mask chart,
-  confusion matrix, sample predictions) (`e2e/out/obb-<state>.png`, `-dark.png`), for comparing with
+  warning behind its Details toggle, the earlier runs table, and an OBB run's results (four tiles, Loss with Box position / Box angle /
+  Class name, no mask chart, confusion matrix, sample predictions) (`e2e/out/obb-<state>.png`, `-dark.png`), for comparing with
   `docs/design/239-ultralytics-segment-obb/mocks/`.
 - `model-licence-options.mjs`: the licence line under each option of the Train page's Base model list (workspace#447): every option
   shows its licence code as a quiet second line, and "Licence not recorded" when no licence is recorded — the phase1 and

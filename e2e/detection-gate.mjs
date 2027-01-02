@@ -21,6 +21,9 @@ const frame = (i) => {
 };
 const frameLinks = () => ({ items: Array.from({ length: 6 }, (_, i) => ({ index: i + 1, url: frame(i) })) });
 
+// The version the Train tool opens on: the address names it, and the versions list carries it as ready.
+const versionDetail = { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } };
+
 const json = (route, body, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', ...headers }, body: JSON.stringify(body) });
 
@@ -46,7 +49,8 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/datasets/ds_1') return json(route, { datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false, versionCount: 1 });
-  if (p === '/api/v1/datasets/ds_1/versions/dsv_1') return json(route, { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } });
+  if (p === '/api/v1/datasets/ds_1/versions') return json(route, { items: [versionDetail] });
+  if (p === '/api/v1/datasets/ds_1/versions/dsv_1') return json(route, versionDetail);
   if (p === '/api/v1/datasets/ds_1/versions/dsv_1/outputs') {
     return json(route, { items: [{ outputId: 'run-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: 'yolo26n' }, state: 'COMPLETED', percent: 100, createdAt: '2026-11-14T10:00:00+00:00', endedAt: '2026-11-14T10:30:00+00:00', error: null, result: { modelRunId: 'run-1' } }] });
   }
@@ -76,8 +80,8 @@ const check = (ok, what) => {
 };
 
 // The Train page fresh, at the mock's height, in both themes.
-await page.goto(`${APP}/datasets/ds_1/dsv_1/train`);
-await page.waitForSelector('.train-layout', { timeout: 15000 });
+await page.goto(`${APP}/tools/train?dataset=ds_1&version=dsv_1`);
+await page.waitForSelector('.train-tool-view', { timeout: 15000 });
 await page.waitForTimeout(800);
 await page.setViewportSize({ width: 1440, height: 1300 });
 await page.waitForTimeout(800);
@@ -93,8 +97,8 @@ await page.evaluate(() => {
 await page.waitForTimeout(800);
 
 // The base-model list open.
-await page.getByRole('combobox', { name: 'Base model' }).click();
-await page.waitForSelector('.select-content', { timeout: 5000 });
+await page.getByRole('button', { name: 'Base model' }).click();
+await page.waitForSelector('.model-picker-pop', { timeout: 5000 });
 await page.waitForTimeout(800);
 await page.screenshot({ path: path.join(OUT, 'train-picker-open.png'), fullPage: true });
 await page.keyboard.press('Escape');

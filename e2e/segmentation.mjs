@@ -72,6 +72,9 @@ const sampleMasksDoc = (count, mode, portrait) => {
 // What the mocked API serves for the run the screens show.
 const state = { family: 'ultralytics.segment', runState: 'complete', masks: 'valid', sampleCount: 6, portrait: false };
 
+// The version the Train tool opens on: the address names it, and the versions list carries it as ready.
+const versionDetail = { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } };
+
 /** The run's metrics: the detection fixture with the family set and the contract's mask metrics added per epoch. */
 const runMetrics = () => {
   const base = fx(`training-run-${state.runState}.json`);
@@ -125,7 +128,8 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/jobs' && m === 'GET') return json(route, { items: [], total: 0, nextCursor: null });
   if (p === '/api/v1/datasets/ds_1') return json(route, { datasetId: 'ds_1', name: 'Street', sourceJobIds: ['1001'], jobDeleted: false, versionCount: 1 });
-  if (p === '/api/v1/datasets/ds_1/versions/dsv_1') return json(route, { versionId: 'dsv_1', jobId: '1001', datasetId: 'ds_1', number: 1, name: 'v1', state: 'ready', frameCount: 90, classCounts: { car: 3 }, split: { train: 72, val: 18 } });
+  if (p === '/api/v1/datasets/ds_1/versions') return json(route, { items: [versionDetail] });
+  if (p === '/api/v1/datasets/ds_1/versions/dsv_1') return json(route, versionDetail);
   if (p === '/api/v1/datasets/ds_1/versions/dsv_1/outputs') {
     const run1 = state.runState === 'running'
       ? { outputId: 'run-1', tool: 'train', kind: 'training', jobId: '1001', versionId: 'dsv_1', settings: { modelId: 'yolo26s-seg' }, state: 'TRAINING', percent: 46, createdAt: '2026-11-14T10:00:00+00:00', endedAt: null, error: null, result: null }
@@ -173,20 +177,20 @@ const segmentFamily = contract.families.find((f) => f.id === 'ultralytics.segmen
 
 // The Train page: the base-model picker open, grouped by task (mock: train-setup-model-picker-open).
 await page.setViewportSize({ width: 1440, height: 1050 });
-await page.goto(`${APP}/datasets/ds_1/dsv_1/train`);
-await page.waitForSelector('.train-layout', { timeout: 15000 });
+await page.goto(`${APP}/tools/train?dataset=ds_1&version=dsv_1`);
+await page.waitForSelector('.train-tool-view', { timeout: 15000 });
 await page.waitForTimeout(800);
-await page.getByRole('combobox', { name: 'Base model' }).click();
-await page.waitForSelector('.select-content', { timeout: 5000 });
+await page.getByRole('button', { name: 'Base model' }).click();
+await page.waitForSelector('.model-picker-pop', { timeout: 5000 });
 await page.waitForTimeout(300);
-const groupLabels = (await page.locator('.select-group-label').allTextContents()).join('|');
+const groupLabels = (await page.locator('.model-picker-group-label').allTextContents()).join('|');
 check(groupLabels.includes('Object detection') && groupLabels.includes('Instance segmentation'), 'picker-open: the list groups the models by task (' + groupLabels + ')');
 await shot('picker-open');
 
-// Choosing yolo26s-seg: the hint under the select is the segmentation family's help (mock: -segmentation-chosen).
-await page.getByRole('option', { name: 'yolo26s-seg', exact: true }).click();
+// Choosing yolo26s-seg: the hint under the control is the segmentation family's help (mock: -segmentation-chosen).
+await page.getByRole('option', { name: /^yolo26s-seg/ }).click();
 await page.waitForTimeout(400);
-const hint = (await page.locator('.field-hint').allTextContents()).join('|');
+const hint = (await page.locator('.setpanel-plain').allTextContents()).join('|');
 check(hint.includes(segmentFamily.help), 'picker-segmentation-chosen: the hint is the segmentation family help');
 await shot('picker-segmentation-chosen');
 
@@ -203,12 +207,13 @@ check((await page.locator('figcaption.chart-title').filter({ hasText: 'Mask accu
 check((await page.getByRole('radio', { name: 'Mask shape' }).count()) === 1, 'results-complete: the Loss chart offers the Mask shape view');
 await shot('results-complete');
 
-// The Train page of a running segmentation run (mock: results-segmentation-running).
+// The running state of a segmentation run (mock: results-segmentation-running): the Train tool says a run is in progress and Start is off.
 state.runState = 'running';
-await page.goto(`${APP}/datasets/ds_1/dsv_1/train?run=run-1`);
-await page.waitForSelector('.train-layout', { timeout: 15000 });
+await page.goto(`${APP}/tools/train?dataset=ds_1&version=dsv_1`);
+await page.waitForSelector('.train-tool-view', { timeout: 15000 });
 await page.waitForTimeout(800);
-check((await page.locator('.train-setup[data-locked]').count()) === 1, 'results-running: a run in progress locks the Setup column');
+check((await page.locator('.train-tool-banner').count()) === 1, 'results-running: a run in progress shows the banner');
+check((await page.getByRole('button', { name: 'Start training' }).isDisabled()), 'results-running: a run in progress locks Start');
 await shot('results-running');
 state.runState = 'complete';
 
