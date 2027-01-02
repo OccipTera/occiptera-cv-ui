@@ -14,7 +14,7 @@ export interface ChartTheme {
   tokens: Record<string, string>;
 }
 
-export const BASE_TOKENS = ['--text', '--muted', '--faint', '--border', '--border-strong', '--surface', '--on-accent', '--accent', '--accent-soft'];
+export const BASE_TOKENS = ['--text', '--muted', '--faint', '--border', '--border-strong', '--surface', '--on-accent', '--accent', '--accent-soft', '--bar'];
 const FALLBACK = '#888888';
 
 const POINT_DOTS_MAX = 100;
@@ -121,6 +121,18 @@ function lineOption(spec: LineChartSpec, theme: ChartTheme, hidden: string[]): E
                   ? { label: { show: true, position: 'insideTopLeft', color: tok(theme, '--warn'), fontSize: 10.5, fontWeight: 600, formatter: spec.highlightLabel } }
                   : {}),
                 data: [[{ xAxis: spec.highlight[0] }, { xAxis: spec.highlight[1] }]],
+              },
+            }
+          : {}),
+        // The dotted vertical line at one x value, for example the run's best epoch.
+        ...(index === 0 && spec.marker != null
+          ? {
+              markLine: {
+                silent: true,
+                symbol: 'none',
+                label: { show: false },
+                lineStyle: { color: tok(theme, '--bar'), type: [2, 4], width: 1 },
+                data: [{ xAxis: spec.marker }],
               },
             }
           : {}),

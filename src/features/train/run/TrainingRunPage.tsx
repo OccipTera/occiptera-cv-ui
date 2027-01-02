@@ -21,7 +21,7 @@ import { toast } from '@/shared/ui/toast.ts';
 import { tierHeld, useTierAllowed } from '../entitlement.ts';
 import { parametersForFamily, trainingContractOptions } from '../contract.ts';
 import { earlierValue, trainingModelsOptions } from '../runs.ts';
-import { LazyTrainingResults as TrainingResults } from '../results/LazyTrainingResults.tsx';
+import { RunResults } from '../results/RunResults.tsx';
 import { failureAdvice } from './failure.ts';
 import { MOVING, phaseOf, runDetailOptions, runPageKeys, runVersionOptions, type Phase } from './queries.ts';
 import { SettingsPanel } from './SettingsPanel.tsx';
@@ -372,7 +372,7 @@ export function TrainingRunPage() {
                 <span>You can leave this page. The run is listed in Runs.</span>
               </section>
             ) : (
-              <TrainingResults
+              <RunResults
                 contract={contract}
                 epochs={epochs}
                 bestEpoch={run?.metrics.bestEpoch}
