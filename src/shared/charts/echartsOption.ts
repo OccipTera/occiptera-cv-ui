@@ -1,12 +1,12 @@
 import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
-import { AriaComponent, GridComponent, MarkAreaComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
+import { AriaComponent, GridComponent, MarkAreaComponent, MarkLineComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
 import { use as registerModules, type EChartsCoreOption } from 'echarts/core';
 import { LabelLayout } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
 import { formatTick } from './format.ts';
 import { seriesWithData, type BarChartSpec, type ChartSpec, type HeatmapChartSpec, type LineChartSpec } from './spec.ts';
 
-registerModules([BarChart, LineChart, HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, AriaComponent, MarkAreaComponent, LabelLayout, SVGRenderer]);
+registerModules([BarChart, LineChart, HeatmapChart, GridComponent, TooltipComponent, VisualMapComponent, AriaComponent, MarkAreaComponent, MarkLineComponent, LabelLayout, SVGRenderer]);
 
 /** Colours and the font as read from tokens.css (see ChartImpl); `tokens` is keyed by custom-property name. */
 export interface ChartTheme {
