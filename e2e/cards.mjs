@@ -41,15 +41,15 @@ await page.route('http://api.test/**', async (route) => {
 
 const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
-// A card shows its progress in the status badge ("Tracking 52%"); there is no bar under it any more.
-const width = () => page.locator('.jc', { hasText: 'clip-1002' }).first().locator('.status-badge').innerText().then((text) => parseFloat((text.match(/(\d+(?:\.\d+)?)\s*%/) ?? [])[1] ?? 'NaN'));
+// A card shows its progress in the state line ("Tracking, 52%") above the three bars.
+const width = () => page.locator('.jc', { hasText: 'clip-1002' }).first().locator('.jobs-status').innerText().then((text) => parseFloat((text.match(/(\d+(?:\.\d+)?)\s*%/) ?? [])[1] ?? 'NaN'));
 
 async function moves(where) {
   await page.waitForSelector('.jc', { timeout: 15000 });
   const first = await width();
   await page.waitForFunction((start) => {
-    const badge = [...document.querySelectorAll('.jc')].find((c) => c.textContent.includes('clip-1002'))?.querySelector('.status-badge');
-    const shown = parseFloat((badge?.textContent?.match(/(\d+(?:\.\d+)?)\s*%/) ?? [])[1] ?? 'NaN');
+    const line = [...document.querySelectorAll('.jc')].find((c) => c.textContent.includes('clip-1002'))?.querySelector('.jobs-status');
+    const shown = parseFloat((line?.textContent?.match(/(\d+(?:\.\d+)?)\s*%/) ?? [])[1] ?? 'NaN');
     return shown > start + 15;
   }, first, { timeout: 15000 }).catch(() => undefined);
   const later = await width();
