@@ -2162,7 +2162,10 @@ export interface components {
         CatalogModel: {
             /** Family */
             family: string;
-            /** Hint */
+            /**
+             * Hint
+             * @description A short size hint comparing the models of one family; absent when the model has none.
+             */
             hint?: string | null;
             /** Id */
             id: string;
