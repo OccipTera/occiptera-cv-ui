@@ -154,7 +154,8 @@ describe('the side panel', () => {
   it('opens the guided tour from Help', async () => {
     await renderApp('/', server());
     await userEvent.click(within(panel()).getByRole('button', { name: 'Help' }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const tour = await screen.findByRole('dialog', { name: 'Guided tour' });
+    expect(within(tour).getByText('Step 1 of 7')).toBeInTheDocument();
   });
 
   it('goes to Settings from its button, and marks it', async () => {

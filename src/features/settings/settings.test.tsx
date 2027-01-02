@@ -145,17 +145,17 @@ describe('the guided tour', () => {
     await renderApp('/', server().mock);
     await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
     let tour = await screen.findByRole('dialog', { name: 'Guided tour' });
-    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
+    expect(within(tour).getByText('Step 1 of 7')).toBeInTheDocument();
     await userEvent.click(within(tour).getByRole('button', { name: 'Next' }));
     expect(within(tour).getByRole('heading', { name: '1 · Annotate' })).toBeInTheDocument();
     await userEvent.click(within(tour).getByRole('button', { name: 'Back' }));
-    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
+    expect(within(tour).getByText('Step 1 of 7')).toBeInTheDocument();
     await userEvent.click(within(tour).getByRole('button', { name: 'Next' }));
     await userEvent.click(within(tour).getByRole('button', { name: 'Skip' }));
     expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Help' }));
     tour = await screen.findByRole('dialog', { name: 'Guided tour' });
-    expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
+    expect(within(tour).getByText('Step 1 of 7')).toBeInTheDocument();
   });
 
   it('names the side panel, Tools and Runs as they are built, and never says gear icon or option cards', async () => {
@@ -163,7 +163,7 @@ describe('the guided tour', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
     const tour = await screen.findByRole('dialog', { name: 'Guided tour' });
     const seen: string[] = [];
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 7; i += 1) {
       seen.push(tour.textContent ?? '');
       const next = within(tour).queryByRole('button', { name: 'Next' });
       if (!next) break;
@@ -184,8 +184,8 @@ describe('the guided tour', () => {
     await renderApp('/', server().mock);
     await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
     const tour = await screen.findByRole('dialog', { name: 'Guided tour' });
-    for (let i = 0; i < 5; i += 1) await userEvent.click(within(tour).getByRole('button', { name: 'Next' }));
-    expect(within(tour).getByText('Step 6 of 6')).toBeInTheDocument();
+    for (let i = 0; i < 6; i += 1) await userEvent.click(within(tour).getByRole('button', { name: 'Next' }));
+    expect(within(tour).getByText('Step 7 of 7')).toBeInTheDocument();
     await userEvent.click(within(tour).getByRole('button', { name: 'Get started' }));
     expect(screen.queryByRole('dialog', { name: 'Guided tour' })).toBeNull();
   });
