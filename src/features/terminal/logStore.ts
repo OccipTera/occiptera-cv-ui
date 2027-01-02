@@ -68,9 +68,11 @@ interface JobLog {
   /** History has been fetched at least once. */
   loaded: boolean;
   connection: Connection;
+  /** The job is gone: its logs history answered 404, so no lines can ever arrive. */
+  gone: boolean;
 }
 
-const EMPTY: JobLog = { entries: [], lastEventId: null, oldestId: null, hasOlder: false, loaded: false, connection: 'idle' };
+const EMPTY: JobLog = { entries: [], lastEventId: null, oldestId: null, hasOlder: false, loaded: false, connection: 'idle', gone: false };
 
 interface LogState {
   jobs: Record<string, JobLog>;
@@ -80,6 +82,7 @@ interface LogState {
   add: (jobId: string, events: LogEvent[]) => void;
   setHistory: (jobId: string, events: LogEvent[], hasOlder: boolean, direction: 'newest' | 'older') => void;
   setConnection: (jobId: string, connection: Connection) => void;
+  markGone: (jobId: string) => void;
   clear: () => void;
 }
 
@@ -134,6 +137,7 @@ export const useLogStore = create<LogState>((set) => ({
     ),
 
   setConnection: (jobId, connection) => set((state) => update(state, jobId, (log) => (log.connection === connection ? log : { ...log, connection }))),
+  markGone: (jobId) => set((state) => update(state, jobId, (log) => (log.gone ? log : { ...log, gone: true }))),
 
   clear: () => set({ jobs: {}, recent: [] }),
 }));
