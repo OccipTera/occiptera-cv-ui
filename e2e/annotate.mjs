@@ -27,7 +27,8 @@ const page = await browser.newPage({ viewport: { width: vw, height: vh } });
 await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
 const problems = [];
 page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
-page.on('console', (m) => m.type() === 'error' && problems.push('console: ' + m.text() + ' ' + (m.location()?.url ?? '')));
+// The script's own mock gaps answer 404/503 for routes it does not mock; those resource-load errors are the script's, not the app's.
+page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && problems.push('console: ' + m.text() + ' ' + (m.location()?.url ?? '')));
 
 await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
 const puts = [];
@@ -128,6 +129,26 @@ await page.keyboard.press('ArrowRight');
 await page.waitForTimeout(300);
 const x1 = Number(await page.locator('rect[data-object-id]').first().getAttribute('x'));
 check(x1 === x0 + 1 && (await frameText()).includes('Frame 0'), 'with a box focused, ArrowRight moves the box one pixel and not the frame (' + x0 + ' -> ' + x1 + ')');
+
+// The mock's restyle: the diamonds over the timeline, the labels and objects as one list, the tools' keys,
+// and no shortcut acting while a field is being typed in.
+check((await page.locator('.video-timeline-mark').count()) > 0, 'the timeline marks the frames with drawn boxes');
+check((await page.locator('button.labels-group-pick').count()) > 0, 'the labels head the objects in one list');
+await page.keyboard.press('h');
+await page.waitForTimeout(200);
+check((await page.getByRole('button', { name: /^Pan$/ }).getAttribute('aria-pressed')) === 'true', 'H picks the pan tool');
+await page.keyboard.press('v');
+await page.waitForTimeout(200);
+check((await page.getByRole('button', { name: 'Select' }).getAttribute('aria-pressed')) === 'true', 'V picks the select tool');
+await page.keyboard.press('b');
+await page.waitForTimeout(200);
+check((await page.getByRole('button', { name: 'Draw box' }).getAttribute('aria-pressed')) === 'true', 'B picks the draw tool');
+await page.getByRole('button', { name: 'Add a label' }).click();
+const labelInput = page.getByLabel('New label name');
+await labelInput.click();
+await page.keyboard.type('h1');
+check((await labelInput.inputValue()) === 'h1', 'the label field takes the keys it is typed');
+check((await page.getByRole('button', { name: 'Draw box' }).getAttribute('aria-pressed')) === 'true', 'typing in the field does not switch the tool');
 
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
 await browser.close();

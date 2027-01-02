@@ -101,8 +101,8 @@ function pageStatus() {
 
 async function open(s: Server, path = '/jobs/1001/review') {
   const view = await renderApp(path, s.mock);
-  await screen.findByText(/Frame 1 of 20/);
-  await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toBeInTheDocument());
+  await screen.findByText(/Frame 0 of 20/);
+  await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 0' })).toBeInTheDocument());
   return view;
 }
 
@@ -118,51 +118,51 @@ async function dragBox(dx: number) {
 describe('the review step', () => {
   it('shows the frame with its tracked boxes', async () => {
     await open(server());
-    expect(screen.getByRole('img', { name: 'Frame 1' })).toHaveAttribute('data-source', '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg');
+    expect(screen.getByRole('img', { name: 'Frame 0' })).toHaveAttribute('data-source', '/api/v1/jobs/1001/dataset/files/content?path=previews/000000.jpg');
     await waitFor(() => expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '100'));
     expect(pageStatus()).toHaveTextContent('All edits saved');
   });
 
   it('opens on the frame the address names (a link from the health report), with all frames in view even when frames are flagged', async () => {
     await renderApp('/jobs/1001/review?frame=12', server(3).mock);
-    await screen.findByText(/Frame 13 of 20/);
-    expect(screen.queryByText(/Frame 1 of 20/)).not.toBeInTheDocument();
+    await screen.findByText(/Frame 12 of 20/);
+    expect(screen.queryByText(/Frame 0 of 20/)).not.toBeInTheDocument();
   });
 
   it('shows the frame id the Health report uses next to the position, and follows Next', async () => {
     await renderApp('/jobs/1001/review?filter=all&frame=5', server().mock);
-    await screen.findByText(/Frame 6 of 20, id 000005/);
+    await screen.findByText(/Frame 5 of 20, id 000005/);
     const counter = document.querySelector('.review-frame-counter');
-    expect(counter?.textContent).toMatch(/^6 \/ 20/);
+    expect(counter?.textContent).toMatch(/^5 \/ 20/);
     expect(document.querySelector('.review-frame-id')).toHaveTextContent('000005');
     await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
-    await screen.findByText(/Frame 7 of 20, id 000006/);
+    await screen.findByText(/Frame 6 of 20, id 000006/);
     expect(document.querySelector('.review-frame-id')).toHaveTextContent('000006');
   });
 
   it('opens on the last frame when the address names one past the end', async () => {
     await renderApp('/jobs/1001/review?filter=all&frame=500', server().mock);
-    await screen.findByText(/Frame 20 of 20/);
+    await screen.findByText(/Frame 19 of 20/);
     expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '1 looked at')).toBeInTheDocument();
   });
 
   it.each(['-1', 'abc', '1.5', ''])('opens on the first frame for ?frame=%s', async (value) => {
     await renderApp(`/jobs/1001/review?filter=all&frame=${value}`, server().mock);
-    await screen.findByText(/Frame 1 of 20/);
+    await screen.findByText(/Frame 0 of 20/);
   });
 
   it('steps with the buttons, the slider and the arrow keys (only inside the review)', async () => {
     await open(server());
     await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
-    await screen.findByText(/Frame 2 of 20/);
-    fireEvent.change(screen.getByLabelText('Frame'), { target: { value: '7' } });
-    await screen.findByText(/Frame 8 of 20/);
-    fireEvent.keyDown(document.body, { key: 'ArrowRight' }); // not in the review: ignored
-    expect(screen.getByText(/Frame 8 of 20/)).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByLabelText('Review'), { key: 'ArrowRight' });
-    await screen.findByText(/Frame 9 of 20/);
-    fireEvent.keyDown(screen.getByLabelText('Review'), { key: 'ArrowLeft', shiftKey: true });
     await screen.findByText(/Frame 1 of 20/);
+    fireEvent.change(screen.getByLabelText('Frame'), { target: { value: '7' } });
+    await screen.findByText(/Frame 7 of 20/);
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' }); // not in the review: ignored
+    expect(screen.getByText(/Frame 7 of 20/)).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByLabelText('Review'), { key: 'ArrowRight' });
+    await screen.findByText(/Frame 8 of 20/);
+    fireEvent.keyDown(screen.getByLabelText('Review'), { key: 'ArrowLeft', shiftKey: true });
+    await screen.findByText(/Frame 0 of 20/);
   });
 
   it('the picture and the boxes always belong to the same frame, even when answers arrive late', async () => {
@@ -172,11 +172,11 @@ describe('the review step', () => {
     await open(s);
     fireEvent.change(screen.getByLabelText('Frame'), { target: { value: '5' } }); // slow
     fireEvent.change(screen.getByLabelText('Frame'), { target: { value: '6' } }); // fast
-    await screen.findByText(/Frame 7 of 20/);
-    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 7' })).toHaveAttribute('data-source', expect.stringContaining('000006.jpg')));
+    await screen.findByText(/Frame 6 of 20/);
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 6' })).toHaveAttribute('data-source', expect.stringContaining('000006.jpg')));
     release(); // the slow answer for frame 5 arrives now
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(screen.getByRole('img', { name: 'Frame 7' })).toHaveAttribute('data-source', expect.stringContaining('000006.jpg'));
+    expect(screen.getByRole('img', { name: 'Frame 6' })).toHaveAttribute('data-source', expect.stringContaining('000006.jpg'));
     expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '160'); // frame 6's box: 100 + 6 * 10
   });
 
@@ -186,7 +186,7 @@ describe('the review step', () => {
     // The frames come in one window of 32, so the first frame's window already holds the ones ahead.
     await waitFor(() => expect(s.frameRequests).toEqual(expect.arrayContaining([0, 1, 2])));
     await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
-    await screen.findByText(/Frame 2 of 20/);
+    await screen.findByText(/Frame 1 of 20/);
     expect(s.frameRequests.filter((n) => n === 1)).toHaveLength(1); // frame 1 was already loaded
   });
 
@@ -231,7 +231,7 @@ describe('loading a frame', () => {
       };
     });
     await renderApp('/jobs/1001/review', s.mock);
-    await screen.findByText(/Frame 1 of 20/);
+    await screen.findByText(/Frame 0 of 20/);
     // No loose "Loading frame…" / "Loading…" text while the frame is on its way.
     expect(screen.queryByText('Loading frame…')).toBeNull();
     expect(screen.queryByText('Loading…')).toBeNull();
@@ -248,7 +248,7 @@ describe('loading a frame', () => {
     }
     release();
     await waitFor(() => expect(document.querySelector('.skeleton')).toBeNull());
-    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 0' })).toBeInTheDocument());
   });
 });
 
@@ -265,13 +265,13 @@ describe('the picture on screen', () => {
       return new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 });
     });
     await open(s);
-    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toHaveAttribute('data-source', expect.stringContaining('000000.jpg')));
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 0' })).toHaveAttribute('data-source', expect.stringContaining('000000.jpg')));
     fireEvent.change(screen.getByLabelText('Frame'), { target: { value: '1' } }); // the range slider holds the frame index
     // The previous picture stays on screen until the new one is decoded, dimmed, with a progress bar.
-    expect(screen.getByRole('img', { name: 'Frame 2' })).toHaveAttribute('data-source', expect.stringContaining('000000.jpg'));
+    expect(screen.getByRole('img', { name: 'Frame 1' })).toHaveAttribute('data-source', expect.stringContaining('000000.jpg'));
     expect(screen.getByRole('progressbar', { name: 'Loading the frame' })).toBeInTheDocument();
     release();
-    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 2' })).toHaveAttribute('data-source', expect.stringContaining('000001.jpg')));
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toHaveAttribute('data-source', expect.stringContaining('000001.jpg')));
   });
 
   it('dims the old picture and shows a progress bar while a cold jump\'s data is on its way', async () => {
@@ -282,14 +282,14 @@ describe('the picture on screen', () => {
     });
     s.gates.set(32, gate); // the window holding frame 34 is slow
     await renderApp('/jobs/1001/review', s.mock);
-    await screen.findByText(/Frame 1 of 100/);
-    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toHaveAttribute('data-source', expect.stringContaining('000000.jpg')));
+    await screen.findByText(/Frame 0 of 100/);
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 0' })).toHaveAttribute('data-source', expect.stringContaining('000000.jpg')));
     fireEvent.change(screen.getByLabelText('Frame'), { target: { value: '33' } }); // frame index 33: the next window
     // The old picture stays, dimmed, with a progress bar, while the new window is asked for.
-    expect(screen.getByRole('img', { name: 'Frame 34' })).toHaveAttribute('data-source', expect.stringContaining('000000.jpg'));
+    expect(screen.getByRole('img', { name: 'Frame 33' })).toHaveAttribute('data-source', expect.stringContaining('000000.jpg'));
     expect(screen.getByRole('progressbar', { name: 'Loading the frame' })).toBeInTheDocument();
     release();
-    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 34' })).toHaveAttribute('data-source', expect.stringContaining('000033.jpg')));
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 33' })).toHaveAttribute('data-source', expect.stringContaining('000033.jpg')));
   });
 
   it('shows the error state for a picture that failed, hides the boxes, and loads on "Try again"', async () => {
@@ -305,7 +305,7 @@ describe('the picture on screen', () => {
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Boxes on the current frame' })).toBeNull());
     fail = false;
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 0' })).toBeInTheDocument());
   });
 
   it('says so, instead of waiting for ever, when the batch has no such frame', async () => {
@@ -336,7 +336,7 @@ describe('a frame without a picture', () => {
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Boxes on the current frame' })).toBeNull());
     url = '/api/v1/jobs/1001/dataset/files/content?path=previews/000001.jpg';
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 2' })).toHaveAttribute('data-source', url));
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Frame 1' })).toHaveAttribute('data-source', url));
   });
 });
 
@@ -344,7 +344,7 @@ describe('prefetching across a window\u2019s edge', () => {
   it('asks for the pictures of the next window\u2019s frames before they are reached', async () => {
     const s = server(0, 100);
     await renderApp('/jobs/1001/review', s.mock);
-    await screen.findByText(/Frame 1 of 100/);
+    await screen.findByText(/Frame 0 of 100/);
     fireEvent.change(screen.getByLabelText('Frame'), { target: { value: '30' } });
     const asked = () => s.mock.calls.map((call) => decodeURIComponent(call.url.href)).join(' ');
     await waitFor(() => {
@@ -388,7 +388,7 @@ describe('editing boxes', () => {
     await open(s);
     await dragBox(20);
     await userEvent.click(screen.getByRole('button', { name: 'Next frame' }));
-    await screen.findByText(/Frame 2 of 20/);
+    await screen.findByText(/Frame 1 of 20/);
     await waitFor(() => expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('x', '110'));
     await dragBox(10);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -447,7 +447,7 @@ describe('leaving frames out', () => {
     await open(s);
     await userEvent.click(screen.getByRole('switch', { name: 'Include in dataset' }));
     expect(s.patches).toEqual([{ action: 'ignore', frameIds: ['000000'] }]);
-    await screen.findByText(/Frame 3 of 20/); // frame 2 (index 1) was already out, so it is skipped
+    await screen.findByText(/Frame 2 of 20/); // frame 2 (index 1) was already out, so it is skipped
     // The figures are separate elements: the "left out" one says 2.
     const figures = within(screen.getByLabelText('Dataset summary'));
     const leftOut = figures.getByText('left out', { exact: false }).closest('span')!;
@@ -524,14 +524,14 @@ describe('the frame cache between the Flagged and All frames views', () => {
     await renderApp('/jobs/1001/review?filter=flagged', flaggedServer().mock);
     await screen.findByRole('img', { name: 'Frame 0' }); // the flagged editor's picture
     await userEvent.click(screen.getByRole('radio', { name: 'All frames' }));
-    await screen.findByText(/Frame 1 of 20/);
+    await screen.findByText(/Frame 0 of 20/);
     await waitFor(() => expect(document.querySelector('.review-box-row')).not.toBeNull());
     expect(screen.queryByText('This job could not be opened')).toBeNull();
   });
 
   it('All frames then Flagged shows the boxes to fix', async () => {
     const { queryClient } = await renderApp('/jobs/1001/review?filter=all', flaggedServer().mock);
-    await screen.findByText(/Frame 1 of 20/);
+    await screen.findByText(/Frame 0 of 20/);
     await waitFor(() => expect(document.querySelector('.review-box-row')).not.toBeNull());
     // The production staleTime: a cached frame is not asked for again within 15 s.
     queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 15_000 } });

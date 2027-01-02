@@ -61,6 +61,8 @@ export interface OutputProps {
   /** The job the run belongs to; empty when the run names none, which is the deleted-job state. */
   jobId: string;
   run: { runId: string; failed: boolean; running: boolean };
+  /** The size the dock opens at when nothing is remembered; the run page opens half, a job page opens as a line. */
+  defaultSize?: Size;
 }
 
 /**
@@ -68,7 +70,7 @@ export interface OutputProps {
  * lines until the reader scrolls up. A deleted job (no job id, or its logs history answers 404) shows one
  * sentence and no buttons.
  */
-export function Output({ jobId, run }: OutputProps) {
+export function Output({ jobId, run, defaultSize }: OutputProps) {
   const gone = useLogStore((state) => (jobId ? (state.jobs[jobId]?.gone ?? false) : false));
   if (!jobId || gone) {
     return (
@@ -77,15 +79,15 @@ export function Output({ jobId, run }: OutputProps) {
       </section>
     );
   }
-  return <OutputDock jobId={jobId} run={run} />;
+  return <OutputDock jobId={jobId} run={run} defaultSize={defaultSize} />;
 }
 
-function OutputDock({ jobId, run }: OutputProps) {
+function OutputDock({ jobId, run, defaultSize }: OutputProps) {
   useJobLogs(jobId);
   const log = useLogStore((state) => state.jobs[jobId]);
   const connection = log?.connection ?? 'idle';
   // A remembered choice wins; with nothing remembered a failed run opens a little taller than half.
-  const [size, setSize] = useState<Opening>(() => readSize() ?? (run.failed ? 'failed' : 'half'));
+  const [size, setSize] = useState<Opening>(() => readSize() ?? defaultSize ?? (run.failed ? 'failed' : 'half'));
   const [minLevel, setMinLevel] = useState<Level>('info');
   const [search, setSearch] = useState('');
   const [follow, setFollow] = useState(true);

@@ -269,7 +269,7 @@ describe('the player with a frame table', () => {
     const box = screen.getByRole('button', { name: 'car box' });
     expect(box).toHaveAttribute('x', '20');
     expect(box).toHaveAttribute('width', '200');
-    expect(within(screen.getByRole('list', { name: 'Objects' })).getByRole('button', { name: /#2 car/ })).toHaveTextContent('7');
+    expect(within(screen.getByRole('list', { name: 'Objects' })).getByRole('button', { name: /#2\b/ })).toHaveTextContent('7');
   });
 
   it('seeks to the start to see the first frame when the user had already moved, then goes back', async () => {

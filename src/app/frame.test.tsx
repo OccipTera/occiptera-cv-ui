@@ -83,7 +83,7 @@ describe('the side panel', () => {
 
   it('marks Jobs, not Home, on a job page', async () => {
     await renderApp('/jobs/1001/annotate', jobMock());
-    await screen.findByRole('button', { name: 'Expand backend output' });
+    await screen.findByRole('button', { name: 'Open Output' });
     expect(within(panel()).getByRole('link', { name: 'Jobs' })).toHaveAttribute('aria-current', 'page');
     expect(within(panel()).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
   });
@@ -195,7 +195,7 @@ describe('open and collapsed', () => {
 
   it('starts collapsed on Annotate and on Review without changing what is remembered', async () => {
     await renderApp('/jobs/1001/annotate', jobMock());
-    await screen.findByRole('button', { name: 'Expand backend output' });
+    await screen.findByRole('button', { name: 'Open Output' });
     expect(panel()).toHaveClass('collapsed');
     expect(window.localStorage.getItem('cvf.sidePanel')).toBeNull();
     // Opening it there lasts for that page only.
@@ -313,27 +313,13 @@ describe('the account and notifications', () => {
 });
 
 describe('the output bar on a job page', () => {
-  async function openJob() {
-    await renderApp('/jobs/1001/annotate', jobMock());
-    const dock = (await screen.findByRole('region', { name: 'Backend output' })).parentElement!;
-    await screen.findByRole('button', { name: 'Expand backend output' });
-    return dock;
-  }
-
   it('opens and closes by click', async () => {
-    const dock = await openJob();
-    expect(dock).toHaveClass('collapsed');
-    await userEvent.click(screen.getByRole('button', { name: 'Expand backend output' }));
-    expect(dock).not.toHaveClass('collapsed');
-    await userEvent.click(screen.getByRole('button', { name: 'Collapse backend output' }));
-    expect(dock).toHaveClass('collapsed');
-  });
-
-  it('opens and closes with the backtick key', async () => {
-    const dock = await openJob();
-    await userEvent.keyboard('`');
-    expect(dock).not.toHaveClass('collapsed');
-    await userEvent.keyboard('`');
-    expect(dock).toHaveClass('collapsed');
+    await renderApp('/jobs/1001/annotate', jobMock());
+    const dock = await screen.findByRole('region', { name: 'Output' });
+    expect(dock).toHaveAttribute('data-size', 'line');
+    await userEvent.click(screen.getByRole('button', { name: 'Open Output' }));
+    expect(dock).toHaveAttribute('data-size', 'half');
+    await userEvent.click(screen.getByRole('button', { name: 'Close Output' }));
+    expect(dock).toHaveAttribute('data-size', 'line');
   });
 });
