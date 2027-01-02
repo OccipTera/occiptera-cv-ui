@@ -70,17 +70,17 @@ async function open(s: Server) {
 
 async function goToFrame12() {
   // The seed of object 1 is on frame 12; picking it in the list jumps there.
-  await userEvent.click(screen.getByRole('button', { name: /#1 car/ }));
+  await userEvent.click(screen.getByRole('button', { name: /#1\b/ }));
 }
 
 describe('the annotate step', () => {
   it('lists the job\'s objects and shows the boxes that belong to the frame in view', async () => {
     await open(server());
-    expect(screen.getByRole('button', { name: /#1 car/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /#1\b/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'car box' })).toBeNull(); // frame 0: nothing seeded here
     await goToFrame12();
     expect(await screen.findByRole('button', { name: 'car box' })).toBeInTheDocument();
-    expect(screen.getByText('Frame 12')).toBeInTheDocument();
+    expect(screen.getAllByText('Frame 12').length).toBeGreaterThan(0);
   });
 
   it('waits politely when the video details are not known yet', async () => {
@@ -95,7 +95,7 @@ describe('the annotate step', () => {
     drag(sizeStage(), [100, 50], [300, 200]); // half-size display: doubled in the video
     const list = screen.getByRole('list', { name: 'Objects' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(list).getByRole('button', { name: /#2 car/ })).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: /#2\b/ })).toBeInTheDocument();
     expect(pageStatus()).toHaveTextContent('Unsaved changes');
     expect(screen.getByRole('button', { name: 'car box' })).toHaveAttribute('width', '400'); // (300-100) * 2
   });
@@ -172,15 +172,15 @@ describe('keyboard', () => {
     await open(server());
     await goToFrame12();
     const region = screen.getByLabelText('Annotation editor');
-    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add a label' }));
     const labelInput = screen.getByLabelText('New label name');
     labelInput.focus();
     fireEvent.keyDown(labelInput, { key: 'Delete' });
     fireEvent.keyDown(labelInput, { key: 'Backspace' });
-    expect(screen.getByRole('button', { name: /#1 car/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /#1\b/ })).toBeInTheDocument();
 
     fireEvent.keyDown(region, { key: 'Delete' });
-    await waitFor(() => expect(screen.queryByRole('button', { name: /#1 car/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: /#1\b/ })).toBeNull());
     expect(screen.getByText(/No objects yet/)).toBeInTheDocument();
   });
 
@@ -315,7 +315,7 @@ describe('keyboard editing of boxes', () => {
     expect(box).toHaveAttribute('width', '192'); // 15 % of 1280
     expect(box).toHaveAttribute('height', '108'); // 15 % of 720
     expect(box).toHaveAttribute('aria-pressed', 'true');
-    expect(within(list).getByRole('button', { name: /#2 car/ })).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: /#2\b/ })).toBeInTheDocument();
   });
 
   it('keeps the pointer drag working exactly as before', async () => {
@@ -620,10 +620,9 @@ describe('the page as the first client laid it out', () => {
     for (const name of ['Draw box', 'Select', 'Pan', 'Undo', 'Redo', 'Save', 'Zoom out', 'Zoom in', 'Reset zoom']) {
       expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument();
     }
-    expect(screen.getByText('Labels')).toBeInTheDocument();
-    expect(screen.getByRole('listbox', { name: 'Label for new boxes' })).toBeInTheDocument();
+    expect(screen.getByText('Labels and objects')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Objects' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue to Tracking' })).toBeEnabled();
-    expect(screen.getByText('Objects (1)')).toBeInTheDocument();
   });
 
   it('zooms with the buttons and the wheel, and resets', async () => {
@@ -651,50 +650,36 @@ describe('the page as the first client laid it out', () => {
 
   it('lists the labels, picks one for new boxes, and adds a label', async () => {
     await open(server());
-    const list = screen.getByRole('listbox', { name: 'Label for new boxes' });
-    expect(within(list).getAllByRole('option').length).toBeGreaterThan(0);
-    await userEvent.click(within(list).getAllByRole('option')[0]!);
-    expect(within(list).getAllByRole('option')[0]!).toHaveAttribute('aria-selected', 'true');
-    await userEvent.click(screen.getByRole('button', { name: 'Add label' }));
+    const head = screen.getByRole('button', { name: /^car/ });
+    await userEvent.click(head);
+    expect(head).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Add a label' }));
     await userEvent.type(screen.getByLabelText('New label name'), 'Dog');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.queryByLabelText('New label name')).toBeNull();
     expect(screen.getAllByText('Dog').length).toBeGreaterThan(0);
   });
 
-  it('picks a label with its number key', async () => {
-    const multi = workspace({ classes: [
-      { id: '0', name: 'car', color: '#ef4444' },
-      { id: '1', name: 'dog', color: '#22c55e' },
-    ] });
-    await open(server(multi));
-    const region = screen.getByLabelText('Annotation editor');
-    fireEvent.keyDown(region, { key: '2' });
-    const options = within(screen.getByRole('listbox', { name: 'Label for new boxes' })).getAllByRole('option');
-    expect(options[1]!).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it('moves between labels with the arrows and selects on Enter', async () => {
+  it('picks a label with its number key and with its head', async () => {
     const multi = workspace({ classes: [
       { id: '0', name: 'car', color: '#ef4444' },
       { id: '1', name: 'dog', color: '#22c55e' },
       { id: '2', name: 'cat', color: '#3b82f6' },
     ] });
     await open(server(multi));
-    const options = within(screen.getByRole('listbox', { name: 'Label for new boxes' })).getAllByRole('option');
-    expect(options).toHaveLength(3);
-    options[0]!.focus();
-    await userEvent.keyboard('{ArrowDown}');
-    expect(options[1]!).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    expect(options[1]!).toHaveAttribute('aria-selected', 'true');
+    const region = screen.getByLabelText('Annotation editor');
+    fireEvent.keyDown(region, { key: '2' });
+    expect(screen.getByRole('button', { name: /^dog/ })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /^cat/ }));
+    expect(screen.getByRole('button', { name: /^cat/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /^dog/ })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('clears all objects in one step, and Continue waits for saved work', async () => {
     await open(server());
-    await userEvent.click(screen.getByRole('button', { name: 'More actions for the objects' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More: clear all objects' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Clear all objects' }));
-    expect(screen.getByText('Objects')).toBeInTheDocument();
+    expect(screen.getByText(/No objects yet\. Choose a label and draw/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue to Tracking' })).toBeDisabled(); // nothing to track, and unsaved
   });
 
@@ -709,10 +694,9 @@ describe('the page as the first client laid it out', () => {
 describe('a job with no labels', () => {
   it('says why Draw box is disabled and what to do instead', async () => {
     await open(server(workspace({ classes: [], objects: [] })));
-    expect(screen.getByText('No objects yet. Add a label first (Add label, in the Labels panel), then draw on the canvas.')).toBeInTheDocument();
-    expect(screen.queryByText(/Choose a label/)).toBeNull();
     expect(screen.getByText('No labels yet. Use Add label to create the first one.')).toBeInTheDocument();
-    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.queryByText(/Choose a label/)).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
     const draw = screen.getByRole('button', { name: 'Draw box' });
     expect(draw).toBeDisabled();
     expect(draw).toHaveAccessibleDescription(/add label/i);

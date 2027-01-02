@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { JobMenu } from '@/features/jobs/JobMenu.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Tooltip } from '@/shared/ui/Tooltip.tsx';
@@ -16,21 +17,28 @@ interface Props {
   place: Place | null;
   /** True while the annotate page has unsaved edits: later steps wait until they are saved. */
   unsaved?: boolean;
+  /** The job's name, for its "..." menu. */
+  name: string;
+  /** Whether the job has a video: the menu offers Export files only then. */
+  hasVideo: boolean;
 }
 
 /**
  * The one bar at the top of a job: back to Jobs, the three steps in the middle with what the server reports for each, and the button to
  * the next step on the right. Everything about the steps comes from the server's workflow; nothing about them is kept in the browser.
  */
-export function JobBar({ jobId, workflow, place, unsaved = false }: Props) {
+export function JobBar({ jobId, workflow, place, unsaved = false, name, hasVideo }: Props) {
   const navigate = useNavigate();
   const next = useCurrentNextAction();
 
   return (
     <header className="job-bar">
-      <IconButton label="Back to Jobs" onClick={() => void navigate({ to: '/jobs', search: { status: 'all', q: '' } })}>
-        <ArrowLeft />
-      </IconButton>
+      <span className="job-bar-left">
+        <IconButton label="Back to Jobs" onClick={() => void navigate({ to: '/jobs', search: { status: 'all', q: '' } })}>
+          <ArrowLeft />
+        </IconButton>
+        <JobMenu jobId={jobId} name={name} hasVideo={hasVideo} />
+      </span>
       <nav className="job-bar-steps" aria-label="Workflow steps">
         {DISPLAY_STEPS.map((step, index) => (
           <StepButton key={step.label} step={step} index={index} jobId={jobId} workflow={workflow} place={place} unsaved={unsaved} />

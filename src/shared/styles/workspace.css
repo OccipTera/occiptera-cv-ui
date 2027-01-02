@@ -49,25 +49,39 @@
 .video-time { min-width: 0; padding: 0 6px; font-size: var(--text-2xs); }
 .video-rates .select-trigger { min-width: 70px; height: 26px; }
 
-/* The side panel. */
-.annotate-rail { width: 256px; gap: 12px; }
-.annotate-rail-card, .annotate-rail .objects-panel { padding: 10px 12px; border-radius: var(--r-panel); }
+/* The side panel: 320 px wide in every step, as the mock draws it. */
+.annotate-rail { width: 320px; gap: 12px; }
+.annotate-rail-card { padding: 10px 12px; border-radius: var(--r-panel); }
 .annotate-rail-head { margin-bottom: 6px; }
-.annotate-rail .class-select { display: block; height: auto; }
-.annotate-rail .class-select-menu {
-  position: static;
-  max-height: 200px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  background: transparent;
-}
-.annotate-rail .class-select-row { padding: 5px 6px; border-radius: 5px; }
-.annotate-rail .class-select-row.selected { background: var(--accent-soft); color: var(--accent-text); font-weight: 500; }
-.annotate-rail .class-select-swatch { width: 10px; height: 10px; border-radius: 3px; }
 
-.annotate-rail .objects-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* The grouped labels-and-objects list: one head per label (colour, name, count, number key), its objects below. */
+.labels-group { display: grid; gap: 2px; }
+.labels-group-head { display: flex; align-items: center; gap: 4px; }
+.labels-group-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.labels-group-pick:hover { background: var(--hover); }
+.labels-group-pick[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-text); }
+.labels-group-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.labels-group-count { font-weight: 400; font-variant-numeric: tabular-nums; }
+.labels-group-closed { transform: rotate(-90deg); }
+.annotate-rail-foot { margin-top: 8px; padding: 8px 2px 0; border-top: 1px solid var(--border); }
+.annotate-rail-foot p { margin: 0; font-size: var(--text-xs); line-height: 1.5; }
+
 .annotate-rail .objects-list { overflow-y: auto; gap: 2px; display: grid; }
 .annotate-rail .object-item {
   display: grid;
@@ -188,7 +202,7 @@
 .review-image-stage { flex: 1; background: var(--canvas); border-radius: 0; }
 .review-zoom-controls { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); box-shadow: var(--overlay); }
 .review-playback-bar { border-radius: var(--r-panel); }
-.review-right-rail { width: 280px; gap: 12px; }
+.review-right-rail { width: 320px; gap: 12px; }
 .review-rail-card { padding: 12px 14px; }
 .review-save { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 .review-unsaved-badge { color: var(--warn); font-size: var(--text-xs); }

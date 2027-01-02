@@ -19,7 +19,7 @@ import { clearDraft, readDraft, writeDraft, type Draft } from './draftBackup.ts'
 import { ContinueUpload } from '@/features/uploads/ContinueUpload.tsx';
 import { AnnotationStage, type BoxChange, type StageBox } from './AnnotationStage.tsx';
 import { useEditor, useEditorApi } from './EditorProvider.tsx';
-import { addObject, anchorsAtFrame, removeAnchor, removeObjects, setAnchorBox, type Box, type ClassDef } from './editorModel.ts';
+import { addObject, anchorsAtFrame, removeAnchor, removeObjects, setAnchorBox, startFrameOf, type Box } from './editorModel.ts';
 import { ObjectList } from './ObjectList.tsx';
 import { ScrubTimeline } from './ScrubTimeline.tsx';
 import { useAutosave, useSaveAnnotations } from './useSaveAnnotations.ts';
@@ -29,7 +29,6 @@ import { useFrameTable } from './useFrameTable.ts';
 import { useSourceDetail } from './useSourceDetail.ts';
 import { useVideoFrame } from './useVideoFrame.ts';
 import { dropSourceLink, sourceLink, useVideoLink } from './useVideoLink.ts';
-import { useRovingFocus } from '@/shared/a11y/rovingFocus.tsx';
 import styles from './AnnotatePage.module.css';
 
 const FRAME_STEP_BIG = 10;
@@ -205,8 +204,6 @@ export function AnnotatePage() {
 
   const drawClass = activeClass ?? (classes[0] ? Number(classes[0].id) : null);
 
-  const selectedOption = Math.max(0, classes.findIndex((c) => Number(c.id) === drawClass));
-
   const stageBoxes: StageBox[] = useMemo(
     () =>
       (indexing ? [] : anchorsAtFrame(objects, frame)).map(({ object, anchor }) => {
@@ -223,6 +220,12 @@ export function AnnotatePage() {
       }),
     [objects, classes, frame, selection, indexing],
   );
+
+  // The diamonds over the timeline: one per frame an object starts on, in the timeline's seconds.
+  const seedMarks = useMemo(() => {
+    const frames = [...new Set(Object.values(objects).map((object) => startFrameOf(object)))].sort((a, b) => a - b);
+    return frames.map((f) => (player.table ? player.table.timeOf(f) : facts ? f / facts.fps : 0));
+  }, [objects, player.table, facts]);
 
   const onKey = useCallback(
     (event: KeyEvent): boolean => {
@@ -264,11 +267,18 @@ export function AnnotatePage() {
           if (!indexing) player.step(s.frame, event.shift ? FRAME_STEP_BIG : 1, event.repeat);
           return true;
         case 'v':
+          setPan(false);
           s.setTool('select');
+          return true;
+        case 'h':
+          setPan(true);
           return true;
         case 'b':
         case 'd':
-          if (!indexing) s.setTool('draw');
+          if (!indexing) {
+            setPan(false);
+            s.setTool('draw');
+          }
           return true;
         case 'Escape':
           s.select([], false);
@@ -331,6 +341,12 @@ export function AnnotatePage() {
   function chooseMode(next: 'draw' | 'select' | 'pan') {
     setPan(next === 'pan');
     if (next !== 'pan') store.getState().setTool(next);
+  }
+
+  // Picking a label in the panel draws with it, as the number keys do.
+  function pickClass(id: number) {
+    setActiveClass(id);
+    store.getState().setTool('draw');
   }
 
   function zoomBy(factor: number) {
@@ -518,6 +534,7 @@ export function AnnotatePage() {
               value={Math.min(scrubTarget ?? seconds, length)}
               disabled={!facts || broken}
               clock={clock}
+              marks={seedMarks}
               onDragChange={(held) => {
                 // The thumb was let go: the point it was left at is asked for now.
                 if (!held) player.flushSeek();
@@ -562,10 +579,20 @@ export function AnnotatePage() {
         <div className="right-panel annotate-rail">
           <div className="panel annotate-rail-card">
             <div className="annotate-rail-head">
-              <span className="trackfix-card-title">Labels</span>
-              <IconButton label="Add label" size="sm" onClick={() => setAddingLabel(true)}>
+              <span className="trackfix-card-title">Labels and objects</span>
+              <IconButton label="Add a label" size="sm" onClick={() => setAddingLabel(true)}>
                 <Plus />
               </IconButton>
+              {hasObjects ? (
+                <Menu
+                  trigger={
+                    <IconButton label="More: clear all objects" size="sm">
+                      <Ellipsis />
+                    </IconButton>
+                  }
+                  items={[{ label: 'Clear all objects', icon: <Trash2 />, danger: true, onSelect: () => store.getState().apply((o) => removeObjects(o, Object.keys(o).map(Number))) }]}
+                />
+              ) : null}
             </div>
             {preparingPositions && facts && !frameTable.failed ? (
               <p className="draw-wait" role="status">
@@ -577,9 +604,7 @@ export function AnnotatePage() {
               <p id={NO_LABELS_HINT_ID} className="empty-hint">
                 No labels yet. Use Add label to create the first one.
               </p>
-            ) : (
-              <LabelListbox classes={classes} selected={drawClass} selectedOption={selectedOption} onSelect={(id) => setActiveClass(id)} />
-            )}
+            ) : null}
             {addingLabel ? (
               <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
                 <input aria-label="New label name" placeholder="New label" value={newLabel} autoFocus onChange={(e) => setNewLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addLabel()} style={{ flex: 1, minWidth: 0 }} />
@@ -588,25 +613,11 @@ export function AnnotatePage() {
                 </Button>
               </div>
             ) : null}
-          </div>
-
-          <div className="objects-panel panel">
-            <div className="annotate-rail-head">
-              <span className="trackfix-card-title">{hasObjects ? `Objects (${Object.keys(objects).length})` : 'Objects'}</span>
-              {hasObjects ? (
-                <Menu
-                  trigger={
-                    <IconButton label="More actions for the objects" size="sm">
-                      <Ellipsis />
-                    </IconButton>
-                  }
-                  items={[{ label: 'Clear all objects', icon: <Trash2 />, danger: true, onSelect: () => store.getState().apply((o) => removeObjects(o, Object.keys(o).map(Number))) }]}
-                />
-              ) : null}
+            <ObjectList onGoToFrame={player.seekToFrame} trackStates={trackStates} activeClass={drawClass} onPickClass={pickClass} />
+            <div className="annotate-rail-foot">
+              <p className="muted">Box each object once, where you can see it best. Tracking finds it in the other frames.</p>
             </div>
-            <ObjectList onGoToFrame={player.seekToFrame} trackStates={trackStates} />
           </div>
-
         </div>
       </div>
 
@@ -668,59 +679,3 @@ export function AnnotatePage() {
   );
 }
 
-/**
- * The label picker: a listbox with one tab stop. It mounts fresh each time it opens, so the active
- * option always starts on the label that is already selected, and the arrows move it from there.
- */
-function LabelListbox({
-  classes,
-  selected,
-  selectedOption,
-  onSelect,
-}: {
-  classes: ClassDef[];
-  selected: number | null;
-  selectedOption: number;
-  onSelect: (id: number) => void;
-}) {
-  const [activeOption, setActiveOption] = useState(selectedOption);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const { setItemRef: setOptionRef, onKeyDown: onOptionKeyDown } = useRovingFocus({
-    direction: 'vertical',
-    count: classes.length,
-    activeIndex: activeOption,
-    onMove: setActiveOption,
-  });
-  useEffect(() => {
-    const id = setTimeout(() => menuRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[selectedOption]?.focus({ preventScroll: true }), 0);
-    return () => clearTimeout(id);
-  }, [selectedOption]);
-
-  return (
-    <div className="class-select">
-      <div className="class-select-menu" ref={menuRef} role="listbox" aria-label="Label for new boxes" onKeyDown={onOptionKeyDown}>
-        {classes.map((c, index) => (
-          <div
-            key={c.id}
-            ref={setOptionRef(index)}
-            role="option"
-            aria-selected={selected === Number(c.id)}
-            tabIndex={index === activeOption ? 0 : -1}
-            className={`class-select-row${selected === Number(c.id) ? ' selected' : ''}`}
-            onClick={() => onSelect(Number(c.id))}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                onSelect(Number(c.id));
-              }
-            }}
-          >
-            <span className="class-select-swatch" style={{ background: c.color }} />
-            <span className="class-select-label">{c.name}</span>
-            {index < 9 ? <kbd className="class-select-key">{index + 1}</kbd> : null}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
