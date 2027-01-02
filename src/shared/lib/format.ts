@@ -21,6 +21,17 @@ export function relativeTime(iso: string | null | undefined, now: number = Date.
   return new Date(then).toLocaleDateString();
 }
 
+/** How long a run has been going: "42 s", "3 min 05 s", "1 h 05 min" (the seconds of a minute, padded like the mock). */
+export function formatDuration(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+  if (hours > 0) return `${hours} h ${minutes} min`;
+  if (minutes > 0) return `${minutes} min ${String(rest).padStart(2, '0')} s`;
+  return `${rest} s`;
+}
+
 export function formatEta(seconds: number | null | undefined): string {
   if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return '';
   if (seconds < 60) return `${Math.max(1, Math.round(seconds))} s left`;

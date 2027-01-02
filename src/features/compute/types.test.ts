@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { savedTargetFor } from './queries.ts';
-import { gpuEntries, gpuLine, mostFreeVramMb, osLine, parseTargetValue, reasonLine, shownTargetFor, targetValue, targetsSchema, type Device, type Machine, type Targets } from './types.ts';
+import { gpuEntries, gpuLine, machineSchema, mostFreeVramMb, osLine, parseTargetValue, reasonLine, shownTargetFor, targetValue, targetsSchema, type Device, type Machine, type Targets } from './types.ts';
 
 const machine = (over: Partial<Machine> = {}): Machine => ({
   machineId: 'AG01',
@@ -332,5 +332,16 @@ describe('mostFreeVramMb', () => {
       { name: 'NVIDIA GeForce RTX 3060', vramMb: 12288, freeVramMb: 8192, disabled: true },
     ];
     expect(mostFreeVramMb(machine({ gpus }))).toBeNull();
+  });
+});
+
+describe("the machine's current run", () => {
+  it('reads the run id and the device id, and tolerates their absence', () => {
+    const parsed = machineSchema.parse({ machineId: 'm1', name: 'Desk', os: 'windows', connectorVersion: '0.1.0', online: true, status: 'idle', lastSeenAt: null, gpus: [], currentRun: { jobId: '2', kind: 'training.run', runId: 'tr1', deviceId: null } });
+    expect(parsed.currentRun).toEqual({ jobId: '2', kind: 'training.run', runId: 'tr1', deviceId: null });
+    const bare = machineSchema.parse({ machineId: 'm1', name: 'Desk', os: 'windows', connectorVersion: '0.1.0', online: true, status: 'idle', lastSeenAt: null, gpus: [], currentRun: { jobId: '2', kind: 'tracking.run' } });
+    // The two new fields are optional: an absent one reads as null, never as a crash.
+    expect(bare.currentRun?.runId ?? null).toBeNull();
+    expect(bare.currentRun?.deviceId ?? null).toBeNull();
   });
 });

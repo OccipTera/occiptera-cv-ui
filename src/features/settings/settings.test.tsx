@@ -158,6 +158,24 @@ describe('the guided tour', () => {
     expect(within(tour).getByText('Step 1 of 6')).toBeInTheDocument();
   });
 
+  it('names the side panel and Linked Resources as they are built, and never says gear icon', async () => {
+    await renderApp('/', server().mock);
+    await userEvent.click(await screen.findByRole('button', { name: 'Help' }));
+    const tour = await screen.findByRole('dialog', { name: 'Guided tour' });
+    const seen: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      seen.push(tour.textContent ?? '');
+      const next = within(tour).queryByRole('button', { name: 'Next' });
+      if (!next) break;
+      await userEvent.click(next);
+    }
+    const all = seen.join('\n');
+    expect(all).toMatch(/side panel/);
+    expect(all).toMatch(/Linked Resources/);
+    expect(all).toMatch(/Ctrl K/);
+    expect(all).not.toMatch(/gear icon/i);
+  });
+
   it('closes with Get started on the last step', async () => {
     await renderApp('/', server().mock);
     await userEvent.click(await screen.findByRole('button', { name: 'Help' }));

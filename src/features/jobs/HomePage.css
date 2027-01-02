@@ -1,17 +1,7 @@
-/* Home: the stage strip, the Running box's rows, Continue working's grid of job cards, and the two library tables. */
+/* Home: the stage strip, the Runs and Compute cards, Continue working's grid of job cards, and the two library tables. */
 .home { display: grid; gap: var(--space-4); align-content: start; }
-.home-subhead { border-top: 1px solid var(--border); }
-.home-list { margin: 0; list-style: none; }
-.home-list > li { display: grid; gap: 6px; }
-.home-list > li.home-row { display: flex; }
-.home-row { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); min-width: 0; }
-.home-strong { font-weight: 600; }
 .home-ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-right { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-small { font-size: var(--text-2xs); }
-.home-icon { width: 15px; height: 15px; flex: none; }
-.home-icon.ok { color: var(--success); }
-.home-icon.bad { color: var(--danger); }
 
 /* The stage strip: Jobs, Datasets and Models in one connected row; the arrow circles between the cells are decoration. */
 .home-stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface); }
@@ -25,6 +15,59 @@
 .home-stage-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-xs); }
 .home-stage-arrow { position: absolute; right: -13px; top: 50%; transform: translateY(-50%); z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--muted); }
 .home-stage-arrow svg { width: 13px; height: 13px; }
+
+/* The Runs and Compute cards, side by side at >=1100 px (the wide one about 2.3fr, as the mock), stacked under it. */
+.home-runs { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.home-runs .box { min-width: 0; }
+.home-tabs { margin-left: auto; display: flex; gap: 2px; }
+.home-tab { height: 28px; padding: 0 11px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: var(--text-sm); font-weight: 500; cursor: pointer; }
+.home-tab:hover { background: var(--hover); }
+.home-tab[aria-pressed='true'] { background: var(--sunken); color: var(--text); }
+
+/* The run tables: the name cell is a link with the kind's icon square; the progress cell is a label, the percent and a bar. */
+.home-run-table { table-layout: fixed; }
+.home-run-table th:nth-child(1), .home-run-table td:nth-child(1) { width: 35%; }
+.home-run-table th:nth-child(2), .home-run-table td:nth-child(2) { width: 25%; }
+.home-run-table th:nth-child(3), .home-run-table td:nth-child(3) { width: 13%; }
+.home-run-table th:nth-child(4), .home-run-table td:nth-child(4) { width: 14%; }
+.home-run-table th:nth-child(5), .home-run-table td:nth-child(5) { width: 13%; }
+.home-run-link { display: flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
+.home-run-link:hover .home-run-strong { color: var(--accent-text); }
+.home-kind-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 7px; background: var(--sunken); color: var(--muted); }
+.home-kind-icon svg { width: 16px; height: 16px; }
+.home-run-name { display: grid; min-width: 0; line-height: 1.25; }
+.home-run-strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.home-progress { display: grid; gap: 6px; }
+.home-progress-line { display: flex; justify-content: space-between; gap: 8px; font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.home-progress-line strong { font-weight: 600; }
+.home-bar-track { display: block; width: 100%; height: 5px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.home-bar-track > i { display: block; height: 100%; border-radius: 3px; background: var(--blue); }
+.home-bar-track--bar > i { background: var(--bar); }
+.home-actions-col { text-align: right; }
+.home-actions { display: inline-flex; gap: 2px; }
+.home-result { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-result svg { width: 15px; height: 15px; flex: none; }
+.home-result.ok { color: var(--success); }
+.home-result.bad { color: var(--danger); }
+
+/* The Compute card: one block per resource, each with its name and state, its GPUs and the work it does now. */
+.home-compute-row { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.home-compute-row:last-child { border-bottom: 0; }
+.home-compute-row > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--muted); }
+.home-compute-body { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.home-compute-head { display: flex; justify-content: space-between; gap: 10px; font-size: var(--text-sm); }
+.home-compute-head strong { font-weight: 600; }
+.home-compute-state { font-size: var(--text-xs); }
+.home-compute-state.ok { color: var(--success); }
+.home-compute-state.bad { color: var(--danger); }
+.home-compute-idle { color: var(--muted); font-size: var(--text-xs); }
+.home-gpu { display: flex; flex-direction: column; gap: 6px; }
+.home-gpu-line { display: flex; justify-content: space-between; gap: 10px; font-size: var(--text-sm); }
+.home-gpu-line .num { color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.home-live { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--text-xs); }
+.home-live-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--blue); animation: home-live 1.8s ease-in-out infinite; }
+@keyframes home-live { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .home-live-dot { animation: none; } }
 
 /* A section head: the name at the left, its "All …" link at the right. */
 .home-continue { display: grid; gap: 12px; }
@@ -60,6 +103,7 @@
 @media (max-width: 1100px) {
   .home-jobs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-duo { grid-template-columns: minmax(0, 1fr); }
+  .home-runs { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
   .home-stages { grid-template-columns: minmax(0, 1fr); }

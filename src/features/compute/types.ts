@@ -16,6 +16,8 @@ export const machineGpuSchema = z.object({
 export const machineCurrentRunSchema = z.object({
   jobId: z.string(),
   kind: z.string(),
+  runId: z.string().nullish().catch(null),
+  deviceId: z.string().nullish().catch(null),
 });
 
 export const machineSchema = z.object({
