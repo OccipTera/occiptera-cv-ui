@@ -6,9 +6,9 @@ import { publishedKeys } from '../queries.ts';
 import { evaluationKeys, readEvaluation } from './queries.ts';
 
 /**
- * Starts an evaluation and opens it (`?evaluation=`). One Idempotency-Key per attempt, so retrying a request that may have
- * arrived cannot start a second evaluation. The API's refusals (409, 429, 503) are shown by the page under its button, as the
- * API words them, so the app-wide toast is skipped for them.
+ * Starts an evaluation and goes to the Runs page, where the new run sits on top (#837). One Idempotency-Key per attempt, so
+ * retrying a request that may have arrived cannot start a second evaluation. The API's refusals (409, 429, 503) are shown by
+ * the page under its button, as the API words them, so the app-wide toast is skipped for them.
  */
 export function useStartEvaluation(datasetId: string, versionId: string) {
   const api = useApi();
@@ -27,14 +27,12 @@ export function useStartEvaluation(datasetId: string, versionId: string) {
       });
       return readEvaluation(response.data);
     },
-    onSuccess: (evaluation) => {
+    onSuccess: () => {
       attemptKey.current = null;
       void queryClient.invalidateQueries({ queryKey: evaluationKeys.list(datasetId, versionId) });
       void queryClient.invalidateQueries({ queryKey: publishedKeys.outputs(datasetId, versionId) });
-      if (evaluation) {
-        queryClient.setQueryData(evaluationKeys.one(datasetId, versionId, evaluation.evaluationId), evaluation);
-        void navigate({ to: '/datasets/$datasetId/$versionId/$optionId', params: { datasetId, versionId, optionId: 'evaluate-model' }, search: { evaluation: evaluation.evaluationId } });
-      }
+      void queryClient.invalidateQueries({ queryKey: ['activity', 'runs'] });
+      void navigate({ to: '/runs', search: { kind: 'evaluation', dataset: datasetId } });
     },
     onError: () => {
       // A later attempt sends a fresh key.

@@ -84,9 +84,10 @@ const RESULT = {
   'result-mismatch': ev({ placement: 'machine', model: { ...ev().model, baseModel: 'yolo26n', runId: 'train-b' }, classes: ['car', 'person', 'bus', 'truck', 'bike'], document: doc({ mismatch: true }) }),
 };
 const WANT = {
-  'start-loading': ['Evaluate a model on Parking lot cams v3'],
+  // The start part now lives at /tools/evaluate; its h1 is the app header's, outside the frame the text is read from, so the hint is the marker.
+  'start-loading': ['You can leave this page. The run shows in Runs.'],
   'start-empty': ['You have no trained model yet.', 'Train a model on this version'],
-  'start-list': ['4 of 4 classes match', '2 of 4 classes match. Not in this version: bus. Only in this version: truck, bike.', 'Evaluating segmentation models comes later.', 'Earlier evaluations on this version'],
+  'start-list': ['4 of 4 classes match', '2 of 4 classes match. Not in this version: bus. Only in this version: truck, bike.', 'Evaluating segmentation models comes later.', 'Recent evaluations'],
   'start-limit': ['An evaluation is already running.'],
   'result-queued': ['Waiting for a GPU worker', 'Cancel'],
   'result-running': ['Predicting · 46%', 'Cancel'],
@@ -120,8 +121,11 @@ await page.route('http://api.test/**', async (route) => {
   if (p === '/api/v1/me/activity') return json(route, { items: [], recent: [], activitySeenAt: null });
   if (p === '/health/ready') return json(route, { status: 'ready' });
   if (p === '/api/v1/catalog/training-contract') return json(route, contract);
+  if (p === '/api/v1/datasets') return json(route, { items: [dataset] });
   if (p === '/api/v1/datasets/ds_1') return json(route, dataset);
+  if (p === '/api/v1/datasets/ds_1/versions') return json(route, { items: [version] });
   if (p === '/api/v1/datasets/ds_1/versions/dsv_3') return json(route, version);
+  if (p === '/api/v1/runs' && m === 'GET') return json(route, { items: [], nextCursor: null });
   if (p === '/api/v1/jobs/1001') return json(route, { code: 'http.404' }, 404);
   const base = '/api/v1/datasets/ds_1/versions/dsv_3/evaluations';
   if (p === `${base}/candidates`) {
@@ -146,7 +150,8 @@ const fail = [];
 const check = (ok, what) => { console.log(ok ? 'PASS' : 'FAIL', what); if (!ok) fail.push(what); };
 fs.mkdirSync('e2e/out', { recursive: true });
 const theme = async (t) => { await page.evaluate((x) => { document.documentElement.dataset.theme = x; }, t); await page.waitForTimeout(250); };
-const url = (state) => `${APP}/datasets/ds_1/dsv_3/evaluate-model${state.startsWith('result-') ? '?evaluation=ev_0123456789abcdef' : ''}`;
+// The start states live at the Evaluate tool now (#837); one evaluation's states stay at the old address.
+const url = (state) => (state.startsWith('result-') ? `${APP}/datasets/ds_1/dsv_3/evaluate-model?evaluation=ev_0123456789abcdef` : `${APP}/tools/evaluate?dataset=ds_1&version=dsv_3`);
 
 for (const state of Object.keys(WANT)) {
   current = state;
@@ -157,7 +162,7 @@ for (const state of Object.keys(WANT)) {
     await page.getByRole('status', { name: 'Loading your models' }).waitFor({ timeout: 8000 });
   } else if (state === 'start-limit') {
     await page.getByRole('radiogroup', { name: 'Model to evaluate' }).waitFor({ timeout: 15000 });
-    await page.getByRole('button', { name: 'Evaluate', exact: true }).click();
+    await page.getByRole('button', { name: 'Start evaluation', exact: true }).click();
     await page.getByRole('alert').first().waitFor({ timeout: 8000 });
   } else if (state.startsWith('start-')) {
     await page.getByRole('heading', { level: 1 }).waitFor({ timeout: 15000 });
@@ -202,15 +207,18 @@ check(await page.getByText('The model trained on these frames, so the scores wil
 await page.screenshot({ path: 'e2e/out/evaluate-start-list-training.png' });
 CANDIDATES.models[0].sameVersion = false;
 
-// Start once, with a key, and land on the queued run.
+// Start once, with a key, and land on the Runs page with the new run on top.
 current = 'start-list';
 posts.length = 0;
 await page.goto(url('start-list'));
 await page.getByRole('radiogroup', { name: 'Model to evaluate' }).waitFor({ timeout: 15000 });
-await page.getByRole('button', { name: 'Evaluate', exact: true }).click();
-await page.getByText('Waiting for a GPU worker').first().waitFor({ timeout: 8000 });
+await page.getByRole('button', { name: 'Start evaluation', exact: true }).click();
+await page.waitForFunction(() => location.pathname === '/runs', undefined, { timeout: 10000 });
 check(posts.length === 1 && /^[0-9a-f-]{36}$/.test(posts[0].key ?? '') && posts[0].body.modelRunId === 'train-a' && posts[0].body.split === 'val', 'start: one POST with the model, the split and an Idempotency-Key');
-check(page.url().includes('evaluation=ev_0123456789abcdef'), 'start: opens ?evaluation=');
+{
+  const search = new URL(page.url()).searchParams;
+  check(search.get('kind') === 'evaluation' && search.get('dataset') === 'ds_1', `start: lands on Runs filtered to the evaluations (${page.url()})`);
+}
 
 // Polling: while the run is active the page reads it again; once it is complete it stops.
 current = 'result-running';
@@ -271,7 +279,7 @@ for (const t of ['light', 'dark']) {
   const over = await page.evaluate(() => {
     const slot = document.querySelector('.view-slot');
     const edge = window.innerWidth;
-    const wide = [...document.querySelectorAll('.ev-models, .ev-model, .ev-detail, .ev-chips, .ev-split-row, .segmented')].filter((e) => e.getBoundingClientRect().right > edge + 1).map((e) => e.className);
+    const wide = [...document.querySelectorAll('.ev-tool-cards, .ev-tool-card, .ev-tool-card-sub, .ev-tool-note')].filter((e) => e.getBoundingClientRect().right > edge + 1).map((e) => e.className);
     return { slotScroll: slot ? slot.scrollWidth - slot.clientWidth : 0, wide };
   });
   check(over.slotScroll <= 1 && over.wide.length === 0, `narrow start-list (${t}): the cards fit 390 px, no sideways scroll (${JSON.stringify(over)})`);

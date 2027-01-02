@@ -68,8 +68,8 @@ export const TOOLS: readonly Tool[] = [
     icon: Gauge,
     status: 'live',
     panelLabel: 'Evaluate',
-    // The dataset page holds its start until the Evaluate and Export piece moves it here.
-    link: { to: '/datasets' },
+    // The Evaluate tool has its own page now; the dataset step asks for the dataset there.
+    link: { to: '/tools/evaluate' },
   },
   {
     id: 'export',
@@ -79,8 +79,8 @@ export const TOOLS: readonly Tool[] = [
     group: 'dataset',
     icon: Package,
     status: 'live',
-    // The dataset page holds its start until the Evaluate and Export piece moves it here.
-    link: { to: '/datasets' },
+    // The Export tool has its own page now; the dataset step asks for the dataset there.
+    link: { to: '/tools/export' },
   },
   {
     id: 'try',

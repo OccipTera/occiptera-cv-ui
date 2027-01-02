@@ -437,19 +437,29 @@ export function DatasetPage() {
                             ) : null}
                             {option ? (
                               <Tooltip content="Run again">
-                                <Link
-                                  to="/datasets/$datasetId/$versionId/$optionId"
-                                  params={{
-                                    datasetId,
-                                    versionId: output.versionId,
-                                    optionId: option.id,
-                                  }}
-                                  search={{ from: output.outputId }}
-                                  aria-label="Run again"
-                                  className="icon-btn icon-btn-sm"
-                                >
-                                  <RotateCw />
-                                </Link>
+                                {option.id === 'export' ? (
+                                  <Link to="/tools/export" search={{ dataset: datasetId, version: output.versionId, from: output.outputId }} aria-label="Run again" className="icon-btn icon-btn-sm">
+                                    <RotateCw />
+                                  </Link>
+                                ) : option.id === 'evaluate-model' ? (
+                                  <Link to="/tools/evaluate" search={{ dataset: datasetId, version: output.versionId }} aria-label="Run again" className="icon-btn icon-btn-sm">
+                                    <RotateCw />
+                                  </Link>
+                                ) : (
+                                  <Link
+                                    to="/datasets/$datasetId/$versionId/$optionId"
+                                    params={{
+                                      datasetId,
+                                      versionId: output.versionId,
+                                      optionId: option.id,
+                                    }}
+                                    search={{ from: output.outputId }}
+                                    aria-label="Run again"
+                                    className="icon-btn icon-btn-sm"
+                                  >
+                                    <RotateCw />
+                                  </Link>
+                                )}
                               </Tooltip>
                             ) : null}
                           </td>
