@@ -170,8 +170,10 @@ describe('the readiness advice on the dataset page', () => {
     const v = version(1, { readiness: [warn('few_frames', 'Only 3 frames are labelled.'), info('single_class', 'Only one class is labelled (car).')] });
     await renderApp('/datasets/ds_1?tab=overview', server({ versions: [v] }));
     expect(await screen.findByText('Only 3 frames are labelled.')).toBeInTheDocument();
-    // A ready version keeps its Train action a live link even with warnings on it.
-    expect(screen.getByRole('link', { name: 'Train' })).toBeInTheDocument();
+    // A ready version keeps its Train action a live link even with warnings on it. The query is scoped to the
+    // page header: the side panel's Tools pin is also named Train.
+    const header = document.querySelector<HTMLElement>('header.ds-head')!;
+    expect(within(header).getByRole('link', { name: 'Train' })).toBeInTheDocument();
   });
 
   it('shows one quiet line when nothing is flagged', async () => {
