@@ -164,13 +164,24 @@ describe('Notifications in Settings', () => {
   });
 
   it('turns the switch back off with a message when the browser refuses the permission', async () => {
-    (globalThis as { Notification?: unknown }).Notification = { permission: 'default', requestPermission: vi.fn().mockResolvedValue('denied') };
+    const browser = { permission: 'default', requestPermission: vi.fn().mockImplementation(async () => (browser.permission = 'denied')) };
+    (globalThis as { Notification?: unknown }).Notification = browser;
     window.localStorage.clear();
     await renderApp('/settings/notifications', server().mock);
     await userEvent.click(await screen.findByRole('switch', { name: 'Browser notifications' }));
     expect(await screen.findByText(/Notifications are blocked for this site in your browser/)).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Browser notifications' })).not.toBeChecked();
     expect(window.localStorage.getItem('cvf.notifyWhenHidden')).toBeNull();
+  });
+
+  it('does not say blocked when the permission prompt was only closed', async () => {
+    (globalThis as { Notification?: unknown }).Notification = { permission: 'default', requestPermission: vi.fn().mockResolvedValue('default') };
+    window.localStorage.clear();
+    await renderApp('/settings/notifications', server().mock);
+    await userEvent.click(await screen.findByRole('switch', { name: 'Browser notifications' }));
+    expect(await screen.findByText(/stay off until you allow them/)).toBeInTheDocument();
+    expect(screen.queryByText(/Notifications are blocked for this site in your browser/)).not.toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Browser notifications' })).not.toBeChecked();
   });
 
   it('says the permission is blocked when the browser already refused it, and disables the switch when there is no support', async () => {

@@ -40,7 +40,12 @@ export function NotificationsSection({ saved }: { saved: Preferences }) {
     setBrowserOn(wanted);
     void writeNotifyPreference(wanted).then((inEffect) => {
       setBrowserOn(inEffect);
-      if (wanted && !inEffect) toast.info('Notifications are blocked for this site in your browser. Allow them in the browser’s site settings.', 'notify-blocked');
+      if (!wanted || inEffect) return;
+      if (supported && Notification.permission === 'denied') {
+        toast.info('Notifications are blocked for this site in your browser. Allow them in the browser’s site settings.', 'notify-blocked');
+      } else {
+        toast.info('Browser notifications stay off until you allow them when your browser asks.', 'notify-blocked');
+      }
     });
   };
 
