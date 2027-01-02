@@ -40,6 +40,8 @@ export interface LineChartSpec extends ChartBase {
   highlight?: [number, number];
   /** The words drawn at the top of the highlighted band, for example "Last 8 epochs". */
   highlightLabel?: string;
+  /** The x value of a dotted vertical line, for example the run's best epoch; absent leaves the line out. */
+  marker?: number;
 }
 
 export interface HeatmapChartSpec extends ChartBase {

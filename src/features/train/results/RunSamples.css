@@ -1,0 +1,4 @@
+/* The run page's sample lightbox (#843): the Previous and Next buttons above the larger picture.
+   The row, the frames, the switches and the captions reuse the .res-* rules of TrainingResults.css;
+   only the walk between the pictures needs a rule of its own. */
+.run-samples-nav { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }

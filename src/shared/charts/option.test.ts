@@ -69,6 +69,14 @@ describe('the line option', () => {
     expect(b.markArea).toBeUndefined();
   });
 
+  it('draws the dotted vertical marker line at the x value the spec names, and none without it', () => {
+    const [a, b] = seriesOf(line(10, { marker: 4 }));
+    expect(a.markLine.data).toEqual([{ xAxis: 4 }]);
+    expect(a.markLine.lineStyle).toMatchObject({ type: [2, 4] });
+    expect(b.markLine).toBeUndefined();
+    expect(seriesOf(line(10))[0].markLine).toBeUndefined();
+  });
+
   it('names the highlighted band when the spec carries a label', () => {
     const [a] = seriesOf(line(10, { highlight: [4, 6], highlightLabel: 'Last 8 epochs' }));
     expect(a.markArea.label).toMatchObject({ show: true, formatter: 'Last 8 epochs' });
