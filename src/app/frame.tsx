@@ -73,3 +73,9 @@ export function HeaderAction({ children }: { children: ReactNode }) {
   const frame = useFrame();
   return frame ? createPortal(children, frame.actionSlot) : <>{children}</>;
 }
+
+/** A quiet line beside the page's title in the header (for example "Saved"). Rendered in place where there is no frame. */
+export function HeaderNote({ children }: { children: ReactNode }) {
+  const frame = useFrame();
+  return frame ? createPortal(children, frame.titleSlot) : <>{children}</>;
+}

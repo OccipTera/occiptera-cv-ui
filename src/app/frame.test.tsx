@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { mockApi } from '@/test/mockApi.ts';
+import { json, mockApi } from '@/test/mockApi.ts';
 import { renderApp, workspace } from '@/test/renderApp.tsx';
 
 function server(over: { notifications?: Array<Record<string, unknown>> } = {}) {
@@ -149,29 +149,79 @@ describe('open and collapsed', () => {
     expect(screen.getByRole('button', { name: 'Collapse the side panel' })).toBeInTheDocument();
   });
 
-  it('collapses to icons, remembers the choice, and gives each icon a tooltip', async () => {
-    const first = await renderApp('/', server());
+  /** A server that keeps the saved preferences between two visits, and records what was sent. */
+  function withPreferences(initial: Record<string, unknown> = {}) {
+    const mock = server();
+    const state = { prefs: initial, patches: [] as Array<Record<string, unknown>> };
+    mock.on('GET', '/api/v1/me/preferences', () => state.prefs);
+    mock.on('PATCH', '/api/v1/me/preferences', async (request) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      state.patches.push(body);
+      state.prefs = { ...state.prefs, ...body };
+      return state.prefs;
+    });
+    return { mock, state };
+  }
+
+  it('collapses to icons, saves the choice on the server, and gives each icon a tooltip', async () => {
+    const { mock, state } = withPreferences();
+    const first = await renderApp('/', mock);
     await userEvent.click(screen.getByRole('button', { name: 'Collapse the side panel' }));
     expect(panel()).toHaveClass('collapsed');
-    expect(window.localStorage.getItem('cvf.sidePanel')).toBe('collapsed');
+    await waitFor(() => expect(state.patches).toEqual([{ sidePanel: 'collapsed' }]));
+    expect(window.localStorage.getItem('cvf.sidePanel')).toBeNull();
     expect(within(panel()).queryByText('Linked Resources')).toBeNull();
     // Every icon still has its name, and shows it on hover.
     await userEvent.hover(within(panel()).getByRole('link', { name: 'Datasets' }));
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Datasets');
     first.unmount();
-    // A new visit opens as it was left.
-    await renderApp('/', server());
-    expect(panel()).toHaveClass('collapsed');
+    // A new visit, in any browser, opens as it was left.
+    await renderApp('/', mock);
+    await waitFor(() => expect(panel()).toHaveClass('collapsed'));
     await userEvent.click(screen.getByRole('button', { name: 'Expand the side panel' }));
     expect(panel()).not.toHaveClass('collapsed');
-    expect(window.localStorage.getItem('cvf.sidePanel')).toBe('open');
+    await waitFor(() => expect(state.patches).toEqual([{ sidePanel: 'collapsed' }, { sidePanel: 'open' }]));
+  });
+
+  it('goes back to the old state when the server refuses the choice', async () => {
+    const { mock } = withPreferences();
+    mock.on('PATCH', '/api/v1/me/preferences', () => json({ code: 'validation.failed', detail: 'No.' }, 422));
+    await renderApp('/', mock);
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse the side panel' }));
+    await waitFor(() => expect(panel()).not.toHaveClass('collapsed'));
+  });
+
+  it('uses what this browser kept once: it is sent to the server and then removed from the browser', async () => {
+    window.localStorage.setItem('cvf.sidePanel', 'collapsed');
+    const { mock, state } = withPreferences();
+    await renderApp('/', mock);
+    await waitFor(() => expect(state.patches).toEqual([{ sidePanel: 'collapsed' }]));
+    expect(panel()).toHaveClass('collapsed');
+    await waitFor(() => expect(window.localStorage.getItem('cvf.sidePanel')).toBeNull());
+  });
+
+  it('keeps what this browser had when the server did not take it, and tries again on the next visit', async () => {
+    window.localStorage.setItem('cvf.sidePanel', 'collapsed');
+    const { mock } = withPreferences();
+    mock.on('PATCH', '/api/v1/me/preferences', () => json({ code: 'http.500' }, 500));
+    await renderApp('/', mock);
+    await waitFor(() => expect(panel()).toHaveClass('collapsed'));
+    expect(window.localStorage.getItem('cvf.sidePanel')).toBe('collapsed');
+  });
+
+  it('prefers the server\'s choice to the browser\'s, and drops the browser\'s', async () => {
+    window.localStorage.setItem('cvf.sidePanel', 'collapsed');
+    const { mock, state } = withPreferences({ sidePanel: 'open' });
+    await renderApp('/', mock);
+    await waitFor(() => expect(window.localStorage.getItem('cvf.sidePanel')).toBeNull());
+    expect(panel()).not.toHaveClass('collapsed');
+    expect(state.patches).toEqual([]);
   });
 
   it('starts collapsed on Annotate and on Review without changing what is remembered', async () => {
     await renderApp('/jobs/1001/annotate', jobMock());
     await screen.findByRole('button', { name: 'Expand backend output' });
     expect(panel()).toHaveClass('collapsed');
-    expect(window.localStorage.getItem('cvf.sidePanel')).toBeNull();
     // Opening it there lasts for that page only.
     await userEvent.click(screen.getByRole('button', { name: 'Expand the side panel' }));
     expect(panel()).not.toHaveClass('collapsed');

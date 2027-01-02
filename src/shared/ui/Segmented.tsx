@@ -18,6 +18,7 @@ export function Segmented<T extends string>({
   segments,
   label,
   disabled,
+  describedBy,
 }: {
   value: T;
   onChange: (value: T) => void;
@@ -26,6 +27,8 @@ export function Segmented<T extends string>({
   label: string;
   /** Locks every segment while the form around it is locked. */
   disabled?: boolean;
+  /** The id of the text that explains the group, read after its name. */
+  describedBy?: string;
 }) {
   return (
     <ToggleGroup.Root
@@ -33,6 +36,7 @@ export function Segmented<T extends string>({
       className="segmented"
       value={value}
       aria-label={label}
+      aria-describedby={describedBy}
       disabled={disabled}
       onValueChange={(next) => {
         if (next) onChange(next as T);

@@ -6,6 +6,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { jobsListOptions } from '@/features/jobs/queries.ts';
 import { libraryDatasetsOptions, libraryModelsOptions } from '@/features/library/queries.ts';
+import { SETTINGS_SECTIONS } from '@/features/settings/sections.tsx';
 import { jobDisplayName } from '@/shared/lib/format.ts';
 import { PANEL_ENTRIES } from './panelEntries.ts';
 import './Shell.css';
@@ -43,6 +44,8 @@ export function CommandPalette({ open, onOpenChange, onSettings }: { open: boole
       // The pages of the side panel, from its one list, then Settings.
       ...PANEL_ENTRIES.map((entry) => ({ id: `p-${entry.id}`, group: 'Go to', label: entry.label, icon: <entry.Icon />, go: () => void navigate(entry.link as NavigateOptions) })),
       { id: 'p-settings', group: 'Go to', label: 'Settings', icon: <Settings />, go: onSettings },
+      // Each section of the Settings page, from its one list.
+      ...SETTINGS_SECTIONS.map((section) => ({ id: `s-${section.id}`, group: 'Go to', label: `Settings: ${section.label}`, icon: <section.icon />, go: () => void navigate({ to: section.path }) })),
     ] as Hit[]).filter((hit) => !needle || hit.label.toLowerCase().includes(needle));
     const jobHits: Hit[] = (jobs.data?.pages[0]?.items ?? []).map((card) => ({
       id: `j-${card.jobId}`,

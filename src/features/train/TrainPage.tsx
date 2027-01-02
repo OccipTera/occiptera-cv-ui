@@ -17,6 +17,7 @@ import { taskOf } from '@/features/published/compare/compare.ts';
 import { Readiness } from '@/features/published/readiness/Readiness.tsx';
 import { datasetOptions, datasetOutputsOptions, datasetVersionOptions, openLink, publishedKeys } from '@/features/published/queries.ts';
 import { usePreferences, useUpdatePreferences, type Preferences } from '@/features/settings/preferences.ts';
+import { firstPlaceFor } from '@/features/settings/runFirst.ts';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
 import { RunProgress } from '@/shared/ui/RunProgress.tsx';
@@ -176,6 +177,7 @@ export function TrainPage() {
   // entirely when the user has no machines (a link leads to Linked Resources).
   const targets = useQuery(targetsOptions(api, 'training.run'));
   const saved = useQuery(savedTargetsOptions(api));
+  const preferences = usePreferences();
   const savedTargets = saved.data ?? {};
   const [targetChoice, setTargetChoice] = useState<string | null>(null);
   // The refusal the server sent for the pinned GPU, shown under the picker; it goes as soon as
@@ -191,7 +193,7 @@ export function TrainPage() {
   // Without the targets list the picker is not shown, so only a saved cloud (or nothing saved) may be sent.
   const placeUnknown = !targets.data && (!saved.data || (savedTargets['training.run'] ?? 'cloud') !== 'cloud');
   // The value that is shown and sent: the remembered one while it is valid, else a valid fallback.
-  const targetValueNow = shownTargetFor(targets.data, targetChoice ?? savedTargets['training.run'] ?? targets.data?.default ?? 'cloud');
+  const targetValueNow = shownTargetFor(targets.data, targetChoice ?? firstPlaceFor(preferences.runFirst, targets.data) ?? savedTargets['training.run'] ?? targets.data?.default ?? 'cloud');
   // The preset that trains longest (the contract's relative times): on a Cloud GPU it asks once before starting.
   const longPreset = selectedPreset != null && baseline != null && selectedPreset.relativeTime != null && baseline.relativeTime != null && selectedPreset.relativeTime > baseline.relativeTime;
   const needsConfirm = longPreset && targetValueNow === 'cloud';
