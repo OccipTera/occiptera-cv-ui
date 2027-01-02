@@ -1,6 +1,8 @@
 // Real-browser check of the retry copy (workspace#149): while the app will retry a failed export by itself, the
-// export page and the dataset page say "Waiting to retry" with the reason instead of only "Queued". Four cases of the
-// export output at 1440x900, light and dark. Screenshots: e2e/out/export-retry-*.png.
+// export tool page says "Waiting to retry" with the reason instead of only "Queued". Four cases of the export
+// output at 1440x900, light and dark. Screenshots: e2e/out/export-retry-*.png. The dataset page used to carry the
+// same copy in its Made from outputs table; that table went with the dataset page rebuild, so there is nothing of
+// it left to check on that page.
 import { launch } from './browser.mjs';
 
 const APP = process.env.APP ?? 'http://localhost:5173';
@@ -86,22 +88,6 @@ for (const which of Object.keys(CASES)) {
     check(await exportButton.isDisabled(), 'export queued: the Export button is disabled');
   }
   for (const theme of ['light', 'dark']) await shot('export', which, theme);
-
-  // The dataset page, with the outputs table scrolled into view.
-  await visit('/datasets/ds_1?tab=overview', 'table.dt');
-  await page.locator('table.dt').scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
-  const row = page.locator('table.dt tbody tr').first();
-  if (which === 'queued-error' || which === 'retrying') {
-    check((await row.getByText('Waiting to retry').count()) === 1, `dataset ${which}: the row says Waiting to retry`);
-  } else if (which === 'failed') {
-    check((await row.getByText('Failed', { exact: true }).count()) === 1, 'dataset failed: the row says Failed');
-    check((await row.getByRole('alert').getByText(ERROR).count()) === 1, 'dataset failed: the row shows the reason');
-  } else {
-    check((await row.getByText('Queued', { exact: true }).count()) === 1, 'dataset queued: the row says Queued');
-    check((await row.getByText('Waiting to retry').count()) === 0, 'dataset queued: no retry wording');
-  }
-  for (const theme of ['light', 'dark']) await shot('dataset', which, theme);
 }
 
 console.log('problems:', problems.length ? problems.join('; ') : 'none');
