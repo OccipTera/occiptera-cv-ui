@@ -221,9 +221,9 @@ export function AnnotatePage() {
     [objects, classes, frame, selection, indexing],
   );
 
-  // The diamonds over the timeline: one per frame an object starts on, in the timeline's seconds.
+  // The diamonds over the timeline: one per frame with a drawn box (where an object starts or was drawn again), in the timeline's seconds.
   const seedMarks = useMemo(() => {
-    const frames = [...new Set(Object.values(objects).map((object) => startFrameOf(object)))].sort((a, b) => a - b);
+    const frames = [...new Set(Object.values(objects).flatMap((object) => [startFrameOf(object), ...object.anchors.map((anchor) => anchor.frame)]))].sort((a, b) => a - b);
     return frames.map((f) => (player.table ? player.table.timeOf(f) : facts ? f / facts.fps : 0));
   }, [objects, player.table, facts]);
 

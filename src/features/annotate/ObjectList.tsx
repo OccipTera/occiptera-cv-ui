@@ -74,8 +74,11 @@ export function ObjectList({ onGoToFrame, trackStates = {}, activeClass, onPickC
                 type="button"
                 className="labels-group-pick"
                 aria-pressed={activeClass === group.id}
-                title="Draw boxes with this label"
-                onClick={() => onPickClass(group.id ?? 0)}
+                title={group.id === null ? undefined : 'Draw boxes with this label'}
+                disabled={group.id === null}
+                onClick={() => {
+                  if (group.id !== null) onPickClass(group.id);
+                }}
               >
                 <span className="object-swatch" style={{ background: color }} aria-hidden="true" />
                 <span className="labels-group-name">
