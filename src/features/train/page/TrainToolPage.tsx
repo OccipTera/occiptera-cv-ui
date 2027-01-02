@@ -78,7 +78,9 @@ export function TrainToolPage() {
   // The one-line reason Start training is off, in the old Train page's words where it has them.
   const reason = !datasetId
     ? 'Choose a dataset first.'
-    : form.contractFailed
+    : !versionId
+      ? 'Choose a dataset version.'
+      : form.contractFailed
       ? CONTRACT_FAILED
       : activeRun
         ? 'A training run is already in progress.'
