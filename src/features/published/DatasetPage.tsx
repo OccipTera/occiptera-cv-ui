@@ -1,6 +1,6 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { Boxes, ChartBar, ChevronLeft, ChevronRight, Clapperboard, Download, Ellipsis, ExternalLink, Eye, GitCommitVertical, Pencil, RotateCw, TriangleAlert } from 'lucide-react';
+import { ChartBar, Clapperboard, Ellipsis, GitCommitVertical, Pencil, TriangleAlert } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { hexColor, relativeTime } from '@/shared/lib/format.ts';
@@ -12,67 +12,27 @@ import '@/shared/ui/Table.css';
 import './DatasetPage.css';
 import { Select } from '@/shared/ui/Select.tsx';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
-import { Tooltip } from '@/shared/ui/Tooltip.tsx';
-import { RunProgress } from '@/shared/ui/RunProgress.tsx';
-import { Segmented } from '@/shared/ui/Segmented.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
+import { parsePickIds } from '@/features/runs/comparable.ts';
+import { runsListOptions } from '@/features/runs/runsList.ts';
 import { Breadcrumb } from './Breadcrumb.tsx';
-import { HealthBox } from './health/HealthBox.tsx';
+import { HealthTab } from './health/HealthTab.tsx';
 import { versionHealthOptions } from './health/queries.ts';
 import { ImagesTab, versionStateText } from './images/ImagesTab.tsx';
 import type { DatasetSearch } from './images/search.ts';
 import { Readiness } from './readiness/Readiness.tsx';
-import { OptionCards } from './options/OptionCards.tsx';
-import { findOption, OPTIONS } from './options/registry.ts';
-import { datasetOptions, datasetOutputsOptions, datasetVersionsOptions, openLink } from './queries.ts';
-
-const STATE_STATUS = {
-  COMPLETED: 'ready',
-  FAILED: 'failed',
-  CANCELLED: 'stopped',
-} as const;
-const STATE_LABEL: Record<string, string> = {
-  COMPLETED: 'Done',
-  FAILED: 'Failed',
-  CANCELLED: 'Stopped',
-};
-
-/** Rows of the "Made from" card on one page. The filters and the pager show only when there are more outputs than this. */
-const OUTPUTS_PAGE_SIZE = 10;
-type KindFilter = 'all' | 'train' | 'export' | 'evaluate';
-
-/** The option an output's tool belongs to: the tool is the option's id, except for evaluations (tool `evaluate`, option `evaluate-model`). */
-const optionIdOf = (tool: string) => (tool === 'evaluate' ? 'evaluate-model' : tool);
-const SPLIT_NAME: Record<string, string> = { val: 'Validation', train: 'Training', all: 'All frames' };
-type StatusFilter = 'all' | 'running' | 'completed' | 'failed' | 'stopped';
-
-/** A short line about the settings an output used, for its row. */
-function settingsLine(tool: string, settings: Record<string, unknown>): string {
-  if (tool === 'train') {
-    const parts = [settings.modelId, settings.epochs ? `${settings.epochs} epochs` : null, settings.imageSize ? `${settings.imageSize} px` : null];
-    return parts.filter(Boolean).join(', ');
-  }
-  if (tool === 'export') {
-    const format =
-      {
-        yolo: 'YOLO',
-        coco: 'COCO JSON',
-        voc: 'Pascal VOC',
-        masks: 'Mask PNGs',
-      }[String(settings.format)] ?? String(settings.format ?? '');
-    return settings.includeFrames ? `${format}, with frames` : format;
-  }
-  if (tool === 'evaluate') {
-    return [settings.baseModel, SPLIT_NAME[String(settings.split)]].filter((part) => typeof part === 'string' && part).join(', ');
-  }
-  return '';
-}
+import { datasetOptions, datasetVersionsOptions } from './queries.ts';
+import { RunsTab } from './runs-tab/RunsTab.tsx';
 
 function splitText(split: Record<string, unknown>): string {
   const train = Number(split.train ?? 0);
   const val = Number(split.val ?? 0);
   return train + val > 0 ? `${train} train / ${val} validation` : 'split fixed';
 }
+
+type Tab = NonNullable<DatasetSearch['tab']>;
+/** The tabs in order: the Runs tab sits between Health and Overview. */
+const TABS: Tab[] = ['images', 'health', 'runs', 'overview'];
 
 /** One row per class, its bar as long as its share of the largest class. Rows named by a rare-class warning are marked. */
 function ClassBalance({ counts, names, colors, rareIds }: { counts: Record<string, number>; names?: Record<string, string | null> | null; colors?: Record<string, string> | null; rareIds: Set<string> }) {
@@ -121,37 +81,24 @@ export function DatasetPage() {
   const selected = items.find((v) => v.versionId === search.version) ?? items.find((v) => v.state === 'ready') ?? items[0] ?? null;
   // The selected version's health, for the readiness line: the same key as the Health box, so the query is shared.
   const health = useQuery(versionHealthOptions(api, datasetId, selected?.state === 'ready' ? selected.versionId : ''));
-
-  // Everything made from the dataset: the outputs of every ready version, newest first.
-  const outputQueries = useQueries({
-    queries: items.filter((v) => v.state === 'ready').map((v) => datasetOutputsOptions(api, datasetId, v.versionId)),
-  });
-  const versionName = new Map(items.map((v) => [v.versionId, v.name]));
-  const outputs = outputQueries.flatMap((q) => q.data?.items ?? []).sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
-  const outputsLoading = outputQueries.some((q) => q.isPending);
-
-  // The "Made from" card pages client-side: the outputs are merged from one query per version, so a server page would not match what it shows.
-  const [kindFilter, setKindFilter] = useState<KindFilter>('all');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [outputPage, setOutputPage] = useState(0);
-  const paged = outputs.length > OUTPUTS_PAGE_SIZE;
-  const filtered = outputs.filter((o) => {
-    if (!paged) return true; // the filters are shown only above one page, so none apply below it
-    if (kindFilter !== 'all' && o.tool !== kindFilter) return false;
-    const state = o.state.toUpperCase();
-    if (statusFilter === 'running') return !(state in STATE_STATUS);
-    if (statusFilter === 'completed') return state === 'COMPLETED';
-    if (statusFilter === 'failed') return state === 'FAILED';
-    if (statusFilter === 'stopped') return state === 'CANCELLED';
-    return true;
-  });
-  const outputPages = Math.max(1, Math.ceil(filtered.length / OUTPUTS_PAGE_SIZE));
-  const pageAt = Math.min(outputPage, outputPages - 1);
-  const pageRows = filtered.slice(pageAt * OUTPUTS_PAGE_SIZE, (pageAt + 1) * OUTPUTS_PAGE_SIZE);
-  const filtering = paged && (kindFilter !== 'all' || statusFilter !== 'all');
+  // The Runs tab's count: the same key as the table's list, so the query is shared; the number shows only when the API sends no next page.
+  const runsList = useInfiniteQuery(runsListOptions(api, { kind: [], dataset: datasetId, status: '' }));
+  const pages = runsList.data?.pages;
+  const runsCount = pages && pages.length === 1 && pages[0] && !pages[0].nextCursor ? pages[0].items.length : undefined;
+  // The ticked runs live in the address as `pick`, as on /runs, so Back and reload keep them.
+  const picked = parsePickIds(search.pick);
+  const setPicks = (next: string[]) =>
+    void navigate({
+      to: '/datasets/$datasetId',
+      params: { datasetId },
+      search: (prev: DatasetSearch) => ({ ...prev, pick: next.length > 0 ? next.join(',') : undefined }),
+      replace: true,
+    });
 
   const [renaming, setRenaming] = useState<string | null>(null);
   const imagesTabRef = useRef<HTMLButtonElement>(null);
+  const healthTabRef = useRef<HTMLButtonElement>(null);
+  const runsTabRef = useRef<HTMLButtonElement>(null);
   const overviewTabRef = useRef<HTMLButtonElement>(null);
   const rename = useMutation({
     mutationFn: async (name: string) =>
@@ -166,22 +113,6 @@ export function DatasetPage() {
       void queryClient.invalidateQueries({ queryKey: ['datasets'] });
       void queryClient.invalidateQueries({ queryKey: ['library'] });
     },
-  });
-
-  const download = useMutation({
-    mutationFn: async (exportId: string) => {
-      const { data } = await api.GET('/api/v1/datasets/{dataset_id}/exports/{export_id}/download', {
-        params: {
-          path: { dataset_id: datasetId, export_id: exportId },
-          query: { redirect: false },
-        },
-        parseAs: 'json',
-      });
-      const url = (data as { url?: string } | undefined)?.url;
-      if (!url) throw new Error('No download link came back.');
-      return url;
-    },
-    onSuccess: openLink,
   });
 
   if (dataset.isPending || versions.isPending) return <Skeleton shape="lines" count={6} label="Loading dataset" />;
@@ -204,23 +135,22 @@ export function DatasetPage() {
     });
 
   // Selecting a tab navigates with the search merged, replacing nothing else; the arrow keys move and select.
-  const selectTab = (next: 'images' | 'overview') => {
+  const selectTab = (next: Tab) => {
     if (next === tab) return;
     void navigate({ to: '/datasets/$datasetId', params: { datasetId }, search: (prev: DatasetSearch) => ({ ...prev, tab: next }) });
   };
+  const tabRef = (which: Tab) => (which === 'images' ? imagesTabRef : which === 'health' ? healthTabRef : which === 'runs' ? runsTabRef : overviewTabRef);
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
     event.preventDefault();
-    const next: 'images' | 'overview' = event.key === 'Home' ? 'images' : event.key === 'End' ? 'overview' : tab === 'images' ? 'overview' : 'images';
+    const at = TABS.indexOf(tab);
+    const next =
+      event.key === 'Home' ? TABS[0]! : event.key === 'End' ? TABS[TABS.length - 1]! : TABS[(at + (event.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]!;
     selectTab(next);
-    (next === 'images' ? imagesTabRef : overviewTabRef).current?.focus();
+    tabRef(next).current?.focus();
   };
 
-  const versionOutputs = outputs.filter((o) => o.versionId === selected?.versionId);
   const classCount = Object.keys(selected?.classCounts ?? {}).length;
-  // Whether Train or Export was already used on this version (a run that did not fail or got stopped).
-  const used = (optionId: string) => versionOutputs.some((o) => optionIdOf(o.tool) === optionId && !['FAILED', 'CANCELLED'].includes(o.state.toUpperCase()));
-  const usedOptions = new Set(OPTIONS.filter((option) => used(option.id)).map((option) => option.id));
   const split = (selected?.split ?? {}) as Record<string, unknown>;
   const rareIds = new Set((selected?.readiness ?? []).filter((item) => item.code === 'class_rare').flatMap((item) => item.classIds ?? []));
 
@@ -333,6 +263,34 @@ export function DatasetPage() {
           type="button"
           role="tab"
           className="ds-tab"
+          id="ds-tab-health"
+          aria-selected={tab === 'health'}
+          aria-controls="ds-panel"
+          tabIndex={tab === 'health' ? 0 : -1}
+          ref={healthTabRef}
+          onClick={() => selectTab('health')}
+          onKeyDown={onTabKey}
+        >
+          Health{healthWarnings !== undefined && healthWarnings > 0 ? <span className="num">{healthWarnings} {healthWarnings === 1 ? 'warning' : 'warnings'}</span> : null}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="ds-tab"
+          id="ds-tab-runs"
+          aria-selected={tab === 'runs'}
+          aria-controls="ds-panel"
+          tabIndex={tab === 'runs' ? 0 : -1}
+          ref={runsTabRef}
+          onClick={() => selectTab('runs')}
+          onKeyDown={onTabKey}
+        >
+          Runs{runsCount !== undefined ? <span className="num">{runsCount}</span> : null}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="ds-tab"
           id="ds-tab-overview"
           aria-selected={tab === 'overview'}
           aria-controls="ds-panel"
@@ -344,13 +302,21 @@ export function DatasetPage() {
           Overview
         </button>
       </div>
-      <div className="ds-panel" role="tabpanel" id="ds-panel" aria-labelledby={tab === 'images' ? 'ds-tab-images' : 'ds-tab-overview'}>
+      <div className="ds-panel" role="tabpanel" id="ds-panel" aria-labelledby={`ds-tab-${tab}`}>
         {tab === 'images' ? (
           selected && ready ? (
             <ImagesTab datasetId={datasetId} versionId={selected.versionId} version={selected} dataset={d} search={search} />
           ) : (
             <p className="box-empty">{versionStateText(selected)}</p>
           )
+        ) : tab === 'health' ? (
+          selected && ready ? (
+            <HealthTab datasetId={datasetId} versionId={selected.versionId} jobId={d.jobDeleted ? null : (jobId ?? null)} readiness={selected.readiness} />
+          ) : (
+            <p className="box-empty">{versionStateText(selected)}</p>
+          )
+        ) : tab === 'runs' ? (
+          <RunsTab datasetId={datasetId} selection={{ selected: picked, onToggle: (runId) => setPicks(picked.includes(runId) ? picked.filter((one) => one !== runId) : [...picked, runId]), onClear: () => setPicks([]) }} />
         ) : (
           <>
             {selected ? (
@@ -369,11 +335,6 @@ export function DatasetPage() {
                     <span className="kpi-value">{splitText(split)}</span>
                   </div>
                   <div className="kpi" role="listitem">
-                    <span className="kpi-label">Made from it</span>
-                    <span className="kpi-value">{versionOutputs.length}</span>
-                    <span className="kpi-note">on {selected.name}</span>
-                  </div>
-                  <div className="kpi" role="listitem">
                     <span className="kpi-label">Published</span>
                     <span className="kpi-value ds-when">{relativeTime(selected.createdAt)}</span>
                     {selected.notes ? <span className="kpi-note">{selected.notes}</span> : null}
@@ -388,11 +349,8 @@ export function DatasetPage() {
 
             {selected && ready && Array.isArray(selected.readiness) ? <Readiness variant="panel" items={selected.readiness} jobId={d.jobDeleted ? null : jobId} healthWarnings={healthWarnings} /> : null}
 
-            {selected && ready ? <OptionCards datasetId={datasetId} versionId={selected.versionId} versionName={selected.name} used={usedOptions} /> : null}
-
             <div className="ds-grid">
               <div className="ds-main">
-                {selected && ready ? <HealthBox key={selected.versionId} datasetId={datasetId} versionId={selected.versionId} versionName={selected.name} /> : null}
                 <section className="box" aria-label="Class balance of the version">
                   <div className="box-head">
                     <h2 className="box-title">
@@ -403,189 +361,6 @@ export function DatasetPage() {
                   <div className="box-body">{ready ? <ClassBalance counts={selected?.classCounts ?? {}} names={selected?.classNames} colors={selected?.classColors} rareIds={rareIds} /> : <p className="muted">Shown once the version is ready.</p>}</div>
                 </section>
 
-                <section className="box" aria-label={`Made from ${d.name}`}>
-                  <div className="box-head">
-                    <h2 className="box-title">
-                      <Boxes aria-hidden="true" /> Made from {d.name}
-                    </h2>
-                    <span className="box-count">{filtering ? `${filtered.length} of ${outputs.length}` : outputs.length}</span>
-                    {paged ? (
-                      <div className="ds-out-filters">
-                        <Segmented
-                          label="Filter by kind"
-                          value={kindFilter}
-                          onChange={(v) => {
-                            setKindFilter(v);
-                            setOutputPage(0);
-                          }}
-                          segments={[
-                            { value: 'all', label: 'All' },
-                            { value: 'train', label: 'Train' },
-                            { value: 'export', label: 'Export' },
-                            { value: 'evaluate', label: 'Evaluate' },
-                          ]}
-                        />
-                        <Segmented
-                          label="Filter by status"
-                          value={statusFilter}
-                          onChange={(v) => {
-                            setStatusFilter(v);
-                            setOutputPage(0);
-                          }}
-                          segments={[
-                            { value: 'all', label: 'Any status' },
-                            { value: 'running', label: 'Running' },
-                            { value: 'completed', label: 'Done' },
-                            { value: 'failed', label: 'Failed' },
-                            { value: 'stopped', label: 'Stopped' },
-                          ]}
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                  {outputsLoading ? (
-                    <div className="box-body">
-                      <Skeleton shape="lines" count={2} label="Loading outputs" />
-                    </div>
-                  ) : outputs.length === 0 ? (
-                    <p className="box-empty">Nothing has been made from this dataset yet. Use Train a model or Export above.</p>
-                  ) : filtered.length === 0 ? (
-                    <p className="box-empty">
-                      Nothing matches these filters.{' '}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setKindFilter('all');
-                          setStatusFilter('all');
-                          setOutputPage(0);
-                        }}
-                      >
-                        Clear filters
-                      </Button>
-                    </p>
-                  ) : (
-                    <>
-                    <div className="dt-wrap">
-                      <table className="dt">
-                        <thead>
-                          <tr>
-                            <th>Status</th>
-                            <th>What</th>
-                            <th>Version</th>
-                            <th>Settings</th>
-                            <th className="num">Started</th>
-                            <th className="actions">
-                              <span className="visually-hidden">Actions</span>
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {pageRows.map((output) => {
-                            const state = output.state.toUpperCase();
-                            const option = findOption(optionIdOf(output.tool));
-                            const active = !(state in STATE_STATUS);
-                            return (
-                              <tr key={output.outputId}>
-                                <td className="shrink">
-                                  {active ? (
-                                    <RunProgress run={{ state, percent: output.percent, error: output.error }} variant="compact" />
-                                  ) : (
-                                    <StatusBadge status={STATE_STATUS[state as keyof typeof STATE_STATUS] ?? 'draft'} label={STATE_LABEL[state] ?? state} />
-                                  )}
-                                </td>
-                                <td>
-                                  <span className="dt-strong">{option?.title ?? output.tool}</span>
-                                  {output.error ? (
-                                    <span role="alert" className="ds-error">
-                                      {' '}
-                                      {output.error}
-                                    </span>
-                                  ) : null}
-                                </td>
-                                <td className="mono">{versionName.get(output.versionId) ?? output.versionId}</td>
-                                <td className="muted">{settingsLine(output.tool, output.settings ?? {})}</td>
-                                <td className="num muted">{relativeTime(output.createdAt)}</td>
-                                <td className="actions">
-                                  {output.tool === 'train' ? (
-                                    <Tooltip content="Open the run">
-                                      <Link
-                                        to="/datasets/$datasetId/$versionId/$optionId"
-                                        params={{ datasetId, versionId: output.versionId, optionId: 'train' }}
-                                        search={{ run: output.outputId }}
-                                        aria-label="Open the run"
-                                        className="icon-btn icon-btn-sm"
-                                      >
-                                        <Eye />
-                                      </Link>
-                                    </Tooltip>
-                                  ) : null}
-                                  {output.tool === 'evaluate' ? (
-                                    <Tooltip content="Open the evaluation">
-                                      <Link
-                                        to="/datasets/$datasetId/$versionId/$optionId"
-                                        params={{ datasetId, versionId: output.versionId, optionId: 'evaluate-model' }}
-                                        search={{ evaluation: (output.result as { evaluationId?: string } | undefined)?.evaluationId ?? output.outputId }}
-                                        aria-label="Open the evaluation"
-                                        className="icon-btn icon-btn-sm"
-                                      >
-                                        <Eye />
-                                      </Link>
-                                    </Tooltip>
-                                  ) : null}
-                                  {output.tool === 'train' && state === 'COMPLETED' ? (
-                                    <Tooltip content="Open the model">
-                                      <Link to="/models/$runId" params={{ runId: output.outputId }} aria-label="Open the model" className="icon-btn icon-btn-sm">
-                                        <ExternalLink />
-                                      </Link>
-                                    </Tooltip>
-                                  ) : null}
-                                  {output.tool === 'export' && output.result?.downloadPath ? (
-                                    <IconButton label="Download" size="sm" disabled={download.isPending} onClick={() => download.mutate(output.outputId)}>
-                                      <Download />
-                                    </IconButton>
-                                  ) : null}
-                                  {option ? (
-                                    <Tooltip content="Run again">
-                                      <Link
-                                        to="/datasets/$datasetId/$versionId/$optionId"
-                                        params={{
-                                          datasetId,
-                                          versionId: output.versionId,
-                                          optionId: option.id,
-                                        }}
-                                        search={{ from: output.outputId }}
-                                        aria-label="Run again"
-                                        className="icon-btn icon-btn-sm"
-                                      >
-                                        <RotateCw />
-                                      </Link>
-                                    </Tooltip>
-                                  ) : null}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                    {paged ? (
-                      <div className="ds-out-pager">
-                        <span>
-                          {pageAt * OUTPUTS_PAGE_SIZE + 1}-{pageAt * OUTPUTS_PAGE_SIZE + pageRows.length} of {filtered.length}
-                        </span>
-                        <span className="spacer" />
-                        <button type="button" className="icon-btn icon-btn-sm" disabled={pageAt === 0} aria-label="Previous page" onClick={() => setOutputPage(pageAt - 1)}>
-                          <ChevronLeft />
-                        </button>
-                        <button type="button" className="icon-btn icon-btn-sm" disabled={pageAt >= outputPages - 1} aria-label="Next page" onClick={() => setOutputPage(pageAt + 1)}>
-                          <ChevronRight />
-                        </button>
-                      </div>
-                    ) : null}
-                    </>
-                  )}
-                </section>
               </div>
               <div className="ds-side">
                 <section className="box" aria-label="Versions">

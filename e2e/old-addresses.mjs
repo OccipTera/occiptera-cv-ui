@@ -158,7 +158,7 @@ const rows = [
   { address: '/datasets', opensPath: '/datasets', opensText: 'Datasets', keepsSearch: [] },
   { address: '/datasets/ds_1', opensPath: '/datasets/ds_1', opensText: 'clip', keepsSearch: [] },
   { address: '/datasets/ds_1?version=dsv_1', opensPath: '/datasets/ds_1', opensText: 'clip', keepsSearch: ['version=dsv_1'] },
-  { address: '/datasets/ds_1/dsv_1/health', opensPath: '/datasets/ds_1/dsv_1/health', opensText: 'Health of v1', keepsSearch: [] },
+  { address: '/datasets/ds_1/dsv_1/health', opensPath: '/datasets/ds_1', opensText: 'clip', keepsSearch: ['version=dsv_1', 'tab=health'] },
   { address: '/datasets/ds_1/dsv_1/use', opensPath: '/datasets/ds_1', opensText: 'clip', keepsSearch: ['version=dsv_1'] },
   { address: '/datasets/ds_1/dsv_1/train', opensPath: '/datasets/ds_1/dsv_1/train', opensText: 'Train a model', keepsSearch: [] },
   { address: '/datasets/ds_1/dsv_1/train?from=run-1', opensPath: '/datasets/ds_1/dsv_1/train', opensText: 'Train a model', keepsSearch: ['from=run-1'] },

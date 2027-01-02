@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { Ban, ChevronLeft, ChevronRight, ChartBar, CircleAlert, CircleCheck, ExternalLink, Info, Loader, RotateCw, ShieldCheck, TriangleAlert } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { CreateJobDialog } from '@/features/jobs/CreateJobDialog.tsx';
 import { Chart } from '@/shared/charts/Chart.tsx';
@@ -113,7 +113,11 @@ const CHECK_UNITS: Record<string, string> = {
   'empty-frames': 'frames',
 };
 
-function ChecksBox({ report }: { report: HealthReport }) {
+/**
+ * The checks of a report, warnings first. The Health tab gives it its own summary line, a header action and a right-hand
+ * cell per row ("Show images"); the report page leaves all three out.
+ */
+export function ChecksBox({ report, summary, headerAction, rowAction }: { report: HealthReport; summary?: string; headerAction?: ReactNode; rowAction?: (check: HealthReport['checks'][number]) => ReactNode }) {
   const checks = useMemo(() => [...report.checks].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status)), [report.checks]);
   return (
     <section className="box" aria-label="Checks">
@@ -121,7 +125,8 @@ function ChecksBox({ report }: { report: HealthReport }) {
         <h2 className="box-title">
           <ShieldCheck aria-hidden="true" /> Checks
         </h2>
-        <span className="box-count">{countsText(report.summary) || 'All checks passed'}</span>
+        <span className="box-count">{summary ?? (countsText(report.summary) || 'All checks passed')}</span>
+        {headerAction}
       </div>
       <div className="dt-wrap">
         <table className="dt">
@@ -131,6 +136,11 @@ function ChecksBox({ report }: { report: HealthReport }) {
               <th>Check</th>
               <th>Finding</th>
               <th className="num" title="Flagged / checked">Count</th>
+              {rowAction ? (
+                <th className="num">
+                  <span className="visually-hidden">Show images</span>
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -152,6 +162,7 @@ function ChecksBox({ report }: { report: HealthReport }) {
                     <span className="muted">-</span>
                   )}
                 </td>
+                {rowAction ? <td className="num">{rowAction(check)}</td> : null}
               </tr>
             ))}
           </tbody>

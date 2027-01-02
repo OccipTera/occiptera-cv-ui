@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { CircleCheck, Info, TriangleAlert } from 'lucide-react';
+import { CircleCheck, ExternalLink, Info, TriangleAlert } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { components } from '@/shared/api/schema';
 import './Readiness.css';
@@ -29,6 +29,7 @@ function Items({ items, id }: { items: ReadinessItem[]; id?: string }) {
 
 type Props = { items: ReadinessItem[] | null | undefined } & (
   | { variant: 'panel'; jobId?: string | null; healthWarnings?: number }
+  | { variant: 'cards'; jobId?: string | null }
   | { variant: 'line'; datasetId: string; versionId: string }
 );
 
@@ -71,6 +72,33 @@ export function Readiness(props: Props) {
           </div>
         ) : null}
       </section>
+    );
+  }
+
+  if (props.variant === 'cards') {
+    if (items.length === 0) return null;
+    // Warnings first; the sort is stable, so the server's order holds within each severity.
+    const sorted = [...items].sort((x, y) => Number(y.severity === 'warn') - Number(x.severity === 'warn'));
+    return (
+      <div className="readiness-cards" role="group" aria-label="Before training">
+        {sorted.map((item, index) => (
+          <section key={`${item.code}-${index}`} className="readiness-card" data-severity={item.severity} data-code={item.code}>
+            <span className="readiness-card-icon" aria-hidden="true">
+              {item.severity === 'warn' ? <TriangleAlert /> : <Info />}
+            </span>
+            <div className="readiness-card-body">
+              <p className="readiness-card-reason">{item.reason}</p>
+              <p className="readiness-card-next">{item.nextStep}</p>
+            </div>
+            {props.jobId ? (
+              <Link to="/jobs/$jobId/review" params={{ jobId: props.jobId }} className="btn">
+                <ExternalLink aria-hidden="true" />
+                Fix labels in the job
+              </Link>
+            ) : null}
+          </section>
+        ))}
+      </div>
     );
   }
 

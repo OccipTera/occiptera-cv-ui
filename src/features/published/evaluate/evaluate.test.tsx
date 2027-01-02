@@ -533,20 +533,3 @@ describe('the Evaluate a model page: one evaluation', () => {
   });
 });
 
-describe('the Evaluate a model page: the rest of the app', () => {
-  it('lists an evaluation in Made from and opens it', async () => {
-    const mock = server();
-    mock.on('GET', '/api/v1/datasets', () => ({ items: [] }));
-    mock.on('GET', '/api/v1/datasets/:id/versions', () => ({ items: [{ ...version, datasetName: 'Parking lot cams' }] }));
-    mock.on('GET', '/api/v1/datasets/:id/versions/:vid/outputs', () => ({
-      items: [
-        { outputId: 'ev_0123456789abcdef', tool: 'evaluate', kind: 'evaluation', jobId: '1001', versionId: 'dsv_3', settings: { modelRunId: 'train-a', split: 'val', baseModel: 'yolo26s' }, state: 'COMPLETED', percent: 100, createdAt: '2026-12-22T14:08:00+00:00', endedAt: '2026-12-22T14:12:00+00:00', error: null, result: { evaluationId: 'ev_0123456789abcdef' } },
-      ],
-    }));
-    await renderApp('/datasets/ds_1?tab=overview', mock);
-    const made = await screen.findByRole('region', { name: /Made from/ });
-    expect(await within(made).findByText('Evaluate a model')).toBeInTheDocument();
-    expect(within(made).getByText('yolo26s, Validation')).toBeInTheDocument();
-    expect(within(made).getByRole('link', { name: 'Open the evaluation' })).toHaveAttribute('href', expect.stringContaining('/evaluate-model?evaluation=ev_0123456789abcdef'));
-  });
-});
