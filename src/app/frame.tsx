@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Link, type LinkProps } from '@tanstack/react-router';
 
 /** What the frame (side panel and header) shares with the page inside it: where the page's title and main action go, and the panel's state. */
 interface Frame {
@@ -53,12 +54,22 @@ export function FrameProvider({ slots, panelOpen, togglePanel, children }: { slo
  * The page's name as the one `h1`, in the header, with the count beside it. Where there is no frame around the page (a test,
  * the gallery) it is rendered in place.
  */
-export function HeaderTitle({ title, count, className }: { title: string; count?: number | undefined; className?: string }) {
+export function HeaderTitle({ title, count, className, trail }: { title: string; count?: number | undefined; className?: string; trail?: { label: string; link: LinkProps } }) {
   const frame = useFrame();
   const claim = frame?.claimTitle;
   useEffect(() => (claim ? claim() : undefined), [claim]);
   const heading = (
     <>
+      {trail ? (
+        <>
+          <Link {...trail.link} className="app-header-trail">
+            {trail.label}
+          </Link>
+          <span className="app-header-trail-sep" aria-hidden="true">
+            /
+          </span>
+        </>
+      ) : null}
       <h1 className={className ?? 'app-header-title'} tabIndex={-1}>
         {title}
       </h1>

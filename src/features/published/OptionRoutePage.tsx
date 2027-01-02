@@ -5,7 +5,6 @@ import { TerminalDock } from '@/features/terminal/TerminalDock.tsx';
 import { datasetOptions, datasetOutputsOptions } from './queries.ts';
 import { lazy, Suspense, type ComponentType } from 'react';
 import { Breadcrumb } from './Breadcrumb.tsx';
-import { ExportToolPage } from './export/ExportToolPage.tsx';
 import { OptionPreviewPage } from './options/OptionPreviewPage.tsx';
 import { findOption, type OptionId } from './options/registry.ts';
 
@@ -17,7 +16,6 @@ const EvaluatePage = lazy(() => import('./evaluate/EvaluatePage.tsx').then((modu
 /** The page of each live option. A mocked option shows its preview instead. */
 const LIVE_PAGES: Partial<Record<OptionId, ComponentType>> = {
   train: TrainPage,
-  export: ExportToolPage,
   'evaluate-model': EvaluatePage,
 };
 

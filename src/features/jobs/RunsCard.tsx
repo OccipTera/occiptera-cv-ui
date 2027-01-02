@@ -166,6 +166,9 @@ function RunsBody({ activity, recent }: { activity: UseQueryResult<components['s
           <button type="button" className="home-tab" aria-pressed={tab === 'recent'} onClick={() => setTab('recent')}>
             Recent
           </button>
+          <Link to="/runs" className="box-link">
+            All runs
+          </Link>
         </span>
       </div>
       {tab === 'running' ? (

@@ -9,8 +9,9 @@ import { Button } from '@/shared/ui/Button.tsx';
 import { ProgressBar } from '@/shared/ui/ProgressBar.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import { Readiness, type ReadinessItem } from '../readiness/Readiness.tsx';
-import { ago, CheckError, countsText } from './HealthBox.tsx';
-import { chartSpecs, ChecksBox } from './HealthPage.tsx';
+import { ChecksBox } from './ChecksBox.tsx';
+import { chartSpecs } from './charts.ts';
+import { ago, CheckError, countsText } from './helpers.tsx';
 import { useCheckHealth, versionHealthOptions, type HealthReport } from './queries.ts';
 import './health.css';
 

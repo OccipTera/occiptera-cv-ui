@@ -46,6 +46,8 @@ export interface RunsTableProps {
   onClearFilters?: () => void;
   /** The heading a page puts inside the table's box (the dataset page's "Runs on this dataset" and its link); the /runs page leaves it out. */
   header?: ReactNode;
+  /** When given, only the first this-many rows are shown and the count line and "Show more" are hidden (a tool page's recent-runs card). */
+  limit?: number;
 }
 
 /** A finished export's file: the API hands back a short-lived url, and the anchor download saves it. */
@@ -128,14 +130,16 @@ function OpenButton({ run }: { run: HomeRun }) {
  * One table of every run: the filters live in the address and the list reads them; live updates come from the
  * `activity.changed` event (the query key starts with `['activity', 'runs']`), and paging is the cursor the API sends.
  */
-export function RunsTable({ api, datasetId, filters, onClearFilters, selection, header }: RunsTableProps) {
+export function RunsTable({ api, datasetId, filters, onClearFilters, selection, header, limit }: RunsTableProps) {
   const effective: RunsFilters = { ...(filters ?? EMPTY_FILTERS), dataset: datasetId ?? filters?.dataset ?? '' };
   const query = useInfiniteQuery(runsListOptions(api, effective));
   const cancel = useCancelRun();
   const download = useDownloadExport();
   const navigate = useNavigate();
-  const rows = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
-  const tickable = useComparable(rows);
+  const all = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
+  // A tool page's recent-runs card shows only the first few; the count line and "Show more" belong to the full list.
+  const rows = limit != null ? all.slice(0, limit) : all;
+  const tickable = useComparable(all);
   const selected = useMemo(() => selection?.selected ?? [], [selection]);
   // The first tick fixes the dataset version and the task; the ticks the bar counts are the ones the table shows.
   const firstTicked = useMemo(() => {
@@ -284,11 +288,13 @@ export function RunsTable({ api, datasetId, filters, onClearFilters, selection, 
           </table>
         </div>
       </section>
-      <p className="runs-shown">
-        Showing {rows.length} runs.
-        {selection ? ' Tick finished training runs of one dataset to compare them.' : ''}
-      </p>
-      {query.hasNextPage ? (
+      {limit == null ? (
+        <p className="runs-shown">
+          Showing {all.length} runs.
+          {selection ? ' Tick finished training runs of one dataset to compare them.' : ''}
+        </p>
+      ) : null}
+      {limit == null && query.hasNextPage ? (
         <div className="runs-more">
           <Button onClick={() => void query.fetchNextPage()}>Show more</Button>
         </div>

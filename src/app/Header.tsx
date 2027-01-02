@@ -14,6 +14,7 @@ export function nameOfPage(path: string): string {
   if (path.startsWith('/jobs')) return 'Jobs';
   if (path.startsWith('/datasets')) return 'Datasets';
   if (path.startsWith('/models')) return 'Models';
+  if (path.startsWith('/tools')) return 'Tools';
   if (path.startsWith('/settings/machines')) return 'Linked Resources';
   if (path.startsWith('/settings')) return 'Settings';
   return '';

@@ -4,8 +4,8 @@
 // One PASS/FAIL line per row; the script exits 0 only when every row passes and no page error was seen.
 // Elements are found by role and name, never by CSS class, so a restyle does not break the check.
 //
-// Every `path:` of src/app/routes.tsx — 26 declarations; the `path: step` one makes two routes (annotate, track),
-// so 27 route paths in all, each with a row below:
+// Every `path:` of src/app/routes.tsx — 30 declarations; the `path: step` one makes two routes (annotate, track),
+// so 31 route paths in all, each with a row below:
 //   /                                      homeRoute      -> row 34 (Home)
 //   jobs                                     jobsRoute      -> rows 13-16 (/jobs and its status filters)
 //   jobs/$jobId                                jobRoute      -> row 1 (its index redirects to the step the job was left on)
@@ -25,6 +25,10 @@
 //   datasets/$datasetId/$versionId/$optionId        optionRoute      -> rows 22-28 (train, export, evaluate-model)
 //   runs                                             runsRoute        -> rows (/runs plain, and with kind/status filters)
 //   runs/compare                                       runsCompareRoute -> row (/runs/compare?dataset=&version=&runs=)
+//   tools                                      toolsRoute       -> row (/tools)
+//   tools/train                                  toolsTrainRoute  -> row (/tools/train)
+//   tools/export                                  toolsExportRoute -> row (/tools/export, and the old /datasets/…/export redirect)
+//   tools/evaluate                                toolsEvaluateRoute -> row (/tools/evaluate, and the old /datasets/…/evaluate-model redirect)
 //   datasets/$datasetId/$versionId/experiment            experimentRedirectRoute -> rows (redirects to /runs or /runs/compare)
 //   models                                         modelsRoute      -> row 30
 //   models/$runId                                   modelRoute       -> row 31
@@ -36,7 +40,7 @@
 //   the notFound route goes Home                                -> row 39 (/no/such/page ends at /)
 //
 // The old addresses the redesign READMEs name (all exist today; the "New" ones /tools/… and /runs are tested below):
-//   784: /datasets/…/evaluate-model with and without ?evaluation= (rows 26-27), /datasets/…/export (row 25),
+//   784: /datasets/…/evaluate-model without ?evaluation= redirects to /tools/evaluate, with ?evaluation= it stays (rows 26-28), /datasets/…/export (row 25),
 //        /datasets/…/experiment with ?runs= and ?pick= (redirects to /runs or /runs/compare), /datasets/…/health (row 20),
 //        /runs and /runs/compare (the new Runs addresses)
 //   786: /datasets/$d/$v/train with ?from= and ?run= (rows 23-24)
@@ -163,14 +167,18 @@ const rows = [
   { address: '/datasets/ds_1/dsv_1/train', opensPath: '/datasets/ds_1/dsv_1/train', opensText: 'Train a model', keepsSearch: [] },
   { address: '/datasets/ds_1/dsv_1/train?from=run-1', opensPath: '/datasets/ds_1/dsv_1/train', opensText: 'Train a model', keepsSearch: ['from=run-1'] },
   { address: '/datasets/ds_1/dsv_1/train?run=run-1', opensPath: '/datasets/ds_1/dsv_1/train', opensText: 'Train a model', keepsSearch: ['run=run-1'] },
-  { address: '/datasets/ds_1/dsv_1/export', opensPath: '/datasets/ds_1/dsv_1/export', opensText: 'Export clip v1', keepsSearch: [] },
-  { address: '/datasets/ds_1/dsv_1/evaluate-model', opensPath: '/datasets/ds_1/dsv_1/evaluate-model', opensText: 'Evaluate a model on clip v1', keepsSearch: [] },
+  { address: '/datasets/ds_1/dsv_1/export', opensPath: '/tools/export', opensText: 'Export', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },
+  { address: '/tools/export?dataset=ds_1&version=dsv_1', opensPath: '/tools/export', opensText: 'Export', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },
+  { address: '/datasets/ds_1/dsv_1/evaluate-model', opensPath: '/tools/evaluate', opensText: 'Evaluate a model', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },
   { address: '/datasets/ds_1/dsv_1/evaluate-model?evaluation=ev_1', opensPath: '/datasets/ds_1/dsv_1/evaluate-model', opensText: 'Evaluate a model', keepsSearch: ['evaluation=ev_1'] },
+  { address: '/tools/evaluate?dataset=ds_1&version=dsv_1', opensPath: '/tools/evaluate', opensText: 'Evaluate a model', keepsSearch: ['dataset=ds_1', 'version=dsv_1'] },
   { address: '/datasets/ds_1/dsv_1/experiment', opensPath: '/runs', opensText: 'Runs', keepsSearch: ['kind=training', 'status=finished', 'dataset=ds_1'] },
   { address: '/datasets/ds_1/dsv_1/experiment?runs=train-a,train-b&pick=train-a,train-b', opensPath: '/runs/compare', opensText: 'Compare runs', keepsSearch: ['dataset=ds_1', 'version=dsv_1', 'runs=train-a,train-b'] },
   { address: '/runs', opensPath: '/runs', opensText: 'Runs', keepsSearch: [] },
   { address: '/runs?kind=training&status=failed', opensPath: '/runs', opensText: 'Runs', keepsSearch: ['kind=training', 'status=failed'] },
   { address: '/runs/compare?dataset=ds_1&version=dsv_1&runs=train-a,train-b', opensPath: '/runs/compare', opensText: 'Compare runs', keepsSearch: ['dataset=ds_1', 'version=dsv_1', 'runs=train-a,train-b'] },
+  { address: '/tools', opensPath: '/tools', opensText: 'Tools', keepsSearch: [] },
+  { address: '/tools/train', opensPath: '/tools/train', opensText: 'Train a model', keepsSearch: [] },
   { address: '/models', opensPath: '/models', opensText: 'Models', keepsSearch: [] },
   { address: '/models/train-1', opensPath: '/models/train-1', opensText: 'yolov8n', keepsSearch: [] },
   { address: '/models/train-1/try', opensPath: '/models/train-1/try', opensText: 'Try this model', keepsSearch: [] },
