@@ -62,3 +62,30 @@
 /* The panel footer's reason line while Start training is off: the warning icon and the reason in amber. */
 .train-tool-foot-warn { margin: 0; display: flex; gap: 7px; color: var(--warn); font-size: var(--text-xs); line-height: 1.45; }
 .train-tool-foot-warn svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+/* The panel footer's summary line while Start training is on: the model, the epochs and where, in muted type. */
+.train-tool-foot-sum { margin: 0; color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; line-height: 1.45; }
+/* The "Custom, from …" note and its Reset in the panel head, beside the title. */
+.train-tool-custom { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--text-xs); }
+.train-tool-custom button { border: 0; background: none; padding: 0; color: var(--accent-text); font: inherit; font-size: var(--text-xs); font-weight: 500; cursor: pointer; }
+
+/* The base model list of the unlocked panel: the trigger, the searchable popup, its task groups and rows. */
+.model-picker { position: relative; }
+.model-picker-trigger { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 9px; border: 1px solid var(--border-strong); border-radius: var(--r-control); background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
+.model-picker-trigger:disabled { opacity: 0.5; cursor: not-allowed; }
+.model-picker-trigger-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.model-picker-trigger-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-picker-trigger-hint { color: var(--muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-picker-trigger > svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.model-picker-pop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 40; display: flex; flex-direction: column; gap: 2px; max-height: 380px; overflow: auto; padding: 8px; border: 1px solid var(--border-strong); border-radius: var(--r-panel); background: var(--surface); box-shadow: var(--shadow); }
+.model-picker-search-row { padding: 0 2px 4px; }
+.model-picker-search { width: 100%; height: 32px; padding: 0 9px; border: 1px solid var(--border-strong); border-radius: var(--r-control); background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-sm); box-sizing: border-box; }
+.model-picker-group { display: flex; flex-direction: column; gap: 2px; }
+.model-picker-group-label { padding: 6px 6px 2px; color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
+.model-picker-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px; border: 0; border-radius: var(--r-control); background: none; color: var(--text); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
+.model-picker-row:hover { background: var(--hover); }
+.model-picker-row[data-selected] { background: var(--accent-soft); }
+.model-picker-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.model-picker-row-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-picker-row-hint { color: var(--muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-picker-row-note { flex: none; color: var(--muted); font-size: var(--text-xs); }
+.model-picker-none { margin: 0; padding: 8px 6px; color: var(--muted); font-size: var(--text-sm); }

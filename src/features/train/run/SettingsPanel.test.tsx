@@ -105,6 +105,34 @@ describe('the settings panel, unlocked', () => {
     render(<SettingsPanel parameters={parameters} values={{}} onValueChange={() => undefined} />);
     expect((document.querySelector('.setpanel-advanced') as HTMLDetailsElement).open).toBe(false);
   });
+
+  it('shows the parent\'s own base model control, licence note, where control and custom note', () => {
+    render(
+      <SettingsPanel
+        parameters={parameters}
+        values={{}}
+        onValueChange={() => undefined}
+        onModelChange={() => undefined}
+        customNote={<span className="dbg-custom">Custom, from Fast</span>}
+        modelControl={<span className="dbg-control">the list</span>}
+        modelNote={<span className="dbg-note">the licence</span>}
+        whereControl={<span className="dbg-where">the picker</span>}
+      />,
+    );
+    expect(screen.getByText('Custom, from Fast')).toBeInTheDocument();
+    expect(screen.getByText('the list')).toBeInTheDocument();
+    expect(screen.getByText('the licence')).toBeInTheDocument();
+    expect(screen.getByText('the picker')).toBeInTheDocument();
+    // The parent's control replaces the plain select: there is no Base model combobox to open.
+    expect(screen.queryByRole('combobox', { name: 'Base model' })).toBeNull();
+  });
+
+  it('shows skeletons instead of the controls while the contract or the models load', () => {
+    render(<SettingsPanel parameters={parameters} values={{}} onValueChange={() => undefined} loading />);
+    expect(screen.getByRole('status', { name: 'Loading the settings' })).toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
 });
 
 describe('the narrow strip', () => {

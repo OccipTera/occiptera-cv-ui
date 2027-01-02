@@ -2162,6 +2162,8 @@ export interface components {
         CatalogModel: {
             /** Family */
             family: string;
+            /** Hint */
+            hint?: string | null;
             /** Id */
             id: string;
             /** Licence */

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { ChevronRight, Lock, PanelRightClose, SlidersHorizontal } from 'lucide-react';
 import { IconButton } from '@/shared/ui/IconButton.tsx';
 import { Select } from '@/shared/ui/Select.tsx';
+import { Skeleton } from '@/shared/ui/Skeleton.tsx';
 import type { ContractParameter, ContractPreset } from '../contract.ts';
 import { ParameterField } from '../ParameterField.tsx';
 import { PresetCards } from '../PresetCards.tsx';
@@ -64,6 +65,20 @@ export interface SettingsPanelProps {
   where?: Array<{ key: string; value: string }>;
   /** The panel footer: the run page's "Change and train again". */
   footer?: ReactNode;
+  /** True while the contract or the models load: the body shows skeletons instead of controls. */
+  loading?: boolean;
+  /** The unlocked mode's "Custom, from …" line with its Reset, in the head beside the title. */
+  customNote?: ReactNode;
+  /** The unlocked mode's base model control (the searchable list), in place of the plain select. */
+  modelControl?: ReactNode;
+  /** The licence note under the base model control, in the unlocked mode. */
+  modelNote?: ReactNode;
+  /** The unlocked mode's where-to-run control, in place of the read-only lines. */
+  whereControl?: ReactNode;
+  /** The recommended value of a parameter, in words, for the "Recommended:" line under its field. */
+  recommendedFor?: (parameter: ContractParameter) => string | undefined;
+  /** The error of one parameter's value, in the unlocked mode, under its field. */
+  errors?: Partial<Record<string, string>>;
 }
 
 /** One read-only line of the locked panel: its key in the muted column, its value in the tabular one. */
@@ -95,6 +110,13 @@ export function SettingsPanel({
   modelOptions = [],
   where = [],
   footer,
+  loading = false,
+  customNote,
+  modelControl,
+  modelNote,
+  whereControl,
+  recommendedFor,
+  errors,
 }: SettingsPanelProps) {
   const [hidden, setHidden] = useState(readStripHidden);
   const toggle = () => {
@@ -121,6 +143,8 @@ export function SettingsPanel({
       key={parameter.id}
       parameter={parameter}
       value={values[parameter.id] ?? ''}
+      recommended={recommendedFor?.(parameter)}
+      error={errors?.[parameter.id]}
       disabled={locked}
       onChange={(next) => onValueChange?.(parameter.id, next)}
     />
@@ -131,55 +155,64 @@ export function SettingsPanel({
       <div className="setpanel-head">
         {locked ? <Lock aria-hidden="true" /> : null}
         <h2>{title}</h2>
+        {customNote}
         <IconButton label="Hide settings used" aria-expanded onClick={toggle}>
           <PanelRightClose />
         </IconButton>
       </div>
       <div className="setpanel-body">
-        <section className="setpanel-section">
-          <h3 className="setpanel-heading">Preset</h3>
-          {locked || !onPresetChange ? (
-            <p className="setpanel-value setpanel-plain">{chosenPreset ? chosenPreset.label : NOT_RECORDED}</p>
-          ) : (
-            <PresetCards
-              value={preset ?? ''}
-              onChange={onPresetChange}
-              label="Preset"
-              cards={presets.map((entry) => ({ id: entry.id, label: entry.label, description: entry.help }))}
-            />
-          )}
-        </section>
-        <section className="setpanel-section">
-          <h3 className="setpanel-heading">Base model</h3>
-          {locked || !onModelChange ? (
-            <p className="setpanel-value setpanel-plain">{model ?? NOT_RECORDED}</p>
-          ) : (
-            <Select aria-label="Base model" value={model ?? ''} onChange={onModelChange} options={modelOptions} />
-          )}
-        </section>
-        <section className="setpanel-section">
-          <h3 className="setpanel-heading">Training</h3>
-          {locked
-            ? plain.map((parameter) => <Line key={parameter.id} k={parameter.label} v={lineValue(parameter, values)} />)
-            : plain.map(field)}
-        </section>
-        {advanced.length > 0 ? (
-          <details className="setpanel-advanced">
-            <summary>
-              <ChevronRight aria-hidden="true" />
-              Advanced <span className="muted">{advanced.map((parameter) => parameter.label).join(', ')}</span>
-            </summary>
-            <div className="setpanel-advanced-body">
-              {locked ? advanced.map((parameter) => <Line key={parameter.id} k={parameter.label} v={lineValue(parameter, values)} />) : advanced.map(field)}
-            </div>
-          </details>
-        ) : null}
-        <section className="setpanel-section">
-          <h3 className="setpanel-heading">Where to run</h3>
-          {where.map((line) => (
-            <Line key={line.key} k={line.key} v={line.value} />
-          ))}
-        </section>
+        {loading ? (
+          <Skeleton shape="lines" count={6} label="Loading the settings" delayMs={0} />
+        ) : (
+          <>
+            <section className="setpanel-section">
+              <h3 className="setpanel-heading">Preset</h3>
+              {locked || !onPresetChange ? (
+                <p className="setpanel-value setpanel-plain">{chosenPreset ? chosenPreset.label : NOT_RECORDED}</p>
+              ) : (
+                <PresetCards
+                  value={preset ?? ''}
+                  onChange={onPresetChange}
+                  label="Preset"
+                  cards={presets.map((entry) => ({ id: entry.id, label: entry.label, description: entry.help }))}
+                />
+              )}
+            </section>
+            <section className="setpanel-section">
+              <h3 className="setpanel-heading">Base model</h3>
+              {locked || !onModelChange ? (
+                <p className="setpanel-value setpanel-plain">{model ?? NOT_RECORDED}</p>
+              ) : (
+                modelControl ?? <Select aria-label="Base model" value={model ?? ''} onChange={onModelChange} options={modelOptions} />
+              )}
+              {modelNote}
+            </section>
+            <section className="setpanel-section">
+              <h3 className="setpanel-heading">Training</h3>
+              {locked
+                ? plain.map((parameter) => <Line key={parameter.id} k={parameter.label} v={lineValue(parameter, values)} />)
+                : plain.map(field)}
+            </section>
+            {advanced.length > 0 ? (
+              <details className="setpanel-advanced">
+                <summary>
+                  <ChevronRight aria-hidden="true" />
+                  Advanced <span className="muted">{advanced.map((parameter) => parameter.label).join(', ')}</span>
+                </summary>
+                <div className="setpanel-advanced-body">
+                  {locked ? advanced.map((parameter) => <Line key={parameter.id} k={parameter.label} v={lineValue(parameter, values)} />) : advanced.map(field)}
+                </div>
+              </details>
+            ) : null}
+            <section className="setpanel-section">
+              <h3 className="setpanel-heading">Where to run</h3>
+              {whereControl ??
+                where.map((line) => (
+                  <Line key={line.key} k={line.key} v={line.value} />
+                ))}
+            </section>
+          </>
+        )}
       </div>
       {footer != null ? <div className="setpanel-foot">{footer}</div> : null}
     </aside>

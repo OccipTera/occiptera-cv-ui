@@ -5,26 +5,30 @@ import { Play, TriangleAlert } from 'lucide-react';
 import type { components } from '@/shared/api/schema';
 import { HeaderTitle } from '@/app/frame.tsx';
 import { useApi } from '@/app/services.tsx';
+import { ComputeTargetPicker } from '@/features/compute/ComputeTargetPicker.tsx';
 import { libraryDatasetsOptions } from '@/features/library/queries.ts';
 import { datasetOptions, datasetOutputsOptions, datasetVersionOptions, datasetVersionsOptions } from '@/features/published/queries.ts';
 import { DatasetPicker } from '@/features/tools/DatasetPicker.tsx';
 import { Button } from '@/shared/ui/Button.tsx';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog.tsx';
 import { Skeleton } from '@/shared/ui/Skeleton.tsx';
-import { defaultPreset, parametersForFamily, presetById, trainingContractOptions } from '../contract.ts';
-import { earlierValue, isActiveRun, trainingModelsOptions } from '../runs.ts';
+import { shortCode } from '../contract.ts';
+import { ModelLicence } from '../ModelLicence.tsx';
 import { SettingsPanel } from '../run/SettingsPanel.tsx';
+import { isActiveRun } from '../runs.ts';
 import { DatasetCard } from './DatasetCard.tsx';
 import { EarlierRuns } from './EarlierRuns.tsx';
+import { ModelPicker } from './ModelPicker.tsx';
+import { recommendedText, useTrainForm } from './useTrainForm.ts';
 import './trainTool.css';
-
-/** A value from the contract or the settings as the text a field shows. */
-const asText = (value: unknown): string | undefined => (value == null ? undefined : String(value));
 
 /**
  * The Train tool at /tools/train: the dataset chooser while the address names none, then the dataset card, the
  * earlier runs and the settings panel on the right. The panel is mounted unlocked with the contract's presets,
- * parameters and models; Start training is present but not wired (the next brief wires it).
+ * parameters and models; Start training posts the run and opens the new run's page.
  */
+/** The reason line while the training contract query failed: its Retry button is the way back. */
+const CONTRACT_FAILED = 'The training contract could not be loaded.';
 export function TrainToolPage() {
   const search = useSearch({ strict: false }) as { dataset?: string; version?: string; from?: string };
   const datasetId = search.dataset ?? '';
@@ -50,13 +54,6 @@ export function TrainToolPage() {
   const trainOutputs = (outputs.data?.items ?? []).filter((o) => o.tool === 'train');
   const activeRun = trainOutputs.find((o) => isActiveRun({ status: o.state })) ?? null;
 
-  // The form: what I typed, else the run whose settings are in the panel, else the chosen preset's values.
-  const contract = useQuery(trainingContractOptions(api)).data;
-  const models = useQuery(trainingModelsOptions(api));
-  const [typed, setTyped] = useState<Record<string, string>>({});
-  const [presetChoice, setPresetChoice] = useState<string | null>(null);
-  const [explicitPreset, setExplicitPreset] = useState(false);
-  const [modelChoice, setModelChoice] = useState<string | null>(null);
   // The run whose settings the panel shows: the one "Use settings" was clicked on, else the one `?from=` names.
   const [clickedRun, setClickedRun] = useState<string | null>(null);
   const fromOutput = from ? trainOutputs.find((o) => o.outputId === from) ?? null : null;
@@ -64,34 +61,43 @@ export function TrainToolPage() {
   const earlier = panelRun ? ((panelRun.settings ?? {}) as Record<string, unknown>) : null;
   const inPanelId = panelRun?.outputId ?? null;
 
+  // The form: what I typed, else the run whose settings are in the panel, else the chosen preset's values.
+  const form = useTrainForm({
+    datasetId,
+    versionId,
+    earlier,
+    onStarted: (runId) => void navigate({ to: '/runs/$runId', params: { runId } }),
+  });
+
   // "Use settings" copies a run's settings into the panel; the row then reads "In the panel".
   const useSettings = (output: components['schemas']['DatasetOutput']) => {
     setClickedRun(output.outputId);
-    setTyped({});
-    setPresetChoice(null);
-    setExplicitPreset(false);
-    setModelChoice(null);
+    form.resetForm();
   };
 
-  const modelList = models.data ?? [];
-  const earlierModel = modelList.find((m) => m.id === (earlier?.modelId as string | undefined))?.id;
-  const chosen = modelChoice ?? earlierModel ?? modelList[0]?.id ?? '';
-  const chosenModel = modelList.find((m) => m.id === chosen);
-  const familyParams = parametersForFamily(contract, chosenModel?.family);
-  const presetId = presetChoice ?? (typeof earlier?.preset === 'string' ? earlier.preset : undefined) ?? defaultPreset(contract)?.id ?? null;
-  const selectedPreset = presetById(contract, presetId);
-  const values: Record<string, string> = {};
-  for (const parameter of familyParams) {
-    values[parameter.id] =
-      typed[parameter.id] ??
-      (explicitPreset ? undefined : asText(earlierValue(earlier ?? {}, parameter))) ??
-      asText(selectedPreset?.values[parameter.id]) ??
-      asText(parameter.default) ??
-      '';
-  }
-
   // The one-line reason Start training is off, in the old Train page's words where it has them.
-  const startReason = !datasetId ? 'Choose a dataset first.' : activeRun ? 'A training run is already in progress.' : null;
+  const reason = !datasetId
+    ? 'Choose a dataset first.'
+    : form.contractFailed
+      ? CONTRACT_FAILED
+      : activeRun
+        ? 'A training run is already in progress.'
+        : !form.chosen
+          ? 'Choose a base model.'
+          : Object.keys(form.errors).length > 0
+            ? 'Fix the settings marked below.'
+            : form.placeLoading
+              ? 'Checking where to run.'
+              : form.placeUnknown
+                ? 'Could not check where to run. Trying again.'
+                : null;
+  // The long cloud run's warning, in the footer's warning line while Start is on.
+  const longWarning =
+    !reason && form.needsConfirm && form.selectedPreset && form.baseline
+      ? `${form.selectedPreset.label} on Cloud GPU can use up to ${form.selectedPreset.relativeTime} times the GPU time of ${form.baseline.label}.`
+      : null;
+  const summary = form.chosenModel?.name ?? form.chosen;
+  const summaryLine = `${summary}, ${form.values['epochs'] ?? ''} epochs, ${form.whereLabel ?? ''}`;
 
   const change = () => void navigate({ to: '/tools/train', search: {} });
   const setVersion = (next: string) => void navigate({ to: '/tools/train', search: { dataset: datasetId, version: next }, replace: true });
@@ -167,8 +173,8 @@ export function TrainToolPage() {
         {datasetId && !dataset.isError ? (
           <EarlierRuns
             outputs={trainOutputs}
-            models={modelList}
-            contract={contract}
+            models={form.modelList}
+            contract={form.contract}
             inPanelId={inPanelId}
             onUse={useSettings}
             datasetId={datasetId}
@@ -180,34 +186,86 @@ export function TrainToolPage() {
       </div>
       <SettingsPanel
         title="Settings"
-        parameters={familyParams}
-        values={values}
-        onValueChange={(id, value) => setTyped((prev) => ({ ...prev, [id]: value }))}
-        presets={contract?.presets ?? []}
-        preset={presetId}
-        onPresetChange={(id) => {
-          setPresetChoice(id);
-          setExplicitPreset(true);
-          setTyped({});
-        }}
-        model={chosen || null}
-        onModelChange={setModelChoice}
-        modelOptions={modelList.map((m) => ({ value: m.id, label: m.name }))}
+        loading={form.contractLoading || form.modelsLoading}
+        customNote={
+          form.isCustom && form.selectedPreset ? (
+            <span className="train-tool-custom">
+              Custom, from {form.selectedPreset.label}{' '}
+              <button type="button" onClick={form.reset}>
+                Reset
+              </button>
+            </span>
+          ) : undefined
+        }
+        parameters={form.familyParams}
+        values={form.values}
+        onValueChange={form.setTypedValue}
+        recommendedFor={(parameter) => recommendedText(parameter, form.effectivePreset)}
+        errors={form.errors}
+        presets={form.contract?.presets ?? []}
+        preset={form.presetId}
+        onPresetChange={form.choosePreset}
+        model={form.chosen || null}
+        onModelChange={form.chooseModel}
+        modelControl={
+          <>
+            <p className="muted setpanel-plain">{form.familyHint ?? 'The weights to fine-tune'}</p>
+            <ModelPicker
+              value={form.chosen}
+              onChange={form.chooseModel}
+              groups={form.taskGroups.length > 0 ? form.taskGroups : [{ label: '', models: form.modelList }]}
+              note={(model) => {
+                const licence = form.licenceOf(model);
+                return licence ? shortCode(licence.code) : 'Licence not recorded';
+              }}
+            />
+          </>
+        }
+        modelNote={<ModelLicence licence={form.licenceOf(form.chosenModel)} contract={form.contract} loading={form.modelsLoading || form.contractLoading} failed={form.modelsFailed} />}
+        whereControl={
+          form.hasMachines ? (
+            <ComputeTargetPicker kind="training.run" value={form.targetValueNow} onChange={form.pickTarget} startError={form.startError} />
+          ) : form.targetsLoaded ? (
+            <Link to="/settings/machines" className="compute-run-own-gpu">
+              Run on your own GPU
+            </Link>
+          ) : null
+        }
         footer={
           <>
-            {startReason ? (
+            {reason || longWarning ? (
               <p className="train-tool-foot-warn" role="status">
                 <TriangleAlert aria-hidden="true" />
-                <span>{startReason}</span>
+                <span>{reason ?? longWarning}</span>
+                {reason === CONTRACT_FAILED ? (
+                  <button type="button" className="btn btn-sm" onClick={form.retryContract}>
+                    Retry
+                  </button>
+                ) : null}
               </p>
-            ) : null}
-            <Button variant="primary" icon={<Play />} disabled={Boolean(startReason)} title={startReason ?? undefined}>
+            ) : (
+              <p className="train-tool-foot-sum">{summaryLine}</p>
+            )}
+            <Button variant="primary" icon={<Play />} busy={form.startPending} disabled={Boolean(reason)} title={reason ?? undefined} onClick={form.requestStart}>
               Start training
             </Button>
           </>
         }
       />
+      {form.confirmOpen && form.selectedPreset && form.baseline ? (
+        <ConfirmDialog
+          title="Start a long cloud run?"
+          confirmLabel="Start training"
+          busy={form.startPending}
+          onConfirm={form.confirmStart}
+          onCancel={form.closeConfirm}
+        >
+          <p>
+            {form.selectedPreset.label} can train for up to {form.selectedPreset.values['epochs']} epochs on a Cloud GPU. That can use up to {form.selectedPreset.relativeTime} times the GPU time of {form.baseline.label}, and it counts towards your cloud runs.
+          </p>
+          <p className="muted">Training stops early if the model stops improving. You can stop it yourself at any time.</p>
+        </ConfirmDialog>
+      ) : null}
     </section>
   );
 }
-
