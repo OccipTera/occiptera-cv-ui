@@ -269,7 +269,7 @@ its score; a row opens the model's page. The page shows:
 
 ## Settings
 
-**Settings** (at the foot of the side panel) is one page with its own list on the left. Today it holds **General**;
+**Settings** (at the foot of the side panel) is one page with its own list on the left. It holds **General**, **Notifications** and **Labels**;
 other sections join the list as they are added, and a heading with nothing under it is not shown. Every change is saved
 as you make it: **Saved** appears beside the title, and if the change could not be saved, **Not saved** does, and the
 old value comes back.
@@ -281,5 +281,22 @@ old value comes back.
   and Train; you can change it each time, and a place that cannot run the work is handled as before.
 - **Training preset**: the preset the Train page starts with. The names come from the training contract.
 - **Keep the Output closed**: inside a job or run the Output stays one line until you open it.
+
+### Notifications
+
+A table of what to be told about, with a box for **In OccipLab** (the bell) and one for **Browser**: Tracking (finished or failed,
+and frames to review), Training, Evaluate and try, and Uploads and exports (which include publishing a dataset). Every box is on until you
+turn it off, and each change is saved as you make it. A box with a dash means the kinds of that row disagree; one click turns them all on.
+**A failure always comes through**, whatever is off here. Email, Linked Resources and billing notices are not in the table yet.
+
+**Browser notifications** shows a notification when a run ends while the tab is hidden, for the kinds whose Browser box is on. Your browser
+asks for permission once, and the permission stays in that browser, so the switch is kept per browser, not with your account. If the browser
+refuses, the switch goes back off and says so; allow notifications for the site in the browser's settings to try again.
+
+### Labels
+
+The colours new labels take, in order. Click a colour to change it (it is saved when you settle on one), **Add a colour** adds the next
+standard colour (up to 32), the cross removes one (at least 1 stays), and **Reset** goes back to the ten standard colours after a question.
+Labels you already made keep the colours they have. **On a frame** shows the first colours on sample boxes.
 
 Search (Ctrl K) finds each section of Settings by name. Linked Resources has its own place in the side panel.
