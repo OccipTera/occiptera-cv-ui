@@ -95,15 +95,15 @@ for (const theme of ['light', 'dark']) {
   const { page } = await open('/settings');
   await page.getByRole('radiogroup', { name: 'Theme' }).waitFor();
   const nav = page.getByRole('navigation', { name: 'Settings sections' });
-  check((await nav.getByRole('link').count()) === 1 && (await nav.getByRole('link', { name: 'General' }).getAttribute('aria-current')) === 'page', 'the list holds General only, and marks it current');
+  check((await nav.getByRole('link').allTextContents()).join() === 'General,Notifications,Labels' && (await nav.getByRole('link', { name: 'General' }).getAttribute('aria-current')) === 'page', 'the list holds General, Notifications and Labels, and marks General current');
   check((await nav.getByRole('heading', { name: 'Account' }).count()) === 0, 'the Account heading is hidden while it is empty');
   check((await page.getByRole('heading', { level: 1, name: 'Settings' }).count()) === 1, 'one h1, Settings');
   await page.reload();
   await page.getByRole('radiogroup', { name: 'Theme' }).waitFor();
   check(new URL(page.url()).pathname === '/settings', 'a reload keeps the address');
   await page.goto(`${APP}/settings/labels`);
-  await page.getByRole('radiogroup', { name: 'Theme' }).waitFor();
-  check(new URL(page.url()).pathname === '/settings', 'an address whose section is not built yet opens General');
+  await page.getByRole('region', { name: 'Label colours' }).waitFor();
+  check(new URL(page.url()).pathname === '/settings/labels', 'Labels has its own address');
   await page.goto(`${APP}/settings/machines`);
   await page.getByRole('heading', { level: 1, name: 'Linked Resources' }).waitFor();
   check((await page.getByRole('navigation', { name: 'Settings sections' }).count()) === 0, 'Linked Resources keeps its own address, outside the page');

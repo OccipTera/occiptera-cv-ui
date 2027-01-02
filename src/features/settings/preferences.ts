@@ -18,6 +18,8 @@ const schema = z.object({
   sidePanel: z.enum(['open', 'collapsed']).optional().catch(undefined),
   /** Where the Track and Train pages start the choice of place: the last one used, Cloud GPU, or a linked machine. */
   runFirst: z.enum(['last', 'cloud', 'machine']).optional().catch(undefined),
+  /** Per kind of notification, whether the bell and the browser are wanted. A kind with nothing saved is wanted in both. */
+  notifications: z.record(z.string(), z.object({ bell: z.boolean(), browser: z.boolean() })).optional().catch(undefined),
 });
 
 export type Preferences = z.infer<typeof schema>;

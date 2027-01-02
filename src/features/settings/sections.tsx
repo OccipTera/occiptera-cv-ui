@@ -1,6 +1,8 @@
-import { SlidersHorizontal } from 'lucide-react';
+import { Bell, SlidersHorizontal, Tag } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { GeneralSection } from './GeneralSection.tsx';
+import { LabelsSection } from './LabelsSection.tsx';
+import { NotificationsSection } from './NotificationsSection.tsx';
 import type { Preferences } from './preferences.ts';
 
 /** The addresses of the Settings page, one for each section (the routes for all of them are registered in app/routes.tsx). */
@@ -19,11 +21,13 @@ export interface SettingsSection {
 
 /**
  * The one list of the Settings page: its entries, their addresses and their content. Only entries that exist are listed, and a
- * group with no entry is not shown. A new section is one line here and its route: Notifications and Labels (#873), Access
- * tokens (#750), and the Account group (#795, #796).
+ * group with no entry is not shown. A new section is one line here and its route: Access tokens (#750), and the Account
+ * group (#795, #796).
  */
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: 'general', label: 'General', path: '/settings', group: 'OccipLab', icon: SlidersHorizontal, Component: GeneralSection },
+  { id: 'notifications', label: 'Notifications', path: '/settings/notifications', group: 'OccipLab', icon: Bell, Component: NotificationsSection },
+  { id: 'labels', label: 'Labels', path: '/settings/labels', group: 'OccipLab', icon: Tag, Component: LabelsSection },
 ];
 
 /** The groups in the order the list shows them. */

@@ -37,12 +37,12 @@ async function openSettings(s: Server) {
 }
 
 describe('the settings page', () => {
-  it('opens from the rail button as one page, with General as the only entry and no empty group heading', async () => {
+  it('opens from the rail button as one page, with General, Notifications and Labels under OccipLab and no empty group heading', async () => {
     const { sections, router } = await openSettings(server());
     expect(router.state.location.pathname).toBe('/settings');
     expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
     expect(within(sections).getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');
-    expect(within(sections).getAllByRole('link')).toHaveLength(1);
+    expect(within(sections).getAllByRole('link').map((link) => link.textContent)).toEqual(['General', 'Notifications', 'Labels']);
     expect(within(sections).getByRole('heading', { name: 'OccipLab' })).toBeInTheDocument();
     expect(within(sections).queryByRole('heading', { name: 'Account' })).toBeNull();
     // Linked Resources is not part of this page.
@@ -60,17 +60,17 @@ describe('the settings page', () => {
     expect(screen.getByRole('radiogroup', { name: 'Side panel' })).toHaveAccessibleDescription('Annotate and Review always start collapsed, so the video gets the room.');
   });
 
-  it('opens at its address, and the old Labels and Notifications addresses go to General until those sections exist', async () => {
+  it('opens each section at its own address, and an unknown address goes to General', async () => {
     const direct = await renderApp('/settings', server().mock);
     expect(await screen.findByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument();
     direct.unmount();
     const labels = await renderApp('/settings/labels', server().mock);
-    await screen.findByRole('radiogroup', { name: 'Theme' });
-    expect(labels.router.state.location.pathname).toBe('/settings');
+    await screen.findByRole('region', { name: 'Label colours' });
+    expect(labels.router.state.location.pathname).toBe('/settings/labels');
     labels.unmount();
     const notifications = await renderApp('/settings/notifications', server().mock);
-    await screen.findByRole('radiogroup', { name: 'Theme' });
-    expect(notifications.router.state.location.pathname).toBe('/settings');
+    await screen.findByRole('region', { name: 'What to tell you about' });
+    expect(notifications.router.state.location.pathname).toBe('/settings/notifications');
   });
 
   it('keeps Linked Resources on its own address, outside this page', async () => {
