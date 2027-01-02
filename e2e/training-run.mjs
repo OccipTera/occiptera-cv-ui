@@ -1,6 +1,7 @@
 // Screenshots and checks of the training run page (#842): /runs/$runId in every state from queued to ended,
-// the waiting state on a machine, the failed reason with and without a suggested fix, and the not-found and
-// error states. The API is mocked in this file from the app's own fixtures, so nothing needs signing in.
+// the waiting state on a machine, the failed reason with and without a suggested fix, the not-found and
+// request-error states (Retry asks again), and the live polling that moves the training percent.
+// The API is mocked in this file from the app's own fixtures, so nothing needs signing in.
 // Files land in e2e/out/training-run-*.png.
 import fs from 'node:fs';
 import { launch } from './browser.mjs';
@@ -51,8 +52,14 @@ const machines = [
   { machineId: 'm1', name: 'DESKTOP-KS3MBKD', os: 'windows', connectorVersion: '0.1.0', online: true, status: 'idle', lastSeenAt: null, gpus: [{ name: 'NVIDIA GeForce RTX 3090', vramMb: 24_576, freeVramMb: 9_216, disabled: false }], currentRun: null },
 ];
 
-/** The mocked API: the run detail per address, the runs list, and everything the shell asks for on load. */
-function mockRun(page, { failDetail = 0 } = {}) {
+/**
+ * The mocked API: the run detail per address, the runs list, and everything the shell asks for on load.
+ * `failDetail` answers every detail with that status; `detailCalls` records each detail request;
+ * `percentFlip` answers one run's percent with `first` until `afterMs` has passed, then `second`
+ * (the live polling check); `bodies` merges an override into one run's detail.
+ */
+function mockRun(page, { failDetail = 0, detailCalls = [], percentFlip = null, bodies = {} } = {}) {
+  let flipStart = null;
   return page.route('http://api.test/**', async (route) => {
     const url = new URL(route.request().url());
     const p = url.pathname;
@@ -79,9 +86,17 @@ function mockRun(page, { failDetail = 0 } = {}) {
     const detail = /^\/api\/v1\/training-runs\/([^/]+)$/.exec(p);
     if (detail) {
       const runId = decodeURIComponent(detail[1]);
+      detailCalls.push(runId);
       if (runId === 'tr-gone') return json(route, { code: 'http.404', detail: 'no such run' }, 404);
       if (failDetail) return json(route, { code: `http.${failDetail}`, detail: 'boom' }, failDetail);
-      if (DETAILS[runId]) return json(route, DETAILS[runId]);
+      if (DETAILS[runId]) {
+        const body = { ...DETAILS[runId], ...bodies[runId] };
+        if (percentFlip && percentFlip.runId === runId) {
+          flipStart ??= Date.now();
+          return json(route, { ...body, percent: Date.now() - flipStart >= percentFlip.afterMs ? percentFlip.second : percentFlip.first });
+        }
+        return json(route, body);
+      }
       return json(route, { code: 'http.404', detail: 'no such run' }, 404);
     }
     if (/^\/api\/v1\/training-runs\/[^/]+\/artifacts\/model$/.test(p)) return json(route, { url: 'http://api.test/files/best.pt' });
@@ -95,14 +110,14 @@ function mockRun(page, { failDetail = 0 } = {}) {
 const browser = await launch();
 const problems = [];
 
-async function shoot(name, { theme = 'light', runId, quiet = false, failDetail = 0 } = {}) {
+async function shoot({ theme = 'light', runId, quiet = false, failDetail = 0, detailCalls, percentFlip, bodies } = {}) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
   // The error state's own 500 is expected console noise; everything else is a problem.
   page.on('console', (msg) => msg.type() === 'error' && !quiet && problems.push('console: ' + msg.text()));
   await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
   await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
-  await mockRun(page, { failDetail });
+  await mockRun(page, { failDetail, detailCalls, percentFlip, bodies });
   await page.emulateMedia({ colorScheme: theme });
   await page.goto(`${APP}/runs/${runId}`);
   await page.waitForLoadState('networkidle').catch(() => undefined);
@@ -115,80 +130,104 @@ const check = (name, ok, detail) => {
 };
 
 const text = async (page, needle) => (await page.getByText(needle).count()) > 0;
+const buttons = async (page, name) => page.getByRole('button', { name }).count();
 
 // Every state the page shows, in light: what a person sees and does in each.
 {
-  const page = await shoot('queued', { runId: 'tr-queued' });
+  const page = await shoot({ runId: 'tr-queued' });
   check('queued shows the queued heading', await text(page, 'Queued'), 'the heading is missing');
-  check('queued offers Stop', (await page.getByRole('button', { name: 'Stop' }).count()) === 1, 'Stop is missing');
+  check('queued offers Stop', (await buttons(page, 'Stop')) === 1, 'Stop is missing');
   await page.close();
 }
 {
-  const page = await shoot('waiting', { runId: 'tr-waiting' });
+  const page = await shoot({ runId: 'tr-waiting' });
   check('waiting names the machine', await text(page, 'DESKTOP-KS3MBKD'), 'the machine name is missing');
   check('waiting shows the reason it waits', (await page.getByText(/busy|waiting/i).count()) >= 1, 'the waiting reason is missing');
   await page.close();
 }
 {
-  const page = await shoot('preparing', { runId: 'tr-preparing' });
+  const page = await shoot({ runId: 'tr-preparing' });
   check('preparing says the scores come later', await text(page, 'Scores and charts appear after the first epoch'), 'the later line is missing');
+  check('preparing offers Stop', (await buttons(page, 'Stop')) === 1, 'Stop is missing');
   await page.close();
 }
 {
-  const page = await shoot('training', { runId: 'tr-training' });
+  const page = await shoot({ runId: 'tr-training' });
   check('training shows the epoch count', await text(page, /Epoch \d+ of \d+/), 'the epoch heading is missing');
+  check('training offers Stop', (await buttons(page, 'Stop')) === 1, 'Stop is missing');
   await page.close();
 }
 {
-  const page = await shoot('stopping', { runId: 'tr-stopping' });
+  const page = await shoot({ runId: 'tr-stopping' });
   check('stopping shows the stopping heading', await text(page, 'Stopping'), 'the heading is missing');
-  check('stopping offers no Stop', (await page.getByRole('button', { name: 'Stop' }).count()) === 0, 'Stop is still offered');
+  check('stopping offers no Stop', (await buttons(page, 'Stop')) === 0, 'Stop is still offered');
   await page.close();
 }
 {
-  const page = await shoot('finished', { runId: 'tr-finished' });
+  const page = await shoot({ runId: 'tr-finished' });
   check('finished shows the epoch count', await text(page, /epochs finished/), 'the heading is missing');
   check('finished offers Compare', (await page.getByRole('link', { name: 'Compare' }).count()) === 1, 'Compare is missing');
-  check('finished offers Download', (await page.getByRole('button', { name: 'Download' }).count()) === 1, 'Download is missing');
+  check('finished offers Download', (await buttons(page, 'Download')) === 1, 'Download is missing');
+  check('finished offers Publish model', (await buttons(page, 'Publish model')) === 1, 'Publish model is missing');
   await page.close();
 }
 {
-  const page = await shoot('failed-memory', { runId: 'tr-failed-memory' });
+  // A published finished run offers Open model instead of Publish model.
+  const page = await shoot({ runId: 'tr-finished', bodies: { 'tr-finished': { published: true } } });
+  check('published finished offers Open model', (await page.getByRole('link', { name: 'Open model' }).count()) === 1, 'Open model is missing');
+  check('published finished hides Publish model', (await buttons(page, 'Publish model')) === 0, 'Publish model is still offered');
+  await page.close();
+}
+{
+  const page = await shoot({ runId: 'tr-failed-memory' });
   check('failed puts the reason first', await text(page, /out of memory/i), 'the reason is missing');
   check('failed offers the suggested fix', await text(page, /batch size/i), 'the suggestion is missing');
-  check('failed offers Train again', (await page.getByRole('button', { name: 'Train again' }).count()) === 1, 'Train again is missing');
+  check('failed offers Train again', (await buttons(page, 'Train again')) === 1, 'Train again is missing');
   await page.close();
 }
 {
-  const page = await shoot('failed-unknown', { runId: 'tr-failed-unknown' });
+  const page = await shoot({ runId: 'tr-failed-unknown' });
   check('unknown failed shows the real error', await text(page, 'contact support'), 'the error is missing');
   check('unknown failed offers no suggestion', (await page.locator('.run-fail-fix').count()) === 0, 'a suggestion is shown');
   await page.close();
 }
 {
-  const page = await shoot('stopped', { runId: 'tr-stopped' });
+  const page = await shoot({ runId: 'tr-stopped' });
   check('stopped shows where it stopped', await text(page, /Stopped at epoch/), 'the heading is missing');
-  check('stopped offers Train again', (await page.getByRole('button', { name: 'Train again' }).count()) === 1, 'Train again is missing');
+  check('stopped offers Train again', (await buttons(page, 'Train again')) === 1, 'Train again is missing');
   await page.close();
 }
 {
   // The not-found state's own 404 is expected console noise.
-  const page = await shoot('not-found', { runId: 'tr-gone', quiet: true });
+  const page = await shoot({ runId: 'tr-gone', quiet: true });
   check('not-found says so and links to Runs', await text(page, 'This run was not found.'), 'the not-found state is missing');
   await page.close();
 }
 {
   // The error state's own 500 is expected console noise, and its retries take a while: wait for the alert.
-  const page = await shoot('error', { runId: 'tr-training', failDetail: 500, quiet: true });
+  const detailCalls = [];
+  const page = await shoot({ runId: 'tr-training', failDetail: 500, quiet: true, detailCalls });
   await page.waitForSelector('.run-missing', { timeout: 20_000 }).catch(() => undefined);
-  check('error state offers Retry', (await page.getByRole('button', { name: 'Retry' }).count()) === 1, 'Retry is missing');
+  check('error state offers Retry', (await buttons(page, 'Retry')) === 1, 'Retry is missing');
+  const before = detailCalls.length;
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.waitForTimeout(1500);
+  check('Retry asks the API again', detailCalls.length > before, `the detail calls stayed at ${detailCalls.length}`);
+  await page.close();
+}
+{
+  // The live polling: the run moves, so the page re-reads and the percent changes between two mocked responses.
+  const page = await shoot({ runId: 'tr-training', percentFlip: { runId: 'tr-training', first: 68, second: 72, afterMs: 4500 } });
+  check('training starts at the first percent', await text(page, '68%'), 'the first percent is missing');
+  await page.waitForTimeout(6000);
+  check('live polling updates the percent', await text(page, '72%'), 'the percent never changed');
   await page.close();
 }
 
 // The five states the mocks show, in light and dark at 1440x900.
 for (const theme of ['light', 'dark']) {
   for (const [state, runId] of [['preparing', 'tr-preparing'], ['training', 'tr-training'], ['finished', 'tr-finished'], ['failed', 'tr-failed-memory'], ['stopped', 'tr-stopped']]) {
-    const page = await shoot(`training-run-${state}-${theme}`, { theme, runId });
+    const page = await shoot({ theme, runId });
     await page.screenshot({ path: `e2e/out/training-run-${state}-${theme}.png` });
     await page.close();
   }
