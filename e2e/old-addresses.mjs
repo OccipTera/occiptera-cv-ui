@@ -4,8 +4,8 @@
 // One PASS/FAIL line per row; the script exits 0 only when every row passes and no page error was seen.
 // Elements are found by role and name, never by CSS class, so a restyle does not break the check.
 //
-// Every `path:` of src/app/routes.tsx — 26 declarations; the `path: step` one makes two routes (annotate, track),
-// so 27 route paths in all, each with a row below:
+// Every `path:` of src/app/routes.tsx — 30 declarations; the `path: step` one makes two routes (annotate, track),
+// so 31 route paths in all, each with a row below:
 //   /                                      homeRoute      -> row 34 (Home)
 //   jobs                                     jobsRoute      -> rows 13-16 (/jobs and its status filters)
 //   jobs/$jobId                                jobRoute      -> row 1 (its index redirects to the step the job was left on)
@@ -25,6 +25,10 @@
 //   datasets/$datasetId/$versionId/$optionId        optionRoute      -> rows 22-28 (train, export, evaluate-model)
 //   runs                                             runsRoute        -> rows (/runs plain, and with kind/status filters)
 //   runs/compare                                       runsCompareRoute -> row (/runs/compare?dataset=&version=&runs=)
+//   tools                                      toolsRoute       -> row (/tools)
+//   tools/train                                  toolsTrainRoute  -> row (/tools/train)
+//   tools/export                                  toolsExportRoute -> row (/tools/export, and the old /datasets/…/export redirect)
+//   tools/evaluate                                toolsEvaluateRoute -> row (/tools/evaluate, and the old /datasets/…/evaluate-model redirect)
 //   datasets/$datasetId/$versionId/experiment            experimentRedirectRoute -> rows (redirects to /runs or /runs/compare)
 //   models                                         modelsRoute      -> row 30
 //   models/$runId                                   modelRoute       -> row 31
@@ -173,6 +177,8 @@ const rows = [
   { address: '/runs', opensPath: '/runs', opensText: 'Runs', keepsSearch: [] },
   { address: '/runs?kind=training&status=failed', opensPath: '/runs', opensText: 'Runs', keepsSearch: ['kind=training', 'status=failed'] },
   { address: '/runs/compare?dataset=ds_1&version=dsv_1&runs=train-a,train-b', opensPath: '/runs/compare', opensText: 'Compare runs', keepsSearch: ['dataset=ds_1', 'version=dsv_1', 'runs=train-a,train-b'] },
+  { address: '/tools', opensPath: '/tools', opensText: 'Tools', keepsSearch: [] },
+  { address: '/tools/train', opensPath: '/tools/train', opensText: 'Train a model', keepsSearch: [] },
   { address: '/models', opensPath: '/models', opensText: 'Models', keepsSearch: [] },
   { address: '/models/train-1', opensPath: '/models/train-1', opensText: 'yolov8n', keepsSearch: [] },
   { address: '/models/train-1/try', opensPath: '/models/train-1/try', opensText: 'Try this model', keepsSearch: [] },
