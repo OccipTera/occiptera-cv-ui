@@ -426,9 +426,9 @@ function RenameMachineDialog({ machine, onClose }: { machine: Machine; onClose: 
           save();
         }}
       >
-        <TextInput aria-label="New name" value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
+        <TextInput aria-label="New name" invalid={invalid} aria-describedby={invalid ? `rename-${machine.machineId}-hint` : undefined} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} />
       </form>
-      {invalid ? <p className="muted" role="alert">The name needs 1 to 60 characters.</p> : null}
+      {invalid ? <p id={`rename-${machine.machineId}-hint`} className="muted" role="alert">The name needs 1 to 60 characters.</p> : null}
     </Modal>
   );
 }

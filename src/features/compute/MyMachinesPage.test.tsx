@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import machinesList from '@/test/fixtures/machines-list.json';
 import machinesTwoGpus from '@/test/fixtures/machines-two-gpus.json';
 import machinesOneGpuOff from '@/test/fixtures/machines-one-gpu-off.json';
@@ -328,5 +328,102 @@ describe('adding a machine', () => {
     expect(within(offItem).getByText('Off on this machine')).toBeInTheDocument();
     const onItem = screen.getByText('NVIDIA GeForce RTX 5080').closest('.machines-gpu') as HTMLElement;
     expect(within(onItem).queryByText('Off on this machine')).not.toBeInTheDocument();
+  });
+});
+
+describe('the add and rename dialogs in detail', () => {
+  const openAdd = async (s: Server, extra: Parameters<typeof renderApp>[2] = {}) => {
+    await renderApp('/settings/machines', s.mock, extra);
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add a machine' }))[0]!);
+    return screen.findByRole('dialog', { name: 'Add a machine' });
+  };
+
+  it('does not put the countdown in a live region, so it is not read out each second', async () => {
+    const dialog = await openAdd(server([]));
+    const countdown = await within(dialog).findByText(/Expires in/);
+    expect(countdown.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+  });
+
+  it('says the code expired and makes a new one', async () => {
+    const s = server([]);
+    let calls = 0;
+    s.mock.on('POST', '/api/v1/compute/pairing-codes', () => {
+      calls += 1;
+      return { code: `PAIR-${calls}`, command: `occiplab-connector pair PAIR-${calls}`, expiresAt: new Date(Date.now() + (calls === 1 ? -1000 : 300_000)).toISOString() };
+    });
+    const dialog = await openAdd(s);
+    expect(await within(dialog).findByText('This code expired')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'New code' }));
+    expect(await within(dialog).findByText('PAIR-2')).toBeInTheDocument();
+    expect(within(dialog).queryByText('This code expired')).not.toBeInTheDocument();
+  });
+
+  it('says the code could not be made and tries again', async () => {
+    const s = server([]);
+    let calls = 0;
+    s.mock.on('POST', '/api/v1/compute/pairing-codes', () => {
+      calls += 1;
+      if (calls === 1) return json({ title: 'Down', status: 500 }, 500);
+      return { code: 'PAIR-9', command: 'occiplab-connector pair PAIR-9', expiresAt: new Date(Date.now() + 300_000).toISOString() };
+    });
+    const dialog = await openAdd(s);
+    expect(await within(dialog).findByText('The code could not be made.')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    expect(await within(dialog).findByText('PAIR-9')).toBeInTheDocument();
+  });
+
+  it('offers the Windows download first and the Linux one beside it, with the command line shut', async () => {
+    const config = { connectorDownloadUrl: 'https://x.test/win.msi', connectorLinuxDownloadUrl: 'https://x.test/linux.deb' };
+    const dialog = await openAdd(server([]), { config: { apiBaseUrl: 'http://api.test', ...config } });
+    expect(within(dialog).getByRole('link', { name: /Download for Windows/ })).toHaveAttribute('href', 'https://x.test/win.msi');
+    expect(within(dialog).getByRole('link', { name: 'Linux' })).toHaveAttribute('href', 'https://x.test/linux.deb');
+    await within(dialog).findByText('PAIR-1234');
+    expect(dialog.querySelector('details')).not.toHaveAttribute('open');
+  });
+
+  it('opens the command line by itself on Linux', async () => {
+    const agent = vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)');
+    try {
+      const dialog = await openAdd(server([]));
+      await within(dialog).findByText('PAIR-1234');
+      expect(dialog.querySelector('details')).toHaveAttribute('open');
+      expect(within(dialog).getByText('occiplab-connector pair PAIR-1234')).toBeVisible();
+    } finally {
+      agent.mockRestore();
+    }
+  });
+
+  it('never logs or keeps the pairing code', async () => {
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => undefined));
+    localStorage.clear();
+    sessionStorage.clear();
+    try {
+      const dialog = await openAdd(server([]));
+      await within(dialog).findByText('PAIR-1234');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+      for (const spy of spies) expect(JSON.stringify(spy.mock.calls)).not.toContain('PAIR-1234');
+      expect(JSON.stringify({ ...localStorage })).not.toContain('PAIR-1234');
+      expect(JSON.stringify({ ...sessionStorage })).not.toContain('PAIR-1234');
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+  });
+
+  it('refuses a name of spaces only, takes 60 characters and marks the box', async () => {
+    const s = server(machinesList.items);
+    await open(s);
+    await userEvent.click(await screen.findByRole('button', { name: 'Rename Desk PC' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rename Desk PC' });
+    const input = within(dialog).getByLabelText('New name');
+    expect(input).toHaveAttribute('maxlength', '60');
+    await userEvent.clear(input);
+    await userEvent.type(input, '   ');
+    expect(within(dialog).getByRole('button', { name: 'Rename' })).toBeDisabled();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription('The name needs 1 to 60 characters.');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'x'.repeat(70));
+    expect(input).toHaveValue('x'.repeat(60));
+    expect(within(dialog).getByRole('button', { name: 'Rename' })).toBeEnabled();
   });
 });

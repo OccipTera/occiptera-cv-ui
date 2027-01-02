@@ -232,6 +232,48 @@ its score; a row opens the model's page. The page shows:
 - **Use this model**: the things you will be able to do with it (Evaluate on another
   dataset, Test on a video, Auto-label new videos) — all coming soon.
 
+## Linked Resources
+
+**Linked Resources** in the sidebar lists the computers you have linked to OccipLab, so that
+tracking and training can run on your own NVIDIA GPU instead of the cloud. The button at the top
+right is **Add a machine**. With no machine yet, the page explains what it gives you and shows
+the three steps.
+
+Each machine is a card with its name, system and connector version, and its state in words:
+online, busy (with the run it is doing), paused, offline (with when it was last seen), not seen
+yet, or needing an update (with a download for its system). Its GPUs sit side by side, each
+with the free and total memory; a GPU turned off on the machine says so, and a machine with no
+GPU says "No GPU reported". **May run** has a box for each kind of work; tick the ones the
+machine may take. A box that cannot be saved goes back and says so. The panel beside the cards
+says what a machine needs and what happens to your data.
+
+### Add a machine
+
+**Add a machine** opens one dialog with three steps.
+
+1. **Download the connector** for Windows, or the Linux one beside it, on the computer with
+   the NVIDIA GPU.
+2. **Pair it with this code.** The code works once and has a countdown. **Copy** copies it;
+   paste it into the window the connector opens after you install. **Use the command line
+   instead** shows the same step as a command (it is already open on Linux). If the code
+   expires, **New code** makes another; if it could not be made, **Try again**. The code is
+   shown only in this dialog; it is not saved or logged.
+3. **Wait for it here.** The dialog checks every few seconds and shows "is connected" when the
+   machine appears. **Done** closes it, and the machine is in the list. **Close** before that
+   leaves the code to expire.
+
+### Rename a machine
+
+The pencil on a card opens a small dialog. The name takes 1 to 60 characters; with none, or only
+spaces, the message "The name needs 1 to 60 characters." shows and **Rename** stays off.
+
+### Remove a machine
+
+The bin on a card asks "Remove this machine?" and names the machine. If it is running
+something, the question also says which run will end (it ends when the machine next checks in,
+and you can start it again in the cloud). Choose **Remove machine** to confirm or **Cancel** to
+keep it. To use a removed machine again, pair it with a new code.
+
 ## Doing things out of order
 
 - **Add an object later.** The draft is always editable: go back to **Annotate**, draw the box

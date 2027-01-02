@@ -145,7 +145,7 @@ export function AddMachineModal({ onClose }: { onClose: () => void }) {
               <>
                 <div className="add-machine-code">
                   <span className="add-machine-code-text" aria-label={`Pairing code ${code.code}`}>{code.code}</span>
-                  <span className="muted add-machine-code-countdown" aria-live="polite">Expires in {countdown}</span>
+                  <span className="muted add-machine-code-countdown">Expires in {countdown}</span>
                   <Button size="sm" icon={copied ? <Check /> : <Copy />} aria-label="Copy the pairing code" onClick={() => void copy(code.code, 'The pairing code')}>
                     {copied ? 'Copied' : 'Copy'}
                   </Button>
