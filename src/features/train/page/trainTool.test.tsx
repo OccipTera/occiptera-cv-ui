@@ -92,6 +92,14 @@ describe('the Train tool page', () => {
     expect(startButton()).toBeEnabled();
   });
 
+  it('a dataset with no ready version keeps Start training off and asks for a version', async () => {
+    const mock = server();
+    mock.on('GET', '/api/v1/datasets/:datasetId/versions', () => ({ items: [] }));
+    await renderApp('/tools/train?dataset=ds_1', mock);
+    expect(await within(slot()).findByText('Choose a dataset version.')).toBeInTheDocument();
+    expect(startButton()).toBeDisabled();
+  });
+
   it('Change goes back to the chooser', async () => {
     await renderApp('/tools/train?dataset=ds_1&version=dsv_1', server());
     // The skeleton card is replaced by the real one, so the button is looked up through the slot, not a stale card.
