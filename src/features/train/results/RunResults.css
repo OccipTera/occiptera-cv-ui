@@ -6,4 +6,5 @@
 .run-epoch-item { display: inline-flex; align-items: center; gap: 7px; }
 .run-epoch-item svg { width: 16px; height: 4px; flex: none; }
 .run-epoch-item b { color: var(--text); font-weight: 600; }
-.run-content .res-grid > .res-card:nth-child(5):last-child { grid-column: 1 / -1; }
+.run-content .res-grid > .res-card:nth-child(5):last-child,
+.run-content .res-grid > .res-card:nth-child(5):nth-last-child(2):has(+ .res-card-wide) { grid-column: 1 / -1; }
