@@ -16,12 +16,15 @@ type ReadinessItem = components['schemas']['ReadinessWarningView'];
 /** The fallback palette for classes the job has no colour of its own: the scheme's own tints, so no hex lives outside tokens.css. */
 const PALETTE = ['var(--accent)', 'var(--brand-orange)', 'var(--amber)'];
 
+/** A count the way the design's mock writes it: thousands separated (1,939). */
+const num = (n: number): string => n.toLocaleString('en-US');
+
 /** "<n> images, <k> boxes, <c> classes, <size>, from <video>": only the parts the data carries. */
 function factLine(src: { frameCount?: number; classCounts?: Record<string, number> | null; sizeBytes?: number | null; sourceVideo?: string | null; jobName?: string | null }): string {
   const counts = Object.values(src.classCounts ?? {});
   const boxes = counts.reduce((total, count) => total + count, 0);
   const parts = [`${src.frameCount ?? 0} images`];
-  if (counts.length > 0) parts.push(`${boxes} boxes`, `${counts.length} ${counts.length === 1 ? 'class' : 'classes'}`);
+  if (counts.length > 0) parts.push(`${num(boxes)} boxes`, `${counts.length} ${counts.length === 1 ? 'class' : 'classes'}`);
   if (src.sizeBytes != null) parts.push(formatBytes(src.sizeBytes));
   const from = src.sourceVideo ?? src.jobName ?? '';
   return from ? `${parts.join(', ')}, from ${from}` : parts.join(', ');
@@ -106,7 +109,7 @@ export function DatasetCard({ dataset, version, versions, versionId, onVersion, 
             <div className="train-tool-box-row" key={name}>
               <span className="train-tool-box-name">{name}</span>
               <span className="train-tool-box-bar" style={{ width: `${largest > 0 ? Math.max(2, (count / largest) * 100) : 0}%`, background: hexColor(dataset.classColors?.[name]) ?? PALETTE[index % PALETTE.length] }} />
-              <span className="train-tool-box-count num">{count}</span>
+              <span className="train-tool-box-count num">{num(count)}</span>
             </div>
           ))}
           {split.train != null && split.val != null ? (

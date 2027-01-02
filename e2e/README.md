@@ -23,6 +23,7 @@ What each script covers:
 - `review-fix.mjs`: the All frames view of Review (zoom starts at 100%, the wheel raises it, floors at 100%) and the Flagged view
   (Shift+click ranges, the accept / ignore / not-visible marks that stay on the picture and the strip).
 - `train.mjs`: the Train page layout on a dataset version (no file tree, chart does not overlap the buttons). Also resizes the window (1440, 900, 1600) with the charts showing: each plot keeps the width of its box and stays inside its card, no reload.
+- `train-page.mjs`: the Train tool page (#845) at /tools/train: the five states - the dataset chooser, the open dataset card with its earlier runs and the settings panel, the open base model list, the banner while a run trains on the version, and the panel after "Use settings" - in light and dark at 1440x900, light at 1280x800 and 390x844 (`e2e/out/train-page-<state>-<theme>-<width>.png`), for comparing with `docs/design/786-train-and-run-pages/mocks/`.
 - `core-flow.mjs`: Publish (blocked, then ready, then published as a named dataset: the job stays on Publish and has four steps), the
   dataset page (class balance, what was made from it, back to the job to fix labels), the options page with the live Compare runs
   option and the two previews that are not built yet, an option page under its breadcrumb, the Datasets and Models pages,
