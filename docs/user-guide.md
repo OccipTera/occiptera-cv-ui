@@ -2,8 +2,9 @@
 
 How to go from signing in to a trained model. Each job moves through four steps, shown in the
 step strip at the top of the job: **Annotate**, **Track**, **Review**, **Publish**. A job ends
-at Publish: what you do with the published data afterwards (train a model, export it) happens
-on the Datasets and Models pages. Locked steps light up as you finish the ones before them.
+at Publish: what you do with the published data afterwards (train a model, evaluate it, export
+it) happens on the dataset's page, on the Tools page and on the Runs page. Locked steps light up
+as you finish the ones before them.
 The draft (your boxes and corrections) can be edited at any time; the versions you publish are
 frozen.
 
@@ -25,9 +26,10 @@ frozen.
 
 The side panel at the left is on every page. From the top: **Search** (Ctrl K), **Home**, then
 **Jobs**, **Datasets** and **Models**, each with its count and its three latest items (click the
-arrow to fold a group), **Linked Resources** with how many of your machines are online, and at
-the bottom **Help**, **Settings** and your account. The button in the header collapses the panel
-to icons; the app remembers your choice.
+arrow to fold a group), then **Tools** (the pinned tools sit under it) and **Runs** (it carries
+the number of active runs), then **Linked Resources** with how many of your machines are online,
+and at the bottom **Help**, **Settings** and your account. The button in the header collapses the
+panel to icons; the app remembers your choice.
 
 **Home** shows, top to bottom:
 
@@ -177,38 +179,39 @@ has been made from it. A row opens the dataset's page.
 
 ### A dataset
 
-The dataset page shows the dataset and its versions.
+The dataset page shows the dataset and its versions. The header holds the name, the version
+choice, the chosen version's state and its actions: **Evaluate**, **Export** and **Train**
+(they are switched off, with the reason, while the chosen version is not ready), and the "..."
+menu holds **Rename**, which changes the dataset's name and nothing else. Below the header are
+the tabs:
 
-- **Versions** (left): pick a version. The list says when each was published.
-- **What is in <version>**: the frames, the classes, the train/validation split and the
-  class balance of the selected version. Each class shows the colour it has in the job, here and in the Datasets list.
-- **Made from <dataset>**: everything made from any of its versions — models and exports,
-  each with its settings, its state and its version. A finished training run opens its model
-  page; a finished export offers **Download**. **Run again** opens the option with the
-  settings an earlier output used.
-- **Where it came from**: the job the dataset was made in. To change labels, **fix them in
-  the job** (it opens the job's Review step) and publish again: that makes the next version.
-  Labels are only ever changed in the job, never on the dataset. If the job was deleted, it
-  says so instead — the dataset and its models are kept.
-- **Rename** changes the dataset's name and nothing else.
-- Under the contents, the **options** for the selected version are cards in two groups, and
-  they change when you pick another version.
+- **Images**: the version's pictures, every 10th one by default ("Every 10th image" can be
+  changed to every image), with filters for split, class and finding. Click a picture to see its
+  boxes in the side card, why it is flagged, and **Fix in Review**, which opens that frame in the
+  job (it is off when the job is deleted).
+- **Health**: the headline, the readiness warnings each with its next step, then every check and
+  the four distribution charts. A check that flags frames offers **Show images**, which opens
+  Images with that finding chosen. Warnings never block training. The states are none, queued,
+  running and failed, with **Check this version** and **Check again**.
+- **Runs**: the runs made from this dataset, all versions, in the same table the Runs page uses,
+  with a link to the same filter on Runs. Finished training runs can be ticked and compared, as
+  on the Runs page.
+- **Overview**: the frames, the classes, the train/validation split and the published date of the
+  selected version, the readiness warnings, the class balance, the version list and where the
+  dataset came from. To change labels, **fix them in the job** (it opens the job's Review step)
+  and publish again: that makes the next version. Labels are only ever changed in the job, never
+  on the dataset. If the job was deleted, it says so instead — the dataset and its models are
+  kept.
 
 ### What you can do with a version
 
-One card per thing you can do. Four work today, two are previews marked
-**Coming soon** that cannot start anything:
-
-- **Train a model** — fine-tune a YOLO model on this version.
-- **Export** — the version as a zip: YOLO, COCO JSON, Pascal VOC or mask PNGs.
-- **Evaluate a model** — score a trained model on this version and see where it is wrong.
-- **Compare runs** — two to five finished training runs of the version side by side.
-- **Run a custom script** and **Reinforcement learning** — coming soon. Their pages
-  preview what the option will do and what it will need, with Start switched off.
+The header's **Evaluate**, **Export** and **Train** buttons open the tools for the chosen
+version; they are switched off, with the reason, while the version is not ready. The same tools
+live on the Tools page, grouped by what you start from.
 
 #### Train a model
 
-- Open **Train a model** for a version.
+- Open **Train** in the dataset page's header, or the Train tool on the Tools page.
 - In **Training setup** you can see the base model and click **Change** to pick another.
   **Edit settings** opens the epochs, batch size and image size fields; **Done** closes them.
 - Click **Start training**. The **Progress** panel shows the epoch, a progress bar, and a
@@ -220,18 +223,49 @@ One card per thing you can do. Four work today, two are previews marked
 
 #### Export a version
 
-- Open **Export** for a version.
+- Open **Export** in the dataset page's header, or the Export tool on the Tools page.
 - Pick a format — **YOLO** (labels and data.yaml), **COCO JSON** (one JSON file), **Pascal
   VOC** (XML per image) or **Mask PNGs** (one PNG per frame) — and optionally tick **Include
   the frames** to cut the frames out of the video into images.
 - Click **Export**. When it is done, **Download** gives you the zip.
 
-#### Compare runs
+### The model page
 
-- Open **Compare runs** for a version. The page lists the version's finished training runs,
-  oldest first, with a tick box each.
-- Tick two to five of them and press **Compare**. Once you have ticked one, the runs of
-  another task cannot be ticked, and after five the rest are full; the row says why.
+The **Models** page in the side panel lists every trained model with what it was trained on and
+its score; a row opens the model's page. The page shows:
+
+- **Trained on**: the dataset and version it was trained on (a link to them), and the
+  settings it used (epochs, batch, image size).
+- **Scores**: the final score and the per-epoch chart, with **Download weights** for a
+  finished run.
+- **Try this model**: runs the model on a video or an image; when the model cannot be run, the
+  button is disabled and the reason is written under it. The "..." menu holds what is coming
+  soon (Auto-label new videos).
+
+## Tools
+
+The **Tools** page in the side panel is the one list of things you can start, grouped by what you
+start from: **From a dataset** (Train a model, Evaluate a model, Export), **From a model** (Try a
+model) and **From finished runs** (Compare runs). Search matches the name and the text. Up to
+three tools can be pinned to the side panel, under the Tools line; Train is pinned at first, and
+the pins are remembered. The coming-soon cards (notebooks, synthetic images, reinforcement
+learning) open nothing and cannot be pinned.
+
+## Runs
+
+The **Runs** page in the side panel lists every run in one table: what ran, its dataset and
+version, its result or progress, when it started and where it runs. Running and waiting come
+first, then newest. The filters live in the address — kind, dataset and status, with stopped runs
+among the statuses — so a filtered list can be reloaded and shared. The dataset page's Runs tab
+shows the same table for one dataset, with a link to the same filter here.
+
+### Compare runs
+
+- Tick two to five finished training runs of one dataset version and one task; the bar at the
+  bottom counts them and names the version. Once you have ticked one, the runs of another task
+  cannot be ticked, and after five the rest are full; the row says why.
+- Press **Compare** in the bar. The comparison opens at its own address, so it can be reloaded
+  and bookmarked; **Change runs** goes back to the Runs table with the same runs ticked.
 - Each run gets a letter, A to E, oldest first, and a colour of its own. The letter and the
   colour stay together in the tables and the charts, so colour is never the only cue.
 - **Scores** is one row per score and one column per run. The best value in a row is marked
@@ -245,22 +279,8 @@ One card per thing you can do. Four work today, two are previews marked
 - **Curves** draws one chart per kind of curve — loss, precision and recall, accuracy — with
   one line per run and a control to choose the metric. The run's letter sits at the end of
   its line.
-- The address holds the choice, so a comparison can be reloaded and bookmarked. **Change
-  runs** goes back to the list with the same runs ticked.
 - A finished run's page links to it: **Compare with other runs** opens the comparison with
   that run ticked, when the version has another finished run of the same task.
-
-### The model page
-
-The **Models** page in the side panel lists every trained model with what it was trained on and
-its score; a row opens the model's page. The page shows:
-
-- **Trained on**: the dataset and version it was trained on (a link to them), and the
-  settings it used (epochs, batch, image size).
-- **Scores**: the final score and the per-epoch chart, with **Download weights** for a
-  finished run.
-- **Use this model**: the things you will be able to do with it (Evaluate on another
-  dataset, Test on a video, Auto-label new videos) — all coming soon.
 
 ## Doing things out of order
 
