@@ -32,6 +32,8 @@ import { DatasetsPage } from '@/features/library/DatasetsPage.tsx';
 import { ModelsPage } from '@/features/library/ModelsPage.tsx';
 import { RunsPage } from '@/features/runs/RunsPage.tsx';
 import { parseRunsSearch } from '@/features/runs/runsList.ts';
+import { ToolsPage } from '@/features/tools/ToolsPage.tsx';
+import { TrainDatasetStep } from '@/features/tools/TrainDatasetStep.tsx';
 import { TrackPage } from '@/features/track/TrackPage.tsx';
 import { JobLayout, JobLoading } from '@/features/workspace/JobLayout.tsx';
 import { readLastStep } from '@/features/workspace/lastStep.ts';
@@ -233,6 +235,20 @@ const modelsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'models
 // The comparison page pulls in the chart chunk, so it stays out of the entry chunk.
 const RunsComparePage = lazy(() => import('@/features/runs/RunsComparePage.tsx').then((module) => ({ default: module.RunsComparePage })));
 
+/** The Tools page: the one list of tools, its pins, its search. */
+const toolsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'tools',
+  component: () => <ViewSlot><ToolsPage /></ViewSlot>,
+});
+
+/** The Train tool's dataset step: a searchable list of datasets; choosing a ready one opens the Train page for it. */
+const toolsTrainRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'tools/train',
+  component: () => <ViewSlot><TrainDatasetStep /></ViewSlot>,
+});
+
 /** Every run in one table; the filters (kind, dataset, status) and the ticked runs (pick) live in the address. */
 const runsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -402,6 +418,8 @@ const routeTree = rootRoute.addChildren([
   experimentRedirectRoute,
   optionRoute,
   modelsRoute,
+  toolsRoute,
+  toolsTrainRoute,
   runsRoute,
   runsCompareRoute,
   modelRoute,

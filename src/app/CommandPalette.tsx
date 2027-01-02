@@ -6,13 +6,14 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useApi } from '@/app/services.tsx';
 import { jobsListOptions } from '@/features/jobs/queries.ts';
 import { libraryDatasetsOptions, libraryModelsOptions } from '@/features/library/queries.ts';
+import { liveTools } from '@/features/tools/registry.ts';
 import { jobDisplayName } from '@/shared/lib/format.ts';
 import { PANEL_ENTRIES } from './panelEntries.ts';
 import './Shell.css';
 
 interface Hit {
   id: string;
-  group: 'Go to' | 'Jobs' | 'Datasets' | 'Models';
+  group: 'Go to' | 'Tools' | 'Jobs' | 'Datasets' | 'Models';
   label: string;
   detail?: string;
   icon: ReactNode;
@@ -44,6 +45,16 @@ export function CommandPalette({ open, onOpenChange, onSettings }: { open: boole
       ...PANEL_ENTRIES.map((entry) => ({ id: `p-${entry.id}`, group: 'Go to', label: entry.label, icon: <entry.Icon />, go: () => void navigate(entry.link as NavigateOptions) })),
       { id: 'p-settings', group: 'Go to', label: 'Settings', icon: <Settings />, go: onSettings },
     ] as Hit[]).filter((hit) => !needle || hit.label.toLowerCase().includes(needle));
+    // Every built tool, from the one list, matched by its title and description.
+    const toolHits: Hit[] = liveTools()
+      .filter((tool) => !needle || `${tool.title} ${tool.description}`.toLowerCase().includes(needle))
+      .map((tool) => ({
+        id: `t-${tool.id}`,
+        group: 'Tools',
+        label: tool.title,
+        icon: <tool.icon />,
+        go: () => void navigate(tool.link as NavigateOptions),
+      }));
     const jobHits: Hit[] = (jobs.data?.pages[0]?.items ?? []).map((card) => ({
       id: `j-${card.jobId}`,
       group: 'Jobs',
@@ -74,7 +85,7 @@ export function CommandPalette({ open, onOpenChange, onSettings }: { open: boole
         icon: <Boxes />,
         go: () => void navigate({ to: '/models/$runId', params: { runId: m.runId } }),
       }));
-    return [...pages, ...jobHits, ...datasetHits, ...modelHits];
+    return [...pages, ...toolHits, ...jobHits, ...datasetHits, ...modelHits];
   }, [needle, jobs.data, datasets.data, models.data, navigate, onSettings]);
 
   function onKeyDown(event: React.KeyboardEvent) {

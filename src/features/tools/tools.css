@@ -1,0 +1,69 @@
+/* The Tools page (#833): one list of tools, grouped by what you start from. Colours only from tokens.css. */
+.tools-search-row { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.tools-search { width: 360px; max-width: 100%; }
+.tools-hint { color: var(--muted); font-size: var(--text-sm); }
+.tools-alert { margin: 0; color: var(--danger); font-size: var(--text-sm); }
+
+/* Three columns at 1440 and 1280, one at 390, as the mock's .g3 does. */
+.tools-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.tools-group { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.tools-group-wide { grid-column: 1 / -1; }
+.tools-group-head { display: flex; align-items: baseline; gap: 10px; }
+.tools-group-head h2 { margin: 0; font-size: var(--text-md); font-weight: 600; }
+.tools-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.tools-group:not(.tools-group-wide) .tools-grid { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 800px) {
+  .tools-groups, .tools-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.tool-card { display: flex; flex-direction: column; gap: var(--space-2); min-height: 150px; padding: var(--space-4); border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-sizing: border-box; min-width: 0; }
+.tool-card:hover { border-color: var(--border-strong); }
+.tool-card-soon { background: transparent; min-height: 0; }
+.tool-card-soon:hover { border-color: var(--border); }
+.tool-card-head { display: flex; align-items: center; gap: var(--space-3); }
+.tool-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 8px; background: var(--sunken); color: var(--muted); }
+.tool-icon svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.tool-title { margin: 0; flex: 1; min-width: 0; font-size: var(--text-md); font-weight: 600; }
+.tool-title-link { color: var(--text); text-decoration: none; }
+.tool-title-link:hover { text-decoration: underline; }
+.tool-desc { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+.tool-refusal { margin: 0; color: var(--danger); font-size: var(--text-sm); }
+.tool-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tool-needs { color: var(--muted); font-size: var(--text-xs); }
+
+/* The pin button: a plain icon button; the pinned one takes the accent. */
+.pin-btn { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+.pin-btn:hover { background: var(--hover); }
+.pin-btn svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.pin-btn[aria-pressed='true'] { color: var(--accent-text); }
+
+/* The Train tool's dataset step: one step card, as the mock's .side grid leaves a 340 px column empty at wide widths. */
+.train-step { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-4); align-items: start; }
+@media (max-width: 1180px) { .train-step { grid-template-columns: minmax(0, 1fr); } }
+.train-step-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-sizing: border-box; min-width: 0; }
+.train-step-head { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+.train-step-head h2 { margin: 0; flex: 1; font-size: var(--text-md); font-weight: 600; }
+.train-step-num { display: grid; place-items: center; width: 20px; height: 20px; flex: none; border-radius: 50%; background: var(--sunken); color: var(--muted); font-size: var(--text-2xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.train-step-search { padding: 12px 16px 0; }
+.train-step-search .input { width: 100%; }
+.train-step-list { display: flex; flex-direction: column; padding: 8px; max-height: 330px; overflow: auto; }
+.train-step-error { display: flex; align-items: center; gap: 10px; padding: 16px; color: var(--danger); font-size: var(--text-sm); }
+.train-step-error p { margin: 0; }
+
+/* One dataset row: the neutral picture, the name and its fact line, and the version (or the reason) at the right. */
+.train-ds-row { display: flex; align-items: center; gap: 12px; width: 100%; height: 50px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; font-size: var(--text-sm); text-align: left; text-decoration: none; box-sizing: border-box; cursor: pointer; }
+a.train-ds-row:hover { background: var(--hover); }
+a.train-ds-row:focus-visible { outline: 2px solid var(--rail-focus); outline-offset: 1px; }
+.train-ds-row-off { cursor: default; }
+.train-ds-pic { display: grid; place-items: center; flex: none; width: 48px; aspect-ratio: 16 / 10; border-radius: 5px; background: var(--sunken); color: var(--muted); overflow: hidden; }
+.train-ds-pic svg { width: 16px; height: 16px; stroke-width: 1.75; }
+.train-ds-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.train-ds-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--text-sm); }
+.train-ds-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-xs); }
+.train-ds-right { flex: none; color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+@media (max-width: 800px) {
+  .train-ds-row { display: grid; grid-template-columns: auto minmax(0, 1fr); height: auto; padding: 8px; row-gap: 2px; }
+  .train-ds-pic { grid-row: 1; grid-column: 1; }
+  .train-ds-text { grid-row: 1; grid-column: 2; }
+  .train-ds-right { grid-row: 2; grid-column: 2; }
+}
