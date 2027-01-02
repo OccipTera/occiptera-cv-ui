@@ -65,11 +65,6 @@
 .pd-top > section { display: grid; gap: 8px; align-content: start; min-width: 0; }
 @media (max-width: 1000px) { .pd-top { grid-template-columns: minmax(0, 1fr); } }
 
-/* Dataset options: the working options beside the previews, so the row is not left half empty. */
-.opt-section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-5); align-items: start; }
-.opt-section .opt-cards { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-@media (max-width: 1100px) { .opt-section { grid-template-columns: minmax(0, 1fr); } }
-
 /* Track: figures, the range each object covers, and the runs so far. */
 .track-figures { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .track-figures b { color: var(--text); font-size: var(--text-xl); font-weight: 600; margin-right: 2px; font-variant-numeric: tabular-nums; }
