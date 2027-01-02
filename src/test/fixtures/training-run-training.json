@@ -8,7 +8,7 @@
       { "epoch": 2, "trainBoxLoss": 1.49, "valBoxLoss": 1.49, "map50": 0.36, "map5095": 0.19 },
       { "epoch": 3, "trainBoxLoss": 1.39, "valBoxLoss": 1.4, "map50": 0.41, "map5095": 0.22 }
     ],
-    "bestEpoch": null,
+    "bestEpoch": 2,
     "family": "ultralytics.detect",
     "documents": {}
   },

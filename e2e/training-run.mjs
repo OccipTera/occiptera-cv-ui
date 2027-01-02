@@ -2,7 +2,9 @@
 // the waiting state on a machine, the failed reason with and without a suggested fix, the not-found and
 // request-error states (Retry asks again), and the live polling that moves the training percent.
 // The API is mocked in this file from the app's own fixtures, so nothing needs signing in.
-// Files land in e2e/out/training-run-*.png.
+// Files land in e2e/out/training-run-<state>-<theme>-<width>.png: the five states the mocks show in light
+// and dark at 1440x900, in light at 1280x800 and 390x844, the finished run with the settings hidden and
+// at 2200x1100; the keyboard check walks the settings strip with Tab and Enter and reloads it.
 import fs from 'node:fs';
 import { launch } from './browser.mjs';
 
@@ -58,7 +60,7 @@ const machines = [
  * `percentFlip` answers one run's percent with `first` until `afterMs` has passed, then `second`
  * (the live polling check); `bodies` merges an override into one run's detail.
  */
-function mockRun(page, { failDetail = 0, detailCalls = [], percentFlip = null, bodies = {} } = {}) {
+function mockRun(page, { failDetail = 0, detailCalls = [], percentFlip = null, bodies = {}, jobRuns } = {}) {
   let flipStart = null;
   return page.route('http://api.test/**', async (route) => {
     const url = new URL(route.request().url());
@@ -73,7 +75,7 @@ function mockRun(page, { failDetail = 0, detailCalls = [], percentFlip = null, b
     if (p === '/api/v1/me/activity') return json(route, { items: [] });
     if (p === '/api/v1/me/job-updates') return route.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: '' });
     if (p === '/api/v1/jobs') return json(route, { items: [], total: 0, nextCursor: null, stats: { jobs: 0, objectsLabeled: 0, framesReviewed: 0 } });
-    if (/^\/api\/v1\/jobs\/[^/]+\/runs$/.test(p)) return json(route, jobRunsWaiting);
+    if (/^\/api\/v1\/jobs\/[^/]+\/runs$/.test(p)) return json(route, jobRuns ?? jobRunsWaiting);
     if (p === '/api/v1/compute/machines') return json(route, { items: machines });
     if (p === '/api/v1/datasets') return json(route, { items: [] });
     if (p === '/api/v1/models') return json(route, []);
@@ -110,14 +112,17 @@ function mockRun(page, { failDetail = 0, detailCalls = [], percentFlip = null, b
 const browser = await launch();
 const problems = [];
 
-async function shoot({ theme = 'light', runId, quiet = false, failDetail = 0, detailCalls, percentFlip, bodies } = {}) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+async function shoot({ theme = 'light', runId, quiet = false, failDetail = 0, detailCalls, percentFlip, bodies, width = 1440, height = 900, hidden = false, jobRuns } = {}) {
+  const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
   // The error state's own 500 is expected console noise; everything else is a problem.
   page.on('console', (msg) => msg.type() === 'error' && !quiet && problems.push('console: ' + msg.text()));
-  await page.addInitScript(() => localStorage.setItem('onboarding_done', '1'));
+  await page.addInitScript((hidden) => {
+    localStorage.setItem('onboarding_done', '1');
+    if (hidden) localStorage.setItem('occiplab.run.settingsStrip', 'hidden');
+  }, hidden);
   await page.route('**/config.json', (r) => json(r, { apiBaseUrl: 'http://api.test' }));
-  await mockRun(page, { failDetail, detailCalls, percentFlip, bodies });
+  await mockRun(page, { failDetail, detailCalls, percentFlip, bodies, jobRuns });
   await page.emulateMedia({ colorScheme: theme });
   await page.goto(`${APP}/runs/${runId}`);
   await page.waitForLoadState('networkidle').catch(() => undefined);
@@ -224,13 +229,90 @@ const buttons = async (page, name) => page.getByRole('button', { name }).count()
   await page.close();
 }
 
+// The job's run list with the training run's own row, so the training card's "Time left" has its etaSeconds.
+const jobRunsTraining = {
+  items: [
+    ...jobRunsWaiting.items,
+    { ...jobRunsWaiting.items[0], runId: 'tr-training', kind: 'training', state: 'TRAINING', percent: 68, etaSeconds: 360, ended: false, cancellable: true, queuePosition: null, finishedAt: null, startedAt: '2026-12-31T08:57:00Z' },
+  ],
+};
+
+const STATES = [
+  ['preparing', 'tr-preparing'],
+  ['training', 'tr-training'],
+  ['finished', 'tr-finished'],
+  ['failed', 'tr-failed-memory'],
+  ['stopped', 'tr-stopped'],
+];
+
 // The five states the mocks show, in light and dark at 1440x900.
 for (const theme of ['light', 'dark']) {
-  for (const [state, runId] of [['preparing', 'tr-preparing'], ['training', 'tr-training'], ['finished', 'tr-finished'], ['failed', 'tr-failed-memory'], ['stopped', 'tr-stopped']]) {
-    const page = await shoot({ theme, runId });
-    await page.screenshot({ path: `e2e/out/training-run-${state}-${theme}.png` });
+  for (const [state, runId] of STATES) {
+    const page = await shoot({ theme, runId, jobRuns: state === 'training' ? jobRunsTraining : undefined });
+    await page.screenshot({ path: `e2e/out/training-run-${state}-${theme}-1440.png` });
     await page.close();
   }
+}
+// The same five in light at 1280x800 and on a phone at 390x844.
+for (const [state, runId] of STATES) {
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ]) {
+    const page = await shoot({ runId, width, height, jobRuns: state === 'training' ? jobRunsTraining : undefined });
+    await page.screenshot({ path: `e2e/out/training-run-${state}-light-${width}.png` });
+    await page.close();
+  }
+}
+// The finished run with the settings hidden, and at 2200x1100.
+{
+  const page = await shoot({ runId: 'tr-finished', hidden: true });
+  await page.screenshot({ path: 'e2e/out/training-run-finished-hidden-light-1440.png' });
+  await page.close();
+}
+{
+  const page = await shoot({ runId: 'tr-finished', width: 2200, height: 1100 });
+  await page.screenshot({ path: 'e2e/out/training-run-finished-light-2200.png' });
+  await page.close();
+}
+
+// The keyboard: Tab reaches the panel's toggle and the strip button, Enter toggles, the choice is
+// remembered after a reload, and the focus ring is visible on the focused button.
+{
+  const page = await shoot({ runId: 'tr-finished' });
+  const activeName = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      return el instanceof HTMLElement ? (el.getAttribute('aria-label') ?? el.textContent ?? '') : '';
+    });
+  const tabTo = async (name) => {
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press('Tab');
+      if ((await activeName()) === name) return true;
+    }
+    return false;
+  };
+  check('Tab reaches the panel toggle', await tabTo('Hide settings used'), 'the toggle never took focus');
+  const ring = await page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement);
+    return `${style.outlineStyle} ${style.outlineWidth}`;
+  });
+  check('the focus ring is visible', !ring.startsWith('none') && parseFloat(ring) > 0, `the outline was "${ring}"`);
+  await page.keyboard.press('Enter');
+  check('Enter hides the panel to the strip', (await page.getByRole('button', { name: 'Show settings used' }).count()) === 1, 'the strip button is missing');
+  check('Tab reaches the strip button', await tabTo('Show settings used'), 'the strip button never took focus');
+  await page.reload();
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await page.waitForTimeout(400);
+  check('the hidden choice is remembered after a reload', (await page.getByRole('button', { name: 'Show settings used' }).count()) === 1, 'the panel came back');
+  check('Tab reaches the strip button after the reload', await tabTo('Show settings used'), 'the strip button never took focus');
+  await page.keyboard.press('Enter');
+  check('Enter shows the panel again', (await page.getByRole('heading', { name: 'Settings used' }).count()) === 1, 'the panel is missing');
+  await page.reload();
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await page.waitForTimeout(400);
+  check('the shown choice is remembered after a reload', (await page.getByRole('heading', { name: 'Settings used' }).count()) === 1, 'the panel came back hidden');
+  await page.close();
 }
 
 console.log('problems:', problems.length ? problems.slice(0, 5) : 'none');
