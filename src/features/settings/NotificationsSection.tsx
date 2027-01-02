@@ -44,7 +44,7 @@ export function NotificationsSection({ saved }: { saved: Preferences }) {
       if (supported && Notification.permission === 'denied') {
         toast.info('Notifications are blocked for this site in your browser. Allow them in the browser’s site settings.', 'notify-blocked');
       } else {
-        toast.info('Browser notifications stay off until you allow them when your browser asks.', 'notify-blocked');
+        toast.info('Browser notifications stay off until you allow them when your browser asks.', 'notify-not-allowed');
       }
     });
   };

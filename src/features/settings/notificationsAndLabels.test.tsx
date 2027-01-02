@@ -1,3 +1,4 @@
+import { useToasts } from '@/shared/ui/toast.ts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -175,6 +176,7 @@ describe('Notifications in Settings', () => {
   });
 
   it('does not say blocked when the permission prompt was only closed', async () => {
+    useToasts.setState({ toasts: [] });
     (globalThis as { Notification?: unknown }).Notification = { permission: 'default', requestPermission: vi.fn().mockResolvedValue('default') };
     window.localStorage.clear();
     await renderApp('/settings/notifications', server().mock);
